@@ -234,7 +234,7 @@
       else if (M.type === "hasvid") { if (i.type !== "image" || !clipsOf(i.id).length) return false; }
       else if (M.type && i.type !== M.type) return false;
       if (M.nsfw === "off" && i.enabled) return false;
-      if (M.review && i.reviewed) return false;
+      if (M.review && (i.reviewed || !i.enabled)) return false;   // Taipan: switched-off legacy pictures need no review
       if (M.tag && !i.tags.includes(M.tag)) return false;
       if (M.motion && motionKeyOf(i) !== M.motion) return false;
       if (q && ![i.title, i.subject, i.url, i.tags.join(" "), i.prompt, i.motion || "", i.model || ""].join(" ").toLowerCase().includes(q)) return false;
@@ -340,7 +340,7 @@
     const K = kinds()[M.kind];
     const roles = K ? K.roles : [];
     const sc = scopeItems();
-    const nReview = sc.filter(i => !i.reviewed).length, nClips = sc.filter(i => i.type === "image" && clipsOf(i.id).length).length;
+    const nReview = sc.filter(i => !i.reviewed && i.enabled).length, nClips = sc.filter(i => i.type === "image" && clipsOf(i.id).length).length;
     const tagCount = {};
     sc.forEach(i => i.tags.forEach(t => { if (t && !String(t).startsWith("motion-")) tagCount[t] = (tagCount[t] || 0) + 1; }));
     const mcount = {};

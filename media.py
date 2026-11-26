@@ -385,7 +385,10 @@ def _clean_item(it):
     out = {
         "id": iid, "url": url, "type": "video" if ext in VIDEO_EXT else "image",
         "kind": kind, "subject": subject, "roles": list(dict.fromkeys(roles)), "tags": _tags(it.get("tags")),
-        "nsfw": bool(it.get("nsfw")), "reviewed": bool(it.get("reviewed")), "enabled": it.get("enabled", True) is not False,
+        "nsfw": bool(it.get("nsfw")),
+        # Taipan Trader: every new picture is clean (NSFW jobs are refused before they render), so a clean picture
+        # needs no approval. Only a picture flagged NSFW waits for review, and those stay switched off.
+        "reviewed": bool(it.get("reviewed")) or not it.get("nsfw"), "enabled": it.get("enabled", True) is not False,
         "primary": bool(it.get("primary")) and kind != "persona", "weight": _clamp(it.get("weight"), 1, 10, 3),
         "title": " ".join(str(it.get("title") or "").split())[:80],
         "prompt": str(it.get("prompt") or "")[:6000], "seed": it.get("seed") if isinstance(it.get("seed"), int) else None,
@@ -1161,7 +1164,7 @@ def admin_view(cfg):
     in_use = {u for u, *_ in _config_refs(cfg)}
     counts = {"total": len(items),
               "video": sum(1 for i in items if i["type"] == "video"),
-              "review": sum(1 for i in items if not i["reviewed"]),
+              "review": sum(1 for i in items if not i["reviewed"] and i["enabled"]),
               "bytes": sum(i["bytes"] for i in items)}
     try:
         import captains                       # base prompts for Captains and Houses (Admin > Captains)
