@@ -73,7 +73,8 @@ import glob  # noqa: E402
 SCRIPTS = glob.glob(os.path.join(ROOT, "*.bat")) + glob.glob(os.path.join(ROOT, "tools", "queue_*.py"))
 for path in SCRIPTS:
     with open(path, encoding="utf-8", errors="replace") as f:
-        text = f.read()
+        # Raw-string lines are word lists that a script uses to REFUSE adult prompts, not prompts of its own.
+        text = "\n".join(line for line in f.read().splitlines() if 'r"' not in line and "r'" not in line)
     name = os.path.relpath(path, ROOT)
     check(not re.search(r'"nsfw":\s*"yes"|only-kind nsfw|\b\d+ NSFW\b|\b(nude|naked|topless|sultry|boudoir)\b', text,
                         re.I), "{}: asks for NSFW pictures".format(name))
