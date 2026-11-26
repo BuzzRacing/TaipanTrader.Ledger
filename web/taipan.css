@@ -1,0 +1,4 @@
+/* Taipan Trader's own rules for the game screens. Loaded last by every page that has the Captain's Options desk,
+   so they hold whatever the saved settings say. Taipan Trader has no NSFW, so the Options desk's Family Friendly
+   section (the switch, the Safe / Unsafe flip picture and its note) is hidden. */
+.op-fam, body.player .op-fam { display: none !important; }
