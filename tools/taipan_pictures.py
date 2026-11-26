@@ -45,6 +45,7 @@ Every prompt is checked before anything is queued, and one failure stops the who
 Options:
     --who K,K     only these cast keys (a key ending in _ takes every key that starts with it, e.g. officer_)
     --ports P,P   only these ports (ports, portpeople, promotions, jail, certificate)
+    --subjects S  only these services (services: estate_0..estate_3, shares, mayor_work)
     --count N     pictures wanted of each (default: the set's own number)
     --server URL  default http://taipantrader.ledger (http://127.0.0.1:8775 for the copy on this PC)
     --dry         print every prompt, queue nothing
@@ -900,7 +901,7 @@ def s_scenes(w, a):
 
 def s_services(w, a):
     return [job(s, "service", s, ["background"], text[0].upper() + text[1:] + EMPTY, "16:9", a.count or 2, "tp-service")
-            for s, text in SERVICES.items()]
+            for s, text in SERVICES.items() if not a.subjects or s in a.subjects.split(",")]
 
 
 def s_ranks(w, a):
@@ -939,6 +940,7 @@ def main():
     ap.add_argument("--who", default="")
     ap.add_argument("--ports", default="")
     ap.add_argument("--moods", default="")
+    ap.add_argument("--subjects", default="")
     ap.add_argument("--count", type=int, default=0)
     ap.add_argument("--server", default=SERVER)
     ap.add_argument("--dry", action="store_true")
