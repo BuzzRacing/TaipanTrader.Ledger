@@ -1519,7 +1519,6 @@ SECTIONS = [
      "tables": [
          {"path": "goods", "title": "Cargoes", "kind": "dict", "id_label": "Key",
           "columns": [C("name", "Name", "text", max=30),
-                      C("family_name", "Family-friendly name", "text", "Used when the content rating is family-friendly. Blank keeps the name.", max=30),
                       C("base", "Usual price", "num", min=0.5, max=10**7, step=1),
                       C("vol", "Monthly swing", "pct", min=0, max=1),
                       C("depth", "Depth (units)", "int", "Units traded that move the local price by the 'price move' setting.", min=1, max=10**7),

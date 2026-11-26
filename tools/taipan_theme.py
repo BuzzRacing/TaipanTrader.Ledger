@@ -72,6 +72,16 @@ for table in ("ship_names", "escort_names", "cargo_names"):
     cfg[table] = [NAME_SWAPS.get(n, n) for n in names]
 for table in ("nsfw_ship_names", "nsfw_escort_names", "nsfw_cargo_names"):
     cfg[table] = []
+# Cargo: everything is family-friendly, so a cargo's family name becomes its only name (Opium is Fireworks, Arms is
+# Ironware) and Admin > Cargo has no family-name column. A drug cargo added in Crimson Ledger gets a clean name.
+CARGO_RENAMES = {"Marijuana": "Saltpetre", "Opium": "Fireworks", "Arms": "Ironware"}
+goods = cfg.get("goods") if isinstance(cfg.get("goods"), dict) else {}
+for key, good in goods.items():
+    if isinstance(good, dict):
+        if good.get("family_name"):
+            good["name"] = good["family_name"]
+        good["name"] = CARGO_RENAMES.get(good.get("name"), good.get("name"))
+        good["family_name"] = ""
 # Cast cards saved with Crimson Ledger's wording: changed only while they still say exactly that.
 CARD_FIXES = {
     ("bookkeeper", "title"): ("Bookkeeper of the House & Mistress of the Crimson Ledger",

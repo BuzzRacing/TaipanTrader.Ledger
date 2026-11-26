@@ -533,8 +533,8 @@
  },
  "goods": {
   "opium": {
-   "name": "Opium",
-   "family_name": "Fireworks",
+   "name": "Fireworks",
+   "family_name": "",
    "base": 8522.0,
    "vol": 0.5,
    "depth": 600,
@@ -577,8 +577,8 @@
    "leaves": 2
   },
   "arms": {
-   "name": "Arms",
-   "family_name": "Ironware",
+   "name": "Ironware",
+   "family_name": "",
    "base": 2780.0,
    "vol": 0.5,
    "depth": 2000,
@@ -1047,7 +1047,7 @@
    "portrait_prompt": "An adult Parsi woman (age 41), the pirate first mate on a schooner quarterdeck in Hong Kong harbour at dusk, black logbook under one arm, brass chronometer in her hand, lacquer-black frock coat buttoned over an ivory high-collared blouse, oxblood sash, black Parsi topi, low gold dusk light, warm soft focus, fine film grain, romanticized 1860 China Seas photograph, elegant fully dressed styling, natural skin, confident direct gaze, hands in frame, 3:4 portrait"
   },
   "bosun": {
-   "name": "Patrick \u201cPowder\u201d O'Rourke",
+   "name": "Patrick “Powder” O'Rourke",
    "title": "Bosun & Master Gunner",
    "brand_link": "",
    "age": 38,
@@ -1272,7 +1272,7 @@
    "portrait_prompt": "An adult English man (age 29), wiry, grinning news crier on the Hong Kong waterfront, holding a fresh broadsheet and brass handbell, ink on his fingers, tousled auburn hair under a battered cocked hat, one boot on a bollard, mid-call, short tobacco-leather jacket over a striped shirt and neckerchief, oxblood trousers tucked into boots, bright cheeky harbour sunshine, sparkle on the water, high-key and playful, romanticized 1860 China Seas photograph, elegant fully dressed styling, natural skin, confident direct gaze, hands in frame, 3:4 portrait"
   },
   "bookmaker": {
-   "name": "Isabel \u201cFan-Tan Bella\u201d da Rocha",
+   "name": "Isabel “Fan-Tan Bella” da Rocha",
    "title": "Bookmaker of the Golden Fan & Keeper of the Tally",
    "brand_link": "",
    "age": 34,
@@ -1372,7 +1372,7 @@
    "portrait_prompt": "An adult English man (age 44), portly and genial with thinning sandy hair, the languid Port Authority officer of Singapore lounging in a rattan chair on a shaded colonial wharf-office veranda, a glass of lime cordial in one hand and a customs stamp dangling forgotten from the other, ceiling fan and palms, heavy-lidded amused gaze, rumpled white linen suit with a loosened cravat and a straw boater, hot dappled veranda light through palms, hazy and honeyed, romanticized 1860 China Seas photograph, elegant fully dressed styling, natural skin, confident direct gaze, hands in frame, 3:4 portrait"
   },
   "officer_manila": {
-   "name": "Do\u00f1a In\u00e9s Villaraza",
+   "name": "Doña Inés Villaraza",
    "title": "Collector of the Manila Aduana",
    "brand_link": "",
    "age": 38,
@@ -1384,7 +1384,7 @@
    "speaking_rate": 1.0,
    "delivery": "warm, honeyed Spanish-accented English, charming you while she counts your cargo",
    "catchphrase": "Such a beautiful cargo, Captain. It would be a shame to let it leave Manila.",
-   "bio": "In\u00e9s married the richest trading house in Manila and then quietly took over its customs post as well. She is the kindest face on any wharf, and she buys more cargo at the declared price than any officer in the East, every bale of it for her husband's warehouses.",
+   "bio": "Inés married the richest trading house in Manila and then quietly took over its customs post as well. She is the kindest face on any wharf, and she buys more cargo at the declared price than any officer in the East, every bale of it for her husband's warehouses.",
    "quirk": "Taps your manifest with her fan when she likes what is in your hold.",
    "vice": "Silk, porcelain, and captains who lie badly.",
    "secret": "Her husband has no idea how much of his fortune is in her name.",
@@ -1405,7 +1405,7 @@
    "home_port": "saigon",
    "color": "#5b4a8c",
    "portrait": "",
-   "voice_id": "H\u00e9l\u00e8ne",
+   "voice_id": "Hélène",
    "speaking_rate": 1.04,
    "delivery": "French, theatrical and mercurial, sweet one moment and icy the next",
    "catchphrase": "Today I am in a good mood, mon capitaine. Tomorrow? Who knows.",
