@@ -57,6 +57,14 @@ def teardown_function(_fn):
     engine.configure(config.defaults())
 
 
+def told(p, bank):
+    """True when the Captain's Log holds one of Magpie's lines for this bank: the single line or any of bank.N."""
+    import voice
+    matcher = voice.Matcher(engine.TEXT)
+    keys = [matcher.match(line)[0] or "" for line in p["log"]]
+    return any(k == bank or k.startswith(bank + ".") for k in keys)
+
+
 def month(g):
     g.resolve("all_ready", {"p1"})
 
@@ -71,7 +79,7 @@ def test_a_mugging_is_told_as_one_screen():
     assert r["left"] == int(p["cash"]) and "rob_cand" not in p
     v = g.view("p1")["me"]["robbery"]
     assert v and v["id"] == r["id"] and v["silver"] == r["silver"]
-    assert any("feather" in line for line in p["log"]), "the Captain's Log still has its line"
+    assert told(p, "l.robbed"), "the Captain's Log still has her line"
     g.act("p1", {"type": "robbery_ack"}, present=["p1"])
     assert "robbery" not in p and g.view("p1")["me"]["robbery"] is None
 
@@ -98,7 +106,7 @@ def test_no_robbery_story_when_the_month_has_another_story():
         month(g)
         mine = p.get("robbery")
         assert mine is None or mine == other.get("robbery"), other
-        assert any("feather" in line for line in p["log"]), "it is still in the log: " + str(other)
+        assert told(p, "l.robbed"), "it is still in the log: " + str(other)
 
 
 def test_a_sea_battle_this_month_keeps_the_robbery_in_the_log():
@@ -151,3 +159,112 @@ def test_the_wording_is_there_and_family_twins_keep_their_names():
     for key, clean in strings.FAMILY.items():
         if key.startswith("rob."):
             assert names(clean) == names(strings.EN[key]), key
+
+
+# ---- Magpie's dialogue bank (26 Nov 2026): l.robbed.N (street) and l.wh_robbed.N (warehouse) -----------------------
+def _bank(prefix):
+    keys, i = [], 0
+    while "{}.{}".format(prefix, i) in strings.EN:
+        keys.append("{}.{}".format(prefix, i))
+        i += 1
+    return keys
+
+
+def test_the_banks_are_whole_and_hers():
+    import re
+    import cast
+    names = lambda t: sorted(set(re.findall(r"\{(\w+)\}", t)))   # noqa: E731
+    for prefix, fields in (("l.robbed", ["lost"]), ("l.wh_robbed", ["goods", "pct", "port"])):
+        keys = _bank(prefix)
+        assert len(keys) >= 8, prefix
+        assert len({strings.EN[k] for k in keys}) == len(keys), "no two lines alike: " + prefix
+        for k in keys:
+            assert names(strings.EN[k]) == fields == names(strings.FAMILY[k]), k
+            assert strings.FAMILY[k] != "" and cast.SAY[k] and cast.SAY_FAMILY[k], k
+            assert not names(cast.SAY[k]) and not names(cast.SAY_FAMILY[k]), "spoken lines carry no amounts: " + k
+            assert len(cast.SAY[k]) < 240 and len(strings.EN[k]) < 600, k
+            assert cast.LINE_DEFAULTS[k] == "thieves", k
+    # Line 0 is the line she has always said, so its recorded clip still plays.
+    assert strings.EN["l.robbed.0"] == strings.EN["l.robbed"] and cast.SAY["l.robbed.0"] == cast.SAY["l.robbed"]
+    assert strings.EN["l.wh_robbed.0"] == strings.EN["l.wh_robbed"] and cast.SAY["l.wh_robbed.0"] == cast.SAY["l.wh_robbed"]
+
+
+def test_every_line_is_found_again_by_the_voice_in_both_ratings():
+    import voice
+    for rating in ("historical", "family"):
+        cfg = config.defaults()
+        cfg["content"]["rating"] = rating
+        text = strings.resolve(cfg)
+        matcher = voice.Matcher(text)
+        for prefix, fields in (("l.robbed", {"lost": "$1,250"}),
+                               ("l.wh_robbed", {"port": "Singapore", "pct": "25", "goods": "40 Rice, 10 Silk"})):
+            for k in _bank(prefix):
+                shown = text[k].format(**fields)
+                key, got = matcher.match(shown)
+                assert key and (key == prefix or key.startswith(prefix + ".")), (rating, k, key)
+                assert text[key] == text[k], (rating, k, key)      # a twin of line 0 may answer to the old key
+                assert got == fields, (rating, k, got)
+
+
+def test_a_bank_line_is_drawn_without_repeating_until_all_are_heard():
+    setup()
+    g, p = new_game()
+    for prefix in ("l.robbed", "l.wh_robbed"):
+        n = len(_bank(prefix))
+        first = [g._draw(p, prefix) for _ in range(n)]
+        assert sorted(first) == sorted(_bank(prefix)), "every line once before any repeats: " + prefix
+        again = [g._draw(p, prefix) for _ in range(n * 3)]
+        assert all(a != b for a, b in zip([first[-1]] + again, again)), "never the same line twice running"
+        assert all(again.count(k) == 3 for k in _bank(prefix))
+
+
+def test_a_blanked_bank_falls_back_to_the_single_line():
+    setup()
+    g, p = new_game()
+    saved = {k: engine.TEXT[k] for k in _bank("l.robbed")}
+    try:
+        for k in saved:
+            engine.TEXT[k] = ""
+        assert g._draw(p, "l.robbed") is None
+        assert engine.tx(g._draw(p, "l.robbed") or "l.robbed", lost="$5") == engine.TEXT["l.robbed"].format(lost="$5")
+    finally:
+        engine.TEXT.update(saved)
+
+
+def test_a_mugging_and_a_break_in_log_a_banked_line_and_the_story_finds_it():
+    import voice
+    import server
+    setup()
+    g, p = new_game(cash=3000)
+    hot(bank__mug_chance=1.0)
+    month(g)
+    line = next(l for l in p["log"] if (voice.Matcher(engine.TEXT).match(l)[0] or "").startswith("l.robbed"))
+    cfg = config.defaults()
+    voice.PLAN.configure(cfg, engine.TEXT)
+    story = server.Hub._robbery_story(None, {"robbery": p["robbery"], "log": [line], "port": p["port"]})
+    assert story["text"] == line, "her story screen shows the line that is on the log"
+    setup()
+    g, p = new_game()
+    hot(bank__whrob_chance=1.0)
+    p["wh"] = {"rice": 100, "silk": 20}
+    month(g)
+    assert told(p, "l.wh_robbed")
+    line = next(l for l in p["log"] if (voice.Matcher(engine.TEXT).match(l)[0] or "").startswith("l.wh_robbed"))
+    story = server.Hub._robbery_story(None, {"robbery": p["robbery"], "log": [line], "port": p["port"]})
+    assert story["text"] == line
+
+
+def test_a_season_of_muggings_hears_all_eight_lines():
+    import voice
+    setup()
+    g, p = new_game(cash=3000)
+    seen = []
+    for _ in range(8):
+        p["cash"] = 3000
+        p.pop("robbery", None)
+        p["rob_cand"] = []
+        hot(bank__mug_chance=1.0)
+        month(g)
+        m = voice.Matcher(engine.TEXT)
+        seen += [l for l in p["log"] if (m.match(l)[0] or "").startswith("l.robbed")]   # the log holds the month's lines
+    assert len(seen) == 8 and len(set(seen)) == 8, "eight muggings, eight different lines (a deck of eight)"

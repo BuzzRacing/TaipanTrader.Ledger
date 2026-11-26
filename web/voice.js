@@ -68,8 +68,9 @@ const Voice = (() => {
     speaking.style.setProperty("--who", c.color || "#b08a2e");
     // A picture (or clip) from the Media Library, picked fresh for every line; else the profile picture.
     const lib = typeof Media !== "undefined" ? Media.speaker(item.c, "sp-art", item.m) : "";
-    const art = lib || (c.portrait ? `<img class="sp-art" src="${esc(c.portrait)}" alt="">` : `<i>${esc(monogram(c.name))}</i>`);
-    const card = typeof Media !== "undefined" && Media.options().speaker_card !== "badge" && (lib || c.portrait);
+    const prof = typeof Media !== "undefined" ? Media.fallback(c, "sp-art") : (c.portrait ? `<img class="sp-art" src="${esc(c.portrait)}" alt="">` : "");
+    const art = lib || prof || `<i>${esc(monogram(c.name))}</i>`;
+    const card = typeof Media !== "undefined" && Media.options().speaker_card !== "badge" && (lib || prof);
     speaking.classList.toggle("card", !!card);
     speaking.innerHTML = `${art}
       <div><b>${esc(c.name)}</b><span>${esc(c.title || "")}</span></div><em><s></s><s></s><s></s><s></s></em>`;

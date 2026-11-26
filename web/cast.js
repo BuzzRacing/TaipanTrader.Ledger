@@ -68,7 +68,9 @@
   /* ------------------------------------------------------------ render -- */
   function portrait(cid, big) {
     const c = C()[cid];
-    return `<div class="cv-portrait${big ? " big" : ""}${st.generating === cid ? " generating" : ""}" style="--cv:${e(c.color)}">${c.portrait
+    return `<div class="cv-portrait${big ? " big" : ""}${st.generating === cid ? " generating" : ""}" style="--cv:${e(c.color)}">${c.portrait_video
+      ? `<video src="${e(c.portrait_video)}"${c.portrait ? ` poster="${e(c.portrait)}"` : ""} muted autoplay loop playsinline preload="metadata" disablepictureinpicture></video>`
+      : c.portrait
       ? `<img src="${e(c.portrait)}" alt="${e(shown(cid))}">`
       : `<span>${e(monogram(cid))}</span><small>No portrait yet</small>`}
       ${st.generating === cid ? '<span class="cv-portrait-wait"><i></i>Painting on the AI farm…</span>' : ""}</div>`;
@@ -206,9 +208,9 @@
       <p class="intro">${e(c.title)}${c.origin ? " · from " + e(c.origin) : ""}. Changes apply with Save &amp; apply.</p>
       <div class="cv-detail" style="--cv:${e(c.color)}">
         <aside>${portrait(cid, true)}
-          <div class="row"><label class="pick cv-pick">Choose portrait<input type="file" accept="image/*" data-up="characters.${e(cid)}.portrait"></label>
-            ${c.portrait ? `<button type="button" class="link" data-cvnoimg="1">remove</button>` : ""}</div>
-          <p class="help">3:4 works best (for example 1536 × 2048). Make one with the prompt below.</p>
+          <div class="row"><button type="button" class="pick cv-pick" data-cvgallery="${e(cid)}" title="Pick from ${e(shown(cid))}'s pictures in the Media Gallery">Choose portrait</button>
+            ${c.portrait || c.portrait_video ? `<button type="button" class="link" data-cvnoimg="1">remove</button>` : ""}</div>
+          <p class="help">Pick from her pictures or video clips in the Media Gallery (3:4 works best), or make a new picture with the prompt below. A clip plays muted and loops; its picture stays her still wherever a picture is needed.</p>
           ${bars(c)}
           <div class="cv-stats-edit">${S().stat_keys.map(k => `<label><span>${e(S().stat_labels[k])}</span>
             <input type="range" min="0" max="10" step="1" value="${c.stats[k]}" data-cs="${k}"></label>`).join("")}</div>
@@ -263,6 +265,100 @@
     const y = window.scrollY;
     m.innerHTML = render();
     window.scrollTo(0, y);
+  }
+
+
+  /* ------------------------------------------------ portrait picker -- */
+  /* "Choose portrait" opens this: the persona's own pictures from the Media Gallery (kind persona,
+     subject = her cast key), newest first, with her tags as filters. Picking one sets her portrait;
+     Save & apply keeps it, like every other Cast edit. */
+  const pick = { cid: "", items: [], tag: "", loading: false, err: "" };
+  function ensurePickStyle() {
+    if (document.getElementById("cv-pick-style")) return;
+    const s = document.createElement("style");
+    s.id = "cv-pick-style";
+    s.textContent = `
+      .cvp-back{position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:24px}
+      .cvp{background:var(--panel,#1b1714);color:inherit;border:1px solid var(--line,#5a4a3a);border-radius:10px;width:min(1100px,100%);max-height:88vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+      .cvp header{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line,#5a4a3a)}
+      .cvp header h2{margin:0;font-size:1.15rem;flex:1}
+      .cvp .cvp-tags{display:flex;flex-wrap:wrap;gap:6px;padding:10px 18px 0}
+      .cvp .cvp-tags button{padding:3px 10px;border-radius:999px;border:1px solid var(--line,#5a4a3a);background:transparent;color:inherit;cursor:pointer;font-size:.85rem}
+      .cvp .cvp-tags button.on{background:var(--accent,#b8452f);border-color:var(--accent,#b8452f);color:#fff}
+      .cvp .cvp-grid{padding:14px 18px 18px;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+      .cvp .cvp-tile{position:relative;padding:0;border:2px solid transparent;border-radius:8px;background:#0006;cursor:pointer;overflow:hidden;aspect-ratio:3/4}
+      .cvp .cvp-tile:hover,.cvp .cvp-tile:focus-visible{border-color:var(--accent,#b8452f);outline:none}
+      .cvp .cvp-tile.cur{border-color:#e0b050}
+      .cvp .cvp-tile img,.cvp .cvp-tile video{width:100%;height:100%;object-fit:cover;display:block}
+      .cvp .cvp-tile b{position:absolute;left:6px;top:6px;font-size:.7rem;background:#000b;color:#fff;border-radius:4px;padding:1px 6px}
+      .cvp .cvp-tile b.nsfw{left:auto;right:6px;background:#a2182b}
+      .cvp .cvp-msg{padding:28px 18px;text-align:center;opacity:.8}`;
+    document.head.appendChild(s);
+  }
+  function closeGallery() {
+    const b = document.getElementById("cvp-root");
+    if (b) b.remove();
+    document.removeEventListener("keydown", galleryKey, true);
+  }
+  function galleryKey(ev) { if (ev.key === "Escape") { ev.stopPropagation(); closeGallery(); } }
+  function paintGallery() {
+    const root = document.getElementById("cvp-root");
+    if (!root) return;
+    const cid = pick.cid, cur = (C()[cid] || {}).portrait_video || (C()[cid] || {}).portrait || "";
+    const tags = [...new Set(pick.items.flatMap(i => i.tags || []))].sort();
+    const list = pick.items.filter(i => !pick.tag || (i.tags || []).includes(pick.tag));
+    let body;
+    if (pick.loading) body = `<p class="cvp-msg">Opening the Media Gallery…</p>`;
+    else if (pick.err) body = `<p class="cvp-msg">${e(pick.err)}</p>`;
+    else if (!pick.items.length) body = `<p class="cvp-msg">No pictures of ${e(shown(cid))} in the Media Gallery yet. Make one with the portrait prompt, or add some in the Gallery.</p>`;
+    else if (!list.length) body = `<p class="cvp-msg">No pictures with that tag.</p>`;
+    else body = `<div class="cvp-grid">${list.map(i => `<button type="button" class="cvp-tile${i.url === cur ? " cur" : ""}" data-cvpick="${e(i.id)}" title="${e((i.title || "") + (i.tags && i.tags.length ? " · " + i.tags.join(", ") : ""))}">
+        ${i.type === "video" ? `<video src="${e(i.url)}"${(x => x ? ` poster="${e(x.url)}"` : "")(pick.items.find(x => x.id === i.from_item && x.type === "image"))} muted loop playsinline preload="metadata" onmouseenter="this.play()" onmouseleave="this.pause()"></video>` : `<img src="${e(i.url)}" alt="" loading="lazy">`}${i.url === cur ? "<b>Current</b>" : (i.type === "video" ? "<b>Clip</b>" : "")}${i.nsfw ? '<b class="nsfw">NSFW</b>' : ""}</button>`).join("")}</div>`;
+    root.innerHTML = `<div class="cvp-back" data-cvpclose="1"><div class="cvp" role="dialog" aria-modal="true" aria-label="Choose portrait">
+      <header><h2>Choose a portrait for ${e(shown(cid))}</h2>
+        <a href="#media" data-medialib="persona:${e(cid)}" data-cvpclose="1">Open in Media Gallery</a>
+        <button type="button" data-cvpclose="1">Close</button></header>
+      ${tags.length ? `<div class="cvp-tags"><button type="button" data-cvptag="" class="${pick.tag ? "" : "on"}">All</button>${tags.map(t => `<button type="button" data-cvptag="${e(t)}" class="${pick.tag === t ? "on" : ""}">${e(t)}</button>`).join("")}</div>` : ""}
+      ${body}</div></div>`;
+  }
+  async function openGallery(cid) {
+    ensurePickStyle();
+    closeGallery();
+    Object.assign(pick, { cid, items: [], tag: "", loading: true, err: "" });
+    const root = document.createElement("div");
+    root.id = "cvp-root";
+    root.addEventListener("click", ev => {
+      const t = ev.target.closest("[data-cvpick],[data-cvptag],[data-cvpclose]");
+      if (!t) return;
+      if (t.dataset.cvptag !== undefined) { pick.tag = t.dataset.cvptag; return paintGallery(); }
+      if (t.dataset.cvpick) {
+        const it = pick.items.find(i => i.id === t.dataset.cvpick);
+        if (it && C()[pick.cid]) {
+          const ch = C()[pick.cid];
+          if (it.type === "video") {
+            // The clip plays in her profile spot; the picture it was made from stays her still.
+            ch.portrait_video = it.url;
+            const src = pick.items.find(x => x.id === it.from_item && x.type === "image");
+            if (src) ch.portrait = src.url;
+          } else { ch.portrait = it.url; ch.portrait_video = ""; }
+          changed(); closeGallery(); redraw(); toast((it.type === "video" ? "Profile clip" : "Portrait") + " chosen. Save & apply to keep it.");
+        }
+        return;
+      }
+      // Backdrop click closes; clicks inside the dialog do not (unless on a close control).
+      if (t.classList.contains("cvp-back") ? ev.target === t : true) closeGallery();
+    });
+    document.body.appendChild(root);
+    document.addEventListener("keydown", galleryKey, true);
+    paintGallery();
+    const res = await api("media/library");
+    if (!document.getElementById("cvp-root") || pick.cid !== cid) return;
+    pick.loading = false;
+    if (!res || !res.ok) pick.err = (res && res.error) || "Could not read the Media Gallery.";
+    else pick.items = (res.items || [])
+      .filter(i => i.kind === "persona" && i.subject === cid && (i.type === "image" || i.type === "video") && i.enabled !== false && !i.missing)
+      .sort((a, b) => String(b.added || "").localeCompare(String(a.added || "")));
+    paintGallery();
   }
 
   /* -------------------------------------------------------------- server -- */
@@ -355,7 +451,8 @@
     if (d.cvback) { st.open = null; stop(); redraw(); return window.scrollTo(0, 0); }
     if (d.cvtry) return play(d.cvtry, document.getElementById("cvtry").value, d.cvtry + "|try");
     if (d.cvtryline) return play(d.cvtryline, document.getElementById("cvline").value, d.cvtryline + "|line");
-    if (d.cvnoimg) { C()[st.open].portrait = ""; changed(); return redraw(); }
+    if (d.cvgallery) return openGallery(d.cvgallery);
+    if (d.cvnoimg) { C()[st.open].portrait = ""; C()[st.open].portrait_video = ""; changed(); return redraw(); }
     if (d.cvgenerate) {
       const cid = st.open, prompt = (C()[cid].portrait_prompt || "").trim();
       if (!prompt) return toast("Write a portrait prompt first.", true);
@@ -364,7 +461,7 @@
       const res = await post("imagegen/portrait", { character: cid, prompt });
       st.generating = "";
       if (!res.ok) { redraw(); return toast(res.error, true); }
-      if (C()[cid]) C()[cid].portrait = res.url;
+      if (C()[cid]) { C()[cid].portrait = res.url; C()[cid].portrait_video = ""; }
       changed();
       redraw();
       toast(res.msg);
@@ -426,6 +523,6 @@
   window.SeaTraderCast = {
     render, sectionChanged: saved => JSON.stringify(CFG.characters) !== JSON.stringify(saved.characters) ||
       JSON.stringify(CFG.voice) !== JSON.stringify(saved.voice),
-    leave: () => { stop(); },
+    leave: () => { stop(); closeGallery(); },
   };
 })();

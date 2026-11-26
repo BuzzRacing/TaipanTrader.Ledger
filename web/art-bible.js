@@ -51,12 +51,12 @@
      Images come from the game's current art (cfg.graphics / cast portraits)
      or from the AI farm via /api/admin/imagegen/example, which keeps a
      history per slot in config/artbible_examples.json. */
-  const EX = { book: {}, loaded: false, loading: null, view: {}, pick: {}, queue: [], running: null, started: 0, errors: {}, timer: 0 };
+  const EX = { book: {}, loaded: false, loading: null, view: {}, pick: {}, queue: [], running: null, started: 0, errors: {}, edit: {}, timer: 0 };
   let SLOTS = {};
   let CUR = null;
 
   const SIZE = { "16:5": "1600 × 500", "1:1": "1024 × 1024", "3:1": "2400 × 800", "16:9": "2560 × 1440",
-    "5:3": "2000 × 1200", "18:7": "1800 × 700", "3:2": "1536 × 1024", "3:4": "1536 × 2048" };
+    "5:3": "2000 × 1200", "18:7": "1800 × 700", "3:2": "1536 × 1024", "3:4": "1536 × 2048", "2:3": "2000 × 3000" };
   const AR = a => a.replace(":", " / ");
 
   async function adminFetch(path, body) {
@@ -70,12 +70,32 @@
     }
   }
 
+  /* Hero image: the picture behind the title. Any shot in the "hero" slot can be the hero; the pick is
+     remembered in this browser (localStorage) and applied to the page header. */
+  const HERO_KEY = "abHeroUrl";
+  const HERO_SHADE = "linear-gradient(90deg,rgba(13,9,7,.96) 0%,rgba(13,9,7,.74) 38%,rgba(13,9,7,.06) 76%)";
+  function heroSaved() { try { return localStorage.getItem(HERO_KEY) || ""; } catch (_err) { return ""; } }
+  function heroSave(url) { try { localStorage.setItem(HERO_KEY, url); } catch (_err) { /* private mode */ } }
+  function heroUrl() { const cur = SLOTS.hero ? shown("hero") : null; return cur ? cur.url : KEY_ART; }
+  function applyHero() {
+    const node = document.querySelector("#art-bible .ab-hero");
+    if (!node) return;
+    const url = heroUrl();
+    node.style.setProperty("--ab-mobile-image", `url('${url}')`);
+    node.style.backgroundImage = HERO_SHADE + `,url('${url}')`;
+  }
+  function restoreHero() {
+    const saved = heroSaved();
+    const hit = saved && shots("hero").find(x => x.url === saved);
+    if (hit) EX.view.hero = hit.kind === "game" ? "game" : hit.i;
+  }
+
   function loadBook() {
     if (EX.loaded) return Promise.resolve();
     if (!EX.loading) {
       EX.loading = adminFetch("artbible/examples").then(res => {
         EX.loading = null;
-        if (res.ok) { EX.book = res.examples || {}; EX.loaded = true; }
+        if (res.ok) { EX.book = res.examples || {}; EX.loaded = true; restoreHero(); }
         refreshAll();
       });
     }
@@ -143,18 +163,33 @@
     const canUse = def.apply && cur && cur.kind === "gen" && cur.url !== def.current;
     return `<div class="ab-ex-actions">
       <button type="button" class="ab-copy" data-ab-copy="ab-p-${e(slot)}">Copy prompt</button>
+      ${def.readonlyPrompt ? "" : `<button type="button" class="ab-reset" data-ab-reset="${e(slot)}">Reset prompt</button>`}
       ${def.locked ? `<span class="ab-ex-lock">${e(def.locked)}</span>` : `<button type="button" class="ab-gen" data-ab-gen="${e(slot)}" ${busy ? "disabled" : ""}>${busy ? "In the queue…" : gen || def.current ? "Generate another" : "Generate example"}</button>`}
       ${canUse ? `<button type="button" class="ab-use" data-ab-use="${e(slot)}">Use in game</button>` : ""}
     </div>`;
+  }
+
+  // The text that is shown in the prompt box and sent to the farm: the user's edit if there is one,
+  // otherwise the exact prompt of the picture on show, otherwise the slot's recipe.
+  function baseText(slot) {
+    const cur = shown(slot);
+    return cur && cur.kind === "gen" ? cur.prompt : SLOTS[slot].prompt;
+  }
+  function promptText(slot) {
+    return EX.edit[slot] != null ? EX.edit[slot] : baseText(slot);
   }
 
   function promptBlock(slot) {
     const def = SLOTS[slot];
     const cur = shown(slot);
     const exact = cur && cur.kind === "gen";
-    const text = exact ? cur.prompt : def.prompt;
-    const label = exact ? "Exact prompt for this image" : cur && cur.kind === "game" ? "Recipe for this slot" : "Prompt that will be sent";
-    return `<div class="ab-ex-prompt"><span>${label}</span><p id="ab-p-${e(slot)}">${e(text)}</p></div>`;
+    if (def.readonlyPrompt) {
+      const label = exact ? "Exact prompt for this image" : "Prompt that will be sent";
+      return `<div class="ab-ex-prompt"><span>${label}</span><p id="ab-p-${e(slot)}">${e(exact ? cur.prompt : def.prompt)}</p></div>`;
+    }
+    const edited = EX.edit[slot] != null;
+    const label = exact ? "Exact prompt for this image · edit it to try a variation" : cur && cur.kind === "game" ? "Recipe for this slot · edit it, then generate" : "Prompt that will be sent · edit freely";
+    return `<div class="ab-ex-prompt"><span>${label}<em data-ab-editflag>${edited ? "edited" : ""}</em></span><textarea id="ab-p-${e(slot)}" class="ab-ex-edit" data-ab-edit="${e(slot)}" spellcheck="false" aria-label="${e(def.title)} image prompt">${e(promptText(slot))}</textarea></div>`;
   }
 
   function cardInner(slot, compact) {
@@ -168,7 +203,7 @@
   }
 
   function card(slot, compact) {
-    return `<article class="ab-ex${compact ? " compact" : ""}" data-ex="${e(slot)}" data-compact="${compact ? 1 : 0}">${cardInner(slot, compact)}</article>`;
+    return `<article class="ab-ex${compact ? " compact" : ""}${SLOTS[slot] && SLOTS[slot].cls ? " " + SLOTS[slot].cls : ""}" data-ex="${e(slot)}" data-compact="${compact ? 1 : 0}">${cardInner(slot, compact)}</article>`;
   }
 
   function collection(id, title, lede, items) {
@@ -191,6 +226,7 @@
     document.querySelectorAll(`#art-bible [data-ex="${slot}"]`).forEach(node => {
       node.innerHTML = cardInner(slot, node.dataset.compact === "1");
     });
+    if (slot === "hero") applyHero();
     document.querySelectorAll(`#art-bible [data-ab-pick][data-slot="${slot}"]`).forEach(btn => {
       const cur = shown(slot);
       const img = btn.querySelector("img, i");
@@ -238,7 +274,7 @@
     const def = SLOTS[slot];
     if (!def || def.locked || busyFor(slot) || EX.queue.some(job => job.slot === slot)) return;
     delete EX.errors[slot];
-    EX.queue.push({ slot, prompt: def.prompt, aspect: def.aspect, negative: def.negative });
+    EX.queue.push({ slot, prompt: promptText(slot), aspect: def.aspect, negative: def.negative });
     refreshSlot(slot);
     pump();
   }
@@ -260,6 +296,8 @@
     if (res.ok) {
       EX.book[job.slot] = res.history;
       EX.view[job.slot] = 0;
+      if (EX.edit[job.slot] === job.prompt) delete EX.edit[job.slot];   // the new picture now carries this exact prompt
+      if (job.slot === "hero" && res.history && res.history[0]) heroSave(res.history[0].url);
     } else {
       EX.errors[job.slot] = res.error || "The farm could not render this one.";
       if (/cannot be reached|not configured|workflow file/i.test(EX.errors[job.slot]) && EX.queue.length) {
@@ -398,7 +436,13 @@
     heatList.forEach((heat, i) => define("heat_" + (i + 1), { title: TIERS[i] ? TIERS[i][0] : "Tier " + (i + 1), aspect: "16:9", size: "2560 × 1440 WebP", kicker: "Sensuality tier · master shot", negative: NEGATIVE,
       notes: "A wide wallpaper master shot of this tier: the woman dominates a dramatic scene. The persona looks in persona_prompts_v2.py use the same wording.",
       prompt: "An unmistakably adult woman (age 34), a pirate queen in her full glory: a dramatic wide 16:9 wallpaper master shot, alone on the stern deck of her great war junk at night with the harbor fleet glittering below and a storm-lit sky behind her, low heroic camera angle, cinematic depth, lantern light with a strong rim light, hair and silk lifting in the wind, confident direct gaze, hands in frame, original face, pose and garment design. Tone: " + heat + ". " + MASTER_STYLE }));
-    define("studio", { title: "Prompt studio preview", aspect: "16:9", size: "From composition", kicker: "Live brief", negative: neg, noAuto: true, prompt: "" });
+    define("studio", { title: "Prompt studio preview", aspect: "16:9", size: "From composition", kicker: "Live brief", negative: neg, noAuto: true, readonlyPrompt: true, prompt: "" });
+    define("hero", { title: "Hero image", aspect: "16:9", size: "1672 × 941", kicker: "Page hero", current: KEY_ART, negative: neg, noAuto: true,
+      notes: "The picture behind the title at the top of this page. Keep the left 40% dark and quiet for the headline. Click a thumbnail to make it the hero; the choice is remembered in this browser.",
+      prompt: "Wide 16:9 hero key art: an unmistakably adult woman (age 34), a pirate queen in a black tricorn with a tall oxblood feather, white off-shoulder blouse, brown leather corset, oxblood and gold brocade skirt, lace-up leather boots and a flintlock pistol at her belt, standing with one hand on her hip in the right third of the frame on a wet teak ship's deck beside a brass-capped rail and coiled rope, a glowing brass lantern, a sea chest spilling silk bolts, a blue-and-white porcelain jar and a brass compass at the right edge, Victoria Harbour in 1860 behind her at golden-hour sunset: red-sailed junks, a paddle steamer trailing smoke, tall ships, green hills in haze, glittering dark water and quiet dark sky filling the left 40% of the frame for headline lettering, no text. " + recipeStyle });
+    define("poster", { title: "Movie poster", aspect: "2:3", size: "2000 × 3000", kicker: "One-sheet · 2:3", negative: FAMILY_NEGATIVE, noAuto: true, cls: "poster",
+      notes: "Traditional theatrical one-sheet shape (27 × 40 in is about 2:3). The title and credit block are added afterwards in a layout tool, so the picture leaves dark bands at the top and bottom and carries no lettering. Uses the dressed, family-friendly style so it can go anywhere.",
+      prompt: "Theatrical one-sheet movie poster key art, tall portrait, epic action adventure: an unmistakably adult woman (age 34), a pirate-queen merchant-captain in a black tricorn with a tall oxblood feather, oxblood brocade coat and leather waistcoat, cutlass raised in one hand and a brass spyglass in the other, braced on the bow of a teak clipper as it crashes through a storm wave in the China Seas in 1860, a rival war junk exploding in cannon fire behind her with flaming battened sails, lightning splitting a bruised sky, silver coins and torn ledger pages whirling through the spray, her loyal crew hauling ropes at her heels, a brass-bound treasure chest sliding across the wet deck, low heroic camera angle, strong diagonal composition, firelight orange against storm blue, wet specular highlights, blockbuster one-sheet finish, clear dark storm sky across the top fifth for the title and a quiet dark band across the bottom fifth for the credit block, no lettering. " + FAMILY_STYLE });
   }
 
   /* The cast, read-only: up to 10 random personas, straight from Cast & Voices (name, title, portrait and the live
@@ -461,7 +505,7 @@
     defineSlots({ cfg, G, goods, ports, ships, familyMode, recipeStyle, heatList, subjectList: SUBJECTS });
 
     return `<div id="art-bible" data-family="${familyMode ? "true" : "false"}">
-      <section class="ab-hero" style="--ab-mobile-image:url('${KEY_ART}');background-image:linear-gradient(90deg,rgba(13,9,7,.96) 0%,rgba(13,9,7,.74) 38%,rgba(13,9,7,.06) 76%),url('${KEY_ART}')">
+      <section class="ab-hero" style="--ab-mobile-image:url('${heroUrl()}');background-image:${HERO_SHADE},url('${heroUrl()}')">
         <div class="ab-hero-copy"><span class="ab-kicker">Historical mode · visual canon v1.1</span>
           <h1>Silk, salt<br><em>&amp; dangerous money.</em></h1>
           <p>Crimson Ledger is a private-release adult 1860s China Seas power fantasy: trade, appetite, kink, risk and ambition rendered with cinematic historical realism.</p>
@@ -470,12 +514,22 @@
       </section>
 
       <nav class="ab-jump" aria-label="Art Bible sections">
-        <a href="#ab-north-star">North star</a><a href="#ab-dna">Visual DNA</a><a href="#ab-people">People &amp; erotic tone</a>
+        <a href="#ab-hero-image">Hero image</a><a href="#ab-poster">Movie poster</a><a href="#ab-north-star">North star</a><a href="#ab-dna">Visual DNA</a><a href="#ab-people">People &amp; erotic tone</a>
         <a href="#ab-surfaces">Asset specs</a><a href="#ab-library">Cargo, ports &amp; ships</a><a href="#ab-prompts">Prompt studio</a><a href="#ab-qa">QA gate</a>
       </nav>
       <div class="ab-coverage" id="ab-coverage"></div>
 
       <div class="ab-callout"><b>${familyMode ? "Family-friendly switch is active" : "Historical private-release mode is active"}</b><p>${familyMode ? "The prompt studio is locked to dressed, non-erotic art. Existing uploaded graphics are not replaced automatically." : "Adult glamour, bare-breasted nudity, erotic posing and consensual period-grounded kink direction are permitted. Family-friendly remains the sharing switch."}</p></div>
+
+      <section class="card ab-section" id="ab-hero-image">
+        <div class="ab-title"><span>★</span><div><h2>Hero image</h2><p>The picture at the top of this page, with the prompt that makes it. Edit the prompt, generate another, and click any thumbnail to make it the hero.</p></div></div>
+        ${card("hero", true)}
+      </section>
+
+      <section class="card ab-section" id="ab-poster">
+        <div class="ab-title"><span>★</span><div><h2>Movie poster</h2><p>The game as a blockbuster action one-sheet, in the traditional 2:3 poster shape. Edit the prompt and fire off another as often as you like; every take is kept in the strip.</p></div></div>
+        ${card("poster", false)}
+      </section>
 
       <section class="card ab-section" id="ab-north-star">
         <div class="ab-title"><span>01</span><div><h2>Brand north star</h2><p>Every image should make wealth look tactile, danger feel close and the player feel one excellent decision away from owning the harbor.</p></div></div>
@@ -669,6 +723,14 @@
     setTimeout(() => { if (button.isConnected) button.textContent = old; }, 1300);
   });
   document.addEventListener("input", event => {
+    const box = event.target.closest && event.target.closest("#art-bible [data-ab-edit]");
+    if (box) {   // keep what was typed; it is what Generate sends. No re-render, so the cursor stays put.
+      const slot = box.dataset.abEdit;
+      if (box.value === baseText(slot)) delete EX.edit[slot]; else EX.edit[slot] = box.value;
+      const flag = box.parentNode.querySelector("[data-ab-editflag]");
+      if (flag) flag.textContent = EX.edit[slot] != null ? "edited" : "";
+      return;
+    }
     if (event.target.closest("#art-bible [data-ab-field]")) buildPrompt();
   });
   document.addEventListener("change", event => {
@@ -691,6 +753,8 @@
       if (box && CUR) box.innerHTML = castGallery(CUR);
       return;
     }
+    const reset = t.closest("[data-ab-reset]");
+    if (reset) { delete EX.edit[reset.dataset.abReset]; return refreshSlot(reset.dataset.abReset); }
     const gen = t.closest("[data-ab-gen]");
     if (gen) return enqueue(gen.dataset.abGen);
     const all = t.closest("[data-ab-genall]");
@@ -700,6 +764,7 @@
     const view = t.closest("[data-ab-view]");
     if (view) {
       EX.view[view.dataset.abView] = view.dataset.abI === "game" ? "game" : Number(view.dataset.abI);
+      if (view.dataset.abView === "hero") heroSave(heroUrl());
       return refreshSlot(view.dataset.abView);
     }
     const pick = t.closest("[data-ab-pick]");

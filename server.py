@@ -440,7 +440,7 @@ class Hub:
 
     def _robbery_story(self, me):
         """What the Robbery Story (web/robbery.js, 22 Nov 2026) says aloud: Magpie's own line for this robbery, found on
-        the month's log by its wording (l.robbed for the street, l.wh_robbed for the warehouse) so the Captain's Log
+        the month's log by its wording (l.robbed or its bank l.robbed.N for the street, l.wh_robbed or l.wh_robbed.N for the warehouse) so the Captain's Log
         reading limit cannot drop it. {text, clip} (clip is None with voices off); None when no story is on screen.
         The screen plays it itself and the log reading stays quiet over it (player.js)."""
         rv = me.get("robbery")
@@ -454,7 +454,7 @@ class Hub:
                 key = matcher.match(text)[0] if matcher else None
             except Exception:
                 key = None
-            if key == want:
+            if key == want or str(key).startswith(want + "."):      # the bank's lines (l.robbed.N) are hers too
                 clip = plan.line(text, "log", port) if plan.ready() else None
                 return {"text": text, "clip": clip}
         return {"text": "", "clip": None}
@@ -2004,20 +2004,36 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, {"ok": True, "rating": rating, "msg": "Family-friendly is on: NSFW items are hidden "
                                     "everywhere." if rating == "family" else "Family-friendly is off."})
         if what == "profile":
-            it = next((i for i in media.load(cfg)["items"] if ids and i["id"] == ids[0]), None)
-            if not it or it["kind"] != "persona" or it["type"] != "image":
-                return self._send(200, {"ok": False, "error": "Choose a persona picture first."})
+            lib_items = media.load(cfg)["items"]
+            it = next((i for i in lib_items if ids and i["id"] == ids[0]), None)
+            if not it or it["kind"] != "persona" or it["type"] not in ("image", "video"):
+                return self._send(200, {"ok": False, "error": "Choose a persona picture or clip first."})
             cid = it["subject"]
             if cid not in cfg.get("characters", {}):
                 return self._send(200, {"ok": False, "error": "That persona is not in the cast."})
+            is_clip = it["type"] == "video"
+            still = ""
+            if is_clip:
+                # The clip's own still (the picture it was made from) stays her profile picture wherever a
+                # still is needed; a clip with no source leaves the picture she has.
+                src = next((i for i in lib_items if i["id"] == it.get("from_item") and i["type"] == "image"), None)
+                still = src["url"] if src else ""
             with HUB.cond:
                 new = json.loads(json.dumps(engine.CFG))
-                new["characters"][cid]["portrait"] = it["url"]
+                ch = new["characters"][cid]
+                if is_clip:
+                    ch["portrait_video"] = it["url"]
+                    if still:
+                        ch["portrait"] = still
+                else:
+                    ch["portrait"] = it["url"]
+                    ch["portrait_video"] = ""
                 config.save(new)
                 HUB.reload_settings()
             media.update([it["id"]], {"primary": True}, add_roles=["portrait"])
-            return self._send(200, {"ok": True, "cid": cid, "url": it["url"],
-                                    "msg": "Profile picture set for {}.".format(cid)})
+            return self._send(200, {"ok": True, "cid": cid, "url": it["url"], "portrait": ch["portrait"],
+                                    "portrait_video": ch.get("portrait_video") or "",
+                                    "msg": "Profile {} set for {}.".format("clip" if is_clip else "picture", cid)})
         if what == "generate":
             kind = str(body.get("kind") or "")
             subject = str(body.get("subject") or "").lower()

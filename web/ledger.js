@@ -51,12 +51,12 @@ const Ledger = (() => {
   const PIC = { mode: "random" };
   function keeperHtml(mood) {
     const role = mood && Media.has("persona", "bookkeeper", mood) ? mood : "portrait";
-    return Media.html("persona", "bookkeeper", role, "pz", ((VS.cast || {}).bookkeeper || {}).portrait || "",
-      Object.assign({ slot: "ldg-keeper" }, PIC));
+    return Media.html("persona", "bookkeeper", role, "pz", ((VS.cast || {}).bookkeeper || {}),
+      Object.assign({ slot: "ldg-keeper", video: true }, PIC));
   }
   function personaHtml(key, slot) {
-    return Media.html("persona", key, "portrait", "ldg-ph", ((VS.cast || {})[key] || {}).portrait || "",
-      Object.assign({ slot: "ldg-who:" + key + (slot || "") }, PIC));
+    return Media.html("persona", key, "portrait", "ldg-ph", ((VS.cast || {})[key] || {}),
+      Object.assign({ slot: "ldg-who:" + key + (slot || ""), video: true }, PIC));
   }
   // The big faded picture under a page: her wide "wallpaper" shot (the only place one is used), else her portrait.
   // Masthead pictures are Dashboard-only and are never picked here.

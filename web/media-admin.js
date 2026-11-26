@@ -1140,8 +1140,9 @@
       <p class="help ml-meta">${e(i.type === "video" ? "Video" : (i.width ? i.width + " × " + i.height : "Picture"))} · ${fmtBytes(i.bytes || 0)} · ${e(i.source)}${i.added ? " · " + e(i.added) : ""}${i.seed != null ? " · seed " + e(i.seed) : ""}<br><code>${e(i.url)}</code></p>
       ${i.prompt && i.type === "image" ? `<button type="button" class="primary ml-editbtn" data-mledit="${e(i.id)}">✎ Edit prompt &amp; regenerate</button>` : ""}
       ${i.prompt ? `<details><summary>Prompt</summary><p class="mono ml-prompt">${e(i.prompt)}</p><button type="button" class="link" data-mlmore="${e(i.id)}">Edit &amp; regenerate</button></details>` : ""}
-      <div class="row">${i.kind === "persona" && i.type === "image" && CFG.characters[i.subject]
-        ? `<button type="button" data-mlprofile="${e(i.id)}"${CFG.characters[i.subject].portrait === i.url ? " disabled" : ""}>${CFG.characters[i.subject].portrait === i.url ? "Profile picture" : "Make profile picture"}</button>` : ""}
+      <div class="row">${i.kind === "persona" && CFG.characters[i.subject]
+        ? (() => { const cur = i.type === "video" ? CFG.characters[i.subject].portrait_video === i.url : CFG.characters[i.subject].portrait === i.url;
+            return `<button type="button" data-mlprofile="${e(i.id)}"${cur ? " disabled" : ""}>${cur ? (i.type === "video" ? "Profile clip" : "Profile picture") : (i.type === "video" ? "Make profile clip" : "Make profile picture")}</button>`; })() : ""}
         <button type="button" class="danger" data-mldel="${e(i.id)}">Remove</button></div>
     </aside>`;
   }
@@ -1516,7 +1517,7 @@
     if (d.mlprofile) {
       const res = await api("media/profile", { ids: [d.mlprofile] });
       if (!res.ok) return toast(res.error, true);
-      patchSaved(c => { if (c.characters[res.cid]) c.characters[res.cid].portrait = res.url; });
+      patchSaved(c => { const ch = c.characters[res.cid]; if (ch) { ch.portrait = res.portrait || res.url; ch.portrait_video = res.portrait_video || ""; } });
       toast(res.msg);
       return load(true);
     }
