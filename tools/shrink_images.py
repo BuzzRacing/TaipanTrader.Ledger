@@ -1,4 +1,4 @@
-"""Shrink Crimson Ledger's game pictures.
+"""Shrink Taipan Trader's game pictures.
 
 Image gen hands back 1024x1360 PNGs of about 2.4 MB each. PNG is the wrong format for painted art:
 the same picture as WebP is about 170 KB and looks the same. This tool:
@@ -108,7 +108,7 @@ def main():
         print("Say where the old files go (--originals FOLDER) or use --delete.")
         return 2
     if server_running(a.check_port):
-        print("A game server is running on port {} on this PC. Stop it first (Stop_SeaTrader.bat).".format(a.check_port))
+        print("A game server is running on port {} on this PC. Stop it first (Stop_TaipanTrader.bat).".format(a.check_port))
         return 3
 
     # 1. Find the pictures worth converting.
