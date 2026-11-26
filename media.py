@@ -1012,10 +1012,16 @@ def is_family_pic(it):
     return it.get("kind") == "cargo" and "family" in (it.get("roles") or [])
 
 
+STAND_INS = frozenset({"opium", "arms", "marijuana"})
+
+
 def _family_rules(lib, cfg=None):
-    """(cargo keys with family pictures, cargo keys with NSFW pictures), counting only pictures that can show."""
+    """(cargo keys with family pictures, cargo keys with NSFW pictures), counting only pictures that can show.
+
+    Taipan Trader: the stand-in cargoes (Opium is Fireworks, Arms is Ironware, Marijuana is Saltpetre) always count as
+    having family pictures, so a picture of the real goods never shows, even before a stand-in has been painted."""
     live = [i for i in lib["items"] if i.get("kind") == "cargo" and i["enabled"] and _exists(i["url"])]
-    fam = frozenset(i["subject"] for i in live if is_family_pic(i) and not i["nsfw"])
+    fam = STAND_INS | frozenset(i["subject"] for i in live if is_family_pic(i) and not i["nsfw"])
     rude = frozenset(i["subject"] for i in live if i["nsfw"])
     return fam, rude
 
@@ -1187,7 +1193,7 @@ def admin_view(cfg):
     return {"scene_prompts": scene_prompts, "virtual_roles": virtual_roles, "scene_notes": scene_notes, "items": items, "rules": lib["rules"], "options": lib["options"], "kinds": KINDS, "modes": MODES,
             "prompts": prompts, "promotion_styles": config.promotion_styles(),
             "subjects": subjects(cfg), "in_use": sorted(in_use), "counts": counts, "family": family(cfg),
-            "rule_defaults": RULE_DEFAULTS, "slots": slot_status(cfg)}
+            "rule_defaults": RULE_DEFAULTS, "slots": slot_status(cfg), "stand_ins": sorted(STAND_INS)}
 
 
 # ------------------------------------------------------------ generation --

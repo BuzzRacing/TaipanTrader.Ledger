@@ -27,6 +27,15 @@
 
   /* --------------------------------------------------------- helpers -- */
   const items = () => (G.lib ? G.lib.items : []);
+  /* Taipan Trader: Fireworks, Ironware and Saltpetre stand in for opium, arms and marijuana. Only their "family"
+     pictures ever show, so their uploads and regenerated pictures are filed with that role. */
+  const standIn = s => s.kind === "cargo" && ((G.lib && G.lib.stand_ins) || []).includes(s.subject);
+  const rolesOf = s => standIn(s) ? ["family", s.role] : [s.role];
+  const STAND_IN_ITEM = {
+    opium: "Chinese fireworks for the 1860 export trade: an open red-lacquered wooden chest packed with bundles of red paper firecrackers on braided fuses, a few tall bamboo-stick sky rockets and round paper shells with gold paper trim",
+    arms: "ironware for the 1860 China trade: a neat group of black cast-iron cooking pots and a deep iron wok, a heavy iron kettle, a bundle of wrought-iron nails and bar iron tied with twine, beside an open wooden crate packed with straw",
+    marijuana: "saltpetre for the 1860 China trade: an open wooden keg and a small jute sack spilling coarse white crystalline saltpetre, a brass scoop of the crystals in front, a few large clear crystal lumps beside them",
+  };
   const byUrl = url => items().find(i => i.url === url);
   const byId = id => items().find(i => i.id === id);
   let savedMemo = ["", null];
@@ -56,6 +65,7 @@
     if (s.kind === "brand" && s.subject === "admin_masthead_bg") return `One cohesive panoramic 1860 Hong Kong trading-house chart room overlooking a misty jade harbor, sail-ochre trading junk and warm brass oil lamp on the right, teak desk with a merchant ledger and nautical charts, dark quiet left 40 percent for the existing title, important objects in the central horizontal third for a shallow banner crop, no people, no collage, ${STYLE}`;
     if (s.kind === "port") return `The port of ${n} in the 1860s seen from the water, busy trading harbour with junks, lorchas and clipper ships at anchor, waterfront godowns and hongs, wide banner composition, ${STYLE}`;
     if (s.kind === "ship") return `A ${n} under full sail on the South China Sea, 1860s, detailed rigging and weathered hull, ${STYLE}`;
+    if (s.kind === "cargo" && STAND_IN_ITEM[s.subject]) return `Museum-quality studio product photograph, a tight close-up still life of ${STAND_IN_ITEM[s.subject]}, centred on plain unbleached cream muslin cloth, the product large in the frame, soft even studio lighting, authentic 1860 China trade period object, no people, no hands, no text, square composition`;
     if (s.kind === "cargo") return `Still life of ${n} as 1860s trade cargo, crates, chests and bales on a teak deck, square composition, no person, ${STYLE}`;
     return `${n} for a 19th-century China Seas trading game, ${s.help || ""} ${STYLE}`;
   }
@@ -70,7 +80,7 @@
     const since = st.since || "";
     const isNew = i => i.url !== url && i.url !== savedUrl && since && String(i.added) > since;
     const cands = mine.filter(i => i.url !== url).sort((a, b) => isNew(b) - isNew(a) || String(b.added).localeCompare(String(a.added)));
-    const linked = !url ? "empty" : !it ? "unfiled" : (it.kind !== s.kind || it.subject !== s.subject) ? "misfiled" : "linked";
+    const linked = !url ? "empty" : !it && standIn(s) ? "hidden" : !it ? "unfiled" : (it.kind !== s.kind || it.subject !== s.subject) ? "misfiled" : "linked";
     return { url, savedUrl, it, st, cands, newCount: cands.filter(isNew).length, isNew, linked,
       unsaved: url !== savedUrl, fileChanged: !!(st.file_changed && url === savedUrl) };
   }
@@ -113,7 +123,8 @@
   /* ---------------------------------------------------------- render -- */
   function art(s, I) {
     const ratio = cssRatio(aspectOf(s));
-    const img = I.url ? `<a href="${e(I.url)}" target="_blank" rel="noopener" title="Open full size"><img src="${e(I.url)}" alt="${e(s.label)}" loading="lazy"></a>`
+    const img = I.linked === "hidden" ? `<div class="gx-empty"><b>Hidden from players</b><span>The picture in this slot is not filed as ${e(s.label)}. Regenerate or upload one below.</span></div>`
+      : I.url ? `<a href="${e(I.url)}" target="_blank" rel="noopener" title="Open full size"><img src="${e(I.url)}" alt="${e(s.label)}" loading="lazy"></a>`
       : `<div class="gx-empty"><b>No picture</b><span>Upload, regenerate or pick one below.</span></div>`;
     const badges = [
       I.unsaved ? '<b class="gx-b unsaved">unsaved</b>' : "",
@@ -127,6 +138,7 @@
 
   function linkLine(s, I) {
     if (I.linked === "empty") return `<p class="gx-link none">Empty slot.</p>`;
+    if (I.linked === "hidden") return `<p class="gx-link warn">Players see no picture here yet: ${e(s.label)} shows only pictures filed as its stand-in. Regenerate or upload one, click it below, then Save &amp; apply.</p>`;
     if (I.linked === "unfiled") return `<p class="gx-link warn">Not in the Media Library yet: it is filed under <b>${e(s.kind)} · ${e(s.subject)}</b> on Save &amp; apply.</p>`;
     if (I.linked === "misfiled") return `<p class="gx-link warn">Filed in the library as <b>${e(I.it.kind)} · ${e(I.it.subject || "unsorted")}</b>: re-tagged as <b>${e(s.kind)} · ${e(s.subject)}</b> on Save &amp; apply.</p>`;
     return `<p class="gx-link ok">Linked to library item <code>${e(I.it.id)}</code></p>`;
@@ -134,7 +146,7 @@
 
   function chips(s, I) {
     const it = I.it;
-    const list = [`<span class="gx-chip k">${e(s.kind)} · ${e(s.subject)}</span>`, `<span class="gx-chip r">${e(s.role)}</span>`];
+    const list = [`<span class="gx-chip k">${e(s.kind)} · ${e(s.subject)}</span>`, ...rolesOf(s).map(r => `<span class="gx-chip r">${e(r)}</span>`)];
     if (it) {
       it.tags.forEach(t => list.push(`<span class="gx-chip">${e(t)}</span>`));
       list.push(`<span class="gx-chip src">${e(it.source)}</span>`);
@@ -182,7 +194,7 @@
         <button type="button" class="primary" data-gxpaint="${e(s.key)}"${G.busy[s.key] ? " disabled" : ""}>Paint ${d.count} new</button>
         <button type="button" class="link" data-gxregen="${e(s.key)}">close</button>
         ${job ? `<span class="help">On the farm: ${job.done}/${job.count} painted · ${e(job.status)}</span>` : ""}</div>
-      <p class="help">New pictures are filed in the Media Library under <b>${e(s.kind)} · ${e(s.subject)}</b>, tagged <b>regen</b> and linked to the picture they replace. They show up below marked NEW; click one to use it, then Save &amp; apply.</p></div>`;
+      <p class="help">New pictures are filed in the Media Library under <b>${e(s.kind)} · ${e(s.subject)}</b>${standIn(s) ? `, as the ${e(s.label)} stand-in,` : ""} tagged <b>regen</b> and linked to the picture they replace. They show up below marked NEW; click one to use it, then Save &amp; apply.</p></div>`;
   }
 
   function card(s) {
@@ -230,9 +242,9 @@
     }
     const all = slots(), infos = all.map(s => [s, info(s)]);
     const n = f => infos.filter(([, I]) => f(I)).length;
-    const counts = { unsaved: n(I => I.unsaved), changed: n(I => I.fileChanged), fresh: n(I => I.newCount), unlinked: n(I => I.linked === "unfiled" || I.linked === "misfiled"), empty: n(I => I.linked === "empty") };
+    const counts = { unsaved: n(I => I.unsaved), changed: n(I => I.fileChanged), fresh: n(I => I.newCount), unlinked: n(I => I.linked === "unfiled" || I.linked === "misfiled"), empty: n(I => I.linked === "empty" || I.linked === "hidden") };
     const show = ([s, I]) => !G.filter || (G.filter === "unsaved" && I.unsaved) || (G.filter === "changed" && I.fileChanged) ||
-      (G.filter === "fresh" && I.newCount) || (G.filter === "unlinked" && (I.linked === "unfiled" || I.linked === "misfiled")) || (G.filter === "empty" && I.linked === "empty");
+      (G.filter === "fresh" && I.newCount) || (G.filter === "unlinked" && (I.linked === "unfiled" || I.linked === "misfiled")) || (G.filter === "empty" && (I.linked === "empty" || I.linked === "hidden"));
     const sizes = [["large", "Large"], ["huge", "Huge"], ["full", "Full width"]];
     const fbtn = (k, label, c) => `<button type="button" data-gxfilter="${k}" class="${G.filter === k ? "on" : ""}">${label}${c != null ? ` <i>${c}</i>` : ""}</button>`;
     const jobs = running();
@@ -272,7 +284,7 @@
       use(s.path, res.url);
       return toast("Icon uploaded. It is filed in the library on Save & apply.");
     }
-    const q = new URLSearchParams({ name: file.name, kind: s.kind, subject: s.subject, roles: s.role, tags: "graphics, upload" });
+    const q = new URLSearchParams({ name: file.name, kind: s.kind, subject: s.subject, roles: rolesOf(s).join(","), tags: "graphics, upload" });
     if (I.it) q.set("replaces", I.it.id);
     toast("Uploading…");
     res = await api("media/upload?" + q.toString(), undefined, file);
@@ -288,7 +300,7 @@
     if (!d || d.prompt.trim().length < 20) return toast("Write a prompt (at least 20 characters) first.", true);
     G.busy[s.key] = true;
     redraw();
-    const res = await api("media/generate", { kind: s.kind, subject: s.subject, roles: [s.role], prompt: d.prompt,
+    const res = await api("media/generate", { kind: s.kind, subject: s.subject, roles: rolesOf(s), prompt: d.prompt,
       aspect: aspectOf(s), count: d.count, nsfw: "auto", tags: "graphics, regen", replaces: I.it ? I.it.id : "" });
     G.busy[s.key] = false;
     toast(res.ok ? res.msg : res.error, !res.ok);
@@ -322,7 +334,7 @@
     if (d.gxregen) {
       const s = slotByKey(d.gxregen);
       if (G.open[s.key]) delete G.open[s.key];
-      else { const I = info(s); G.open[s.key] = { prompt: (I.it && I.it.prompt) || defaultPrompt(s), count: 1 }; }
+      else { const I = info(s); G.open[s.key] = { prompt: (I.it && I.it.prompt && (!standIn(s) || (I.it.roles || []).includes("family")) && I.it.prompt) || defaultPrompt(s), count: 1 }; }
       return redraw();
     }
     if (d.gxpaint) return paint(slotByKey(d.gxpaint));

@@ -4,7 +4,7 @@ Same look as the muslin gold picture: one item alone on softly draped unbleached
 people, no text, square. The camera is close and the product fills about four fifths of the picture, with only a
 narrow margin of muslin round it, so the icon reads at market size.
 
-Taipan Trader is clean only, so Opium and Arms get only their family-friendly stand-ins (Fireworks and Ironware,
+Taipan Trader is clean only, so Opium, Arms and Marijuana get only their family-friendly stand-ins (Fireworks, Ironware and Saltpetre,
 role "family"); no opium chest or musket pictures are made. Every other cargo the server knows gets role "icon".
 Cargoes the server does not have yet (the Cargo Tiers luxuries arrive with a Crimson Ledger sync) are skipped.
 Filed to Media Library > Cargo, tagged "muslin product-shot large"; they join the pictures already there.
@@ -16,8 +16,8 @@ Run from BIGBOX (the Taipan Trader server trusts its Admin requests): Queue_Gold
       server  default http://taipantrader.ledger (use http://127.0.0.1:8775 for the copy on this PC)
       count   pictures per cargo, 1-8 (default 3)
       only    just one cargo: opium, gold, silk, porcelain, arms, spices, tea, rice, general, camphor, sandalwood,
-              ginseng, jade, pearls, ambergris (opium and arms give their family stand-in)
-              or "family" for just the two stand-ins, or "luxuries" for just the six luxuries
+              ginseng, jade, pearls, ambergris (opium, arms and marijuana give their stand-in)
+              or "family" for just the three stand-ins, or "luxuries" for just the six luxuries
       --dry   print the prompts and queue nothing
 """
 import json
@@ -89,6 +89,9 @@ CARGO = [
     ("arms", "family", "ironware for the 1860 China trade: a neat group of black cast-iron cooking pots and a deep "
                        "iron wok, a heavy iron kettle, a bundle of wrought-iron nails and bar iron tied with twine, "
                        "beside an open wooden crate packed with straw"),
+    ("marijuana", "family", "saltpetre for the 1860 China trade: an open wooden keg and a small jute sack spilling "
+                            "coarse white crystalline saltpetre, a brass scoop of the crystals in front, a few large "
+                            "clear crystal lumps beside them"),
 ]
 
 

@@ -19,7 +19,8 @@ Run from BIGBOX (the Taipan Trader server trusts its Admin requests): Queue_Pers
       --profile  also make each character's first new portrait their profile picture on Admin > Cast & Voices,
                  as soon as it is painted (Make_Cast_Profile_Pictures.bat). The window stays open and waits for the
                  farm; closing it early is safe, and running it again with "missing" paints only who still has none.
-              "missing" (with --profile) means only characters with no profile picture yet
+              "missing" (with --profile) means only characters with no profile picture yet; one who already has a
+              fresh portrait from an earlier run gets that one instead of a new painting
 """
 import json
 import os
@@ -56,7 +57,7 @@ def characters():
 
 
 def wanted(key, card=None):
-    if not ONLY:
+    if not ONLY or ONLY == "all":
         return True
     if ONLY == "missing":
         return not (card or {}).get("portrait")
@@ -104,6 +105,11 @@ def main():
             print("\n== {} ({}){} x{}\n{}".format(name, key, ", man" if key in cast.MEN else "", COUNT, prompt))
         return 0
 
+    if PROFILE and ONLY == "missing":
+        jobs = use_painted(jobs)
+        if not jobs:
+            return 0
+
     ok = total = 0
     queued = []
     for key, name, prompt in jobs:
@@ -132,6 +138,40 @@ def post(what, body):
     req = urllib.request.Request(SERVER + "/api/admin/" + what, data=json.dumps(body).encode("utf-8"), headers=HEADERS)
     with urllib.request.urlopen(req, timeout=30) as r:
         return json.loads(r.read().decode("utf-8"))
+
+
+def use_painted(jobs):
+    """A character who already has a fresh portrait from an earlier run (the window was closed before it was set)
+    gets that one as their profile picture instead of a new painting. Returns the jobs still to paint."""
+    try:
+        req = urllib.request.Request(SERVER + "/api/admin/media/library", headers=HEADERS)
+        with urllib.request.urlopen(req, timeout=60) as r:
+            items = json.loads(r.read().decode("utf-8")).get("items") or []
+    except Exception as e:
+        print("Could not read the Media Library ({}); painting everyone.".format(e))
+        return jobs
+    ready = {}
+    for it in sorted(items, key=lambda i: str(i.get("added"))):
+        if (it.get("kind") == "persona" and it.get("type") == "image" and "fresh-portrait" in (it.get("tags") or [])
+                and it.get("enabled") and not it.get("nsfw") and not it.get("missing")):
+            ready.setdefault(it.get("subject"), it["id"])
+    left = []
+    for key, name, prompt in jobs:
+        if key not in ready:
+            left.append((key, name, prompt))
+            continue
+        try:
+            res = post("media/profile", {"ids": [ready[key]]})
+        except Exception as e:
+            res = {"ok": False, "error": str(e)}
+        if res.get("ok"):
+            print("{:34} profile picture set from the portrait already painted".format(name[:34]))
+        else:
+            print("{:34} could not use the painted portrait ({}); painting a new one".format(name[:34], res.get("error")))
+            left.append((key, name, prompt))
+    if not left:
+        print("Everyone has a profile picture now. Nothing to paint.")
+    return left
 
 
 def set_profiles(queued):

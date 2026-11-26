@@ -39,7 +39,7 @@ if errorlevel 1 (
   exit /b 1
 )
 echo.
-echo Merged and checked. Pushing to GitHub...
-git push origin main
+echo Merged and checked. Nothing was sent to GitHub: run Upload_To_GitHub.bat when you want it there
+echo (it warns first while BuzzRacing/TaipanTrader.Ledger is still public).
 pause
 endlocal
