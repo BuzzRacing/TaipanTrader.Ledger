@@ -16,9 +16,14 @@ Run from BIGBOX (the Taipan Trader server trusts its Admin requests): Queue_Pers
       only    one character key (e.g. bosun), or "men", "women", "core" (the main cast, no officers, wardens or
               legend characters), "officers", "wardens" or "legends"
       --dry   print the prompts and queue nothing
+      --profile  also make each character's first new portrait their profile picture on Admin > Cast & Voices,
+                 as soon as it is painted (Make_Cast_Profile_Pictures.bat). The window stays open and waits for the
+                 farm; closing it early is safe, and running it again with "missing" paints only who still has none.
+              "missing" (with --profile) means only characters with no profile picture yet
 """
 import json
 import os
+import time
 import re
 import sys
 import urllib.request
@@ -29,13 +34,14 @@ sys.path.insert(0, ROOT)
 import theme_guard  # noqa: E402
 import cast  # noqa: E402
 
-ARGS = [a for a in sys.argv[1:] if a != "--dry"]
+ARGS = [a for a in sys.argv[1:] if a not in ("--dry", "--profile")]
 DRY = "--dry" in sys.argv[1:]
+PROFILE = "--profile" in sys.argv[1:]
 SERVER = (ARGS[0] if len(ARGS) > 0 else "http://taipantrader.ledger").rstrip("/")
 try:
-    COUNT = max(1, min(8, int(ARGS[1]))) if len(ARGS) > 1 else 3
+    COUNT = max(1, min(8, int(ARGS[1]))) if len(ARGS) > 1 else (1 if PROFILE else 3)
 except ValueError:
-    COUNT = 3
+    COUNT = 1 if PROFILE else 3
 ONLY = ARGS[2].lower() if len(ARGS) > 2 else ""
 HEADERS = {"Content-Type": "application/json", "X-SeaTrader": "admin"}
 ADULT = re.compile(r"\b(nude|nudity|naked|topless|bare[- ]breast\w*|breasts?|cleavage|buttocks|genital\w*|erotic\w*|"
@@ -49,9 +55,11 @@ def characters():
         return (json.loads(r.read().decode("utf-8")).get("config") or {}).get("characters") or {}
 
 
-def wanted(key):
+def wanted(key, card=None):
     if not ONLY:
         return True
+    if ONLY == "missing":
+        return not (card or {}).get("portrait")
     groups = {
         "men": key in cast.MEN,
         "women": key not in cast.MEN,
@@ -72,7 +80,7 @@ def main():
         return 1
     jobs, skipped = [], []
     for key, card in cards.items():
-        if not wanted(key):
+        if not wanted(key, card):
             continue
         prompt = " ".join(str(card.get("portrait_prompt") or "").split())
         if len(prompt) < 40:
@@ -97,6 +105,7 @@ def main():
         return 0
 
     ok = total = 0
+    queued = []
     for key, name, prompt in jobs:
         job = {"kind": "persona", "subject": key, "roles": ["portrait"], "prompt": prompt, "aspect": "3:4",
                "count": COUNT, "nsfw": "no", "tags": "fresh-portrait"}
@@ -110,9 +119,65 @@ def main():
         print("{:34} x{}  {}".format(name[:34], COUNT, res.get("msg") if res.get("ok") else "FAILED: " + str(res.get("error"))))
         total += COUNT
         ok += COUNT if res.get("ok") else 0
+        if res.get("ok") and res.get("job"):
+            queued.append((res["job"], key, name))
     print()
     print("{} of {} portraits queued. Watch them in Admin > Media Library (jobs).".format(ok, total))
+    if PROFILE and queued:
+        return set_profiles(queued)
     return 0 if ok == total else 1
+
+
+def post(what, body):
+    req = urllib.request.Request(SERVER + "/api/admin/" + what, data=json.dumps(body).encode("utf-8"), headers=HEADERS)
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.loads(r.read().decode("utf-8"))
+
+
+def set_profiles(queued):
+    """Wait for each job and make its first picture that character's profile picture (Admin > Cast & Voices)."""
+    print()
+    print("Waiting for the farm. Each portrait becomes its character's profile picture as soon as it is painted.")
+    print("This can take a while; leave the window open (closing it is safe, see the top of this script).")
+    waiting = {jid: (key, name) for jid, key, name in queued}
+    done = failed = 0
+    while waiting:
+        try:
+            req = urllib.request.Request(SERVER + "/api/admin/media/jobs", headers=HEADERS)
+            with urllib.request.urlopen(req, timeout=30) as r:
+                jobs = {j["id"]: j for j in json.loads(r.read().decode("utf-8")).get("jobs") or []}
+        except Exception as e:
+            print("  (could not ask the server about the jobs: {}; trying again)".format(e))
+            time.sleep(30)
+            continue
+        for jid, (key, name) in list(waiting.items()):
+            job = jobs.get(jid)
+            if job is None:
+                del waiting[jid]
+                failed += 1
+                print("  {:34} the job is gone from the queue; run again with 'missing'".format(name[:34]))
+                continue
+            if job.get("items"):
+                try:
+                    res = post("media/profile", {"ids": [job["items"][0]]})
+                except Exception as e:
+                    res = {"ok": False, "error": str(e)}
+                del waiting[jid]
+                if res.get("ok"):
+                    done += 1
+                    print("  {:34} profile picture set ({} of {})".format(name[:34], done, len(queued)))
+                else:
+                    failed += 1
+                    print("  {:34} FAILED to set: {}".format(name[:34], res.get("error")))
+            elif job.get("status") not in ("waiting", "running", "cancelling"):
+                del waiting[jid]
+                failed += 1
+                print("  {:34} not painted: {}".format(name[:34], job.get("error") or job.get("status")))
+        if waiting:
+            time.sleep(20)
+    print()
+    print("{} profile picture(s) set{}.".format(done, ", {} not done".format(failed) if failed else ""))
+    return 0 if not failed else 1
 
 
 if __name__ == "__main__":
