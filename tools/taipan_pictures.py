@@ -19,6 +19,7 @@ Sets (the .bat that runs each is in brackets):
     legends       the picture behind each Legend chapter, and its people       [Queue_Legend_Pictures.bat]
     certificate   the Voyage Certificate's backdrops, Mayor and speakers       [Queue_Certificate_Pictures.bat]
     battles       Admiral Li Yue, Madam Shek and Powder in battle              [Queue_Shek_Battle_Pictures.bat ...]
+    fights        Madam Shek and Li Yue in the thick of a burning sea fight    [Queue_Shek_Fight_Pictures.bat ...]
     asleep        the battle commentators dozing at the mast                   [Queue_Commentators_Asleep_Pairs.bat]
     seafights     a second angle on every sea-battle moment, and the flagship  [Queue_Battle_Second_Set.bat]
     table         top-down ships, the player-mat fabric and the Table host     [Queue_Table_Pictures.bat]
@@ -508,6 +509,58 @@ BATTLE = {
                   "the water behind, a satisfied, laughing grin"),
     ]),
 }
+# Madam Shek in the thick of a real fight (Anthony, 26 Nov 2026): the damage is battle wear only, she stays covered.
+SHEK_FIGHT_WEAR = ("{their} oxblood silk jacket scorched and battle-torn at the sleeves and hem, still buttoned to the "
+                   "high collar and fully covering, the sash tattered, soot and smoke-grime on {their} face and hands")
+SHEK_FIGHT = [
+    ("angry", "back to the mainmast as burning rigging rains down around {them}, a slim curved dao raised in both hands "
+              "to parry a cutlass blow, sparks flying from the blades, the deck ablaze behind"),
+    ("speaking", "leaping across the gap between two grappled junks with a boarding rope in one hand and the dao in the "
+                 "other, mouth open in a battle cry, cannon fire bursting in the smoke below"),
+    ("angry", "crouched low behind a shattered gun carriage as a cannonball smashes the rail beside {them}, splinters and "
+              "flame bursting outward, one arm thrown up against the blast, eyes fierce"),
+    ("happy", "standing on the rail of a burning merchant ship, one foot on a fallen spar, laughing wildly with the dao "
+              "held high, flames climbing the sails behind and smoke pouring into a red sky"),
+    ("speaking", "dragging a wounded gunner clear of a blazing powder hatch by the collar, shouting orders over the roar "
+                 "of the fire, the junk listing hard beneath them"),
+    ("angry", "duelling a towering navy officer on a smoke-filled quarterdeck, lunging under his sword, the two blades "
+              "locked, burning sailcloth drifting down between them"),
+    ("sly", "slipping through the smoke along a burning deck with a lit fuse cupped in one hand, glancing back over one "
+            "shoulder with a dangerous half-smile, a powder keg close by and flames everywhere"),
+    ("speaking", "on one knee at a swivel gun as it fires, recoil jolting {their} shoulder, gunsmoke and fire filling the "
+                 "frame, pointing the next target out to the crew with a shout"),
+    ("angry", "swinging on a severed halyard through a curtain of fire and smoke, boots first toward an enemy deck, "
+              "the dao gripped in {their} teeth, the sea glowing orange below"),
+    ("happy", "on the blackened, smoking deck as the enemy ship burns and sinks behind {them}, battered and soot-streaked, "
+              "dao resting on one shoulder, a fierce, exhausted, triumphant grin"),
+]
+LI_FIGHT_WEAR = ("{their} dark quilted silk robe scorched and battle-torn at the sleeves and hem over sculpted leather "
+                 "armour, still fastened to the high collar and fully covering, the oxblood sash tattered, soot and "
+                 "smoke-grime on {their} face and hands, the white peony at the collar crushed and singed")
+LI_FIGHT = [
+    ("speaking", "on the burning quarterdeck of {their} black-lacquer flagship, sword raised high to signal the whole "
+                 "war fleet to close, a broadside erupting along the hull below, blood-red sails catching fire above"),
+    ("angry", "cutting through a falling, flaming line of rigging with one sweep of the sword as it crashes to the deck, "
+              "sparks showering around {them}, teeth bared"),
+    ("angry", "back to back with a gunner on a smoke-choked deck, sword and pistol out, enemy boarders pressing in from "
+              "both sides, flames licking up the mast behind"),
+    ("speaking", "standing in the bow of a longboat cutting through burning wreckage toward an enemy frigate, one arm "
+                 "flung forward, shouting the rowers on, fire reflected on the black water"),
+    ("happy", "on the rail of a captured frigate as its colours burn on the staff, laughing coldly with the sword lowered, "
+              "the whole sea behind full of burning hulls and smoke"),
+    ("angry", "thrown against the helm by a cannonball strike, hauling the wheel hard over with both hands, the stern "
+              "cabin ablaze behind, smoke pouring past, jaw set"),
+    ("sly", "stepping calmly through a wall of gunsmoke onto an enemy deck as the defenders fall back, sword held low, a "
+            "cold knowing half-smile, fire climbing the rigging all around"),
+    ("speaking", "on one knee beside a bronze cannon as it fires, the barrel jumping in recoil, pointing out the next "
+                 "target through the smoke with a shout, burning debris falling across the deck"),
+    ("angry", "duelling the enemy admiral on a listing, burning deck, blades locked high above their heads, burning "
+              "sailcloth drifting down between them, the sea glowing orange below"),
+    ("happy", "on the blackened deck at dawn as the last enemy ship sinks in flames behind {them}, battered and "
+              "soot-streaked, sword resting on one shoulder, a fierce, exhausted, triumphant smile"),
+]
+FIGHTS = {"agent": ("shek-fight", "shek-battle", SHEK_FIGHT_WEAR, SHEK_FIGHT),
+          "pirate": ("li-yue-fight", "li-yue-battle", LI_FIGHT_WEAR, LI_FIGHT)}
 ASLEEP = ("fast asleep, sitting slumped back against the ship's mainmast on the open deck at sea, eyes closed, head "
           "tipped back against the mast, arms loosely folded, dozing through a long wait, rigging and furled sails "
           "behind, soft overcast light")
@@ -785,6 +838,20 @@ def s_battles(w, a):
     return out
 
 
+def s_fights(w, a):
+    out = []
+    for k in keys(w, a, list(FIGHTS)):
+        if k not in FIGHTS:
+            continue
+        tag, battle, wear, scenes = FIGHTS[k]
+        out += [job("{} fight {}".format(k, i), "persona", k, [mood],
+                    person(w, k, scene + ", " + wear + ", a real sea battle raging all around, fire and gunsmoke, "
+                           "dramatic action pose"), "3:4", a.count or 1, "tp-{}-{}".format(tag, i),
+                    "battle-scene, {}, {}".format(battle, tag))
+                for i, (mood, scene) in enumerate(scenes, 1)]
+    return out
+
+
 def s_asleep(w, a):
     return [job(k + " asleep", "persona", k, ["idle"], person(w, k, ASLEEP), "3:4", a.count or 1, "tp-asleep", "asleep")
             for k in keys(w, a, ["bosun", "pirate", "agent"])]
@@ -928,7 +995,7 @@ def s_shipyard(w, a):
 
 SETS = {"moods": s_moods, "wallpapers": s_wallpapers, "desk": s_desk, "tax": s_tax, "weather": s_weather,
         "regions": s_regions, "storm": s_storm, "jail": s_jail, "legends": s_legends, "certificate": s_certificate,
-        "battles": s_battles, "asleep": s_asleep, "seafights": s_seafights, "table": s_table, "ports": s_ports,
+        "battles": s_battles, "fights": s_fights, "asleep": s_asleep, "seafights": s_seafights, "table": s_table, "ports": s_ports,
         "portpeople": s_portpeople, "promotions": s_promotions, "fleet": s_fleet, "scenes": s_scenes,
         "services": s_services, "ranks": s_ranks, "masthead": s_masthead, "crier": s_crier, "shipyard": s_shipyard}
 
