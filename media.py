@@ -1152,8 +1152,12 @@ def safe_cast(public_cast, cfg):
     """Swap NSFW cast portraits for family-friendly ones (or none)."""
     out = copy.deepcopy(public_cast or {})
     casting = _casting(cfg)
+    blocked = blocked_urls(cfg)
     for cid, c in out.items():
         c["portrait"] = safe_url(c.get("portrait") or "", "persona", casting.get(cid, cid), cfg, "portrait")
+        # A profile clip has no family-friendly stand-in: it is simply not shown while it is blocked.
+        clip = c.get("portrait_video") or ""
+        c["portrait_video"] = "" if clip in blocked else clip
     return out
 
 

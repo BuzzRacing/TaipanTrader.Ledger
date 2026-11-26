@@ -80,6 +80,10 @@ const Media = (() => {
       if (!list.length) list = all;
     }
     if (!opts.video || imagesOnly) list = list.filter(i => i.t === "image");
+    // Clips always win (27 Nov 2026, Anthony: "100% of the time there is a video for that request"): when the
+    // request allows clips and the library has even one for it, only the clips are in the running, so no still
+    // is ever picked, rotated to or starred over them. A request with no clip still gets its stills.
+    else if (list.some(i => i.t === "video")) list = list.filter(i => i.t === "video");
     return list;
   }
 
@@ -91,12 +95,11 @@ const Media = (() => {
     return pickFrom[pickFrom.length - 1];
   }
 
-  /* Videos are only chosen as often as the rule's "video chance" allows. */
+  /* Clips are always chosen when there are any (was: only as often as the rule's "video chance" allowed, 80% for
+     personas). The chance argument is kept so callers need not change; it no longer matters. */
   function split(list, chance) {
-    const vids = list.filter(i => i.t === "video"), imgs = list.filter(i => i.t !== "video");
-    if (!vids.length) return imgs;
-    if (!imgs.length) return vids;
-    return Math.random() * 100 < chance ? vids : imgs;
+    const vids = list.filter(i => i.t === "video");
+    return vids.length ? vids : list.filter(i => i.t !== "video");
   }
 
   function keyOf(kind, subjects, role, opts) {
@@ -149,8 +152,20 @@ const Media = (() => {
   function html(kind, subjects, role, cls, fallbackUrl, opts) {
     opts = opts || {};
     const item = choose(kind, subjects, role, opts);
-    if (!item) return fallbackUrl ? `<img class="${a(cls)}" src="${a(fallbackUrl)}" alt="">` : "";
+    if (!item) return fallback(fallbackUrl, cls);
     return element(item, cls, attrs(kind, subjects, role, opts));
+  }
+
+  /* What shows when the library has nothing: a picture URL, or a cast entry ({portrait, portrait_video}), whose
+     profile clip plays muted and looping over its still (27 Nov 2026). "Images only" drops the clip. */
+  function fallback(fb, cls) {
+    if (fb && typeof fb === "object") {
+      if (fb.portrait_video && !imagesOnly) {
+        return `<video class="${a(cls)}" src="${a(fb.portrait_video)}"${fb.portrait ? ` poster="${a(fb.portrait)}"` : ""} muted autoplay loop playsinline preload="auto" disablepictureinpicture></video>`;
+      }
+      fb = fb.portrait;
+    }
+    return fb ? `<img class="${a(cls)}" src="${a(fb)}" alt="">` : "";
   }
 
   function has(kind, subject, role, opts) {
@@ -218,7 +233,7 @@ const Media = (() => {
         if (item) swap(el, item); else el.remove();
       });
     },
-    html, has, choose,
+    html, has, choose, fallback,
     /* Every item of a kind for these subjects that fits a role (an item with no roles fits any role).
        Used for full-screen backgrounds, which rotate on their own clock. */
     items(kind, subjects, role, video, scene) {
@@ -239,7 +254,7 @@ const Media = (() => {
       return html("persona", cid, "", cls || "", "", { video: true, fresh: true, slot: "speak" });
     },
     /* A face for a Story screen (22 Nov 2026), the same video-first rule the Captain screen uses: from a list of
-       items, a clip is chosen as often as the persona's "video chance" allows (80% by default), else a still.
+       items, a clip is always chosen when the list has one (27 Nov 2026), else a still.
        cid names whose rule to follow (the Mayor of a port follows the persona rule too, though her port pictures
        are filed under "port"). opts.primary: when a still is chosen, take the starred one (else the first) instead
        of a random one, as before. "Images only" drops the clips, as everywhere. Returns an item or null. */

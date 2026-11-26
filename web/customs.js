@@ -212,7 +212,7 @@ const Customs = (() => {
   }
 
   function greeting(c) {
-    const portrait = Media.html("persona", c.officer, "portrait", "cl-face", ((VS.cast || {})[c.officer] || {}).portrait, { strict: true });
+    const portrait = Media.html("persona", c.officer, "portrait", "cl-face", ((VS.cast || {})[c.officer] || {}), { strict: true, video: true });
     onScreen.greet = srcOf(portrait);
     return `<blockquote class="cx-say${portrait ? " has-face" : ""}">
       ${portrait ? `<span class="cl-portrait">${portrait}</span>` : ""}

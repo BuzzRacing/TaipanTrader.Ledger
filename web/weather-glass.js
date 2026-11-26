@@ -4,17 +4,19 @@
    for warnings. Behind each column stands the Gazette's own weather reporter, Tommy Marsh (cast key "crier"),
    reporting from the quay and plainly at the mercy of that sea's weather.
 
-   HER PICTURES come from the Media Library: Personas > Tommy Marsh, role "weather", tagged weather-calm,
-   weather-fair, weather-squalls or weather-typhoon. media.js keeps anything in that role or tagged weather to this one slot. A screen that may show NSFW
+   HIS PICTURES come from the Media Library: Personas > Tommy Marsh, role "weather", tagged weather-calm,
+   weather-fair, weather-squalls or weather-typhoon (Queue_Weather_Pictures.bat makes them) and, since 26 Nov 2026, region-north / region-china / region-south / region-bengal
+   (Queue_Weather_Regions.bat): each sea shows him on its own shore in its own weather, and falls back to
+   the older untagged-by-region pictures when none are made for it yet. media.js keeps anything in that role or tagged weather to this one slot. A screen that may show NSFW
    prefers the pictures not tagged "clean"; a family-friendly screen is only ever sent the clean ones. Each sea
    keeps one picture for the month (so redraws do not reshuffle them), seas with the same weather get different
    pictures while there are enough, and a new month deals again.
 
-   LAYOUT WITH A PICTURE: her face sits in the upper middle of the picture, so that part of the column is left
+   LAYOUT WITH A PICTURE: his face sits in the upper middle of the picture, so that part of the column is left
    clear. The sea's name is across the top; a big glyph, the weather, the force and the wind are stacked at the
    bottom left over a wash of the weather's own colour (blue calm, green fair, amber squalls, red typhoon), and
    the column's edge is that colour too. A column with no picture for its weather (none made yet) keeps the plain look:
-   everything centred under a big glyph. Tap a column with a picture to see her full size with the forecast as
+   everything centred under a big glyph. Tap a column with a picture to see him full size with the forecast as
    a lower third; tap again (or Esc) to close.
 
    The house's own seas (where it is, where it is bound) wear a brass ring outside the weather-coloured edge; the
@@ -52,13 +54,20 @@ const WeatherGlass = (() => {
     return `<svg class="wxb-glyph" viewBox="0 0 48 48" aria-hidden="true" focusable="false">${art[level] || art[1]}</svg>`;
   }
 
-  /* Tommy's pictures for one kind of weather that this screen may show. */
-  function shots(lv) {
+  /* Tommy's pictures for one kind of weather in one sea that this screen may show (26 Nov 2026: by region too).
+     The pictures carry the tags weather-<kind> and region-<sea key> (north, china, south, bengal), so Tommy stands
+     on the right shore in the right weather. A sea uses the pictures made for it; until some are painted it
+     falls back to the older ones with no region tag (the Hong Kong quay set), never to another sea's. */
+  function shots(lv, sea) {
     if (typeof Media === "undefined" || !Media.items) return [];
     const has = (i, word) => (i.g || []).some(t => String(t).split(/[\s,]+/).includes(word));
+    const regional = i => (i.g || []).some(t => String(t).split(/[\s,]+/).some(w => w.startsWith("region-")));
     const all = Media.items("persona", WHO, "", false, "weather").filter(i => has(i, "weather-" + KINDS[lv]));
-    const bare = all.filter(i => !has(i, "clean"));
-    return bare.length ? bare : all;
+    // A screen that may show NSFW prefers the pictures not tagged "clean"; a clean-only screen is only sent those.
+    const pick = list => { const bare = list.filter(i => !has(i, "clean")); return bare.length ? bare : list; };
+    const mine = all.filter(i => has(i, "region-" + sea));
+    if (mine.length) return pick(mine);
+    return pick(all.filter(i => !regional(i)));
   }
 
   /* One of a list, by the Media Library's weights. */
@@ -77,7 +86,7 @@ const WeatherGlass = (() => {
     const take = (r, it) => { pics[r] = it; uses[it.id] = (uses[it.id] || 0) + 1; };
     seas.forEach(r => {
       const lv = level(r), had = picks[r];
-      lists[r] = shots(lv);
+      lists[r] = shots(lv, r);
       const keep = had && had.turn === turn && had.lv === lv && lists[r].find(i => i.id === had.id);
       if (keep) take(r, keep);
     });

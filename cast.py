@@ -19,6 +19,7 @@ import jail_text
 import legend_cast
 import legend_text
 import strings
+import robbery_text
 import trade_text
 
 STAT_KEYS = ["cunning", "nerve", "charm", "greed"]
@@ -416,7 +417,7 @@ _PORT_KEYS = ("hongkong", "shanghai", "nagasaki", "manila", "foochow", "saigon",
               "batavia", "calcutta")
 RETIRED = tuple(_p + "_" + _k for _p in ("mayor", "keeper", "shipmaster") for _k in _PORT_KEYS)
 for _cid, _o in _OFFICERS.items():
-    _o["brand_link"], _o["portrait"] = "", ""
+    _o["brand_link"], _o["portrait"], _o["portrait_video"] = "", "", ""
     _o["portrait_prompt"] = _o.pop("prompt")
     CHARACTERS[_cid] = _o
 # Taipan Trader's cast is a mix of men and women; these are the men (voicelib checks voices against it).
@@ -531,6 +532,9 @@ LINE_DEFAULTS["m.years"] = "gamemaster"
 # The comprador's buy and sell banks (trade_text.py): all hers.
 for _k in trade_text.KEYS:
     LINE_DEFAULTS[_k] = "comprador"
+# Magpie's banks of robbery lines (robbery_text.py): hers, like l.robbed and l.wh_robbed.
+for _k in robbery_text.KEYS:
+    LINE_DEFAULTS[_k] = "thieves"
 WARDEN_KEYS = frozenset(jail_text.WARDEN_KEYS)
 # The Mayor's lines: in a port whose own Mayor (mayor_<port>) has a voice, they are read with hers.
 MAYOR_KEYS = frozenset(_k for _k, _w in LINE_DEFAULTS.items() if _w == "mayor")
@@ -679,6 +683,8 @@ SAY.update({k: v.split("+{gain}. ", 1)[1] for k, v in strings.EN.items()
 SAY.update(jail_text.SAY)
 # The comprador's banked receipts, without the amounts (trade_text.py).
 SAY.update(trade_text.SAY)
+# Magpie's banked robbery lines, without the amounts (robbery_text.py).
+SAY.update(robbery_text.SAY)
 # The same, for lines whose family-friendly wording differs.
 SAY_FAMILY = {
     "e.counter_cost": "My price is more than you're carrying, Captain. I don't do favours on credit.",
@@ -714,6 +720,7 @@ SAY_FAMILY = {
 # The house voice (house_voice.py): spoken versions of the rewritten lines. The spoken versions they
 # replace go with the old wording, now the family wording, so family-friendly voices keep their clips.
 SAY_FAMILY.update(trade_text.SAY_FAMILY)
+SAY_FAMILY.update(robbery_text.SAY_FAMILY)
 house_voice.apply_say(SAY, SAY_FAMILY)
 for _k, _v in house_voice.family_gift_say(strings.FAMILY).items():
     SAY_FAMILY.setdefault(_k, _v)
@@ -836,7 +843,8 @@ def public_cast(cfg):
     out = {}
     for cid in cfg["characters"]:
         c = cfg["characters"][played_by(cfg, cid)]
-        out[cid] = {"name": display_name(cfg, cid), "title": c["title"], "portrait": c["portrait"], "color": c["color"]}
+        out[cid] = {"name": display_name(cfg, cid), "title": c["title"], "portrait": c["portrait"],
+                    "portrait_video": c.get("portrait_video") or "", "color": c["color"]}
     return out
 
 
@@ -888,6 +896,8 @@ def clean(cfg, url_re, errors):
             "home_port": c.get("home_port") if c.get("home_port") in ports else "",
             "color": c.get("color").lower() if isinstance(c.get("color"), str) and COLOR_RE.match(c.get("color")) else "#75664f",
             "portrait": c.get("portrait") if isinstance(c.get("portrait"), str) and url_re.match(c.get("portrait")) else "",
+            # A short clip for the profile spot (27 Nov 2026); "portrait" stays the still shown wherever a picture is needed.
+            "portrait_video": c.get("portrait_video") if isinstance(c.get("portrait_video"), str) and url_re.match(c.get("portrait_video")) else "",
             "voice_id": str(c.get("voice_id") or "").strip(),
             "speaking_rate": _num(c.get("speaking_rate"), 0.5, 1.5, 1.0),
             "delivery": _text(c.get("delivery"), 200),

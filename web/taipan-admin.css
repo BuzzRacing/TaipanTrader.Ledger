@@ -129,6 +129,7 @@ button.cv-generate:hover:not(:disabled) { background: linear-gradient(135deg, #3
 .gx-actions label.pick { color: #f0f7ee; }
 .gx-cand { background: #0e171d; }
 .gx-cand.nsfw::after { color: #ffffff; }
+.ab-ex-edit { background: #060b0e; color: #cad6c7; border: 1px solid #182e3c; }
 /* from media-admin.css */
 .ml-kinds button.on { background: #192f3c; }
 label.ml-up { color: #f0f7ee; }

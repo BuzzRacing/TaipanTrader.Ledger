@@ -180,6 +180,8 @@ def _plurals(t):
 PRONOUNCE = [
     # marijuana, marihuana, mariguana, maijiuana ... (any "ma...uana"), plural too
     (re.compile(r"\bma[a-z]{1,5}uanas?\b", re.I), "/ˌmærəˈwɑːnə/"),
+    # taniwha (Maori water guardian): TAH-nee-fah, "wh" is an f. Plural "taniwhas" or the Maori "taniwha".
+    (re.compile(r"\btaniwhas?\b", re.I), "/ˈtɑːniˌfɑː/"),
 ]
 
 

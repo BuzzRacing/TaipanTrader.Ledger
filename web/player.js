@@ -1060,7 +1060,7 @@ function logModal() {
   const entries = S.me.log.map((line, i) => {
     const reader = plan[i] && plan[i].c;
     const who = reader && (VS.cast || {})[reader];
-    const face = who && Media.html("persona", reader, "portrait", "cl-face", who.portrait, { strict: true, slot: "captains-log" });
+    const face = who && Media.html("persona", reader, "portrait", "cl-face", who, { strict: true, video: true, slot: "captains-log" });
     return `<div class="cl-entry${face ? " has-face" : ""}" data-voice-tag="log:${S.turn}:${i}">
       ${face ? `<span class="cl-portrait">${face}</span>` : ""}
       <div><div class="cl-reader"><span><i aria-hidden="true">${DECK_ICONS.speech_on}</i>${te("log.reading")}</span>${who ? `<b>${esc(who.name)}</b>` : ""}</div>
@@ -3207,7 +3207,7 @@ function helmFace(cid, cls) {
   // A plain portrait first; a persona with no portrait showing on this screen (her only one may be NSFW tagged while the
   // screen is family-friendly) falls back to her plain speaking picture. Never an emotion picture.
   const role = Media.has("persona", cid, "portrait", { strict: true }) ? "portrait" : "speaking";
-  return `<span class="helm-face ${cls}">${Media.html("persona", cid, role, "helm-img", "", { strict: true, slot: "helm:" + cid })}</span>`;
+  return `<span class="helm-face ${cls}">${Media.html("persona", cid, role, "helm-img", "", { strict: true, video: true, slot: "helm:" + cid })}</span>`;
 }
 
 /* Leaving port: pay the Mayor's bill, or try to slip out at night (engine Game._depart). Only offered

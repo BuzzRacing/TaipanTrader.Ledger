@@ -2170,7 +2170,7 @@ class Game:
             self._book(p, "wh_robbed", -cost)
             qty = sum(lost.values())
             what = ", ".join("{} {}".format(q, GOODS[g]["name"]) for g, q in lost.items())
-            p["log"].append(tx("l.wh_robbed", port=PORTS[port]["name"], goods=what, pct=int(round(share * 100))))
+            p["log"].append(tx(self._draw(p, "l.wh_robbed") or "l.wh_robbed", port=PORTS[port]["name"], goods=what, pct=int(round(share * 100))))
             news.append(tx("n.wh_robbed", name=p["name"], firm=p["firm"], port=PORTS[port]["name"], qty=qty))
             self._ev("finance", "wh_robbed", "{}: thieves took {} of the stock ({}) from the warehouse in {}".format(
                 p["name"], pct(share), what, PORTS[port]["name"]), p, port=port, lost=lost,
@@ -5796,7 +5796,7 @@ class Game:
                 lost = int(p["cash"] * rng.uniform(b["mug_min"], b["mug_max"]))
                 p["cash"] -= lost
                 self._book(p, "robbed", -lost)
-                p["log"].append(tx("l.robbed", lost=money(lost)))
+                p["log"].append(tx(self._draw(p, "l.robbed") or "l.robbed", lost=money(lost)))
                 self._ev("finance", "robbed", "{} was robbed of {}".format(p["name"], money(lost)), p, lost=lost)
                 robbery.note(self, p, "street", p["port"], value=lost, silver=int(lost), left=int(p["cash"]))
             self._rob_warehouses(p, news, b, rng)
