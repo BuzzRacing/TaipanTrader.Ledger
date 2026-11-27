@@ -27,6 +27,7 @@ const Ceremony = (() => {
     if (behind) behind.inert = false;
     scene?.remove();
     scene = behind = sceneKey = null;
+    if (typeof Voice !== "undefined") Voice.hush(false);
   }
 
   /* ---------------------------------------------------------- helpers -- */
@@ -345,6 +346,7 @@ const Ceremony = (() => {
       return;
     }
 
+    if (typeof Voice !== "undefined") Voice.hush(true);
     load(state);
     view = { spread: 0, house: (state.me && state.me.id) || null };
     const standings = ranked(state);

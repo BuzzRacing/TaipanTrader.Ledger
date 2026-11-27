@@ -1,0 +1,15 @@
+const assert=require('node:assert/strict'),Director=require('../web/table-director.js'),details=require('../web/table-details.js');
+const d=new Director(()=>{},()=>1000), base={pid:'p1',turn:2};
+const report={kind:'pirates',orders:'run',n:6,left:4,step:1};
+d.battle(report,base,{});d.tick();
+assert.equal(d.current.kind,'pirate-approach');
+assert.equal(d.current.orders,'run');
+assert.equal(details.pirates(d.current).count,6);
+d.skip();assert.equal(d.current.kind,'battle');
+assert.equal(details.pirates(d.current).count,4);
+d.skip();d.battle({...report,step:2},base,{});d.tick();
+assert.equal(d.current.kind,'battle','later rounds do not repeat approach');
+assert.equal(details.pirates({kind:'voyage',report}),null);
+assert.equal(details.pirates({kind:'battle',report:{kind:'lord'}}),null);
+assert.equal(details.pirates({kind:'battle',report:{kind:'pirates',n:-3}}).count,null);
+console.log('Pirates: confirmed encounters only, orders, counts and approach deduplication passed');

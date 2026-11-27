@@ -200,6 +200,9 @@ DEFAULTS = {
                   "rent_base": 250, "rent_step": 250, "rent_empty_share": 0.5, "rent_home_share": 0.5,
                   "rent_home_free": 12, "repair_base": 6, "repair_price_div": 4000,
                   "repair_noyard": 1.3, "repair_rep_discount": 0.2, "ship_rep": 2,
+                  # Game 9 review (27 Nov 2026): repairs cost more for a big, rich house (engine repair_scale).
+                  "repair_fleet_step": 0.10, "repair_fleet_free": 3,
+                  "repair_wealth_ref": 10_000_000, "repair_wealth_max": 8.0,
                   # Crew wages and upkeep (Game 3 review, 19 Nov 2026), paid every month: upkeep_rate of each
                   # ship's price plus upkeep_gun for each gun or cannon, times (1 + upkeep_rank for each rank
                   # the house holds above upkeep_rank_from): a famous house's crews expect famous pay.
@@ -270,6 +273,9 @@ DEFAULTS = {
                    # has been carrying (the average hold of the last cost_months sailings, so an empty hold on
                    # the day does not make her cheap), not the bank balance. cost_basis "worth" = the old rule.
                    "cost_basis": "fleet", "cost_share_fleet": 0.06, "cost_months": 8,
+                   # Game 9 review (27 Nov 2026): never under this share of net worth, and dearer each time
+                   # she is paid again.
+                   "cost_worth_share": 0.01, "cost_repeat_step": 0.15, "cost_repeat_max": 2.0,
                    "tribute": True, "tribute_mult": 1.5},
         "wreck": {"cash_loss": 0.5, "debt": 1500, "ship": "junk", "hull": 100, "guns": 2},
         # The crew hides a share before it is taken (owner's decision, 19 Nov 2026): whenever customs
@@ -333,6 +339,16 @@ DEFAULTS = {
                    "match_hp_min": 4, "match_hp_max": 12, "match_flag": 2.0,
                    # How keen they are to attack at all: allure = base + cargo x temptation + fame x fame share.
                    "allure_base": 0.6, "allure_cargo": 0.6, "allure_fame": 0.3, "match_booty": 0.8,
+                   # Game 9 review (27 Nov 2026): a rich house wins in proportion (engine _bounty_scale).
+                   "bounty_per_million": 150.0, "bounty_max_share": 0.02,
+                   # The countdown on screen is never longer than this, voices included (0 = no limit).
+                   "round_max_secs": 15,
+                   # The picture behind a fight flips this often, like a flip book (0 = one picture a moment).
+                   "flip_secs": 0.5,
+                   # Pirates who are outmatched (a fight this lopsided at the sighting, or this little of their
+                   # hull left) offer silver and cargo to be let go: offer_min to offer_max of what winning
+                   # pays, more the more of them are sunk. Never the pirate queen.
+                   "offer": True, "offer_match": 0.85, "offer_hull": 0.6, "offer_min": 0.35, "offer_max": 0.7,
                    # Rich houses draw the big fleets (Game 3 review, 19 Nov 2026). worth share = net worth /
                    # (net worth + worth_ref). It adds match_worth to the match (their guns), match_worth_rounds
                    # to the rounds their hull lasts, allure_worth to their keenness to attack, and lord_worth
@@ -1124,7 +1140,14 @@ SECTIONS = [
              F("rules.fleet.repair_base", "Cost per hull point: base", "num", min=0, max=10000, step=0.5),
              F("rules.fleet.repair_price_div", "Plus ship price divided by", "int", min=1, max=10**7),
              F("rules.fleet.repair_noyard", "Multiplier in ports without a shipyard", "num", min=0.1, max=10, step=0.05),
-             _pct("rules.fleet.repair_rep_discount", "Discount at standing 100")]},
+             _pct("rules.fleet.repair_rep_discount", "Discount at standing 100"),
+             _pct("rules.fleet.repair_fleet_step", "Dearer by this much for each ship beyond the free ones",
+                  "Counts the ships sailing, not those laid up. 0% turns it off.", 0, 1),
+             F("rules.fleet.repair_fleet_free", "Ships that do not raise the price", "int", min=0, max=100),
+             F("rules.fleet.repair_wealth_ref", "Rich houses pay more above this net worth", "int",
+               "The price is multiplied by the square root of (net worth / this).", min=1, max=10**12),
+             F("rules.fleet.repair_wealth_max", "...but never more than this many times", "num",
+               "1 turns it off.", min=1, max=100, step=0.5)]},
          {"title": "Harbour dues (the mayor's bill on leaving port)", "fields": [
              F("rules.dues.anchorage", "Anchorage per ship", "num", min=0, max=10**6, step=1),
              F("rules.dues.tonnage", "Tonnage dues per 100 units of hold", "num", min=0, max=10**6, step=0.5),
@@ -1868,6 +1891,20 @@ SECTIONS = [
              F("rules.battle.match_hp_max", "Shots to sink a junk: most (before the cap above)", "num", min=1, max=1000, step=1),
              F("rules.battle.match_flag", "Their flagship is this many times tougher", "num", min=1, max=10, step=0.1),
              F("rules.battle.match_booty", "Booty from a matched fight (x the usual per-junk booty)", "num", min=0, max=10, step=0.05),
+             F("rules.battle.bounty_per_million", "Rich houses: silver per unit of enemy strength, per million of net worth",
+               "num", "Raises the silver and the prize cargo together, most for big, close fights. 0 turns it off.",
+               min=0, max=10000, step=1),
+             _pct("rules.battle.bounty_max_share", "... but the silver aimed for is never above this share of net worth"),
+             F("rules.battle.round_max_secs", "The countdown is never longer than (seconds)", "int",
+               "Voices and pictures included. 0 = no limit.", min=0, max=600),
+             F("rules.battle.flip_secs", "Battle backdrop flips every (seconds)", "num",
+               "A flip book of the battle pictures behind the fight. 0 = off.", min=0, max=10, step=0.1),
+             F("rules.battle.offer", "Outmatched pirates offer to buy their way out", "bool"),
+             F("rules.battle.offer_match", "They offer from the start when the fight is this lopsided or more", "num",
+               "1 is an even fight; lower favours you. 0 turns this off.", min=0, max=5, step=0.05),
+             _pct("rules.battle.offer_hull", "They offer once this little of their fleet's hull is left"),
+             _pct("rules.battle.offer_min", "Their offer: least, as a share of what winning pays"),
+             _pct("rules.battle.offer_max", "Their offer: most (nearly all of them sunk)"),
              F("rules.battle.allure_base", "How keen they are to attack: base", "num",
                "Multiplies the pirate attack chance. An empty hold and no fame gives this.", min=0, max=5, step=0.05),
              F("rules.battle.allure_cargo", "Keener by this much for a rich hold (at the most)", "num", min=0, max=5, step=0.05),
@@ -1919,6 +1956,9 @@ SECTIONS = [
              F("rules.liyuen.protect_months", "Months of protection bought", "int", min=1, max=120),
              _pct("rules.liyuen.protect_save", "Chance her fleet drives off other pirates"),
              _pct("rules.liyuen.cost_share", "Tribute as a share of net worth"),
+             _pct("rules.liyuen.cost_worth_share", "Her price is never under this share of net worth", "0% turns it off."),
+             _pct("rules.liyuen.cost_repeat_step", "Dearer by this much for each time she has been paid before"),
+             F("rules.liyuen.cost_repeat_max", "... but never more than this many times", "num", min=1, max=100, step=0.1),
              F("rules.liyuen.cost_min", "Least tribute", "int", min=0, max=10**9),
              F("rules.liyuen.tribute", "She names her price at sea before the first shot", "bool",
                "An unprotected house she finds may pay tribute there and then, and is protected as if it had paid "

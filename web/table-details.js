@@ -1,6 +1,46 @@
 "use strict";
 
 const TableDetails = {
+  aftermath(report) {
+    if (!Array.isArray(report?.ships) || !report.ships.length) return null;
+    const ships=report.ships.filter(s=>typeof s.type==='string' && typeof s.name==='string' && typeof s.lost==='boolean' && [s.hull0,s.hull1,s.max].every(Number.isFinite) && s.max>0 && s.hull0>=0 && s.hull1>=0)
+      .map(s=>({...s,before:Math.min(1,s.hull0/s.max),after:s.lost?0:Math.min(1,s.hull1/s.max)}));
+    if (ships.length!==report.ships.length) return null;
+    return {ships,lost:ships.filter(s=>s.lost).length,survivors:ships.filter(s=>!s.lost).length};
+  },
+  pirates(scene) {
+    if (!['pirate-approach','battle'].includes(scene?.kind) || scene.report?.kind!=='pirates') return null;
+    const count=scene.kind==='pirate-approach' ? scene.report.n ?? scene.report.left : scene.report.left ?? scene.report.n;
+    return {count:Number.isInteger(count)&&count>=0?count:null,orders:['fight','run'].includes(scene.orders || scene.report.orders)?scene.orders || scene.report.orders:null};
+  },
+  weatherArt(items,level,region) {
+    if (!Number.isInteger(level) || level<0 || level>3) return null;
+    const tags=item=>(item.g || []).flatMap(tag=>String(tag).split(/[\s,]+/));
+    const all=items.filter(item=>item.t==='image' && tags(item).includes('weather-'+['calm','fair','squalls','typhoon'][level]));
+    const regional=all.filter(item=>tags(item).includes('region-'+region));
+    const candidates=regional.length ? regional : all.filter(item=>!tags(item).some(tag=>tag.startsWith('region-')));
+    return candidates.find(item=>item.p) || candidates[0] || null;
+  },
+  activity(scene) {
+    if (scene?.kind === 'customs' && scene.report?.status === 'declare') return {kind:'inspection',label:'Customs inspection'};
+    if (scene?.kind !== 'trade') return null;
+    if (scene.type === 'ship' && typeof scene.ship==='string') return {kind:'launch',ship:scene.ship,label:'New ship joins the fleet'};
+    if (['contract_taken','contract_done'].includes(scene.type) && scene.commission && typeof scene.commission.port==='string') {
+      return {kind:'commission',dest:scene.commission.port,label:scene.type==='contract_done'?'Commission completed':'Commission accepted'};
+    }
+    const receipt=this.receipt(scene);
+    if (receipt) return {kind:'cargo',toShip:receipt.buying,label:receipt.buying?'Loading cargo':'Unloading cargo',receipt};
+    if (scene.type === 'repair') return {kind:'repair',label:'Shipyard at work'};
+    const bank=scene.bank;
+    if (scene.type === 'bank' && Array.isArray(bank) && bank.length===2 && bank.every(Number.isFinite) && bank[0]!==bank[1]) {
+      return {kind:'silver',toShip:bank[1]<bank[0],label:bank[1]>bank[0]?'Silver to the bank':'Silver aboard'};
+    }
+    return null;
+  },
+  activityProgress(elapsed,index,reduced=false) {
+    if (reduced) return 1;
+    return Math.max(0,Math.min(1,(elapsed-index*550)/3000));
+  },
   passage(scene) {
     const source = scene?.passage;
     if (!source || !['departure','voyage'].includes(scene.kind)) return null;

@@ -14,6 +14,7 @@ Later slices (port prices, share rings, trades for the zoom popup) are held back
 import copy
 import engine
 import journal
+import stats
 
 # Prices at the start of the month, for "movers": kept from the last month's close (module memory; a restart
 # just starts the comparison again from the first prices seen).
@@ -50,18 +51,33 @@ def view(game, present=(), seat_view=None):
     if lvl == "open" and len(s["order"]) == 1 and snapshot.get("me"):
         me = snapshot["me"]
         fields = ("id", "name", "firm", "port", "home", "dest", "ready", "cash", "bank", "debt", "worth",
-                  "ships", "storm", "battle", "fights", "jail", "legend", "customs", "promotion", "log")
+                  "ships", "storm", "battle", "fights", "jail", "legend", "robbery", "customs", "promotion", "log")
         out["focus"] = {k: me.get(k) for k in fields}
         out["voice"] = snapshot.get("voice") or {}
+        out["campaign"] = campaign(game, me["id"])
     out["events"] = story_events(game, lvl)
     return out
 
 
+def campaign(game, pid):
+    p = game.s["players"][pid]
+    history = stats.voyage(game.s.get("game_id"), pid, running=game.s["phase"] != "ended")
+    me = (history or {}).get("me") or {}
+    estate = game.estate_view(p) or {}
+    return {"year": game.s["turn"] // 12 + 1, "home": engine.home_of(p),
+            "estate": {k: estate.get(k) for k in ("stage", "title")},
+            "history_available": bool(history),
+            "visits": {r["port"]: int(r["visits"]) for r in me.get("ports", []) if r.get("port") in engine.PORTS and r.get("visits", 0) > 0},
+            "routes": [{k: r[k] for k in ("origin", "dest", "count")} for r in me.get("routes", [])
+                       if r.get("origin") in engine.PORTS and r.get("dest") in engine.PORTS and r.get("count", 0) > 0]}
+
+
 STORY_TYPES = {"buy", "sell", "bank", "loan", "shares", "estate", "repair", "ship", "guns", "protect",
                "sail", "stay", "arrived", "depart", "offcourse", "storm", "seized", "ship_lost", "shipwreck",
-               "battle", "round", "won", "retreat", "broke_off", "plundered", "paid", "promotion", "promoted",
+               "battle", "round", "won", "ransom", "retreat", "broke_off", "plundered", "paid", "promotion", "promoted",
                "band", "patron", "jail", "released", "gift", "customs", "declare", "tax", "legend",
-               "sailed", "storm_report", "battle_result", "customs_open", "customs_declare"}
+               "sailed", "storm_report", "battle_result", "customs_open", "customs_declare",
+               "contract_taken", "contract_done", "robbery_story"}
 
 
 def story_events(game, lvl):
@@ -82,9 +98,20 @@ def story_events(game, lvl):
                "pid": e["pid"], "port": e.get("port") or a.get("port"),
                "dest": e.get("dest") or a.get("dest"), "text": e.get("result") or e.get("msg") or "",
                "good": e.get("good") or a.get("good"), "qty": e.get("qty") or a.get("qty") or 0}
+        if e["type"] == "promotion" and e.get("promotion_id") is not None:
+            stored = next((r for r in game.s["players"][e["pid"]].get("promotions", []) if r.get("id") == e["promotion_id"]), None)
+            row["milestone"] = copy.deepcopy(stored or {"id": e["promotion_id"], "title": e.get("rank"), "port": row["port"]})
+        if e["type"] == "estate" and isinstance(e.get("stage"), int) and 1 <= e["stage"] <= 3:
+            row["port"] = engine.home_of(game.s["players"][e["pid"]])
+            row["milestone"] = {"stage": e["stage"], "title": engine.tx("estate.stage.{}".format(e["stage"])),
+                                "cost": e.get("cost"), "rep": e.get("rep")}
         for k in ("cash", "bank", "debt", "total"):
             if k in e:
                 row[k] = copy.deepcopy(e[k])
+        if e["type"] == "ship" and isinstance(e.get("ship"), str):
+            row["ship"] = e["ship"]
+        if e["type"] in ("contract_taken", "contract_done") and isinstance(e.get("contract"), dict):
+            row["commission"] = {k: copy.deepcopy(e["contract"][k]) for k in ("kind", "port", "good", "qty", "fee", "due") if k in e["contract"]}
         for k in ("origin", "sea", "ships", "welcome"):
             if k in e:
                 row[k] = e[k]

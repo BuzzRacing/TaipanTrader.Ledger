@@ -55,10 +55,29 @@ class TableDirector {
         clips: voice.storm?.close ? [voice.storm.close] : [], duration: 6500 }
     ], 10);
   }
+  robbery(report, base, voice = {}) {
+    const line=voice.robbery;
+    this.enqueue('robbery:'+base.pid+':'+report.turn+':'+report.id,[{...base,kind:'robbery',port:report.port,
+      who:'thieves',mood:'sly',report,text:line?.text || '',clips:line?.clip?[line.clip]:[],duration:7000}],8);
+  }
+  promotion(report, base, voice = {}) {
+    if (!report?.title || report.kind==='tier') return;
+    const common={...base,port:report.port || base.port,report,who:'mayor',mood:'happy',voice};
+    this.enqueue('promotion:'+base.pid+':'+report.id,[
+      {...common,kind:'milestone',phase:'rank',text:'',duration:4500},
+      {...common,kind:'promotion',text:report.text || ''},
+      {...common,kind:'milestone',phase:'commission',text:'',duration:6500}
+    ],6);
+  }
   battle(report, base, voice, ended = false) {
     const id = ended ? report.id : 'now';
     const frames = report.beat?.frames || [];
-    const common = { ...base, report, voice, fightId: id };
+    const orders = report.orders || (this.travel?.pid === base.pid && this.travel?.turn === base.turn ? this.travel.passage?.orders : null);
+    const common = { ...base, report, voice, fightId: id, orders };
+    if (report.kind === 'pirates') {
+      const approach = {...common,kind:'pirate-approach',who:'bosun',orders,text:'',duration:4500};
+      this.enqueue('pirate-approach:'+base.pid+':'+base.turn, [approach],9);
+    }
     const beats = [];
     frames.forEach((frame, i) => {
       const ours = voice.battle?.[id]?.[i], foe = voice.battle_foe?.[id]?.[i];
@@ -70,7 +89,13 @@ class TableDirector {
     });
     if (!beats.length && !ended) beats.push({ ...common, kind: 'battle', who: 'bosun', mood: 'speaking', text: report.tell || '' });
     if (ended) beats.push({ ...common, kind: 'reckoning', source: 'battle', who: 'bosun',
-      mood: report.outcome === 'won' ? 'happy' : ['wrecked','plundered'].includes(report.outcome) ? 'angry' : 'speaking', duration: 7000 });
+      mood: ['won','ransomed'].includes(report.outcome) ? 'happy' : ['wrecked','plundered'].includes(report.outcome) ? 'angry' : 'speaking', duration: 7000 });
+    if (ended && Array.isArray(report.ships) && report.ships.length) {
+      beats.push({...common,kind:'battle-aftermath',who:'bosun',text:'',duration:7500});
+      if (report.outcome!=='wrecked' && report.ships.some(s=>s.lost===false && s.hull1>0)) {
+        beats.push({...common,kind:'battle-homeward',who:'narrator',text:'',duration:5000});
+      }
+    }
     const root = ended ? 'fight:' + id : 'round:' + base.pid + ':' + base.turn + ':' + report.kind + ':' + report.step;
     if (ended) this.queue = this.queue.filter(g => !g.category.startsWith('round:' + base.pid + ':'));
     this.enqueue(root, beats, 9, ended ? '' : 'round:' + base.pid + ':' + report.kind);
@@ -94,31 +119,41 @@ class TableDirector {
         this.travel = e;
         shot.focus = { ...shot.focus, port: e.origin };
         shot.passage = e.passage;
+        shot.fleetSnapshot = e.focus?.ships || e.ships || [];
         this.enqueue('voyage:' + e.n, [
           { ...this.host('gm.departure', shot, e.bridge, 'sly'), kind: 'departure', port: e.origin, dest: e.dest },
           { ...shot, kind: 'voyage', from: e.origin, port: e.dest, who: 'narrator', mood: 'voyage', sea: e.sea,
             text: e.narration?.text || '', clips: e.narration?.clip ? [e.narration.clip] : [], duration: 6500 }
         ], 7);
       } else if (type === 'arrived') {
+        const origin = this.travel?.pid === e.pid && this.travel?.dest === shot.port ? this.travel.origin : null;
         this.enqueue('arrival:' + e.n, [
-          { ...this.host('gm.arrival', shot, e.bridge), kind: 'landfall' },
+          { ...this.host('gm.arrival', shot, e.bridge), kind: 'landfall', from: origin },
           { ...shot, kind: 'arrival', who: 'mayor', mood: 'happy', text: e.welcome || '', clips: e.clips || [], duration: 6500 }
         ], 7);
       } else if (type === 'customs_open' && report) this.customs(report, shot, e.clips || []);
       else if (type === 'customs_declare' && report) this.customs(report, shot, e.clips || [], e.text, e.bridge);
       else if (type === 'storm_report' && report) this.storm(report, shot, e.voice || {});
       else if (type === 'battle_result' && report) this.battle(report, shot, e.voice || {}, true);
-      else if (!['sail','stay','battle','round','storm','legend','won','retreat','broke_off','paid','offcourse'].includes(type)) {
+      else if (type === 'robbery_story' && report) this.robbery(report,shot,e.voice || (p?.robbery?.id===report.id && p.robbery.turn===report.turn ? feed.voice : {}) || {});
+      else if (type==='promotion' && e.milestone) this.promotion(e.milestone,shot,p?.promotion?.id===e.milestone.id?feed.voice:{});
+      else if (type==='estate' && e.milestone) this.enqueue('estate:'+e.n,[
+        {...shot,kind:'milestone',phase:'estate',report:e.milestone,who:'mayor',mood:'happy',text:'',duration:5000},
+        {...shot,kind:'milestone',phase:'estate-summary',report:e.milestone,who:'mayor',mood:'happy',text:'',duration:6500}
+      ],6);
+      else if (['estate','promotion'].includes(type)) continue;
+      else if (!['sail','stay','battle','round','storm','legend','won','ransom','retreat','broke_off','paid','offcourse'].includes(type)) {
         this.enqueue('event:' + e.n, [{ ...shot, ...e, kind: 'trade', text: e.text,
           mood: ['sell','promotion','promoted'].includes(type) ? 'happy' : 'speaking', duration: 6500 }], ['ship_lost','shipwreck','seized'].includes(type) ? 9 : 2);
       }
     }
     this.cursor = Math.max(this.cursor || 0, top);
     if (p) {
-      const outstanding = p.storm || p.battle || p.legend || p.jail?.jail || p.jail?.plea;
+      const outstanding = p.storm || p.battle || p.legend || p.robbery || p.jail?.jail || p.jail?.plea;
       if (p.storm) this.storm(p.storm, base, feed.voice || {});
       if (!initial) for (const f of p.fights || []) this.battle(f, base, feed.voice || {}, true);
       if (!p.storm && p.battle) this.battle(p.battle, base, feed.voice || {});
+      if (!p.storm && !p.battle && !p.legend && p.robbery) this.robbery(p.robbery,base,feed.voice || {});
       if (!outstanding && p.customs) this.customs(p.customs, base, feed.voice?.customs?.filter(Boolean) || [], '', feed.host?.['gm.return']);
       if (!p.storm && !p.battle && p.legend) {
         const l = p.legend, root = 'legend:' + l.id + ':' + l.chapter_id + ':' + l.node + ':' + l.step;
@@ -126,7 +161,7 @@ class TableDirector {
         const beats = (l.beats || []).map((b,i) => ({ ...base, kind: 'legend', who: b.who || l.teller, peer: b.side === 'right' ? l.teller : respondent,
           side: b.side, report: l, beat: i, text: b.text, clips: feed.voice?.legend?.[i] ? [feed.voice.legend[i]] : [] }));
         this.enqueue(root, beats, 8);
-      } else if (!outstanding && p.promotion) this.enqueue('promotion:' + p.promotion.id, [{ ...base, kind: 'promotion', who: 'mayor', mood: 'happy', report: p.promotion }], 6);
+      } else if (!outstanding && p.promotion) this.promotion(p.promotion,base,feed.voice || {});
       else if (!p.storm && !p.battle && (p.jail?.jail || p.jail?.plea)) {
         const j = p.jail.jail || p.jail.plea, beats = [];
         for (const key of j.fresh ? ['caught','warden'] : ['warden']) {

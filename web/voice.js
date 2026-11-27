@@ -32,6 +32,7 @@ const Voice = (() => {
   // While a ceremony has the floor (Voice.only("promotion")), only its own lines play; everything else
   // waits in the queue, in order, and is read once the ceremony lets go (Voice.only(null)).
   let only = null;
+  let hushed = false;          // the finale is on: game lines are dropped, not held for later
   const next = () => (only ? queue.find(q => q.group === only) : queue[0]) || null;
   const take = item => { const i = queue.indexOf(item); if (i >= 0) queue.splice(i, 1); return item; };
   const FLOOR_RETRY_MS = 20000;   // an older server had no turn-taking: ask again after this (it may have restarted)
@@ -253,6 +254,7 @@ const Voice = (() => {
     say(items, opts) {
       if (!enabled || isMuted()) return;
       items = (items || []).filter(x => x && x.u);
+      if (hushed && !(opts && opts.group === "certificate")) return;
       if (!items.length) return;
       // A Family-friendly ("Clean") screen plays the clean twin of a line (clean cargo and ship names).
       if (typeof screenFamily === "function" && screenFamily()) items = items.map(x => (x.f ? Object.assign({}, x, { u: x.f }) : x));
@@ -268,6 +270,13 @@ const Voice = (() => {
       pump();
     },
     stop,
+    /* The finale: cut off the line being read, forget the waiting ones, and take no new ones until hush(false).
+       The Voyage Certificate's own line still plays. */
+    hush(on) {
+      if (!!on === hushed) return;
+      hushed = !!on;
+      if (hushed) { stop(); pump(); }      // pump gives the turn back if this screen was holding it between lines
+    },
     /* Drop queued lines of one kind (for example the rest of a log the player has closed). */
     drop(group) {
       queue = queue.filter(q => q.group !== group);

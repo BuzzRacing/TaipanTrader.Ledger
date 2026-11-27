@@ -73,3 +73,13 @@ assert.equal(vp.fixed, true);
 // A recipe with a virtual role never reaches a woman who has no prompt for it.
 assert.equal(media.recPlan(Object.assign({}, tax, { subjects: ["officer_b", "crier"] })).length, 0);
 console.log("tax desk and weather recipes: counted by role and tags, queued with the .bat files' tags");
+
+// Exact count (26 Nov 2026): no gap-finding. The same pictures that made the plans above "full" are ignored.
+const ex = media.recPlan({ kind: "persona", subjects: ["officer_a", "crier"], roles: ["tax_entry_sly", "weather_nude_calm"], by: "role", mode: "pairs", clean: 7, nsfw: 40, count: 1, mood: "", pose: true, exact: true });
+eq(ex.map(p => [p.needC, p.needN]), [[7, 40], [7, 40]], "exact: the numbers asked for, whatever is filed or queued");
+eq([ex[0].haveN, ex[0].pendN > 0 || ex[0].haveN > 0], [1, true], "exact: the counts still show what is already there");
+const exp = media.recPlan({ kind: "persona", subjects: ["crier"], roles: ["weather_clean_calm"], by: "role", mode: "plain", clean: 0, nsfw: 0, count: 25, mood: "", pose: true, exact: true });
+eq([exp[0].needC, exp[0].needN], [0, 25], "exact plain: count pictures each");
+const ex0 = media.recPlan({ kind: "persona", subjects: ["crier"], roles: ["weather_nude_calm"], by: "role", mode: "pairs", clean: 0, nsfw: 0, count: 1, mood: "", pose: true, exact: true });
+eq([ex0[0].needC, ex0[0].needN], [0, 0], "exact with 0 makes nothing");
+console.log("exact-count recipe: queues the numbers asked for");

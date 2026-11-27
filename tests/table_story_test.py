@@ -11,6 +11,40 @@ import journal
 from tools.preview_table import journey_sample
 
 class TableStoryTests(unittest.TestCase):
+    def test_milestones_use_recorded_fields(self):
+        game, _=journey_sample()
+        raw=[{'n':1,'pid':'p1','turn':1,'type':'promotion','cat':'players','promotion_id':9,'rank':'Merchant','port':'hongkong'},
+             {'n':2,'pid':'p1','turn':1,'type':'estate','cat':'finance','stage':2,'cost':50000,'rep':10},
+             {'n':3,'pid':'p1','turn':1,'type':'estate','cat':'finance','a':{'type':'estate','op':'sell'}}]
+        with patch.object(journal,'_cur',{'gid':game.s['game_id']}),patch.object(journal,'_recent',raw):
+            rows=harbor_view.story_events(game,'open')
+        self.assertEqual(rows[0]['milestone']['title'],'Merchant')
+        self.assertEqual(rows[1]['milestone']['stage'],2)
+        self.assertEqual(rows[1]['milestone']['cost'],50000)
+        self.assertEqual(rows[1]['port'],engine.home_of(game.s['players']['p1']))
+        self.assertNotIn('milestone',rows[2])
+
+    def test_robbery_report_survives_acknowledgement(self):
+        game, _=journey_sample()
+        report={'id':1,'turn':1,'port':'singapore','kind':'house','value':900,'goods':{'tea':3}}
+        raw={'n':1,'pid':'p1','turn':1,'type':'robbery_story','cat':'robbery','table_report':report}
+        with patch.object(journal,'_cur',{'gid':game.s['game_id']}), patch.object(journal,'_recent',[raw]):
+            game.s['players']['p1'].pop('robbery',None)
+            self.assertEqual(harbor_view.story_events(game,'open')[0]['report']['goods'],{'tea':3})
+            self.assertEqual(harbor_view.story_events(game,'public'),[])
+
+    def test_port_details_are_frozen_and_private(self):
+        game, _ = journey_sample()
+        raw = [dict(n=1,pid='p1',turn=1,type='ship',cat='finance',ship='clipper'),
+               dict(n=2,pid='p1',turn=1,type='contract_taken',cat='players',contract={'port':'singapore','qty':20,'token':'private'})]
+        with patch.object(journal,'_cur',{'gid':game.s['game_id']}), patch.object(journal,'_recent',raw):
+            events=harbor_view.story_events(game,'open')
+            self.assertEqual(events[0]['ship'],'clipper')
+            self.assertEqual(events[1]['commission'],{'port':'singapore','qty':20})
+            raw[1]['contract']['qty']=99
+            self.assertEqual(events[1]['commission']['qty'],20)
+            self.assertEqual(harbor_view.story_events(game,'public'),[])
+
     def test_fast_voyage_keeps_arrival_and_cleared_customs(self):
         game, rows = journey_sample()
         self.assertEqual([r['type'] for r in rows], ['sailed','arrived','customs_open','customs_declare'])

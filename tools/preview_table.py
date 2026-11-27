@@ -95,7 +95,12 @@ def main():
         feed["events"] = []
         f["customs"] = None
         f["jail"] = None
-        if kind in ("route", "rough-voyage"):
+        if kind == "campaign":
+            feed["campaign"]={"year":18,"home":"hongkong","estate":{"stage":3,"title":"Palace"},"history_available":True,"visits":{"hongkong":28,"singapore":21,"manila":13,"calcutta":8,"batavia":5},"routes":[{"origin":"hongkong","dest":"singapore","count":18},{"origin":"singapore","dest":"calcutta","count":8},{"origin":"hongkong","dest":"manila","count":12},{"origin":"singapore","dest":"batavia","count":5}]}
+        if kind in ("route", "rough-voyage", "fleet"):
+            if kind == "fleet":
+                f["ships"] = [{"type":key,"name":"Preview " + key,"hull":spec["hull"]*(.35 if i==2 else 1),"guns":0,"cannons":0}
+                              for i,(key,spec) in enumerate(engine.SHIPS.items())][:8]
             origin = origin if origin in engine.PORTS else "hongkong"
             destination = destination if destination in engine.PORTS else "singapore"
             f["port"] = origin
@@ -108,6 +113,8 @@ def main():
                                    "narration":{"text":engine.tx("l.table_underway",port=engine.PORTS[destination]["name"])}}]
                 if kind == "rough-voyage":
                     feed["events"][0]["passage"]["weather"] = {key:2 for key in s["weather"]}
+                if kind == "fleet":
+                    feed["events"][0]["passage"].pop("manifest",None)
         elif kind == "arrival":
             if elapsed >= 2:
                 feed["events"] = [copy.deepcopy(next(e for e in journey_events if e["type"] == "arrived"))]
@@ -121,18 +128,29 @@ def main():
             if elapsed >= 2:
                 f.update(port="singapore", customs=None)
                 s["players"][0]["port"] = "singapore"
-        elif kind == "battle-result":
+        elif kind in ("battle-result","aftermath","aftermath-wrecked"):
             if elapsed >= 2:
                 feed["events"] = [{"n":1, "pid":"p1", "turn":5, "type":"battle_result", "port":"manila", "report":fight_sample}]
+                if kind.startswith("aftermath"):
+                    feed["events"][0]["report"]={"id":"aftermath-fixture","kind":"pirates","outcome":"wrecked" if kind.endswith("wrecked") else "won","n":3,"sunk":2,"booty":0,"net":-500,"ships":[{"type":"junk","name":"Jade Wind","max":100,"hull0":100,"hull1":0 if kind.endswith("wrecked") else 35,"lost":kind.endswith("wrecked")},{"type":"clipper","name":"Silver Dawn","max":160,"hull0":160,"hull1":0,"lost":True},{"type":"barque","name":"Sea Lantern","max":200,"hull0":180,"hull1":0 if kind.endswith("wrecked") else 150,"lost":kind.endswith("wrecked")} ]}
+        elif kind == "promotion":
+            rank=info["data"]["ranks"][2] if "data" in info else engine.CFG["ranks"][2]
+            f["promotion"]={"id":1,"title":rank["title"],"rank_id":rank["id"],"port":"hongkong","text":"Preview: the Mayor's recorded congratulations.","record":{"name":"Anthony","firm":"House Bombay","previous":{"title":"Clerk"},"worth":500000,"ships":4,"date":"June 1860"}}
+        elif kind == "estate":
+            if elapsed>=2:
+                feed["events"]=[{"n":1,"pid":"p1","turn":5,"port":"hongkong","type":"estate","milestone":{"stage":2,"title":"Mansion","cost":250000,"rep":10}}]
+        elif kind in ("robbery","robbery-house"):
+            f["robbery"]={"id":1,"turn":5,"port":"hongkong","kind":"house" if kind.endswith("house") else "street","value":4200,"silver":4200,"goods":{"tea":12,"silk":4} if kind.endswith("house") else {}}
+            feed["voice"]={"robbery":{"text":"Preview: Magpie's recorded robbery line.","clip":None}}
         elif kind == "storm":
             f["storm"] = {"id": 1, "turn": 5, "band": "heavy", "card": True, "typhoon": False,
                           "lines": {"open": "storm.open.heavy.0", "close":"storm.close.0"}, "hull_lost": 24, "hull_full": 100,
                           "cargo_cost": 4600, "landing": {"port": "singapore"}}
         elif kind == "customs":
             f["customs"] = {"status": "declare", "turn":5, "port":"hongkong", "officer": "officer_hongkong", "welcome": "Declare what's in your hold, darling. All of it."}
-        elif kind == "battle":
+        elif kind in ("battle","pirates-run"):
             s["phase"] = "sea"
-            f["battle"] = {"kind": "pirates", "enemy": "Pirate junks", "left": 4, "n": 6, "round": 3,
+            f["battle"] = {"kind": "pirates", "orders":"run" if kind=="pirates-run" else "fight", "enemy": "Pirate junks", "left": 4, "n": 6, "round": 3,
                            "step": 2, "stage": "fight", "tell": "The enemy closes through the smoke.",
                            "beat": {"frames": [{"say": "That's how you kiss a junk goodbye.", "cap":"A broadside through the smoke", "moment": "broadside", "foe":"You make a charming target, Captain.", "foe_by":"agent", "foe_mood":"angry"}]}}
         elif kind == "legend":
@@ -142,6 +160,15 @@ def main():
         elif kind in ("buy", "sell"):
             if elapsed >= 2:
                 feed["events"] = [dict(copy.deepcopy(trade_events[kind]),n=1,turn=5,port="hongkong",pid="p1",date="June 1860")]
+        elif kind in ("launch","commission"):
+            if elapsed>=2:
+                feed["events"]=[{"n":1,"pid":"p1","turn":5,"port":"hongkong","focus":copy.deepcopy(f),"type":"ship" if kind=="launch" else "contract_taken","ship":"clipper","commission":{"port":"singapore","kind":"delivery"},"text":"Preview: a new clipper joins the fleet." if kind=="launch" else "Preview: the Mayor's commission for Singapore is accepted."}]
+        elif kind in ("bank-deposit","bank-withdraw","repair"):
+            if elapsed >= 2:
+                event={"n":1,"pid":"p1","turn":5,"port":"hongkong","focus":copy.deepcopy(f),"type":"repair" if kind=="repair" else "bank","text":"Preview: repairs completed." if kind=="repair" else "Preview: bank transfer recorded."}
+                if kind!="repair":
+                    event["bank"]=[1000,2000] if kind=="bank-deposit" else [2000,1000]
+                feed["events"]=[event]
         elif kind == "trade":
             # The second poll produces a new event rather than replaying a pre-existing receipt on load.
             feed["events"] = [{"n": 1 if elapsed < 2 else 2, "turn": 5,

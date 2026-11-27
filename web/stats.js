@@ -153,7 +153,7 @@ function takerPic(r, cls) {
   }
 }
 /* The sea-fight picture for one battle: war junks or pirate junks, at the moment it ended. */
-const BATTLE_MOMENT = { won: "victory", escaped: "got_away", broke_off: "got_away", retreated: "retreat", plundered: "boarding",
+const BATTLE_MOMENT = { won: "victory", ransomed: "victory", escaped: "got_away", broke_off: "got_away", retreated: "retreat", plundered: "boarding",
                         paid: "sighting", sunk: "ship_lost", fought: "broadside" };
 function battlePic(b, i) {
   return mpic("scene", b.lord ? "seafight_lord" : "seafight_pirates", BATTLE_MOMENT[b.result] || "broadside", "bl-img", { slot: "battle-" + i });
@@ -754,7 +754,7 @@ function battleList(me) {
   return `<ul class="blist">${me.battles.slice().reverse().map((b, k) => {
     const i = all - 1 - k;
     const pic = battlePic(b, i);
-    const foe = face(b.lord ? "pirate" : "agent", b.result === "won" ? "angry" : "sly", "bf-img", "foe-" + i);
+    const foe = face(b.lord ? "pirate" : "agent", ["won", "ransomed"].includes(b.result) ? "angry" : "sly", "bf-img", "foe-" + i);
     const extra = [];
     if (b.prize) extra.push(te("st.b.prize", { v: money(b.prize), n: Object.values(b.prize_goods || {}).reduce((x, y) => x + y, 0) }));
     if (b.asked) extra.push(te(b.lowball ? "st.b.lowball" : "st.b.asked", { v: money(b.asked) }));

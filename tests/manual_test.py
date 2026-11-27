@@ -2,8 +2,7 @@
 
 What it guards (Anthony, 21 Nov 2026): every persona line has a clean family version; no line carries a
 placeholder or an amount; every chapter's persona exists in the cast; every key the page reads exists; the
-page only uses scripts and styles the game serves; and the server answers a seatless visitor with the seat
-refusal rather than the book.
+and the page only uses scripts and styles the game serves.
 """
 import os
 import re
@@ -35,7 +34,13 @@ check("every chapter has a tab, title and kicker",
 check("every spoken line exists", all(k in EN for k in spoken), [k for k in spoken if k not in EN])
 check("every spoken line has a family version", all(k in FAMILY for k in spoken), [k for k in spoken if k not in FAMILY])
 check("family versions only exist for real lines", all(k in EN for k in FAMILY), [k for k in FAMILY if k not in EN])
-check("no placeholders in any manual wording", not [k for k, v in list(EN.items()) + list(FAMILY.items()) if "{" in v or "}" in v])
+# lesson page text is filled with live numbers; persona lines (spoken, or to be) never are
+persona = [k for k in EN if k in manual_text.SPEAKER or k.startswith("man.m3.say.")]
+check("no placeholders except in lesson page text",
+      not [k for k, v in list(EN.items()) + list(FAMILY.items()) if ("{" in v or "}" in v)
+           and (k in persona or not k.startswith("man.m3."))])
+check("lesson persona lines have family versions and no amounts",
+      all(k in FAMILY and not re.search(r"[$0-9{]", EN[k] + FAMILY[k]) for k in persona if k.startswith("man.m3.")))
 check("no amount in a spoken line", not [k for k in spoken if re.search(r"[$0-9]", EN[k]) or re.search(r"[$0-9]", FAMILY.get(k, ""))])
 check("family wording differs from the house voice only where it should",
       sum(1 for k in spoken if FAMILY[k] != EN[k]) >= len(spoken) // 2)

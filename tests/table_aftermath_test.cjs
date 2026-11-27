@@ -1,0 +1,11 @@
+const assert=require('node:assert/strict'),details=require('../web/table-details.js'),Director=require('../web/table-director.js');
+const report={id:'battle1',outcome:'won',ships:[{name:'Survivor',type:'junk',hull0:100,hull1:35,max:100,lost:false},{name:'Lost',type:'clipper',hull0:160,hull1:0,max:160,lost:true}]};
+const before=JSON.stringify(report), result=details.aftermath(report);
+assert.equal(result.lost,1);assert.equal(result.survivors,1);assert.equal(result.ships[0].after,.35);
+assert.equal(JSON.stringify(report),before);
+assert.equal(details.aftermath({ships:[]}),null);
+assert.equal(details.aftermath({ships:[{...report.ships[0],hull1:NaN}]}),null);
+const d=new Director(()=>{},()=>0);d.battle(report,{pid:'p1',turn:1,port:'manila'},{},true);d.tick();
+assert.equal(d.current.kind,'reckoning');d.skip();assert.equal(d.current.kind,'battle-aftermath');d.skip();assert.equal(d.current.kind,'battle-homeward');
+const wreck=new Director(()=>{},()=>0);wreck.battle({...report,outcome:'wrecked',ships:report.ships.map(s=>({...s,lost:true,hull1:0}))},{pid:'p1',turn:1},{},true);wreck.tick();wreck.skip();wreck.skip();assert.equal(wreck.current,null);
+console.log('Aftermath: recorded hulls/losses, invalid snapshots, chronology and total-loss gating passed');

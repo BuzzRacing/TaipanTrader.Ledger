@@ -8,6 +8,10 @@
      Run for it  free if it works; a failed try lets them close
      Retreat     always works: cargo goes over the side and every junk afloat fires once more
      Pay         before the first shot, the pirates' price to let the fleet pass
+     Take it     outmatched pirates offer silver and cargo to be let go
+
+   Fight on, Run for it and Retreat keep the same three places for the whole game; everything to
+   do with money (Pay, their offer, Spare them) shares the fourth.
 
    The server owns the fight (engine.py, "sea battles"). It sends S.me.battle while one is open
    (with the pictures and captions of the last step, a "beat"), S.me.fights for the ones that are
@@ -35,7 +39,7 @@ const Battle = (() => {
   root.id = "seafight";
   root.hidden = true;
   root.innerHTML = `
-    <div class="sf-bg" aria-hidden="true"><div class="sf-sea"></div><div class="sf-pic"></div><div class="sf-pic"></div><div class="sf-shade"></div></div>
+    <div class="sf-bg" aria-hidden="true"><div class="sf-sea"></div><div class="sf-pic"></div><div class="sf-pic"></div><img class="sf-flip" alt="" hidden><div class="sf-shade"></div></div>
     <header class="sf-top">
       <div class="sf-where"><small></small><b></b></div>
       <div class="sf-round"></div>
@@ -87,8 +91,44 @@ const Battle = (() => {
       || Media.choose("ship", (S.me.ships || []).map(s => s.type), "battle", strict)
       || Media.choose("scene", ["voyage", "storm"], "background", strict);
   }
+  /* The flip book (rules.battle.flip_secs): in a fight the backdrop cuts from still to still of this
+     moment's battle pictures (every one of this enemy's when the moment has only a few). A cut, with no
+     fade or drift. Off for anyone who asks their device for less motion. */
+  const flipImg = root.querySelector(".sf-flip");
+  const calm = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
+  let flipSecs = 0, flipTimer = null, flipKey = "";
+  function stopFlip() {
+    clearInterval(flipTimer);
+    flipTimer = null; flipKey = "";
+    flipImg.hidden = true;
+  }
+  function flip(moment, kind) {
+    if (!(flipSecs > 0) || root.dataset.mode !== "fight" || (calm && calm.matches) || typeof Media === "undefined") return stopFlip();
+    const key = kind + ":" + (moment || "") + ":" + flipSecs;
+    if (key === flipKey) return;
+    const own = kind === "lord" ? "seafight_lord" : "seafight_pirates";
+    let list = Media.items("scene", own, moment, false);
+    if (list.length < 6) list = Media.items("scene", own, "", false);
+    const urls = shuffled(Array.from(new Set(list.map(i => i.u)))).slice(0, 24);
+    if (urls.length < 2) return stopFlip();
+    clearInterval(flipTimer);
+    flipKey = key;
+    const frames = urls.map(u => { const im = new Image(); im.src = u; return im; });
+    let i = 0;
+    flipTimer = setInterval(() => {
+      for (let n = 0; n < frames.length; n++) {
+        i = (i + 1) % frames.length;
+        if (frames[i].complete && frames[i].naturalWidth) {           // only a picture that has arrived
+          flipImg.src = frames[i].src;
+          flipImg.hidden = false;
+          return;
+        }
+      }
+    }, Math.max(100, flipSecs * 1000));
+  }
   function showPicture(moment, kind, key) {
     root.dataset.moment = moment || "";
+    flip(moment, kind);
     if (key === picKey) return;
     picKey = key;
     const item = pictureFor(moment, kind);
@@ -385,7 +425,7 @@ const Battle = (() => {
     const retreatSub = !b.dump_qty ? te("battle.odds.retreat_none")
       : exact && o ? te("battle.odds.retreat", { qty: b.dump_qty, points: o.retreat[2] })
       : te("battle.odds.retreat_cargo", { qty: b.dump_qty });
-    const html = [];
+    const money4 = [];                       // the fourth place: whatever involves a deal
     if (b.stage === "parley") {
       // They misjudged the hold: how plainly it shows follows the odds setting (exact: the share; bar: a meter;
       // tell: only Powder's manner, in the tell line). After a refusal they ask the full price.
@@ -400,20 +440,30 @@ const Battle = (() => {
       const tl = b.toll || {};
       const fromBank = tl.bank ? te("battle.btn.pay_bank", { bank: money(tl.bank) }) : "";
       if (b.can_pay || !(tl.can_cargo || tl.can_wu)) {
-        html.push(action("pay", te("battle.btn.pay", { price: money(b.price) }),
+        money4.push(action("pay", te("battle.btn.pay", { price: money(b.price) }),
           b.can_pay && fromBank && !bg && !b.repriced ? fromBank : paySub, meter, off || !b.can_pay,
           "pay" + (bg && b.view !== "tell" ? " bargain" : "")));
       } else {
         const goods = Object.keys(tl.cargo || {}).map(g => `${tl.cargo[g]} ${a(D.goods[g] ? D.goods[g].name : g)}`).join(", ");
         const have = money((tl.cash || 0) + (tl.bank || 0));
-        html.push(action("pay_cargo", te("battle.btn.pay_cargo", { price: money(b.price) }),
+        money4.push(action("pay_cargo", te("battle.btn.pay_cargo", { price: money(b.price) }),
           te("battle.btn.pay_cargo_sub", { have, short: money(tl.short) }) + (goods ? `<small>${goods}</small>` : ""),
           meter, off || !tl.can_cargo, "pay cargo"));
-        html.push(action("pay_wu", te("battle.btn.pay_wu", { price: money(b.price) }),
+        money4.push(action("pay_wu", te("battle.btn.pay_wu", { price: money(b.price) }),
           tl.can_wu ? te("battle.btn.pay_wu_sub", { have, short: money(tl.short), debt: money(tl.wu) }) : te("battle.btn.pay_wu_none"),
           "", off || !tl.can_wu, "pay wu"));
       }
     }
+    const o4 = b.offer;
+    if (o4) {
+      const goods = Object.keys(o4.goods || {}).map(g => `${o4.goods[g].toLocaleString()} ${a(goodName(g))}`).join(", ");
+      money4.push(action("accept", te("battle.btn.accept", { silver: money(o4.silver) }),
+        (goods ? te("battle.btn.accept_sub", { worth: money(o4.worth) }) + `<small>${goods}</small>` : te("battle.btn.accept_silver")),
+        "", off, "accept"));
+    }
+    // A small band, once the first broadside is traded: let them go, and they tell a price they know.
+    if (b.can_spare) money4.push(action("spare", te("battle.btn.spare"), te("battle.btn.spare_sub"), "", off, "spare"));
+    const html = [];
     html.push(action("fight", te("battle.btn.fight"),
       !b.can_fight ? te("battle.btn.fight_none") : exact && o ? te("battle.odds.fight", { pct: Math.round(o.gun_hit * 100) + "%" }) : te("battle.btn.fight_sub"),
       b.can_fight && bar && o ? riskBar(o.danger) : "", off || !b.can_fight, "fight"));
@@ -422,10 +472,10 @@ const Battle = (() => {
       bar && o ? riskBar(1 - o.run) : "", off, "run"));
     html.push(action("retreat", te("battle.btn.retreat"), retreatSub + (dump ? `<small>${dump}</small>` : ""),
       bar && o ? riskBar(o.retreat[1] / Math.max(1, b.hull)) : "", off, "retreat"));
-    // A small band, once the first broadside is traded: let them go, and they tell a price they know.
-    if (b.can_spare) html.push(action("spare", te("battle.btn.spare"), te("battle.btn.spare_sub"), "", off, "spare"));
+    html.push(`<div class="sf-slot n${money4.length}">${money4.join("")
+      || `<div class="sf-nodeal">${te("battle.btn.no_offer")}</div>`}</div>`);
     const orders = t("w." + b.orders);
-    return `<div class="sf-btns${html.length >= 5 ? " five" : b.stage === "parley" || html.length === 4 ? " four" : ""}">${html.join("")}</div>
+    return `<div class="sf-btns">${html.join("")}</div>
       <p class="sf-skip"><span>${te("battle.timer_orders", { orders })}</span>
         <button type="button" class="sf-link" data-sf="skip" ${off ? "disabled" : ""} title="${te("battle.btn.skip_sub")}">${te("battle.btn.skip")} &raquo;</button></p>`;
   }
@@ -467,6 +517,7 @@ const Battle = (() => {
     header(b.where, b.stage === "parley" ? "" : roundText(b.round, b.rounds));
     $(".sf-enemy").hidden = false;
     junks(b.n, b.left, b.enemy_ships);
+    flipSecs = b.flip || 0;
     // Which of the three kinds of enemy this is (Game 4 review, 20 Nov 2026): raiders, a small band, the war fleet.
     $(".sf-enemy p").textContent = b.enemy + " · " + t("battle.enemy", { left: b.left, n: b.n })
       + (b.fleet && T["battle.fleet." + b.fleet] ? " · " + t("battle.fleet." + b.fleet) : "");
@@ -477,7 +528,14 @@ const Battle = (() => {
       const value = low === high ? money(low) : money(low) + "–" + money(high);
       const cargo = t("battle.reward." + reward.tier);
       const room = reward.cargo_left ? t(reward.cargo_worth ? "battle.reward.some_left" : "battle.reward.full") : "";
-      setHtml(prize, `<b>${te("battle.reward.value", { value })}</b><small>${a(cargo)}${room ? " · " + a(room) : ""}</small>`);
+      const hold = b.hold || { goods: [] };
+      const top = hold.goods.slice(0, 4).map(c => `<span><b>${c.qty.toLocaleString()}</b> ${a(goodName(c.good))}</span>`).join("")
+        + (hold.goods.length > 4 ? `<span>+${hold.goods.length - 4}</span>` : "");
+      const held = hold.goods.length
+        ? `<div class="sf-theirs"><em>${te("battle.hold.title", { worth: money(hold.worth) })}</em>${top}</div>
+           <small>${hold.units > hold.room ? te("battle.hold.room", { room: hold.room.toLocaleString(), units: hold.units.toLocaleString() }) : te("battle.hold.fits")}</small>`
+        : `<small>${a(cargo)}${room ? " · " + a(room) : ""}</small>`;
+      setHtml(prize, `<b>${te("battle.reward.value", { value })}</b>${held}`);
       prize.title = t("battle.reward.note");
     }
     $(".sf-foot").hidden = false;
@@ -528,7 +586,7 @@ const Battle = (() => {
   }
 
   /* ------------------------------------------------------------- the reckoning -- */
-  const GOOD_MOOD = { won: 1, away: 1, broke_off: 1, paid: 1, spared: 1 };
+  const GOOD_MOOD = { ransomed: 1, won: 1, away: 1, broke_off: 1, paid: 1, spared: 1 };
   /* Wording with a fallback, so the screen reads right before strings.py has the key. */
   const tf = (key, fb, vars) => T[key] == null ? a(fb) : te(key, vars);
   const goodName = g => D.goods[g] ? D.goods[g].name : g;
@@ -585,6 +643,7 @@ const Battle = (() => {
       broke_off: '<path d="M38 10 14 20v19c0 14 12 23 24 29 12-6 24-15 24-29V20ZM25 38l9 10 18-22"/>',
       spared: '<path d="M38 12c-9 0-16 7-16 15 0 12 16 20 16 30 0-10 16-18 16-30 0-8-7-15-16-15ZM20 62h36M14 70h48"/>',
     };
+    marks.ransomed = marks.paid;
     const emblem = `<svg viewBox="0 0 76 80" aria-hidden="true">${marks[outcome] || marks.broke_off}</svg>`;
     const compass = `<svg viewBox="0 0 320 320" aria-hidden="true"><circle cx="160" cy="160" r="140"/><circle cx="160" cy="160" r="126"/><circle cx="160" cy="160" r="83"/><path d="M160 6v32m0 244v32M6 160h32m244 0h32M51 51l23 23m172 172 23 23M51 269l23-23M246 74l23-23"/><path class="rose" d="m160 39 21 100 100 21-100 21-21 100-21-100-100-21 100-21Zm0 49v144M88 160h144"/></svg>`;
     return { emblem, backdrop: `<div class="sf-raftermath mood-${a(outcome)}" aria-hidden="true"><div class="sf-rcompass">${compass}</div><div class="sf-rswell"></div></div>` };
@@ -604,7 +663,7 @@ const Battle = (() => {
 
     const line = (qty, good, fig, cls) => `<li><span><b>${a(qty)}</b> ${a(goodName(good))}</span><i></i><em class="${cls}">${fig}</em></li>`;
     // A win shows what was taken; cargo shot out of the hold on the way shows too, as its own ledger.
-    const usePrize = won;
+    const usePrize = won || f.outcome === "ransomed";
     const prizeList = (f.prize || []).map(c => line(c.qty, c.good, money(c.worth), "up")).join("")
           + (f.prize_left ? `<li class="left">${te("battle.res.prize_left", { qty: f.prize_left })}</li>` : "")
           || `<li class="none">${te("battle.res.prize_none")}</li>`;
@@ -669,6 +728,7 @@ const Battle = (() => {
   function showWait() {
     root.hidden = false;
     root.dataset.mode = "wait";
+    stopFlip();
     $(".sf-result").hidden = true;
     $(".sf-clock").hidden = true;
     $(".sf-foot").hidden = true;
@@ -694,6 +754,7 @@ const Battle = (() => {
     root.dataset.mode = "";
     if (playing) { clearInterval(playing.timer); playing = null; hush(); }
     picKey = "";
+    stopFlip();
     pics.forEach(p => { p.classList.remove("on"); p.innerHTML = ""; p.dataset.mid = ""; });
   }
 
@@ -780,7 +841,7 @@ const Battle = (() => {
   document.addEventListener("keydown", e => {
     if (root.hidden || root.dataset.mode !== "fight" || e.metaKey || e.ctrlKey || e.altKey) return;
     if (playing && (e.key === " " || e.key === "Enter")) { e.preventDefault(); return nextFrame(); }
-    const key = { f: "fight", r: "run", t: "retreat", p: "pay", c: "pay_cargo", w: "pay_wu", s: "spare" }[e.key.toLowerCase()];
+    const key = { f: "fight", r: "run", t: "retreat", p: "pay", c: "pay_cargo", w: "pay_wu", s: "spare", a: "accept" }[e.key.toLowerCase()];
     const el = key && root.querySelector(`.sf-btn[data-sf="${key}"]`);
     if (el && !el.disabled) { e.preventDefault(); send(key); }
   });

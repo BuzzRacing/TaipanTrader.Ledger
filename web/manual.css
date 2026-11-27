@@ -77,6 +77,8 @@ body.manual #app { height: 100%; }
 
 /* ---- right page: the practice bench ---- */
 .mn-bench { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: .6rem; }
+.mn-bench.mn-lesson { height: auto; display: block; }
+.mn-bench.mn-lesson h2 { margin-bottom: .6rem; }
 .mn-bench h2 { margin: 0; font: 400 clamp(1.15rem, 2vw, 1.5rem)/1.1 var(--serif); }
 .mn-bench-frame { min-height: 0; border-radius: .5rem; border: 2px dashed #a8772c88; display: grid; place-items: center; padding: 1rem; text-align: center;
   background: linear-gradient(#2a1b1410, #2a1b142a); font: italic 1rem/1.45 var(--sans); color: var(--sepia); }
@@ -95,6 +97,13 @@ body.manual #app { height: 100%; }
   .mn-tab .mn-face { width: 2.2rem; height: 2.2rem; }
   .mn-book { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1.2fr) minmax(0, 1fr); }
   .mn-book::after { display: none; }
+}
+/* A page with a lesson on it. Stacked pages are too short to practise in, so on a narrow screen the whole book
+   scrolls as one and each page takes the height it needs. */
+@media (max-width: 900px) {
+  .mn-book.has-lesson { display: block; overflow-y: auto; }
+  .mn-book.has-lesson .mn-page { overflow: visible; }
+  .mn-book.has-lesson .mn-bench { height: auto; display: block; }
 }
 @media (prefers-reduced-motion: reduce) { .mn-turning .mn-page { animation: none; } .mn-tab { transition: none; } }
 

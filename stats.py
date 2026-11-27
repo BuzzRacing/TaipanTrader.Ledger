@@ -565,6 +565,12 @@ def _walk(events, ps, extra=None):
                 elif typ == "broke_off":
                     b["result"], b["sunk"] = "broke_off", e.get("sunk", b["sunk"])
                     h.perils["broke_off"] += 1
+                elif typ == "ransom":               # Game 9 review: outmatched pirates paid to be let go
+                    b["result"], b["booty"] = "ransomed", int(e.get("booty") or 0)
+                    b["sunk"] = b["count"] - int(e.get("left") or 0)
+                    h.perils["ransomed"] = h.perils.get("ransomed", 0) + 1
+                    h.perils["booty"] += b["booty"]
+                    h.line("booty", b["booty"])
                 elif typ == "spared":               # Game 4 review: a small band let go for a price tip
                     b["result"] = "spared"
                     b["sunk"] = b["count"] - int(e.get("left") or 0)

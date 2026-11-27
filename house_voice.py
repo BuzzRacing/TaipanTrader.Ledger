@@ -678,7 +678,6 @@ LINES.update({
     "e.no_more_guns": "The '{name}' can mount no more guns. She's taken all she can, Captain.",
     "e.gun_cost": "A gun costs {price}. Bring more silver, Captain, and I'll give you a bigger bang.",
     "e.nothing_to_repair": "Nothing to repair, or not enough silver. Either way, my hands stay off your hull today, Captain.",
-    "m.ship_joined": "The {ship} '{name}' joins your fleet. Lovely lines on her, Captain. Ride her gently the first week.",
     "m.ship_sold": "Sold the '{name}' for {value}. I'll find her a good home, Captain. She was always a bit much for you.",
     "m.gun_mounted": "Mounted a gun on the '{name}'. Firm and well seated, Captain.",
     "m.repaired": "Repairs done for {cost}. Every plank stroked back into shape, Captain.",

@@ -1,6 +1,10 @@
 "use strict";
 
 const TableMotion = {
+  viewport(width,height) {
+    const scale=Math.min(Math.max(1,width)/1000,Math.max(1,height)/600);
+    return {width:1000*scale,height:600*scale,left:(width-1000*scale)/2,top:(height-600*scale)/2};
+  },
   validate(network) {
     if (!network?.nodes || !network?.ports || !Array.isArray(network.edges)) throw new Error('Sea routes require nodes, ports and edges');
     const keys = new Set([...Object.keys(network.nodes), ...Object.keys(network.ports)]);
@@ -66,6 +70,39 @@ const TableMotion = {
     const xs=course.points.map(p=>p.x),ys=course.points.map(p=>p.y);
     const left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...ys),bottom=Math.max(...ys);
     return {cx:(left+right)/2,cy:(top+bottom)/2,zoom:Math.max(1,Math.min(2,1000/(right-left+200),600/(bottom-top+130)))};
+  },
+  shot(kind, course, port) {
+    return {
+      level: kind === 'voyage' && course ? 'voyage' : port ? 'port' : 'world',
+      focus: port ? {x:port.x,y:port.y} : {x:500,y:300},
+      overview: course ? this.frame(course) : {cx:500,cy:300,zoom:1}
+    };
+  },
+  formation(ships) {
+    if (!Array.isArray(ships)) return [];
+    const count=ships.length, columns=Math.min(5,count), spacing=Math.min(42,180/Math.max(1,columns));
+    const rows=Math.ceil(count/Math.max(1,columns));
+    return ships.map((ship,index)=>{
+      const row=Math.floor(index/columns), inRow=Math.min(columns,count-row*columns);
+      return {x:(index%columns-(inRow-1)/2)*spacing,y:(row-(rows-1)/2)*42};
+    });
+  },
+  bloom(progress, reduced = false) {
+    if (reduced) return 0;
+    return this.progress((progress-.06)*100,20)*(1-this.progress((progress-.8)*100,20));
+  },
+  camera(shot, course, progress, reduced = false) {
+    const mix = (a,b,t) => a+(b-a)*t;
+    if (shot.level !== 'voyage' || !course) {
+      return {cx:shot.focus.x,cy:shot.focus.y,zoom:shot.level === 'port' ? 1.55 : 1};
+    }
+    if (reduced) return shot.overview;
+    const point=this.sample(course,progress);
+    const enter=this.progress(progress*100,22), leave=this.progress((progress-.78)*100,22);
+    const wide=shot.overview;
+    const tracking={cx:mix(wide.cx,point.x,enter),cy:mix(wide.cy,point.y,enter),zoom:mix(wide.zoom,2.25,enter)};
+    const destination=course.points[course.points.length-1];
+    return {cx:mix(tracking.cx,destination.x,leave),cy:mix(tracking.cy,destination.y,leave),zoom:mix(tracking.zoom,1.55,leave)};
   },
   progress(elapsed, duration, reduced = false) {
     if (reduced) return 1;

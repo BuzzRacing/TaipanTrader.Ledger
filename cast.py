@@ -598,7 +598,7 @@ for _who, _keys in {
     "banker": ["m.deposited", "m.withdrew", "e.no_deposit", "e.account_empty"],
     "comprador": ["m.bought", "m.sold", "m.stored", "m.loaded", "e.no_room", "e.cost", "e.only_have", "e.sealed",
                   "e.unknown_cargo", "e.nothing_to_store", "e.nothing_to_load", "e.home_only"],
-    "shipwright": ["m.ship_joined", "m.ship_sold", "m.gun_mounted", "m.repaired", "e.unknown_ship", "e.no_shipyard",
+    "shipwright": ["m.ship_sold", "m.gun_mounted", "m.repaired", "e.unknown_ship", "e.no_shipyard",
                    "e.fleet_limit", "e.class_limit.escort", "e.class_limit.cargo", "e.class_locked.escort",
                    "e.class_locked.cargo", "e.last_trader", "e.ship_cost", "e.no_such_ship", "e.last_ship", "e.unload_first",
                    "e.no_more_guns", "e.gun_cost", "e.nothing_to_repair"],
@@ -654,7 +654,12 @@ for _k in trade_text.KEYS:
 # Magpie's banks of robbery lines (robbery_text.py): hers, like l.robbed and l.wh_robbed.
 for _k in robbery_text.KEYS:
     LINE_DEFAULTS[_k] = "thieves"
-WARDEN_KEYS = frozenset(jail_text.WARDEN_KEYS)
+# A new ship: the shipwright's banked lines are read; the plain receipt, used every other purchase, is silent.
+LINE_DEFAULTS["m.ship_joined"] = ""
+for _k in strings.EN:
+    if _k.startswith("m.ship_joined."):
+        LINE_DEFAULTS[_k] = "shipwright"
+WARDEN_KEYS =frozenset(jail_text.WARDEN_KEYS)
 # The Mayor's lines: in a port whose own Mayor (mayor_<port>) has a voice, they are read with hers.
 MAYOR_KEYS = frozenset(_k for _k, _w in LINE_DEFAULTS.items() if _w == "mayor")
 # Cast members who are a different woman in every port: while a line is still theirs by default, it is read in

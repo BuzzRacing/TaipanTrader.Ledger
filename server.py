@@ -53,6 +53,7 @@ import imagegen
 import journal
 import captain_review
 import manual_feed
+import practice_runner
 import media
 import picture_use
 import recipes
@@ -298,6 +299,9 @@ class Hub:
             # and the captain never gets a turn (fixed 19 Nov 2026). Only a captain at a screen sees them.
             if pid in self.present():
                 secs += self._beat_secs(b.get("beat"))
+                top = float(bt.get("round_max_secs", 0) or 0)
+                if top > 0:                    # the whole countdown, pictures and voices included
+                    secs = min(secs, top)
             secs = round(secs, 1)
             if self._storm_holds(pid, p, now):
                 # The storm card is on this captain's screen, in front of the fight: the fight's clock waits and
@@ -1046,11 +1050,12 @@ class Handler(BaseHTTPRequestHandler):
             return self._file("table.html")
         if path == "/dashboard":
             return self._file("dashboard.html")
-        if path in ("/manual", "/Manual"):
+        if path in ("/manual", "/Manual", "/manual/purse"):
             return self._file("manual.html")      # the Captain's Manual (manual_feed.py, manual_text.py)
         if path == "/api/manual":
             with HUB.cond:
-                return self._send(200, manual_feed.view(HUB.game, query.get("token", [""])[0]))
+                return self._send(200, manual_feed.view(HUB.game, query.get("token", [""])[0],
+                                                        query.get("family", [""])[0] == "1"))
         if path == "/api/manual/say":
             with HUB.cond:
                 return self._send(200, manual_feed.say(HUB.game, query.get("token", [""])[0], query.get("key", [""])[0],
@@ -1195,6 +1200,8 @@ class Handler(BaseHTTPRequestHandler):
             if path.startswith("/api/admin/"):
                 return self._admin_post(path[len("/api/admin/"):], parse_qs(url.query))
             body = self._body()
+            if path == "/api/manual/practice":
+                return self._send(200, manual_feed.practice(body))     # no HUB.cond: the game never waits on a lesson
             if path == "/api/voice/floor":
                 once = body.get("clip") if body.get("once") else ""
                 return self._send(200, dict(voicefloor.FLOOR.ask(self._addr(), body.get("id"),
@@ -2504,10 +2511,14 @@ def main():
     def stop(*_):
         raise KeyboardInterrupt
     signal.signal(signal.SIGTERM, stop)   # systemd stop on the Pi: save, then exit
+    lessons = practice_runner.Runner(journal.log)     # the Manual's practice process
+    lessons.start()
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
         pass
+    finally:
+        lessons.stop()
     with HUB.cond:
         HUB.save()
         journal.note("system", "server_stop", "The server stopped; the game was saved")

@@ -1,0 +1,13 @@
+const assert=require('node:assert/strict'),details=require('../web/table-details.js');
+const image=(id,g,p=false)=>({t:'image',u:id,g,p});
+const generic=image('generic',['weather-squalls']);
+const wrong=image('wrong',['weather-squalls','region-north']);
+const right=image('right',['weather-squalls region-china']);
+assert.equal(details.weatherArt([wrong,generic,right],2,'china'),right);
+assert.equal(details.weatherArt([wrong,generic],2,'china'),generic);
+assert.equal(details.weatherArt([wrong],2,'china'),null);
+assert.equal(details.weatherArt([generic],0,'china'),null);
+assert.equal(details.weatherArt([generic],null,'china'),null);
+assert.equal(details.weatherArt([{...right,t:'video'}],2,'china'),null);
+assert.equal(details.weatherArt([generic,{...generic,u:'primary',p:true}],2,'china').u,'primary');
+console.log('Table weather art: severity, region, primary, missing art and image type passed');

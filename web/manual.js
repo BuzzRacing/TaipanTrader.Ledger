@@ -2,24 +2,27 @@
 
 /* THE CAPTAIN'S MANUAL (/Manual, 21 Nov 2026). A leather-bound book with one image tab per major part of the
    game. Left page: the chapter's persona, a line from her bank, then how it works, how to win and what to
-   watch for. Right page: the practice bench (filled in chapter by chapter; Phase 1 is the book itself).
+   watch for. Right page: the practice bench, where all of a chapter's practice happens (the Market's is the
+   purse lesson, lesson.js; the others are filled in chapter by chapter).
 
-   - Only a captain with a seat can open it: the page sends the seat token the game screen keeps, and the
-     server (manual_feed.view) answers with the layout or a short refusal.
+   - Anyone can open it. A captain with a seat (the token the game screen keeps) also gets their name, their
+     own row in the rank table, and the personas' voices (manual_feed).
+   - /manual/purse opens straight at the Market chapter.
    - All wording ("man.*") comes from /api/info like the rest of the game, so Admin > Language & Text edits it
      and a Family-friendly screen gets the family wording. Nothing is hard-coded here.
    - Voice is the player's own switch (default off). When it is on, opening a chapter or pressing "Another
      line" asks the server for that one line's clip and plays it through the game's Voice module, so a line is
      only recorded when somebody wants to hear it.
-   - Persona pictures come from the Media Library (Media.speaker, tagged "help" first), else her cast portrait,
-     else her initials. */
+   - Persona pictures come from the Media Library (Media.speaker, tagged "help" first), else her cast portrait
+     or profile clip (Media.fallback), else her initials.
+   - A change of rating, settings or pictures redraws the open book (watch). */
 const KEY_VOICE = "seatrader_manual_voice";
 const KEY_CHAPTER = "seatrader_manual_chapter";
 const M = {
   token: store("seatrader_token") || "",
   info: null, cast: {}, book: null, chapter: "cover",
   voiceOn: store(KEY_VOICE) === "1", voiceReady: false,
-  bag: {}, said: "", saidKey: "",
+  bag: {}, said: "", saidKey: "", loading: 0,
 };
 const app = document.getElementById("app");
 const famQ = () => (screenFamily() ? "&family=1" : "");
@@ -33,12 +36,12 @@ function monogram(name) {
   return String(name || "?").replace(/[“”"']/g, "").split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join("").toUpperCase();
 }
 
-/* A persona's face: her "help" picture, else any picture of her, else her cast portrait, else initials. */
+/* A persona's face: her "help" picture, else any picture of her, else her cast portrait or clip, else initials. */
 function face(cid, cls) {
   const c = M.cast[cid] || {};
   let html = "";
   try { html = (typeof Media !== "undefined" && Media.speaker) ? (Media.speaker(cid, cls, "help") || "") : ""; } catch (e) { html = ""; }
-  if (!html && c.portrait) html = `<img class="${cls}" src="${esc(c.portrait)}" alt="">`;
+  if (!html && typeof Media !== "undefined") html = Media.fallback(c, cls);
   return html || `<i>${esc(monogram(c.name))}</i>`;
 }
 
@@ -64,20 +67,27 @@ function voiceUsable() {
   return !!(v && v.enabled);
 }
 
-/* Play one line, if the player has voices on and the table has voice switched on. */
-async function hear(key) {
-  if (!M.voiceOn || !key || !voiceUsable()) return;
-  try {
-    const r = await (await fetch("/api/manual/say?token=" + encodeURIComponent(M.token) + "&key=" + encodeURIComponent(key) + famQ())).json();
-    if (r && r.ok && r.item) {
-      if (typeof Voice.setMuted === "function" && Voice.muted && Voice.muted()) Voice.setMuted(false);
-      Voice.say([r.item], { group: "manual", replace: "manual", front: true });
-    }
-  } catch (e) { /* the line stays on the page as text */ }
+function note(key) {
+  const el = document.getElementById("mn-vnote");
+  if (el) { el.textContent = t(key); el.hidden = false; }
 }
 
-function say(ch, speak) {
-  const key = pick(ch, "open");
+/* Play one line, if the player has voices on and the table has voice switched on. A device whose voices are
+   muted stays muted; the page says so. */
+async function hear(key) {
+  if (!M.voiceOn || !key || !voiceUsable()) return;
+  if (!M.book.seated) { note("man.e_seat"); return; }
+  if (Voice.muted()) { note("man.voice_muted"); return; }
+  const run = M.loading;
+  try {
+    const r = await (await fetch("/api/manual/say?token=" + encodeURIComponent(M.token) + "&key=" + encodeURIComponent(key) + famQ())).json();
+    if (run === M.loading && r && r.ok && r.item) Voice.say([r.item], { group: "manual", replace: "manual", front: true });
+  } catch (e) { console.warn("Manual voice line failed", key, e); }   // the line stays on the page as text
+}
+
+/* keep: show the line already on the page again (a redraw after a settings change). */
+function say(ch, speak, keep) {
+  const key = (keep && M.saidKey) || pick(ch, "open");
   M.saidKey = key;
   const el = document.getElementById("mn-say");
   if (el) el.textContent = key ? t(key) : "";
@@ -125,13 +135,14 @@ function leftPage(c) {
 }
 
 function rightPage(c) {
+  if (c.id === "market") return `<div class="mn-bench mn-lesson"><h2>${esc(t("man.m3.title"))}</h2><div id="mn-lesson"></div></div>`;
   const title = t("man." + c.id + ".bench_title");
   const known = title !== "man." + c.id + ".bench_title";
   return `<div class="mn-bench"><h2>${esc(known ? title : t("man.bench"))}</h2>
     <div class="mn-bench-frame"><p>${esc(c.ready ? t("man.bench_soon") : t("man.chapter_soon"))}</p></div></div>`;
 }
 
-function draw(turn) {
+function draw(turn, keep) {
   const c = chapter();
   const name = M.book.name || "";
   app.innerHTML = `<div class="mn${turn ? " mn-turning" : ""}">
@@ -140,19 +151,20 @@ function draw(turn) {
         <button type="button" class="mn-btn" id="mn-voice" aria-pressed="${M.voiceOn ? "true" : "false"}" title="${esc(t("man.voice_hint"))}">${M.voiceOn ? "🔊 " + esc(t("man.voice_on")) : "🔇 " + esc(t("man.voice_off"))}</button>
         <a class="mn-btn" href="/">${esc(t("man.back"))}</a></div></header>
     <div class="mn-body"><nav class="mn-tabs" aria-label="${esc(t("man.title"))}">${M.book.chapters.map(tabHtml).join("")}</nav>
-      <div class="mn-book"><section class="mn-page mn-left">${leftPage(c)}</section><section class="mn-page mn-right">${rightPage(c)}</section></div></div></div>`;
+      <div class="mn-book${c.id === "market" ? " has-lesson" : ""}"><section class="mn-page mn-left">${leftPage(c)}</section><section class="mn-page mn-right">${rightPage(c)}</section></div></div></div>`;
   wire(c);
-  say(c, turn);
+  say(c, turn, keep);
+  const lesson = document.getElementById("mn-lesson");
+  M.mounted = lesson ? PurseLesson.mount(lesson, M.info) : null;
 }
 
 function wire(c) {
   app.querySelectorAll(".mn-tab").forEach(b => b.addEventListener("click", () => open(b.dataset.ch)));
   document.getElementById("mn-another").addEventListener("click", () => say(c, true));
   document.getElementById("mn-hear").addEventListener("click", () => {
-    const note = document.getElementById("mn-vnote");
-    if (!voiceUsable()) { note.textContent = t("man.voice_unavailable"); note.hidden = false; return; }
-    if (!M.voiceOn) { note.textContent = t("man.voice_turn_on"); note.hidden = false; return; }
-    note.hidden = true;
+    if (!voiceUsable()) { note("man.voice_unavailable"); return; }
+    if (!M.voiceOn) { note("man.voice_turn_on"); return; }
+    document.getElementById("mn-vnote").hidden = true;
     hear(M.saidKey);
   });
   document.getElementById("mn-voice").addEventListener("click", () => {
@@ -162,12 +174,10 @@ function wire(c) {
     const b = document.getElementById("mn-voice");
     b.setAttribute("aria-pressed", M.voiceOn ? "true" : "false");
     b.textContent = M.voiceOn ? "🔊 " + t("man.voice_on") : "🔇 " + t("man.voice_off");
-    const note = document.getElementById("mn-vnote");
-    if (M.voiceOn) {
-      note.textContent = t("man.voice_unavailable");
-      note.hidden = voiceUsable();
-      hear(M.saidKey);
-    } else note.hidden = true;
+    document.getElementById("mn-vnote").hidden = true;
+    if (!M.voiceOn) return;
+    if (!voiceUsable()) { note("man.voice_unavailable"); return; }
+    hear(M.saidKey);
   });
 }
 
@@ -179,20 +189,61 @@ function open(id) {
   draw(true);
 }
 
-async function boot() {
-  try {
-    M.info = await loadInfo();
-    Voice.setup(M.info.voice);
-    M.cast = (M.info.voice && M.info.voice.cast) || {};
-  } catch (e) { gate("…"); return; }
-  if (!M.token) { gate(t("man.e_seat")); return; }
-  let r;
+/* Fetches wording, cast, pictures and the book for this screen's rating, then draws. Runs again whenever any
+   of them may have changed; only the newest run draws. */
+async function load() {
+  const run = ++M.loading;
+  let info, r = null;
+  try { info = await loadInfo(); }
+  catch (e) {
+    console.warn("Manual could not load the game information", e);
+    if (run === M.loading && !M.book) gate("…");
+    return;
+  }
+  if (run !== M.loading) return;
+  M.info = info;
+  Voice.setup(info.voice);
+  M.cast = (info.voice && info.voice.cast) || {};
   try { r = await (await fetch("/api/manual?token=" + encodeURIComponent(M.token) + famQ())).json(); }
-  catch (e) { gate(t("man.e_gate")); return; }
-  if (!r || !r.ok) { gate((r && r.error) || t("man.e_seat")); return; }
+  catch (e) { console.warn("Manual could not load the book", e); }
+  if (run !== M.loading) return;
+  if (!r || !r.ok) { M.book = null; gate(t("man.e_gate")); return; }
+  const redraw = !!M.book;
   M.book = r;
-  const wanted = store(KEY_CHAPTER);
+  // the lesson's own address opens at its chapter; otherwise the book opens where it was last left
+  const wanted = redraw ? M.chapter : location.pathname === "/manual/purse" ? "market" : store(KEY_CHAPTER);
   if (wanted && r.chapters.some(c => c.id === wanted)) M.chapter = wanted;
-  draw(false);
+  draw(false, redraw);
+  // On a narrow screen the pages are stacked, so the lesson's address scrolls down to the lesson.
+  if (!redraw && location.pathname === "/manual/purse" && window.matchMedia("(max-width: 900px)").matches) {
+    await M.mounted;                              // the page is only tall enough to scroll once the lesson is on it
+    const bench = document.querySelector(".mn-right");
+    if (bench) bench.scrollIntoView();
+  }
 }
-boot();
+
+/* The table's rating, wording or pictures changed (the game's settings version), or this device's
+   Family-friendly or Images only switch changed in another tab: stop any line still playing and load again. */
+function reload() {
+  if (typeof Voice.stop === "function") Voice.stop();
+  load();
+}
+
+function watch() {
+  window.addEventListener("storage", e => {
+    if (e.key === "seatrader_family" || e.key === "seatrader_images_only") reload();
+    // The game's sound mixer changed in another tab: take the same setting here (audio.js only reads it once).
+    const m = /^seatrader_audio_(master|system|music|atmosphere|dialogue)_(on|vol)$/.exec(e.key || "");
+    if (m && e.newValue !== null && typeof SeaAudio !== "undefined") {
+      SeaAudio.set(m[1], m[2] === "on" ? { on: e.newValue === "1" } : { vol: parseFloat(e.newValue) });
+    }
+  });
+  new EventSource("/events").onmessage = e => {
+    const game = JSON.parse(e.data), cfg = game.cfg;
+    PurseLesson.month(game.game_id + ":" + game.turn);
+    if (M.info && cfg !== M.info.cfg) { M.info.cfg = cfg; reload(); }
+  };
+}
+
+load();
+watch();

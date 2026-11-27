@@ -744,7 +744,7 @@
   }
   const slug = t => String(t || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30);
   const newRecipe = () => ({ id: "r" + Math.random().toString(36).slice(2, 9), name: "New recipe", kind: M.kind || "persona", subjects: [], roles: [], by: "subject", mode: "pairs",
-    clean: 1, nsfw: 5, count: 3, mood: "", pose: true, tag: "", last_run: "", last_made: 0 });
+    clean: 1, nsfw: 5, count: 3, mood: "", pose: true, tag: "", exact: false, last_run: "", last_made: 0 });
   const womanRole = r => !!r && (["keeper", "shipmaster", "mayor", "taxlady"].includes(r) || r.startsWith("mayor_"));
 
   function recTargets(r) {
@@ -778,7 +778,8 @@
         .forEach(j => { const left = Math.max(0, (j.count || 0) - (j.done || 0) - (j.failed || 0)); if (j.nsfw === "no") pendC += left; else pendN += left; });
       const haveC = have.filter(isClean).length, haveN = have.length - haveC;
       let needC, needN;
-      if (r.mode === "plain") { needC = 0; needN = Math.max(0, r.count - have.length - pendC - pendN); }
+      if (r.exact) { needC = r.mode === "plain" ? 0 : Math.max(0, r.clean); needN = Math.max(0, r.mode === "plain" ? r.count : r.nsfw); }   // exact: no gap-finding, just the numbers asked for
+      else if (r.mode === "plain") { needC = 0; needN = Math.max(0, r.count - have.length - pendC - pendN); }
       else { needC = Math.max(0, r.clean - haveC - pendC); needN = Math.max(0, r.nsfw - haveN - pendN); }
       const K = kinds()[r.kind] || {};
       const label = subjectName(r.kind, t.s) + (t.role ? " · " + roleName(r.kind, t.role) : "");
@@ -815,8 +816,8 @@
   function recipesPanel() {
     const R = M.rec; if (!R.open) return "";
     const d = R.draft;
-    const list = M.recipes.map(x => `<button type="button" data-mlrec="pick" data-id="${e(x.id)}" class="${d && d.id === x.id ? "on" : ""}"><b>${e(x.name)}</b><small>${e((kinds()[x.kind] || {}).label || x.kind)} · ${x.mode === "plain" ? x.count + " each" : x.clean + " clean + " + x.nsfw + " NSFW"}${x.last_run ? " · ran " + e(x.last_run) : ""}</small></button>`).join("");
-    let form = `<p class="help">Pick a recipe, or start a new one. A recipe counts what is already filed or waiting on the farm and paints only what is short.</p>`, prev = "";
+    const list = M.recipes.map(x => `<button type="button" data-mlrec="pick" data-id="${e(x.id)}" class="${d && d.id === x.id ? "on" : ""}"><b>${e(x.name)}</b><small>${e((kinds()[x.kind] || {}).label || x.kind)} · ${x.exact ? "exactly " : ""}${x.mode === "plain" ? x.count + " each" : x.clean + " clean + " + x.nsfw + " NSFW"}${x.last_run ? " · ran " + e(x.last_run) : ""}</small></button>`).join("");
+    let form = `<p class="help">Pick a recipe, or start a new one. A recipe counts what is already filed or waiting on the farm and paints only what is short, unless it is set to <b>exact count</b>: then it just makes the numbers you set.</p>`, prev = "";
     if (d) {
       const K = kinds()[d.kind] || { roles: [], one: "Subject", label: d.kind };
       const subs = subjectsFor(d.kind);
@@ -838,10 +839,16 @@
         <button type="button" class="link" data-mlrec="allroles">all</button><button type="button" class="link" data-mlrec="noroles">none</button></div>
         <div class="ml-rec-checks">${K.roles.concat(d.kind === "persona" ? Object.entries(virtualRoles()) : []).map(([k, n]) => `<label class="ml-check" title="${e(n)}"><input type="checkbox" data-mlrecrole="${k}"${d.roles.includes(k) ? " checked" : ""}> ${e(n.split(":")[0])}</label>`).join("")}</div></div>` : ""}
       <div class="ml-rec-sliders">
-        ${d.mode === "plain"
+        ${d.exact
+          ? (d.mode === "plain"
+            ? `<label>Pictures each, exactly<input type="number" min="0" max="500" step="1" value="${d.count}" data-mlrecf="count"></label>`
+            : `<label>Clean each, exactly<input type="number" min="0" max="500" step="1" value="${d.clean}" data-mlrecf="clean"></label>
+               <label>NSFW each, exactly<input type="number" min="0" max="500" step="1" value="${d.nsfw}" data-mlrecf="nsfw"></label>`)
+          : d.mode === "plain"
           ? `<label>Pictures each <b id="mlrecv-count">${d.count}</b><input type="range" min="0" max="20" value="${d.count}" data-mlrecf="count"></label>`
           : `<label>Clean each <b id="mlrecv-clean">${d.clean}</b><input type="range" min="0" max="10" value="${d.clean}" data-mlrecf="clean"></label>
              <label>NSFW each <b id="mlrecv-nsfw">${d.nsfw}</b><input type="range" min="0" max="20" value="${d.nsfw}" data-mlrecf="nsfw"></label>`}</div>
+      <div class="ml-rec-grid"><label class="ml-check wide"><input type="checkbox" data-mlrecf="exact"${d.exact ? " checked" : ""}> Exact count: make exactly these numbers every run (ignore what is already filed or queued, no gap-filling)</label></div>
       <div class="ml-rec-grid">
         <label class="wide">Mood or extra wording <small>(optional, added to every prompt)</small><input type="text" value="${e(d.mood)}" data-mlrecf="mood" placeholder="e.g. hungry, a hungry predatory smile"></label>
         <label>Tag new pictures<input type="text" value="${e(d.tag)}" data-mlrecf="tag" placeholder="${e(slug(d.name) || "recipe")}"></label>
@@ -852,15 +859,15 @@
       const rows = plan.filter(p => p.needC || p.needN || p.pendC || p.pendN).slice(0, 80);
       const first = plan.filter(p => p.needC || p.needN).slice(0, 4).map(p => { const pr = recPrompts(d, p.t);
         return `<details class="ml-rec-pr"><summary>${e(p.label)}</summary>${p.plain ? `<p class="mono">${e(pr.plainP)}</p>` : `${p.needN ? `<p class="mono"><b>NSFW:</b> ${e(pr.nsfwP)}</p>` : ""}${p.needC ? `<p class="mono"><b>Clean:</b> ${e(pr.cleanP)}</p>` : ""}`}</details>`; }).join("");
-      prev = `<h3>Preview <small>${plan.length} target${plan.length === 1 ? "" : "s"} · ${total ? `<b>${total}</b> picture${total === 1 ? "" : "s"} short (${needC} clean, ${needN} ${d.mode === "plain" ? "plain" : "NSFW"})` : "nothing short"}</small></h3>
-        ${rows.length ? `<div class="ml-covwrap ml-rec-table"><table class="ml-covtable"><thead><tr><th></th><th>Have</th><th>Waiting</th><th>Short</th></tr></thead><tbody>${rows.map(p => `<tr><th>${e(p.label)}</th>
+      prev = `<h3>Preview <small>${plan.length} target${plan.length === 1 ? "" : "s"} · ${total ? (d.exact ? `<b>${total}</b> picture${total === 1 ? "" : "s"} to make (${needC} clean, ${needN} ${d.mode === "plain" ? "plain" : "NSFW"})` : `<b>${total}</b> picture${total === 1 ? "" : "s"} short (${needC} clean, ${needN} ${d.mode === "plain" ? "plain" : "NSFW"})`) : (d.exact ? "set a number above 0" : "nothing short")}</small></h3>
+        ${rows.length ? `<div class="ml-covwrap ml-rec-table"><table class="ml-covtable"><thead><tr><th></th><th>Have</th><th>Waiting</th><th>${d.exact ? "Will queue" : "Short"}</th></tr></thead><tbody>${rows.map(p => `<tr><th>${e(p.label)}</th>
           <td>${p.plain ? p.haveC + p.haveN : `${p.haveC} clean · ${p.haveN} NSFW`}</td><td>${p.pendC + p.pendN || "–"}</td><td class="${p.needC || p.needN ? "ml-short" : ""}">${p.plain ? p.needN : `${p.needC} clean · ${p.needN} NSFW`}</td></tr>`).join("")}</tbody></table></div>` : `<p class="help">Everything is at or above target (counting pictures waiting on the farm).</p>`}
         ${first ? `<p class="help">Prompts for the first few:</p>${first}` : ""}
         ${d.kind === "persona" && ((M.lib || {}).scene_notes || []).length ? `<p class="help">Left out: ${((M.lib || {}).scene_notes || []).map(e).join(" ")}</p>` : ""}
         <div class="row"><button type="button" class="primary" data-mlrec="run"${total && !R.busy ? "" : " disabled"}>${R.busy ? e(R.prog || "Queueing…") : `Queue ${total} picture${total === 1 ? "" : "s"}`}</button>
-          <span class="help">Only the shortfall is queued, so running it again won't double up.</span></div>`;
+          <span class="help">${d.exact ? "Exact count: every run queues these numbers again, so running it twice makes twice as many." : "Only the shortfall is queued, so running it again won't double up."}</span></div>`;
     }
-    return `<section class="card ml-recipes"><h2>Recipes <small>fill to target</small> <button type="button" class="link" data-mlrec="close">close</button></h2>
+    return `<section class="card ml-recipes"><h2>Recipes <small>fill to target, or exact count</small> <button type="button" class="link" data-mlrec="close">close</button></h2>
       <div class="ml-rec-cols"><div class="ml-rec-list">${list}<button type="button" data-mlrec="new" class="primary">+ New recipe</button></div><div class="ml-rec-edit">${form}</div></div>${prev}</section>`;
   }
   function drawRec() { const el = document.querySelector(".ml-recipes"); if (el) el.outerHTML = recipesPanel(); else redraw(); }
@@ -873,7 +880,7 @@
     const d = M.rec.draft, R = M.rec;
     await load(true);                     // fresh counts, including anything the farm has finished or queued since
     const plan = recPlan(d), total = plan.reduce((a, p) => a + p.needC + p.needN, 0);
-    if (!total) { toast("Nothing is short."); return drawRec(); }
+    if (!total) { toast(d.exact ? "Set a number above 0 first." : "Nothing is short."); return drawRec(); }
     if (total > 60 && !confirm(`This queues ${total} pictures on the farm. Go ahead?`)) return;
     R.busy = true; let made = 0, failed = 0, last = "";
     const tag = d.tag || slug(d.name) || "recipe";
@@ -888,7 +895,8 @@
         const have = nsfw === "no" ? p.haveC + p.pendC : p.haveN + p.pendN;
         const own = pr.variants && (nsfw === "no" ? pr.variants.clean : pr.variants.nsfw);     // one prompt per pose (the weather set)
         const jobs = d.pose && own && own.length ? Array.from({ length: n }, (_, i) => [1, own[(have + i) % own.length]])
-          : d.pose && !pr.fixed ? Array.from({ length: n }, (_, i) => [1, `${base}, ${pool[(have + i) % pool.length]}`]) : [[n, base]];
+          : d.pose && !pr.fixed ? Array.from({ length: n }, (_, i) => [1, `${base}, ${pool[(have + i) % pool.length]}`])
+          : Array.from({ length: Math.ceil(n / 8) }, (_, i) => [Math.min(8, n - i * 8), base]);      // the farm takes at most 8 in one job
         for (const [count, prompt] of jobs) {
           const tags = pr.tags ? pr.tags.concat(nsfw === "no" ? ["clean"] : []).join(", ") : [tag, extra].filter(Boolean).join(", ");
           const res = await api("media/generate", { kind: d.kind, subject: p.t.s, roles, prompt, aspect: pr.aspect, count: Math.min(8, count), nsfw, tags });

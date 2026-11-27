@@ -4,6 +4,10 @@ A recipe says what to fill (a kind, some subjects, some roles), how to count it 
 and the target (for pairs: N clean + N NSFW; for plain pictures: N). The Media Library page counts what is filed
 and still queued, previews the shortfall and queues only that. Recipes live in config/media_recipes.json, so they are
 the same from every browser and survive a restart. config/ is not touched by Deploy_To_Pi.bat.
+
+An EXACT recipe ("exact": true, Anthony, 26 Nov 2026) does no counting at all: it does not look at what is filed or
+waiting, finds no gaps and fills no holes. Every time it runs it queues exactly the numbers on its sliders for each
+subject (and role) it covers, so running it twice makes twice as many.
 """
 import json
 import os
@@ -41,6 +45,11 @@ STARTERS = [
     {"id": "weather_clean_looks", "name": "Newspaper weather clean: 5 poses each weather", "kind": "persona",
      "subjects": ["crier"], "roles": recipe_scenes.WEATHER_CLEAN_ROLES, "by": "role", "mode": "pairs", "clean": 5,
      "nsfw": 0, "count": 1, "mood": "", "pose": True, "tag": "weather"},
+    # Exact count (26 Nov 2026): no gap-finding. Queues precisely the clean and NSFW numbers set here for every subject and
+    # role picked, on every run. Pick the subjects and the numbers in Recipes, then Queue.
+    {"id": "exact_count", "name": "Exact count: make exactly N clean + N NSFW (no gap fill)", "kind": "persona",
+     "subjects": [], "roles": [], "by": "subject", "mode": "pairs", "clean": 1, "nsfw": 1, "count": 1, "mood": "",
+     "pose": True, "tag": "exact-count", "exact": True},
     {"id": "starter_persona", "name": "Cast top-up: 2 clean + 2 NSFW each", "kind": "persona", "subjects": [],
      "roles": [], "by": "subject", "mode": "pairs", "clean": 2, "nsfw": 2, "count": 3, "mood": "", "pose": True,
      "tag": "cast-topup"},
@@ -72,9 +81,10 @@ def clean_one(r):
         "roles": _keys(r.get("roles"), 60),
         "by": "role" if r.get("by") == "role" else "subject",
         "mode": "plain" if r.get("mode") == "plain" else "pairs",
-        "clean": _num(r.get("clean"), 0, 10, 1),
-        "nsfw": _num(r.get("nsfw"), 0, 20, 5),
-        "count": _num(r.get("count"), 0, 20, 3),
+        "exact": bool(r.get("exact", False)),
+        "clean": _num(r.get("clean"), 0, 500 if r.get("exact") else 10, 1),
+        "nsfw": _num(r.get("nsfw"), 0, 500 if r.get("exact") else 20, 5),
+        "count": _num(r.get("count"), 0, 500 if r.get("exact") else 20, 3),
         "mood": str(r.get("mood") or "").strip()[:400],
         "pose": bool(r.get("pose", True)),
         "tag": re.sub(r"[^a-z0-9_-]", "", str(r.get("tag") or "").lower())[:40],

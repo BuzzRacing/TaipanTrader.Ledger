@@ -522,9 +522,9 @@ BATTLE_OPEN = frozenset({"l.attack", "l.attack_met", "l.attack_noguns", "l.lord_
 BATTLE_KEYS = BATTLE_OPEN | frozenset({
     "l.spite", "l.tribute_paid", "l.parley_paid", "l.retreated", "l.sank_all", "l.outran", "l.long_fight",
     "l.plundered", "l.hid_pirates", "l.prize", "l.prize_left", "l.damage", "l.guns_lost", "l.cannons_lost",
-    "l.cargo_shot", "l.ship_lost", "l.cargo_lost", "l.spared", "l.band_tip", "l.crippled"})
+    "l.cargo_shot", "l.ship_lost", "l.cargo_lost", "l.spared", "l.band_tip", "l.crippled", "l.ransomed"})
 # How a fight ended, worst first: the first found names the report.
-BATTLE_VERDICTS = ["l.plundered", "l.retreated", "l.long_fight", "l.sank_all", "l.spared", "l.outran",
+BATTLE_VERDICTS = ["l.plundered", "l.retreated", "l.long_fight", "l.sank_all", "l.ransomed", "l.spared", "l.outran",
                    "l.parley_paid", "l.tribute_paid"]
 VERDICT_DEFAULT = {
     "l.plundered": "they boarded us and plundered the hold",
@@ -535,6 +535,7 @@ VERDICT_DEFAULT = {
     "l.parley_paid": "we paid them to let us pass",
     "l.tribute_paid": "we paid her tribute and she let us pass",
     "l.spared": "we beat a little band and let them go",
+    "l.ransomed": "they paid us to let them go",
 }
 STANDING_KEYS = frozenset({"l.band_up", "l.band_down", "l.band_drift"})
 STANDING_DEFAULT = {"up": "up in {port} ({tier})", "down": "down in {port} ({tier})",

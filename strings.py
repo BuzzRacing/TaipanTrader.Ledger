@@ -163,7 +163,23 @@ EN = {
     "m.depot_opened": "Opened a warehouse in {port} for {cost}: room for {cap} units.",
     "m.depot_expanded": "Enlarged your {port} warehouse by {qty} units for {cost}. It now holds {cap}.",
     "m.loaded": "Loaded {qty} {good}.",
+    # A new ship. The plain line is the receipt nobody reads aloud; every other purchase draws one of Tang
+    # Wai-lin's banked lines below (engine._act_buy_ship).
     "m.ship_joined": "The {ship} '{name}' joins your fleet.",
+    "m.ship_joined.0": "The {ship} '{name}' joins your fleet. I oiled every inch of her myself, Captain. Try not to look jealous.",
+    "m.ship_joined.1": "The {ship} '{name}' joins your fleet. Knock on that hull. Hear it? Solid all the way through, like her maker.",
+    "m.ship_joined.2": "The {ship} '{name}' joins your fleet. She's never been handled by anyone but me. Show her you've been practising.",
+    "m.ship_joined.3": "The {ship} '{name}' joins your fleet. Teak ribs, tight seams and a very generous bottom. You're welcome, darling.",
+    "m.ship_joined.4": "The {ship} '{name}' joins your fleet. Fresh caulk, still tacky. Mind where you put your hands.",
+    "m.ship_joined.5": "The {ship} '{name}' joins your fleet. She slid down the slip like she couldn't wait to get wet.",
+    "m.ship_joined.6": "The {ship} '{name}' joins your fleet. Good strong keel under her. I never could resist a long, straight one.",
+    "m.ship_joined.7": "The {ship} '{name}' joins your fleet. If she creaks in the night, Captain, that's her telling you she's happy.",
+    "m.ship_joined.8": "The {ship} '{name}' joins your fleet. Break her in however you like. Bring her back to me if anything comes loose.",
+    "m.ship_joined.9": "The {ship} '{name}' joins your fleet. Paid for and all yours. My visits for maintenance are very thorough.",
+    "m.ship_joined.10": "The {ship} '{name}' joins your fleet. Hung her rigging at dawn. Nothing on this coast hangs better, bar my tool belt.",
+    "m.ship_joined.11": "The {ship} '{name}' joins your fleet. I shaved her planks till they were smooth as a promise. Go on, feel.",
+    "m.ship_joined.12": "The {ship} '{name}' joins your fleet. Another one? You are insatiable, Captain. My yard adores you.",
+    "m.ship_joined.13": "The {ship} '{name}' joins your fleet. She takes a heavy load and asks for more. Don't we all, darling.",
     "m.ship_sold": "Sold the '{name}' for {value}.",
     "m.traded_down": "The yard takes the {old} '{name}' and hands you a sound {junk} with {guns} guns and {value} in silver. She keeps her name.",
     "m.gun_mounted": "Mounted a gun on the '{name}'.",
@@ -468,6 +484,7 @@ EN = {
     "opt.exit_yes": "Leave this screen", "opt.exit_no": "Stay",
     "opt.exit_done": "You have left the game on this screen.",
     "opt.exit_done_note": "Your House is still in the game. The table waits for you to set sail.",
+    "opt.exit_close": "To finish, close this browser window (Alt+F4 or Ctrl+W).",
     "opt.rejoin": "Take the helm again",
     "advice.eyebrow": "A word in your ear",
     "advice.title": "Advice",
@@ -2195,6 +2212,20 @@ FAMILY = {
     "m.repaid.under.2": "Repaid {amount}. Back under the line, Captain. Madam Wu breathes easier, and so should you.",
     "m.repaid.clear.1": "Repaid {amount}. Paid in full. Madam Wu will miss you, Captain. Do come back when you need her.",
     "m.repaid.clear.2": "Repaid {amount}. Not a cent owed. Madam Wu is impressed, Captain.",
+    "m.ship_joined.0": "The {ship} '{name}' joins your fleet. I oiled every timber myself, Captain. She's a credit to the yard.",
+    "m.ship_joined.1": "The {ship} '{name}' joins your fleet. Knock on that hull. Hear it? Solid all the way through.",
+    "m.ship_joined.2": "The {ship} '{name}' joins your fleet. Nobody has handled her but me. Show me you can look after her.",
+    "m.ship_joined.3": "The {ship} '{name}' joins your fleet. Teak ribs, tight seams and room to spare. You're welcome, Captain.",
+    "m.ship_joined.4": "The {ship} '{name}' joins your fleet. Fresh caulk, still tacky. Give it a day before you lean on it.",
+    "m.ship_joined.5": "The {ship} '{name}' joins your fleet. She slid down the slip as if she couldn't wait to see the sea.",
+    "m.ship_joined.6": "The {ship} '{name}' joins your fleet. A good straight keel under her. That is the part I am proudest of.",
+    "m.ship_joined.7": "The {ship} '{name}' joins your fleet. If she creaks in the night, Captain, that's only the timber settling.",
+    "m.ship_joined.8": "The {ship} '{name}' joins your fleet. Sail her however you like. Bring her back to me if anything comes loose.",
+    "m.ship_joined.9": "The {ship} '{name}' joins your fleet. Paid for and all yours. My yard does very thorough repairs, remember.",
+    "m.ship_joined.10": "The {ship} '{name}' joins your fleet. Rigging hung at dawn. Nothing on this coast hangs straighter.",
+    "m.ship_joined.11": "The {ship} '{name}' joins your fleet. I planed her till she was smooth as a promise. Go on, feel that rail.",
+    "m.ship_joined.12": "The {ship} '{name}' joins your fleet. Another one, Captain? At this rate I'll need a bigger yard.",
+    "m.ship_joined.13": "The {ship} '{name}' joins your fleet. She carries a heavy load without a grumble. Better than my apprentices.",
     "n.fight_won": "{name} of {firm} drove off all {n} {enemy} off {port}.",
     "n.fight_plundered": "{name} of {firm} was caught by {n} {enemy} off {port} and lost cargo.",
     "battle.cap.sunk": "{sunk} driven off! {left} of {n} still coming.",
@@ -2379,6 +2410,11 @@ import review4_text as _review4_text  # noqa: E402
 EN.update(_review4_text.EN)
 FAMILY.update(_review4_text.FAMILY)
 EN.setdefault("log.battle_verdict.spared", "we beat a little band and let them go")
+
+# The enemy's offer and what is in their holds (sea_offer_text.py, 27 Nov 2026).
+import sea_offer_text as _sea_offer_text  # noqa: E402
+EN.update(_sea_offer_text.EN)
+FAMILY.update(_sea_offer_text.FAMILY)
 
 # The Fleet tab's monthly cost ledger (fleet_ledger_text.py, 20 Nov 2026): plain screen labels, never read aloud.
 import fleet_ledger_text as _fleet_ledger_text  # noqa: E402

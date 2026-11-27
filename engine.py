@@ -2008,7 +2008,19 @@ class Game:
         if not stuck:                               # a house that was simply stuck is not locked up as well
             jail.on_bankrupt(self, p, news)         # debtors' prison at home before the fresh start
 
-    def repair_rate(self, p, sh):
+    def repair_scale(self, p):
+        """How much dearer the yards are for a big, rich house (Game 9 review, 27 Nov 2026): repair_fleet_step
+        more for each ship sailing beyond repair_fleet_free, times the square root of (net worth /
+        repair_wealth_ref), that second part at least 1 and at most repair_wealth_max."""
+        f = R["fleet"]
+        fleet = 1.0 + float(f.get("repair_fleet_step", 0.0)) * max(0, len(p["ships"]) - int(f.get("repair_fleet_free", 3)))
+        ref = max(1.0, float(f.get("repair_wealth_ref", 10_000_000)))
+        top = max(1.0, float(f.get("repair_wealth_max", 1.0)))
+        return fleet * max(1.0, min(top, math.sqrt(max(0.0, self.worth(p)) / ref)))
+
+    def repair_rate(self, p, sh, scale=None):
+        """Silver a hull point costs here. `scale` is repair_scale(p), passed in by a caller mending several
+        ships so they are all charged at the price quoted before the first one."""
         f = R["fleet"]
         rate = f["repair_base"] + SHIPS[sh["type"]]["price"] / float(f["repair_price_div"])
         if not port_has(p, p["port"], "shipyard"):
@@ -2018,6 +2030,7 @@ class Game:
             # A crippled escort (Game 4 review): mending her from 1 hull costs cripple_repair of a new one.
             full = max(1, int(SHIPS[sh["type"]]["hull"]) - 1)
             rate = max(rate, float(SHIPS[sh["type"]]["price"]) * float(f.get("cripple_repair", 0.333)) / full)
+        rate *= self.repair_scale(p) if scale is None else scale
         cut = self.house_perk(p, "repair") if p.get("port") == home_of(p) else 0.0
         if cut > 0:                                # the great house's own dock (Game 7 review, 23 Nov 2026)
             rate = max(0.01, rate * (1 - min(0.95, cut)))
@@ -2038,11 +2051,21 @@ class Game:
         return max(0, self.repair_ceiling(p, sh) - int(sh["hull"]))
 
     def protection_cost(self, p):
+        """Her price (Game 9 review, 27 Nov 2026): the share of the guarded fleet and cargo (or of net worth,
+        cost_basis), but never under cost_worth_share of net worth, then cost_repeat_step dearer for each time
+        the house has already paid her, up to cost_repeat_max times."""
         ly = R["liyuen"]
         cut = 1 - min(0.9, self.house_perk(p, "protect"))     # a great house is on good terms with her
         if ly.get("cost_basis", "fleet") != "fleet":
-            return int(max(ly["cost_min"], ly["cost_share"] * self.worth(p) * cut))
-        return int(max(ly["cost_min"], float(ly.get("cost_share_fleet", 0.06)) * self.guarded_value(p) * cut))
+            price = ly["cost_share"] * self.worth(p)
+        else:
+            price = float(ly.get("cost_share_fleet", 0.06)) * self.guarded_value(p)
+        share = float(ly.get("cost_worth_share", 0.0))
+        if share > 0:
+            price = max(price, share * self.worth(p))
+        again = 1 + float(ly.get("cost_repeat_step", 0.0)) * int(p.get("protect_buys", 0))
+        price *= min(again, max(1.0, float(ly.get("cost_repeat_max", 1.0))))
+        return int(max(ly["cost_min"], price * cut))
 
     def guarded_value(self, p):
         """What Li Yue would be guarding (Game 7 review): the fleet at sea plus the cargo it carries, taken
@@ -4872,7 +4895,7 @@ class Game:
         taken = {k["slot"] for k in keep}
         for slot in ("year", "short"):
             o = offers.get(slot)
-            if o and (turn >= int(o.get("until", 0)) or turn >= int(o.get("due", 0))):
+            if o and (turn >= int(o.get("until", 0)) or turn >= int(o.get("due", 0)) or self._met_already(p, o)):
                 o = offers[slot] = None
             done_year = slot == "year" and int(p.get("year_goal", -1)) == turn // 12
             if slot not in taken and not o and not done_year:
@@ -4901,6 +4924,11 @@ class Game:
         for k in p.get("contracts") or []:
             if k["kind"] in ("delivery", "supply") and k["port"] == p["port"] and k["good"] == good:
                 k["got"] = min(int(k["qty"]), int(k.get("got", 0)) + int(qty))
+
+    def _met_already(self, p, offer):
+        """A standing offer whose target the house has reached before taking it: there is nothing left to
+        do, so it is withdrawn (it used to pay out the moment it was accepted)."""
+        return offer["kind"] == "standing" and float(p["rep"].get(offer["port"], 0.0)) >= float(offer["target"])
 
     def _check_contracts(self, p):
         """Pay out every contract the house has met (wherever it is)."""
@@ -4935,7 +4963,7 @@ class Game:
         slot = a.get("slot")
         offers = p.setdefault("offers", {})
         o = offers.get(slot) if slot in ("year", "short") else None
-        if not o:
+        if not o or (a.get("op") != "decline" and self._met_already(p, o)):
             raise GameError(tx("e.contract_none"))
         offers[slot] = None
         if a.get("op") == "decline":
@@ -4967,7 +4995,7 @@ class Game:
                         now=int(round(p["rep"].get(k["port"], 0))) if k["kind"] == "standing" else int(k.get("got", 0)))
         offers = p.get("offers") or {}
         return {"active": [one(k) for k in p.get("contracts") or []],
-                "offers": {slot: one(o) for slot, o in offers.items() if o},
+                "offers": {slot: one(o) for slot, o in offers.items() if o and not self._met_already(p, o)},
                 "home": p["port"] == home_of(p), "tally": p.get("contract_tally") or {}}
 
     def _home_only(self, p, what):
@@ -5197,7 +5225,11 @@ class Game:
         p["ships"].append(sh)
         self._gain_rep(p, p["port"], R["fleet"]["ship_rep"])
         self._detail = {"ship": kind, "name": sh["name"], "price": price}
-        return tx("m.ship_joined", ship=SHIPS[kind]["name"], name=sh["name"])
+        # She speaks on a house's 1st, 3rd, 5th... new ship; the ones between get the silent receipt.
+        bought = int(p.get("ships_welcomed", 0))
+        p["ships_welcomed"] = bought + 1
+        key = (self._draw(p, "m.ship_joined") if bought % 2 == 0 else None) or "m.ship_joined"
+        return tx(key, ship=SHIPS[kind]["name"], name=sh["name"])
 
     def _ship(self, p, a):
         try:
@@ -5407,9 +5439,10 @@ class Game:
     def _act_repair(self, p, a):
         ships = p["ships"] if a.get("index") in (None, "all") else [self._ship(p, a)]
         spent = fixed = 0
+        scale = self.repair_scale(p)
         for sh in ships:
             need = self.repair_need(p, sh)
-            rate = self.repair_rate(p, sh)
+            rate = self.repair_rate(p, sh, scale)
             points = int(min(need, (p["cash"] - spent) // rate))
             if points > 0:
                 spent += int(math.ceil(points * rate))
@@ -5437,6 +5470,7 @@ class Game:
         p["cash"] -= cost
         self._book(p, "protection", -cost)
         p["protect"] = R["liyuen"]["protect_months"]
+        p["protect_buys"] = int(p.get("protect_buys", 0)) + 1
         return tx("m.protected", cost=money(cost), months=p["protect"])
 
     def _act_sail(self, p, a):
@@ -6198,7 +6232,7 @@ class Game:
     # shot); a house with nobody at the helm plays every round on its standing orders, exactly as
     # battles were always settled. A fight played on screen rolls its own dice from its own seed,
     # so it comes out the same whatever else is going on around it.
-    SEA_CHOICES = ("fight", "run", "retreat", "pay", "pay_cargo", "pay_wu", "spare", "auto", "skip")
+    SEA_CHOICES = ("fight", "run", "retreat", "pay", "pay_cargo", "pay_wu", "spare", "accept", "auto", "skip")
     PAY_CHOICES = ("pay", "pay_cargo", "pay_wu")
 
     def _battle_live(self, p):
@@ -6409,6 +6443,7 @@ class Game:
         else:
             b.update({"hpmax": list(b["hp"]), "eg": [1] * n, "worth_n": n,
                       "formation": any(role_of(sh["type"]) != "trader" for sh in p["ships"])})
+        b["bounty"] = round(self._bounty_scale(p, b), 4)
         if live:
             b["seed"] = rng.getrandbits(48)
             own = random.Random("{}:open".format(b["seed"]))
@@ -6497,6 +6532,30 @@ class Game:
                  "{} and ask {} instead of {}".format(p["name"], chance, think, money(value), money(b["price"]), money(full)),
                  p, chance=round(chance, 4), think=round(think, 4), price=b["price"], full=full)
 
+    @staticmethod
+    def _booty_kind(b):
+        """What the kind of enemy does to the silver: the queen's war fleet pays more, a small band less."""
+        bt = R["battle"]
+        return {"war": float(bt.get("lord_booty", 1.0)),
+                "band": float(bt.get("band_booty", 1.0))}.get(b.get("fleet"), 1.0)
+
+    def _bounty_scale(self, p, b):
+        """How many times the plain booty and prize this fight is worth to a rich house (Game 9 review, 27 Nov
+        2026). The silver aimed for is bounty_per_million for each unit of enemy strength and each million of
+        net worth, times how close the fight is and the kind of enemy, and never more than bounty_max_share of
+        net worth. The result is never below 1, so a small house wins what it always did."""
+        bt, pi = R["battle"], R["pirates"]
+        rate = float(bt.get("bounty_per_million", 0.0))
+        units = float(b.get("worth_n", b["n"]))
+        kind = self._booty_kind(b)
+        usual = (units * (pi["booty_min"] + pi["booty_max"]) / 2.0 * (1 + self.s["turn"] / float(pi["booty_growth"]))
+                 * (float(bt.get("match_booty", 1.0)) if b.get("match") else 1.0) * kind)
+        if rate <= 0 or usual <= 0:
+            return 1.0
+        worth = max(0.0, self.worth(p))
+        aim = worth / 1e6 * rate * units * float((b.get("match") or {}).get("match", 1.0)) * kind
+        return max(1.0, min(aim, worth * float(bt.get("bounty_max_share", 0.0))) / usual)
+
     def _battle_step(self, p, choice):
         """Play one step of a fight: one round, or the answer to the pirates' price."""
         b = p["battle"]
@@ -6535,6 +6594,8 @@ class Game:
             choice = "pay" if lord and b["stage"] == "parley" and p["cash"] + p["bank"] >= b["price"] else b["orders"]
         if choice == "fight" and self.firepower(p) == 0:
             choice = "run"                      # every gun dismounted: standing orders to fight become a run for it
+        if choice == "accept":
+            return self._take_offer(p, b, frames)
         if b["stage"] == "parley":
             if choice in self.PAY_CHOICES:
                 price = b["price"]
@@ -6552,6 +6613,7 @@ class Game:
                 if lord:
                     self._book(p, "protection", -silver)
                     p["protect"] = R["liyuen"]["protect_months"]
+                    p["protect_buys"] = int(p.get("protect_buys", 0)) + 1
                     log.append(tx("l.tribute_paid", cost=money(price), months=p["protect"]))
                     self._ev("battle", "paid", "{} paid {} {} {} in tribute at sea{}; protected for {} months".format(
                         who, n, b["label"], money(price), how, p["protect"]), p, price=price, tribute=True, how=b["paid_how"])
@@ -6645,7 +6707,7 @@ class Game:
                 booty = int(b.get("worth_n", n) * rng.randint(pi["booty_min"], pi["booty_max"])
                             * (1 + self.s["turn"] / float(pi["booty_growth"]))
                             * (float(bt.get("match_booty", 1.0)) if b.get("match") else 1.0)
-                            * {"war": float(bt.get("lord_booty", 1.0)), "band": float(bt.get("band_booty", 1.0))}.get(b.get("fleet"), 1.0))
+                            * self._booty_kind(b) * float(b.get("bounty", 1.0)))
                 p["cash"] += booty
                 self._book(p, "booty", booty)
                 b["booty"] = booty
@@ -6693,6 +6755,9 @@ class Game:
         if rnd == limit - 1 and bt.get("limit_hint", True):
             # The round before the last: Powder says the enemy is tiring, with no number (20 Nov 2026).
             frames.append(self._frame("sighting", "limit_near", "limit_near", left=len(pirates)))
+        if rnd < limit and b.get("seed") is not None and not b.get("offer_told") and self.battle_offer(p, b):
+            b["offer_told"] = True
+            frames.append(self._frame("sighting", "offer", "offer", foe="offer"))
         if rnd >= limit:
             if b["runs"] == 0:
                 log.append(tx("l.long_fight", n=n - len(pirates)))
@@ -6774,6 +6839,70 @@ class Game:
         p.setdefault("tips", {}).setdefault(port, {})[g] = {"turn": self.s["turn"], "price": price}
         return {"good": g, "port": port, "price": price}
 
+    # ---- the enemy's offer (rules.battle.offer; Game 9 review, 27 Nov 2026) -------------------------
+    @staticmethod
+    def _fit(goods, free):
+        """(what goes into `free` units of hold, dearest first; how many units are left behind)."""
+        took, left = {}, 0
+        for g in sorted(goods, key=lambda k: -GOODS[k]["base"]):
+            q = min(goods[g], free)
+            if q > 0:
+                took[g] = q
+                free -= q
+            left += goods[g] - q
+        return took, left
+
+    def battle_offer(self, p, b):
+        """What an outmatched enemy will hand over to be let go, or None: {silver, goods, left, worth, tier}.
+        Pirates only (the queen does not beg), and only while a gun of ours can still speak."""
+        bt, pi = R["battle"], R["pirates"]
+        if not bt.get("offer", True) or b.get("kind") != "pirates" or not b.get("hp") or not self.firepower(p):
+            return None
+        start = float(b.get("enemy_hull") or b["n"] * pi["hp"])
+        afloat = max(0.0, min(1.0, sum(max(0, h) for h in b["hp"]) / max(1.0, start)))
+        match = (b.get("match") or {}).get("match")
+        outmatched = match is not None and float(match) <= float(bt.get("offer_match", 0.0))
+        if not outmatched and afloat > float(bt.get("offer_hull", 0.0)):
+            return None
+        lo, hi = float(bt.get("offer_min", 0.0)), float(bt.get("offer_max", 0.0))
+        share = lo + (hi - lo) * (1.0 - afloat)
+        reward = self._battle_reward(p, b)
+        silver = int((reward["silver_min"] + reward["silver_max"]) / 2.0 * share)
+        manifest = self._battle_prize_manifest(p, b)
+        goods = {g: int(q * share) for g, q in (manifest[1] if manifest else {}).items() if int(q * share) > 0}
+        took, left = self._fit(goods, max(0, self.capacity(p) - self.used(p)))
+        if silver <= 0 and not took:
+            return None
+        return {"silver": silver, "goods": took, "left": left,
+                "worth": int(sum(q * GOODS[g]["base"] for g, q in took.items())),
+                "tier": manifest[0]["key"] if manifest else "none"}
+
+    def _take_offer(self, p, b, frames):
+        """Accept it: silver and cargo come over, and what is left of them sails away."""
+        offer = self.battle_offer(p, b)
+        took = offer["goods"]
+        p["cash"] += offer["silver"]
+        self._book(p, "booty", offer["silver"])
+        b["booty"] = offer["silver"]
+        self._stow_plunder(p, took)
+        b["prize"] = {"tier": offer["tier"], "goods": took, "left": offer["left"], "worth": offer["worth"]}
+        cargo = self._goods_text(took) or tx("w.no_cargo_offered")
+        p["log"].append(tx("l.ransomed", n=len(b["hp"]), silver=money(offer["silver"]), goods=cargo))
+        self._ev("battle", "ransom", "{} took {} and {} from {} of {} {} to let them go".format(
+            p["name"], money(offer["silver"]), cargo, len(b["hp"]), b["n"], b["label"]), p,
+            booty=offer["silver"], goods=took, left=len(b["hp"]), worth=offer["worth"])
+        frames.append(self._frame("victory", "ransom", "ransom", foe="ransom", silver=money(offer["silver"])))
+        return self._battle_close(p, b, "ransomed", frames)
+
+    def _stow_plunder(self, p, took):
+        basis = p.setdefault("basis", {})
+        for g, q in took.items():
+            held = p["cargo"].get(g, 0) + stored(p, g)
+            # Plunder costs the house nothing: it lowers the average paid for what is already aboard.
+            basis[g] = (float(basis.get(g, 0.0)) * held) / float(held + q)
+            rot.add(p, g, q)
+            p["cargo"][g] = p["cargo"].get(g, 0) + q
+
     PRIZE_TIERS = ("scraps", "modest", "rich", "haul")
 
     def _battle_prize_manifest(self, p, b):
@@ -6810,12 +6939,13 @@ class Game:
                     del pool[g]
                     break
         haul = {}
+        bounty = float(b.get("bounty", 1.0))
         if tier.get("units_max"):                        # scraps: a few units of one or two cheap goods
             for g in chosen:
-                haul[g] = own.randint(int(tier.get("units_min", 1)), int(tier["units_max"]))
+                haul[g] = int(round(own.randint(int(tier.get("units_min", 1)), int(tier["units_max"])) * bounty))
         else:
             grow = 1 + self.s["turn"] / float(R["pirates"]["booty_growth"])
-            value = b.get("worth_n", b["n"]) * own.uniform(float(tier["value_min"]), float(tier["value_max"])) * grow
+            value = b.get("worth_n", b["n"]) * own.uniform(float(tier["value_min"]), float(tier["value_max"])) * grow * bounty
             shares = [own.uniform(0.3, 1.0) for _ in chosen]
             for g, sh in zip(chosen, shares):
                 haul[g] = max(1, int(round(value * sh / sum(shares) / GOODS[g]["base"])))
@@ -6826,6 +6956,7 @@ class Game:
         count = b.get("worth_n", b["n"])
         growth = 1 + self.s["turn"] / float(pi["booty_growth"])
         matched = float(R["battle"].get("match_booty", 1.0)) if b.get("match") else 1.0
+        times = matched * self._booty_kind(b) * float(b.get("bounty", 1.0))
         manifest = self._battle_prize_manifest(p, b)
         free = max(0, self.capacity(p) - self.used(p))
         worth, left = 0, 0
@@ -6836,8 +6967,8 @@ class Game:
                 worth += q * GOODS[g]["base"]
                 free -= q
                 left += haul[g] - q
-        return {"silver_min": int(count * pi["booty_min"] * growth * matched),
-                "silver_max": int(count * pi["booty_max"] * growth * matched),
+        return {"silver_min": int(count * pi["booty_min"] * growth * times),
+                "silver_max": int(count * pi["booty_max"] * growth * times),
                 "cargo_worth": int(worth), "tier": manifest[0]["key"] if manifest else "none",
                 "cargo_left": left}
 
@@ -6846,21 +6977,8 @@ class Game:
         if manifest is None:
             return
         tier, haul, own = manifest
-        free = max(0, self.capacity(p) - self.used(p))
-        took, left = {}, 0
-        for g in sorted(haul, key=lambda k: -GOODS[k]["base"]):   # the dearest goods are carried across first
-            q = min(haul[g], free)
-            if q > 0:
-                took[g] = q
-                free -= q
-            left += haul[g] - q
-        basis = p.setdefault("basis", {})
-        for g, q in took.items():
-            held = p["cargo"].get(g, 0) + stored(p, g)
-            # Plunder costs the house nothing: it lowers the average paid for what is already aboard.
-            basis[g] = (float(basis.get(g, 0.0)) * held) / float(held + q)
-            rot.add(p, g, q)
-            p["cargo"][g] = p["cargo"].get(g, 0) + q
+        took, left = self._fit(haul, max(0, self.capacity(p) - self.used(p)))   # the dearest goods come across first
+        self._stow_plunder(p, took)
         worth = int(sum(q * GOODS[g]["base"] for g, q in took.items()))
         what = self._goods_text(took)
         mark = tx("battle.prize.mark.{}".format(own.randrange(self._count("battle.prize.mark."))))
@@ -7306,6 +7424,8 @@ class Game:
             raise GameError(tx("e.no_guns"))
         if choice == "spare" and not self.can_spare(b):
             raise GameError(tx("e.no_spare"))
+        if choice == "accept" and not self.battle_offer(p, b):
+            raise GameError(tx("e.no_offer"))
         rnd, left = b["round"] + 1, len(b["hp"])
         if choice == "skip":
             b["auto"] = True
@@ -7392,7 +7512,8 @@ class Game:
                                 "guns": eg[i] if i < len(eg) else 1} for i, h in enumerate(b["hp"])],
                "enemy_guns": sum(eg), "matched": bool(b.get("match")),
                "fleet": b.get("fleet"), "can_spare": self.can_spare(b),
-               "reward": self._battle_reward(p, b)}
+               "reward": self._battle_reward(p, b), "hold": self._enemy_hold(p, b),
+               "offer": self.battle_offer(p, b), "flip": float(R["battle"].get("flip_secs", 0) or 0)}
         if out["bargain"]:
             k = 0
             while "battle.tell.bargain.{}".format(k) in TEXT:
@@ -7405,6 +7526,15 @@ class Game:
                            "retreat": [0, int(round(min(per_round, hull))), int(min(per_round * 1.6 if b.get("match") else left * b["dmg"][1], hull))],
                            "enemy_round": int(round(per_round)), "danger": round(min(1.0, danger), 3)}
         return out
+
+    def _enemy_hold(self, p, b):
+        """What is in their holds: the cargo a win would put up, whether or not it all fits."""
+        manifest = self._battle_prize_manifest(p, b)
+        haul = manifest[1] if manifest else {}
+        rows = sorted(({"good": g, "qty": q, "worth": int(q * GOODS[g]["base"])} for g, q in haul.items() if q > 0),
+                      key=lambda r: -r["worth"])
+        return {"goods": rows, "units": sum(r["qty"] for r in rows), "worth": sum(r["worth"] for r in rows),
+                "room": max(0, self.capacity(p) - self.used(p))}
 
     def sea_view(self):
         """Who is in a fight right now, for the harbor board and the houses that are waiting."""

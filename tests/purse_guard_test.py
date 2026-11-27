@@ -1,8 +1,8 @@
 """Game 5 review, Phase 2 (21 Nov 2026): the sell-back price on big buys and the confirm before a sale
 runs past the dealers' purse.
 
-The screen's maths lives in web/player.js (the same quote and purse rule as engine.Game). These tests pull
-the real functions out of player.js, run them under node on a state taken from a real Game, and check them
+The screen's maths lives in web/market-trade.js and web/player.js (the same quote and purse rule as
+engine.Game). These tests pull the real functions out of those files, run them under node on a state taken from a real Game, and check them
 against what the engine actually pays when the lot is bought and then sold back."""
 import json
 import math
@@ -22,12 +22,13 @@ from engine import Game, GOODS, R  # noqa: E402
 
 NODE = shutil.which("node")
 PLAYER = os.path.join(ROOT, "web", "player.js")
+TRADE = os.path.join(ROOT, "web", "market-trade.js")      # the sums shared with the Manual's lessons
 NAMES = ["quote", "purseLeft", "purseCut", "fullSale", "fullSellBack", "sellBackOf", "bigBuy", "backHeat", "pursePast", "buyPast", "sellPast", "needsAsk"]
 
 # Pull named top-level functions out of player.js by matching their braces, and run a JSON list of calls.
 RUNNER = r"""
 const fs = require('fs'), vm = require('vm');
-const src = fs.readFileSync(process.argv[1], 'utf8'), input = JSON.parse(fs.readFileSync(0, 'utf8'));
+const src = process.argv.slice(1).map(f => '\n' + fs.readFileSync(f, 'utf8').replace(/\r/g, '')).join('\n'), input = JSON.parse(fs.readFileSync(0, 'utf8'));
 function grab(name) {
   const at = src.indexOf('\nfunction ' + name + '(');
   if (at < 0) throw new Error('no function ' + name);
@@ -87,7 +88,7 @@ def screen(g, p):
 
 
 def run_js(S, D, calls, names=NAMES):
-    out = subprocess.run([NODE, "-e", RUNNER, PLAYER], input=json.dumps({"S": S, "D": D, "names": names, "calls": calls}),
+    out = subprocess.run([NODE, "-e", RUNNER, TRADE, PLAYER], input=json.dumps({"S": S, "D": D, "names": names, "calls": calls}),
                          capture_output=True, text=True, check=True, cwd=HERE)
     return json.loads(out.stdout)
 
