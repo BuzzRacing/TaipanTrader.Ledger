@@ -12,7 +12,7 @@ set "PIDIR=/home/madlively/SeaTrader"
 set "LOG=%~dp0pi\deploy_report.txt"
 echo Crimson Ledger - deploy to the Pi  %DATE% %TIME% > "%LOG%"
 
-ssh -o BatchMode=yes -o ConnectTimeout=10 %PI% "test -e %PIDIR%/server.py && echo READY" > "%TEMP%\st_pi_state.txt" 2>> "%LOG%"
+ssh -n -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=5 -o ServerAliveCountMax=3 %PI% "test -e %PIDIR%/server.py && echo READY" > "%TEMP%\st_pi_state.txt" 2>> "%LOG%"
 set "PISTATE="
 set /p PISTATE=<"%TEMP%\st_pi_state.txt"
 if not "%PISTATE%"=="READY" goto notmoved
@@ -27,7 +27,7 @@ if exist "%~dp0web\media" (
 )
 
 echo [3/3] Restarting the game on the Pi...
-ssh -o BatchMode=yes %PI% "sudo -n systemctl restart seatrader" >> "%LOG%" 2>&1
+ssh -n -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=5 -o ServerAliveCountMax=3 %PI% "sudo -n systemctl restart seatrader" >> "%LOG%" 2>&1
 set /a TRIES=0
 :waitpi
 timeout /t 1 /nobreak >nul
@@ -38,7 +38,7 @@ if !TRIES! geq 30 goto down
 goto waitpi
 
 :up
-ssh -o BatchMode=yes %PI% "journalctl -u seatrader -n 8 --no-pager" >> "%LOG%" 2>&1
+ssh -n -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=5 -o ServerAliveCountMax=3 %PI% "journalctl -u seatrader -n 8 --no-pager" >> "%LOG%" 2>&1
 echo DEPLOY_DONE>> "%LOG%"
 echo.
 echo Live on http://crimson.ledger/
@@ -54,7 +54,7 @@ echo The code copy failed; the Pi keeps running the previous version. See pi\dep
 goto end
 :down
 echo THE GAME DID NOT COME BACK.>> "%LOG%"
-ssh -o BatchMode=yes %PI% "journalctl -u seatrader -n 40 --no-pager" >> "%LOG%" 2>&1
+ssh -n -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=5 -o ServerAliveCountMax=3 %PI% "journalctl -u seatrader -n 40 --no-pager" >> "%LOG%" 2>&1
 echo The game did not come back after the restart. The reason is in pi\deploy_report.txt.
 goto end
 

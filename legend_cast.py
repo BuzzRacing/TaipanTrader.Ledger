@@ -113,8 +113,8 @@ TELLERS = {
         prompt="An {adult} Goan-Portuguese woman (age 36), elegant and full-figured with olive skin and dark hair "
                "half-pinned under a black lace mantilla, a widow travelling in secret in 1860, in a lamp-lit ship's "
                "cabin with a heavy purse and a rosary on the table, wearing a deep wine-red travelling dress "
-               "unbuttoned at the throat with a string of pearls and a lace shawl slipping from one "
-               "shoulder, a hand on the cabin lock and a hunted, glancing, beautiful look, {style}"),
+               "buttoned to the throat with a string of pearls and a lace shawl drawn about her "
+               "shoulders, a hand on the cabin lock and a hunted, glancing, beautiful look, {style}"),
     "legend_debtor": dict(
         name="Nyonya Tan Bee-Lian", title="Owner of the Only Ship She Has", age=44, origin="Singapore",
         home_port="singapore", color="#2f8a5b", voice_id="Ashley", speaking_rate=0.98,
@@ -132,7 +132,7 @@ TELLERS = {
         prompt="An {adult} Peranakan Chinese woman (age 44), poised and full-figured with sleek dark hair in a "
                "chignon pinned with gold, a Singapore shipping merchant in 1860 standing at a harbour counting "
                "house desk with a stack of bills of lading and a lacquered fan, wearing a fitted embroidered "
-               "kebaya of emerald silk open low at the chest over a sarong, jade bangles, harbour lanterns "
+               "kebaya of emerald silk pinned closed to the collar over a sarong, jade bangles, harbour lanterns "
                "and godowns through the window, a bright appraising smile that gives nothing away, {style}"),
     "legend_robe": dict(
         name="Lady Nami of the Foam", title="The Dancer on the Water", age=28, origin="Ryukyu, and below",
@@ -148,10 +148,10 @@ TELLERS = {
         secret="She could always have made the sea take the robe back. She wanted to see what you would do.",
         stats={"cunning": 8, "nerve": 8, "charm": 10, "greed": 2},
         prompt="An {adult} Ryukyuan woman (age 28), lithe and luminous with long wet black hair and pearl-white "
-               "skin dusted with sea-glitter, a sea goddess's daughter standing waist-deep in moonlit surf by "
-               "a rock holding a gauzy robe of sea-silk that barely covers her, shells in her hair, droplets "
-               "running down her skin, green-blue light on the water, a playful, patient, dangerous smile, "
-               "{style}"),
+               "skin dusted with sea-glitter, a sea goddess's daughter standing in moonlit surf by a rock, "
+               "dressed in a flowing high-collared gown of pale sea-silk with a gauzy feather robe folded over "
+               "her arm, shells in her hair, droplets shining in her hair, green-blue light on the water, a "
+               "playful, patient, dangerous smile, {style}"),
     "legend_clerk": dict(
         name="Le Thi Hoa", title="Last Clerk of the Crimson Ledger", age=33, origin="Saigon",
         home_port="saigon", color="#a4232f", voice_id="Olivia", speaking_rate=0.93,
@@ -169,7 +169,7 @@ TELLERS = {
         prompt="An {adult} Vietnamese woman (age 33), slender and sharp-eyed with a long black braid over one "
                "shoulder, a merchant's clerk in a lamp-lit counting room in Saigon in 1860, seated at a "
                "slanted writing desk with a fat crimson ledger and a red pen, wearing a fitted indigo ao dai "
-               "split high and unbuttoned at the collar, spectacles pushed up into her hair, torn ledger "
+               "buttoned to the high collar, spectacles pushed up into her hair, torn ledger "
                "pages pinned along the wall behind her, a dry, knowing, sultry look over the book, {style}"),
 }
 

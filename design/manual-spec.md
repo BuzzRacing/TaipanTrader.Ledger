@@ -316,6 +316,113 @@ Persona: Tilly Marsh. When a course is picked, and on the result, she is shown o
 
 The averages count silver, cargo at its usual price, and the fleet's value less repairs. Persona: Powder.
 
+## 10g. Fleet: the yard (built 27 November)
+
+| | |
+|---|---|
+| Objective | Carry the next run, with the guns asked for, at the lowest wage bill |
+| Opening | At home with five merchantmen (junks, lorchas, barques, a clipper), one to three guns each, silver for more guns. The run is 40 to 62% of the fleet's hold and asks 10 to 14 guns |
+| Question | What does a ship laid up at home cost? **A quarter of her wage** |
+| Moves | Lay up, Call back, + Gun, − Gun, then Settle the month |
+| Controls | The Captain's screen's ship cards, laid-up list and yard buttons |
+| Result | Wage bill and the year's saving, hold and guns, each ship beside the cheapest fit |
+
+| Grade | Rule |
+|---|---|
+| Good | Carries the run and the guns for no more than 5% above the cheapest fit |
+| Risky | Carries both, for more |
+| Disaster | Short of hold or guns |
+
+Persona: Tang Wai-lin.
+
+## 10h. Tips and booms: the hot tip (built 27 November)
+
+| | |
+|---|---|
+| Objective | Turn a hot tip into profit before the boom ends |
+| Opening | At home with an empty hold and silver. The Registrar tips a boom in one port next month; the tipped cargo is cheap at home. Three courses: the tipped port, a port paying 30% over usual today, and a third |
+| Question | How long will the boom last? **Nobody says** |
+| Moves | Buy on the Market row, Wait a month (up to twice), pick a course, Set sail |
+| Controls | The game's pinned hot tip, Market row and bar, Set sail cards |
+| Result | Paid, sale and profit as the boom fell out; the chance it is still on when sailing at once, a month late, two late; the best single load |
+
+| Grade (the move, not the luck) | Rule |
+|---|---|
+| Good | Sailed at once to the tipped port with a load earning at least 80% of the best load's profit |
+| Risky | Sailed to the tipped port late, or with a poor load |
+| Disaster | Sailed elsewhere, or bought nothing |
+
+Persona: the Registrar. Cargo is picked as in the Market lessons.
+
+## 10i. Late game: the patron's shares (built 27 November)
+
+| | |
+|---|---|
+| Objective | Place the earned shares where they save the most tax in a year |
+| Opening | A Senior Merchant to Taipan with that rank's shares, the home port and five taxed ports, each with a year's landed cargo. Another house holds some of each. Home lands the most and charges nothing; the dearest rate is never the biggest bill; the biggest bill cannot take every share |
+| Question | How does a house come by port shares? **One with each promotion** |
+| Moves | Place, Take back, then Seal the placements |
+| Controls | The Captain's screen's share cards |
+| Result | Tax saved a year against the best placing, and each port's bill, shares and best shares |
+
+| Grade | Rule |
+|---|---|
+| Good | Saves at least 95% of the best |
+| Risky | At least 60% |
+| Disaster | Less |
+
+Persona: the Mayor. The great house and commissions are on the left page only.
+
+## 10j. The Ledger: the leak (built 27 November)
+
+A chapter of its own, between Late game and The Tally, taught by the bookkeeper.
+
+| | |
+|---|---|
+| Objective | Find the biggest cost in a year's books and choose its remedy |
+| Opening | A year written into a throwaway house's books by the game's own pen: sales, cargo cost, harbour dues and four other costs, one far above the rest |
+| Question | What does net worth count? **All the house owns, less all it owes** |
+| Moves | One remedy, then Carry it out |
+| Controls | The Accounting Ledger's balance sheet, profit and loss tables and waterfall |
+| Result | Each remedy beside the cost it answers |
+
+| Grade | Rule |
+|---|---|
+| Good | The remedy for the biggest cost |
+| Risky | The remedy for the second |
+| Disaster | Either of the others |
+
+## 10k. The Tally: the runs (built 27 November)
+
+| | |
+|---|---|
+| Objective | Back the run that earns most each voyage |
+| Opening | A made-up record of four runs. Another run leads on total profit (sailed most often), one on the best single voyage (with losses) and one on sales (thinly paid) |
+| Question | What does the Tally Book read? **The whole game's journal** |
+| Moves | Back one run, then Settle the bet |
+| Controls | The Tally Book's figure cards, panels and bars; the runs as Market rows |
+| Result | Profit a voyage for all four |
+
+| Grade | Rule |
+|---|---|
+| Good | The best profit a voyage |
+| Risky | The second (the run sailed most often) |
+| Disaster | Either of the others |
+
+Persona: Fan-Tan Bella. With this, every chapter has its lesson.
+
+## 10l. Start here: the voyage chart (built 27 November)
+
+The cover's right page has no practice of its own: Roxana's welcome, one button (Start or Continue) into the first
+lesson not yet passed, the ten chapters with their teacher, difficulty and state, a count of the eleven lessons and,
+when all are passed, a celebration. Passes are the lessons' own notes in this browser, so they do not follow a captain
+between devices. The last lesson's Next Chapter comes back here.
+
+## 10m. Fair winds (built 27 November)
+
+The last tab. Roxana wishes a new captain good luck and good fortune; one button leads to "/", the game's join screen
+(**Register your House**), or reads **Back to your ship** for a captain who already has a seat. No practice.
+
 ## 11. Rest of the Market (after the playtest)
 
 | Lesson | Objective | Main correction in draft 2 |

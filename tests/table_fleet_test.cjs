@@ -9,8 +9,7 @@ for(const count of [0,1,2,5,6,12,25]) {
   assert.deepEqual(motion.formation(ships),slots);
   assert.equal(JSON.stringify(ships),before);
 }
-assert.equal(motion.bloom(0),0);
-assert.equal(motion.bloom(.5),1);
-assert.equal(motion.bloom(1),0);
-assert.equal(motion.bloom(.5,true),0);
-console.log('Fleet formation: counts, unique stable slots, snapshots and bloom passed');
+const course = motion.course([{x:100,y:200},{x:400,y:200}]);
+assert.deepEqual(motion.singleFile(course,200,13).map(p=>p.x),[300,262,224]);
+assert.deepEqual(motion.singleFile(course,0,3).slice(1),[null,null]);
+console.log('Fleet formation: stable aftermath slots and capped single-file sailing passed');

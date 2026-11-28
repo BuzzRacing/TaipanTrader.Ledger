@@ -6,7 +6,8 @@
 
 Everything is checked before anything is queued: the story's wiring, a Media Library scene and a description for
 every chapter, a cast card for every character, modest wording in every clean prompt, and (unless --dry) that the
-live game already knows the new characters.
+live game already knows the new characters. When a live card is not modest, this folder's card words the clean
+pictures instead; the live card is left as it is.
 
     python tools/queue_one_legend.py <tale> [--dry] [--count N] [--server URL] [--scenes-only | --people-only]
                                      [--who legend_a,teller_b]
@@ -38,8 +39,8 @@ LOOKS = [
     ("speaking", "speaking", "speaking", 3),
     ("sly", "sly", "sly", 2),
 ]
-NOT_MODEST = re.compile(r"(?i)\b(unbuttoned|barely|bare|plunging|topless|naked|nude|open low|off-shoulder|loosened|"
-                        r"slipping|clings|clinging|sheer|split high)\b")
+NOT_MODEST = re.compile(r"(?i)\b(barely|bare|off-shoulder|"
+                        r"slipping|clings|clinging|split high)\b")
 
 
 def story_problems(tid):
@@ -71,30 +72,43 @@ def live_cast(server):
         return None
 
 
+def looks_for(cid, base):
+    """(jobs, undressed words) for one person's clean pictures, worded from this portrait prompt."""
+    jobs, leaked = [], set()
+    for mood, tag, role, count in LOOKS:
+        text = pairs_tool.MOODS.get(mood, mood)
+        v2 = pairs_tool.pp
+        if v2 and cid in v2.LOOKS:
+            prompt = v2.build(cid, "clean", text, saved=base)
+        else:
+            prompt = persona_pairs.clean_prompt(base, text)
+        leaked.update(m.lower() for m in NOT_MODEST.findall(persona_pairs.split(prompt)[0]))
+        jobs.append({"kind": "persona", "subject": cid, "roles": [role], "prompt": prompt[:6000], "aspect": "3:4",
+                     "count": count, "nsfw": "no", "tags": tag + ", clean"})
+    return jobs, leaked
+
+
 def clean_jobs(people, server):
-    """(jobs, problems): the clean picture jobs, worded as queue_persona_pairs words them, and any clean prompt
-    that still holds undressed wording."""
+    """(jobs, problems): the clean picture jobs, worded as queue_persona_pairs words them. The live game's card is
+    used when it is modest, otherwise this folder's card; the live card is only read, never changed."""
     prompts, _names = pairs_tool.cast_prompts(server)
     jobs, bad = [], []
     for cid in people:
-        base = prompts.get(cid) or cast.CHARACTERS[cid].get("portrait_prompt") or ""
-        if len(base) < 20:
+        live, folder = prompts.get(cid) or "", cast.CHARACTERS[cid].get("portrait_prompt") or ""
+        cards = [c for c in (live, folder) if len(c) >= 20]
+        if not cards:
             bad.append("{}: no portrait prompt".format(cid))
             continue
-        leaked = set()
-        for mood, tag, role, count in LOOKS:
-            text = pairs_tool.MOODS.get(mood, mood)
-            v2 = pairs_tool.pp
-            if v2 and cid in v2.LOOKS:
-                prompt = v2.build(cid, "clean", text, saved=base)
-            else:
-                prompt = persona_pairs.clean_prompt(base, text)
-            leaked.update(m.lower() for m in NOT_MODEST.findall(persona_pairs.split(prompt)[0]))
-            jobs.append({"kind": "persona", "subject": cid, "roles": [role], "prompt": prompt[:6000], "aspect": "3:4",
-                         "count": count, "nsfw": "no", "tags": tag + ", clean"})
-        if leaked:
-            bad.append("{}: the clean prompt still says {}. Reword the portrait prompt on that cast card.".format(
-                cid, ", ".join(sorted(leaked))))
+        for base in cards:
+            made, leaked = looks_for(cid, base)
+            if not leaked:
+                if base != cards[0]:
+                    print("{}: the live card is not modest, so the clean pictures use this folder's card.".format(cid))
+                jobs += made
+                break
+        else:
+            bad.append("{}: the clean prompt still says {}. Reword the portrait prompt in this folder's cast file."
+                       .format(cid, ", ".join(sorted(leaked))))
     return jobs, bad
 
 

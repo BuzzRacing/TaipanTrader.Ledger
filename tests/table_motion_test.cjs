@@ -37,6 +37,21 @@ assert.equal(pacing.director.canAdvance(voyage),false,'a short voice clip cannot
 now+=9000;
 assert.equal(pacing.director.canAdvance(voyage),true,'landfall can follow completed travel and narration');
 assert.equal(Motion.duration(0),6500);assert.equal(Motion.duration(5000),16000);
+const tagSize = {width:140,height:30}, chart = {width:700,height:440};
+const fleet = {left:240,right:300,top:200,bottom:250};
+const tag = Motion.fleetTag(fleet,tagSize,chart,[],[],null,1);
+assert.ok(tag.box.bottom < fleet.top);
+assert.equal(tag.b.y,fleet.top,'the leader attaches to the edge of the fleet');
+const moved = {...fleet,left:fleet.left+40,right:fleet.right+40};
+const eased = Motion.fleetTag(moved,tagSize,chart,[],[],tag.box,.25);
+assert.equal(eased.box.left-tag.box.left,10,'the tag trails the movement of its fleet');
+assert.ok(eased.b.x>tag.b.x,'the leader follows the fleet even while the tag trails');
+const blocked = Motion.fleetTag(fleet,tagSize,chart,[tag.box],[],null,1);
+assert.ok(blocked.box.right+5<=tag.box.left || blocked.box.left>=tag.box.right+5 ||
+  blocked.box.bottom+5<=tag.box.top || blocked.box.top>=tag.box.bottom+5);
+const atEdge = Motion.fleetTag({left:0,right:30,top:0,bottom:40},tagSize,chart,[],[],null,1);
+assert.ok(atEdge.box.left>=10 && atEdge.box.top>=10 && atEdge.box.right<=690 && atEdge.box.bottom<=430);
+assert.equal(Motion.fleetTag(fleet,tagSize,chart,[{left:0,right:700,top:0,bottom:440}],[],null,1),null);
 const choose=source.slice(source.indexOf('function chooseArt('),source.indexOf('function characterOf('));
 const dedicated={t:'image',u:'table-host.jpg',g:['table-host'],r:['wallpaper','speaking']};
 const wide={t:'image',u:'ledger.jpg',g:['master-shot'],r:['wallpaper','host']};

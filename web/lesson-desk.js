@@ -70,7 +70,7 @@ const DeskLesson = (() => {
     const goal = `<p class="ls-goal">${T("goal")}</p>`;
     if (!L.answered) {
       const scene = `<p>${T("scene", { port: v.port_name, qty: num(v.qty), good: v.good_name, rate: percent(v.rate) })}</p>`;
-      const choices = [["worth", T("ask_worth")], ["figure", T("ask_figure")], ["named", T("ask_named")]];
+      const choices = [["worth", T("ask_worth")], ["named", T("ask_named")], ["figure", T("ask_figure")]];
       return tutorHtml("desk:ask", FACES.ask, "open", `${goal}${scene}<h3 id="ls-ask">${T("ask")}</h3>
         <div class="ls-answers" role="group" aria-labelledby="ls-ask">${choices.map(([id, text]) => `<button type="button" id="ls-a-${id}" data-answer="${id}">${text}</button>`).join("")}</div>
         <p class="note bad" role="alert"${L.wrong ? "" : " hidden"}>${T("ask_wrong")}</p>`);
@@ -254,6 +254,7 @@ const DeskLesson = (() => {
       render();
       if (changed) { await ask(L.moves); render(); }
     },
+    done: KEY_DONE,                 // this device's note that the lesson was passed
     /* The table's month, as "game:turn". A new one while the reader practises is worth a word. */
     month(key) {
       const changed = L.month !== null && key !== L.month;

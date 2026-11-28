@@ -68,6 +68,13 @@ const Media = (() => {
     return Object.assign({}, d, s);
   }
 
+  /* A persona's PROFILE picture: any request for her that names no emotion or moment. Those rotate at random
+     through all her pictures and clips together (27 Nov 2026, Anthony: the same ones kept showing), so one clip
+     never stands in front of forty pictures and a "fixed" slot never settles on one. A request for an emotion
+     (angry, happy, sly...) or a moment keeps the clips-first rule below. */
+  const PROFILE = ["", "portrait", "help", "speaking", "idle"];
+  const profile = (kind, role, opts) => kind === "persona" && !(opts && opts.scene) && PROFILE.includes(role || "");
+
   /* Items for one subject (or several) in one role. An item with no roles fits any role.
      Without a match the kind's usual role is tried, then a persona's profile pictures. */
   function pool(kind, subjects, role, opts) {
@@ -80,10 +87,10 @@ const Media = (() => {
       if (!list.length) list = all;
     }
     if (!opts.video || imagesOnly) list = list.filter(i => i.t === "image");
-    // Clips always win (27 Nov 2026, Anthony: "100% of the time there is a video for that request"): when the
-    // request allows clips and the library has even one for it, only the clips are in the running, so no still
+    // Clips win for an emotion or a moment (27 Nov 2026, Anthony: "100% of the time there is a video for that
+    // request"; profile pictures are the exception, above): when the request allows clips and the library has even one for it, only the clips are in the running, so no still
     // is ever picked, rotated to or starred over them. A request with no clip still gets its stills.
-    else if (list.some(i => i.t === "video")) list = list.filter(i => i.t === "video");
+    else if (!profile(kind, role, opts) && list.some(i => i.t === "video")) list = list.filter(i => i.t === "video");
     return list;
   }
 
@@ -112,7 +119,9 @@ const Media = (() => {
     const list = pool(kind, subjects, role, opts);
     if (!list.length) return null;
     const subj = [].concat(subjects)[0];
-    const r = rule(kind, subj), mode = opts.mode || r.mode;
+    const r = rule(kind, subj), mixed = profile(kind, role, opts), asked = opts.mode || r.mode;
+    const mode = mixed && asked === "fixed" ? "random" : asked;
+    const side = () => mixed ? list : split(list, r.video_chance);
     const key = keyOf(kind, subjects, role, opts), now = Date.now();
     let s = st[key];
     const curr = s && list.find(i => i.id === s.id);
@@ -123,9 +132,9 @@ const Media = (() => {
       if (!curr) next = list[0];
       else if (opts.fresh || now - s.at >= r.seconds * 1000) next = list[(list.indexOf(curr) + 1) % list.length];
     } else if (mode === "shuffle") {
-      if (!curr || opts.fresh || now - s.at >= r.seconds * 1000) next = weighted(split(list, r.video_chance), curr && curr.id);
+      if (!curr || opts.fresh || now - s.at >= r.seconds * 1000) next = weighted(side(), curr && curr.id);
     } else {   // random
-      if (!curr || opts.fresh || now - s.seen > GONE_MS) next = weighted(split(list, r.video_chance), curr && curr.id);
+      if (!curr || opts.fresh || now - s.seen > GONE_MS) next = weighted(side(), curr && curr.id);
     }
     if (next) { s = st[key] = { id: next.id, at: now, seen: now }; return next; }
     s.seen = now;
@@ -257,12 +266,13 @@ const Media = (() => {
        items, a clip is always chosen when the list has one (27 Nov 2026), else a still.
        cid names whose rule to follow (the Mayor of a port follows the persona rule too, though her port pictures
        are filed under "port"). opts.primary: when a still is chosen, take the starred one (else the first) instead
-       of a random one, as before. "Images only" drops the clips, as everywhere. Returns an item or null. */
+       of a random one, as before. opts.profile: the list is her profile pictures, so clips and stills take turns at
+       random. "Images only" drops the clips, as everywhere. Returns an item or null. */
     pickFace(list, cid, opts) {
       opts = opts || {};
       list = (list || []).filter(i => i && (!imagesOnly || i.t === "image"));
       if (!list.length) return null;
-      const side = split(list, rule("persona", cid || "").video_chance);
+      const side = opts.profile ? list : split(list, rule("persona", cid || "").video_chance);
       if (opts.primary && side.length && side[0].t !== "video") return side.find(i => i.p) || side[0];
       return weighted(side, opts.avoid);
     },

@@ -8,7 +8,7 @@ The game server starts it and restarts it (practice_runner.py). By hand:
     python practice.py            (listens on this machine only; port from SEATRADER_PRACTICE_PORT, else any free
                                    one, which it prints)
 
-Six lessons ("sea-sighting": answer a pirates' sighting and play the fight out; "storm-glass": read the forecast,
+Eleven lessons ("tally-runs": read a house's record and back the run that earns most each voyage; "ledger-leak": read a year's books and stop the biggest leak; "patron-shares": place earned port shares where they save the most tax; "tips-boom": act on the Registrar's hot tip before the boom ends; "fleet-yard": carry a run with enough guns at the lowest wage bill; "sea-sighting": answer a pirates' sighting and play the fight out; "storm-glass": read the forecast,
 mend the fleet and pick the safer course): "market-m3" (the dealers' purse: sell a lot across two ports), "market-m2" (big orders: buy in one
 port without paying far over the price), "authority-desk" (the Port Authority: declare a big hold) and "money-clock"
 (the moneylender and the bank: stop the collectors and leave thieves nothing).
@@ -17,6 +17,11 @@ A request is {"lesson": id, "good": key, "base": usual price, "moves": [...], "f
 "show": bool}. The game server picks the cargo and sends the table's usual price for it with a new attempt
 (manual_feed.practice); the page sends both back with each move. Nothing is kept between requests: the moves are
 replayed on a fresh throwaway game, so the same request always gives the same answer.
+Moves, the record: {"do": "back", "run": number} once.
+Moves, the books: {"do": "choose", "remedy": line} once.
+Moves, the shares: {"do": "place" | "take", "port": port}, then {"do": "done"}.
+Moves, the tip: {"do": "buy", "qty": n}, {"do": "wait"} (a month in harbour), then {"do": "sail", "dest": port}.
+Moves, the yard: {"do": "lay_up" | "recall" | "buy_gun" | "sell_gun", "index": ship}, then {"do": "done"}.
 Moves, the sighting: {"do": "sea", "choice": a battle button} for each choice until the fight is over.
 Moves, the glass: {"do": "repair"} once, then {"do": "sail", "dest": port}.
 Moves, M3: {"do": "sell", "qty": n}, {"do": "sail"}, {"do": "finish"} (in the second port).
@@ -67,6 +72,36 @@ MONEY = {"id": "money-clock", "seed": 1863, "game_id": "practice-money-v1", "sta
          "spare": (2.0, 3.5),                    # silver beyond what clears the line, in thieves' thresholds
          "saved": (0.2, 0.6)}                    # already in the bank, in thieves' thresholds
 MAX_SILVER = 10 ** 12
+# The Tally: four runs from a house's record. Only one earns most each voyage; the others lead on another figure.
+TALLY = {"id": "tally-runs", "average": (200000, 320000),     # the best run's profit a voyage
+         "steady": {"n": (11, 13), "share": (0.55, 0.68)},    # sailed most often: the biggest total
+         "jackpot": {"n": (5, 6), "share": (0.35, 0.45), "once": (2.2, 3.0)},   # one great voyage, losses besides
+         "bulk": {"n": (6, 7), "share": (0.15, 0.28)},        # the biggest sales, thinly paid
+         "best": {"n": (4, 5)}}
+# Ledger: a year's books with one cost far above the rest. Each remedy answers one line of the profit and loss.
+LEDGER = {"id": "ledger-leak", "seed": 1857, "game_id": "practice-ledger-v1",
+          "leaks": ("upkeep", "interest", "pa_fine", "robbed", "plundered", "wh_rent"), "shown": 4,
+          "sales": (2000000, 6000000), "cost": (0.55, 0.7),   # the year's sales, and what that cargo cost as a share
+          "leak": (0.35, 0.6),                                # the leak, as a share of the trading profit
+          "second": (0.45, 0.65), "small": (0.06, 0.22),      # the other costs, as shares of the leak
+          "dues": (0.02, 0.04)}
+# Late game: a rank's worth of earned shares and a year's landings. Other houses already hold some of each port.
+SHARES = {"id": "patron-shares", "seed": 1859, "game_id": "practice-shares-v1", "standing": 50.0,
+          "ranks": ("senior_merchant", "merchant_prince", "taipan"),
+          "ports": 5, "landed": (300000, 6000000), "close": 0.95, "fair": 0.6}  # shares of the best year's saving
+# Tips: the Registrar's hot tip at home. Where it booms, and the two other courses, change each attempt.
+TIPS = {"id": "tips-boom", "seed": 1861, "game_id": "practice-tips-v1", "standing": 50.0,
+        "cheap": 0.7,                        # the price at home, against home's usual price
+        "bird": 1.3,                         # one other port pays this much over its usual price today
+        "silver_depths": 3.0, "hold_depths": 4.0, "max_waits": 2,
+        "good_share": 0.8}                   # a load earning this share of the best load's profit is a good one
+# Fleet: five merchantmen at home, more than the next run needs. Hulls, guns and the run change each attempt.
+FLEET = {"id": "fleet-yard", "seed": 1858, "game_id": "practice-fleet-v1", "silver": 20000.0, "max_moves": 120,
+         "ships": ("junk", "lorcha", "lorcha", "barque", "clipper", "barque"), "count": 5, "guns": (1, 3),
+         "load": (0.4, 0.62), "want": (10, 14),   # share of the whole fleet's hold to carry, and guns to carry it with
+         "saving": 0.15,                          # the cheapest fit saves at least this share of the opening bill
+         "close": 1.05,                           # a bill within this of the cheapest is as good
+         "names": ("Taeping", "Ariel", "Serica", "Lahloo", "Thermopylae")}
 # Sea battles: one of three sightings, in each of which another opening choice is plainly best. The enemy is fixed
 # by "seed"; the dice of the fight change with each attempt.
 SEA = {"id": "sea-sighting", "silver": 200000.0, "trials": 150, "dest": "singapore", "standing": 50.0,
@@ -87,7 +122,13 @@ MOVES = {"market-m3": {"sell": {"do", "qty"}, "sail": {"do"}, "finish": {"do"}},
          "authority-desk": {"declare": {"do", "choice", "sealed"}, "plea": {"do", "months"}},
          "money-clock": {"loan": {"do", "op", "amount"}, "bank": {"do", "op", "amount"}, "month": {"do"}},
          "storm-glass": {"repair": {"do"}, "sail": {"do", "dest"}},
-         "sea-sighting": {"sea": {"do", "choice"}}}
+         "sea-sighting": {"sea": {"do", "choice"}},
+         "tally-runs": {"back": {"do", "run"}},
+         "ledger-leak": {"choose": {"do", "remedy"}},
+         "patron-shares": {"place": {"do", "port"}, "take": {"do", "port"}, "done": {"do"}},
+         "tips-boom": {"buy": {"do", "qty"}, "wait": {"do"}, "sail": {"do", "dest"}},
+         "fleet-yard": {"lay_up": {"do", "index"}, "recall": {"do", "index"}, "buy_gun": {"do", "index"},
+                        "sell_gun": {"do", "index"}, "done": {"do"}}}
 OPS = {"loan": ("repay", "borrow"), "bank": ("deposit", "withdraw")}
 PLEA_MONTHS = (0, 1, 3)             # what the game's plea offers (jail.offer_plea)
 MAX_PRICE = 10 ** 7
@@ -219,7 +260,7 @@ def view(g, p, good, family, spec=M3):
 def check_moves(moves, lesson=M3["id"]):
     if not isinstance(moves, list):
         raise Refused("moves", "moves is not a list")
-    if len(moves) > MAX_MOVES:
+    if len(moves) > (FLEET["max_moves"] if lesson == FLEET["id"] else MAX_MOVES):
         raise Refused("too_many", "more than {} moves".format(MAX_MOVES))
     for move in moves:
         kind = move.get("do") if isinstance(move, dict) else None
@@ -232,7 +273,17 @@ def check_moves(moves, lesson=M3["id"]):
             raise Refused("move", "not a declaration: {!r}".format(move)[:200])
         if kind == "sea" and move["choice"] not in SEA_CHOICES:
             raise Refused("move", "not a battle choice: {!r}".format(move)[:200])
-        if "dest" in allowed and move["dest"] not in GLASS["courses"]:
+        if "index" in allowed and (type(move["index"]) is not int or not 0 <= move["index"] < FLEET["count"]):
+            raise Refused("move", "no such ship: {!r}".format(move)[:200])
+        if "run" in allowed and (type(move["run"]) is not int or not 0 <= move["run"] < 4):
+            raise Refused("move", "not a run: {!r}".format(move)[:200])
+        if "remedy" in allowed and move["remedy"] not in LEDGER["leaks"]:
+            raise Refused("move", "not a remedy: {!r}".format(move)[:200])
+        if "port" in allowed and not isinstance(move["port"], str):
+            raise Refused("move", "not a port: {!r}".format(move)[:200])
+        if "dest" in allowed and lesson == TIPS["id"] and not isinstance(move["dest"], str):
+            raise Refused("move", "not a port: {!r}".format(move)[:200])
+        if "dest" in allowed and lesson == GLASS["id"] and move["dest"] not in GLASS["courses"]:
             raise Refused("move", "not one of this lesson's courses: {!r}".format(move)[:200])
         if "op" in allowed and (move["op"] not in OPS[kind] or type(move["amount"]) is not int
                                 or not 0 < move["amount"] <= MAX_SILVER):
@@ -254,12 +305,24 @@ def cargo_of(request, spec=M3):
 def attempt(request, version=1):
     """Replay one attempt of either lesson. Returns the reply for the page; raises Refused."""
     lesson = request.get("lesson") if isinstance(request, dict) else None
-    spec = next((s for s in (M3, M2, DESK, MONEY, GLASS, SEA) if s["id"] == lesson), None)
+    spec = next((s for s in (M3, M2, DESK, MONEY, GLASS, SEA, FLEET, TIPS, SHARES, LEDGER, TALLY) if s["id"] == lesson), None)
     if spec is None:
         raise Refused("lesson", "unknown lesson")
     moves = request.get("moves", [])
     check_moves(moves, lesson)
     family = request.get("family") is True
+    if spec is TALLY:
+        with ONE_AT_A_TIME:
+            return replay_tally(visit_of(request), moves, family, spec, version)
+    if spec is LEDGER:
+        with ONE_AT_A_TIME:
+            return replay_ledger(visit_of(request), moves, spec, version)
+    if spec is SHARES:
+        with ONE_AT_A_TIME:
+            return replay_shares(visit_of(request), moves, spec, version)
+    if spec is FLEET:
+        with ONE_AT_A_TIME:
+            return replay_fleet(visit_of(request), moves, spec, version)
     if spec is SEA:
         with ONE_AT_A_TIME:
             with worded(family):
@@ -274,6 +337,10 @@ def attempt(request, version=1):
     if spec is DESK:
         with ONE_AT_A_TIME:
             return replay_desk(good, base, visit_of(request), moves, family, spec, version)
+    if spec is TIPS:
+        with ONE_AT_A_TIME:
+            with worded(family):
+                return replay_tip(good, base, visit_of(request), moves, family, spec, version)
     run = replay if spec is M3 else replay_order
     with ONE_AT_A_TIME:
         holds = {k: ship["hold"] for k, ship in engine.SHIPS.items()}
@@ -289,6 +356,448 @@ def visit_of(request):
     if type(visit) is not int or not 0 < visit <= 10 ** 6:
         raise Refused("visit", "bad visit: {!r}".format(visit)[:200])
     return visit
+
+
+# ---------------------------------------------------------------- the tally: the runs --
+def voyages_of(rng, n, total):
+    """n voyages of about the same size that add up to total."""
+    weights = [rng.uniform(0.8, 1.2) for _n in range(n)]
+    out = [int(total * w / sum(weights)) for w in weights]
+    out[-1] += total - sum(out)
+    return out
+
+
+def tally_record(visit, spec=TALLY):
+    """Four runs, dealt in a random order: [{good, from, to, voyages (profits), sales, kind}]."""
+    rng = random.Random("tally:{}".format(visit))
+    top = rng.randrange(spec["average"][0], spec["average"][1], 1000)
+    runs = []
+    for kind in ("best", "steady", "jackpot", "bulk"):
+        s = spec[kind]
+        n = rng.randint(*s["n"])
+        average = top if kind == "best" else int(top * rng.uniform(*s["share"]))
+        if kind == "jackpot":
+            once = int(top * rng.uniform(*s["once"]))
+            losses = [-int(top * rng.uniform(0.15, 0.35)) for _n in range(2)]
+            rest = voyages_of(rng, n - 3, average * n - once - sum(losses))
+            voyages = rest + losses + [once]
+            rng.shuffle(voyages)
+        else:
+            voyages = voyages_of(rng, n, average * n)
+        sales = sum(abs(v) for v in voyages) * (rng.uniform(40, 55) if kind == "bulk" else rng.uniform(2.2, 3.2))
+        runs.append({"kind": kind, "voyages": voyages, "sales": int(sales)})
+    # Sailed so often that its total beats the best run's, whatever was drawn.
+    best, steady = runs[0], runs[1]
+    while sum(steady["voyages"]) <= 1.15 * sum(best["voyages"]):
+        steady["voyages"].append(sum(steady["voyages"]) // len(steady["voyages"]))
+    ports = sorted(engine.PORTS)
+    for run, good in zip(runs, rng.sample(sorted(k for k in engine.GOODS if int(engine.GOODS[k].get("enters", 0) or 0) < 1), 4)):
+        sold = [k for k in ports if engine.sold_here(k, good)]
+        run["from"], run["to"] = rng.sample(sold if len(sold) > 1 else ports, 2)
+        run["good"] = good
+    rng.shuffle(runs)
+    return runs
+
+
+def replay_tally(visit, moves, family, spec, version):
+    if len(moves) > 1:
+        raise Refused("over", "one run is backed")
+    runs = tally_record(visit, spec)
+    name = lambda g: (engine.GOODS[g].get("family_name") if family else None) or engine.GOODS[g]["name"]
+    rows = [{"run": i, "good": r["good"], "good_name": name(r["good"]), "from": r["from"], "to": r["to"],
+             "voyages": len(r["voyages"]), "sales": r["sales"], "profit": sum(r["voyages"]), "best": max(r["voyages"]),
+             "losses": sum(v < 0 for v in r["voyages"])} for i, r in enumerate(runs)]
+    view = {"visit": visit, "runs": rows}
+    out = {"ok": True, "lesson": spec["id"], "version": version, "view": view, "done": bool(moves)}
+    if moves:
+        average = lambda row: int(round(row["profit"] / float(row["voyages"])))
+        ranked = sorted(rows, key=average, reverse=True)
+        chosen = rows[moves[0]["run"]]
+        grade_word = "good" if chosen is ranked[0] else "risky" if chosen is ranked[1] else "disaster"
+        out.update(ranked=[{"run": r["run"], "average": average(r)} for r in ranked], result={
+            "grade": grade_word, "chosen": chosen["run"], "best": ranked[0]["run"],
+            "chosen_average": average(chosen), "best_average": average(ranked[0])})
+    return out
+
+
+# ---------------------------------------------------------------- ledger: the leak --
+def open_ledger(visit, spec=LEDGER):
+    """A throwaway house with a year written into its books by the game's own pen: (game, player, the remedies
+    on offer, dearest first)."""
+    rng = random.Random("ledger:{}".format(visit))
+    g = engine.Game(seed=spec["seed"] + visit)
+    g.s["game_id"] = "{}-{}".format(spec["game_id"], visit)
+    pid = g.pid_for_token(g.join("Practice", "Practice House"))
+    p = g.s["players"][pid]
+    g.s.update(phase="port", windfalls=[], shocks=[], purse={}, pushes={}, crackdown={}, turn=11)
+    ship = engine.SHIPS["barque"]
+    p.update(port=engine.HOME, home=engine.HOME, cargo={}, basis={}, customs=None, books=None,
+             cash=float(rng.randrange(100000, 900000, 5000)), bank=float(rng.randrange(0, 600000, 5000)),
+             debt=float(rng.randrange(50000, 500000, 5000)),
+             ships=[dict(p["ships"][0], type="barque", hull=ship["hull"], guns=rng.randint(2, 6), cannons=0)
+                    for _n in range(rng.randint(3, 5))])
+    sales = rng.randrange(spec["sales"][0], spec["sales"][1], 10000)
+    cost = int(sales * rng.uniform(*spec["cost"]))
+    leak = int((sales - cost) * rng.uniform(*spec["leak"]))
+    remedies = rng.sample(spec["leaks"], spec["shown"])
+    sizes = [leak, int(leak * rng.uniform(*spec["second"]))]
+    sizes += [int(leak * rng.uniform(*spec["small"])) for _n in remedies[2:]]
+    for key, amount in [("sales", sales), ("cost", -cost), ("dues", -int(sales * rng.uniform(*spec["dues"])))] \
+            + [(k, -a) for k, a in zip(remedies, sizes)]:
+        g._book(p, key, amount)
+    return g, p, sorted(remedies, key=lambda k: g._books(p)["year"][k])
+
+
+def grade_leak(choice, ranked):
+    return "good" if choice == ranked[0] else "risky" if choice == ranked[1] else "disaster"
+
+
+def replay_ledger(visit, moves, spec, version):
+    g, p, ranked = open_ledger(visit, spec)
+    if len(moves) > 1:
+        raise Refused("over", "one remedy to a year")
+    lines = g.books_view(p)["year"]
+    goods = g.goods_value(p)
+    fleet = sum(engine.ship_value(s) for s in p["ships"])
+    balance = {"cash": int(p["cash"]), "bank": int(p["bank"]), "cargo": int(goods), "fleet": int(fleet),
+               "debt": int(p["debt"]), "worth": int(g.worth(p))}
+    offered = list(ranked)
+    random.Random("ledger-order:{}".format(visit)).shuffle(offered)
+    view = {"visit": visit, "port": p["port"], "ships": len(p["ships"]), "lines": lines, "balance": balance,
+            "remedies": offered}
+    out = {"ok": True, "lesson": spec["id"], "version": version, "view": view, "done": bool(moves)}
+    if moves:
+        choice = moves[0]["remedy"]
+        if choice not in ranked:
+            raise Refused("move", "not one of this year's remedies: {!r}".format(choice)[:200])
+        out.update(ranked=[{"remedy": k, "amount": int(-lines[k])} for k in ranked], result={
+            "grade": grade_leak(choice, ranked), "chosen": choice, "best": ranked[0],
+            "chosen_amount": int(-lines[choice]), "best_amount": int(-lines[ranked[0]]),
+            "net": int(sum(lines.values()))})
+    return out
+
+
+# ---------------------------------------------------------------- late game: the patron's shares --
+def open_shares(visit, spec=SHARES):
+    """A throwaway game for a ranked house: (game, player id, player, {port: a year's landed cargo}, ports shown).
+    The home port lands the most and charges nothing; the dearest rate is not the biggest bill."""
+    rng = random.Random("shares:{}".format(visit))
+    g = engine.Game(seed=spec["seed"] + visit)
+    g.s["game_id"] = "{}-{}".format(spec["game_id"], visit)
+    pid = g.pid_for_token(g.join("Practice", "Practice House"))
+    rival = g.pid_for_token(g.join("Rival", "Rival House"))
+    p = g.s["players"][pid]
+    ids = [r["id"] for r in engine.CFG["ranks"]]
+    rank = rng.choice(spec["ranks"])
+    p.update(port=engine.HOME, home=engine.HOME, rank_id=rank, customs=None, ready=False, tax_holiday=0,
+             share_earned=min(g.share_cap(), g._rank_shares(ids.index(rank))), share_paid={})
+    p["rep"] = {k: spec["standing"] for k in engine.PORTS}
+    g.s.update(phase="port", tax_rates={}, shares={}, patrons={})
+    taxed = [k for k in engine.PORTS if k != engine.HOME and g.tax_rate(k) > 0]
+    per = int(engine.R["estates"]["shares_per_port"])
+    low, high = spec["landed"]
+    while True:
+        ports = rng.sample(taxed, spec["ports"])
+        landed = {k: rng.randrange(low, high, 50000) for k in ports}
+        bills = {k: landed[k] * g.tax_rate(k) for k in ports}
+        order = sorted(ports, key=lambda k: -bills[k])
+        dearest = max(ports, key=g.tax_rate)
+        if order[0] != dearest and len(set(round(b) for b in bills.values())) == len(ports) \
+                and bills[order[0]] > 1.15 * bills[order[1]]:
+            break
+    # The biggest bill cannot take every share, so the rest have to go somewhere.
+    left = {k: rng.randint(2, per) for k in ports}
+    left[order[0]] = rng.randint(1, max(1, p["share_earned"] - 1))
+    g.s["shares"] = {k: {rival: per - left[k]} for k in ports if per > left[k]}
+    landed[engine.HOME] = rng.randrange(int(high), int(high * 1.5), 50000)
+    return g, pid, p, landed, [engine.HOME] + ports
+
+
+def share_saving(g, p, port, landed, count=None):
+    """A year's tax saved in a port by the shares held there (or by count of them)."""
+    if g.home_free(p, port):
+        return 0.0
+    cut = g.share_cut(p, port) if count is None else min(1.0, count * float(engine.R["estates"]["share_cut"]))
+    return landed * g.tax_rate(port) * cut
+
+
+def best_shares(g, p, landed, ports):
+    """({port: shares}, tax saved a year): every share where one saves the most, as far as each port has room."""
+    free, best, saved = p["share_earned"], {}, 0.0
+    for port in sorted(ports, key=lambda k: -(0 if g.home_free(p, k) else landed[k] * g.tax_rate(k))):
+        room = int(engine.R["estates"]["shares_per_port"]) - sum(g._share_book(port).values()) + g.shares_held(p, port)
+        n = 0 if g.home_free(p, port) else min(free, room)
+        if n:
+            best[port], free = n, free - n
+            saved += share_saving(g, p, port, landed[port], n)
+    return best, saved
+
+
+def grade_shares(saved, best, spec=SHARES):
+    return "good" if saved >= spec["close"] * best else "risky" if saved >= spec["fair"] * best else "disaster"
+
+
+def replay_shares(visit, moves, spec, version):
+    g, pid, p, landed, ports = open_shares(visit, spec)
+    want, best_saved = best_shares(g, p, landed, ports)
+    done = False
+    for move in moves:
+        if done:
+            raise Refused("over", "a move after the placements were sealed")
+        if move["do"] == "done":
+            done = True
+            continue
+        if move["port"] not in ports:
+            raise Refused("move", "not one of this attempt's ports: {!r}".format(move["port"])[:200])
+        p["port"] = move["port"]                     # at the table a share is placed in the port the fleet is in
+        try:
+            g.act(pid, {"type": "shares", "op": "buy" if move["do"] == "place" else "sell", "n": 1})
+        except engine.GameError as e:
+            raise Refused("shares", str(e))
+        p = g.s["players"][pid]
+    p["port"] = engine.HOME
+    per = int(engine.R["estates"]["shares_per_port"])
+    rows = []
+    for port in ports:
+        here, held = g.shares_held(p, port), sum(g._share_book(port).values())
+        rows.append({"port": port, "landed": landed[port], "rate": round(g.tax_rate(port), 6), "home": g.home_free(p, port),
+                     "here": here, "left": per - held, "total": per, "patron": g.patron_of(port) == pid,
+                     "can_place": per > held and g.shares_free(p) > 0, "can_take": here > 0})
+    rank = next(r["title"] for r in engine.CFG["ranks"] if r["id"] == p["rank_id"])
+    view = {"visit": visit, "rank": rank, "earned": g.shares_earned(p), "free": g.shares_free(p),
+            "cut": float(engine.R["estates"]["share_cut"]), "ports": rows}
+    out = {"ok": True, "lesson": spec["id"], "version": version, "view": view, "done": done}
+    if done:
+        saved = sum(share_saving(g, p, k, landed[k]) for k in ports)
+        table = [{"port": k, "bill": int(round(0 if g.home_free(p, k) else landed[k] * g.tax_rate(k))),
+                  "mine": g.shares_held(p, k), "best": want.get(k, 0)} for k in ports]
+        out.update(table=table, result={
+            "grade": grade_shares(saved, best_saved, spec), "saved": int(round(saved)), "best": int(round(best_saved)),
+            "placed": g.shares_total(p), "earned": g.shares_earned(p),
+            "at_home": g.shares_held(p, engine.HOME)})
+    return out
+
+
+# ---------------------------------------------------------------- tips: the hot tip --
+def open_tip(good, base, visit, spec=TIPS):
+    """A throwaway game at home with an empty hold and silver, and this attempt's tip: (game, player id, player,
+    {"port": where it booms, "mult": how high, "months": how long, unsaid, "courses": three ports})."""
+    rng = random.Random("tip:{}".format(visit))
+    engine.GOODS[good]["base"] = base
+    g = engine.Game(seed=spec["seed"] + visit)
+    g.s["game_id"] = "{}-{}".format(spec["game_id"], visit)
+    pid = g.pid_for_token(g.join("Practice", "Practice House"))
+    p = g.s["players"][pid]
+    g.s.update(phase="port", windfalls=[], shocks=[], purse={}, pushes={}, crackdown={}, forecasts=[])
+    home = engine.HOME
+    ports = [k for k in engine.PORTS if k != home and engine.sold_here(k, good)]
+    courses = rng.sample(ports, 3)
+    boom, bird = courses[0], courses[1]
+    for port in [home] + courses:
+        engine.PORTS[port]["mods"].pop(good, None)
+        g.s["prices"][port][good] = base
+    g.s["prices"][home][good] = base * spec["cheap"]
+    g.s["prices"][bird][good] = base * spec["bird"]
+    g.s["purse_lift"] = {port: {good: 1.0} for port in [home] + courses}
+    r = engine.R["registrar"]
+    low, high = float(r["hot_min"]), float(r["hot_max"])
+    tip = {"port": boom, "mult": round(rng.uniform(low, high), 4), "months": rng.randint(*g._hot_span()),
+           "after": rng.uniform(1.0, max(1.0, float(r.get("hot_after_max", 1.5)))), "line": rng.randrange(10),
+           "courses": rng.sample(courses, 3)}
+    depth = engine.GOODS[good]["depth"]
+    ship = dict(p["ships"][0], guns=0, cannons=0)
+    engine.SHIPS[ship["type"]]["hold"] = round_two(spec["hold_depths"] * depth)
+    p.update(port=home, home=home, ships=[ship], cargo={}, basis={}, cash=0.0, customs=None)
+    p["rep"] = {k: spec["standing"] for k in engine.PORTS}
+    p["cash"] = float(g.quote(p, good, round_two(spec["silver_depths"] * depth), "buy")[0])
+    return g, pid, p, tip
+
+
+def sale_there(g, p, good, qty, dest, price, lift):
+    """What qty fetches in dest at this price, the dealers' purse sized for how far above usual it is."""
+    here, was = p["port"], g.s["prices"][dest][good]
+    kept = g.s["purse_lift"].get(dest)
+    p["port"], g.s["prices"][dest][good], g.s["purse_lift"][dest] = dest, price, {good: lift}
+    try:
+        return g.quote(p, good, qty, "sell")[0] if qty else 0
+    finally:
+        p["port"], g.s["prices"][dest][good], g.s["purse_lift"][dest] = here, was, kept
+
+
+def best_load(good, base, visit, spec=TIPS):
+    """(units, profit) of the single buy that earns most when sailed straight into the boom."""
+    g, _pid, p, tip = open_tip(good, base, visit, spec)
+    most = min(g.capacity(p), int(spec["silver_depths"] * engine.GOODS[good]["depth"]) + 1)
+    best = (0, 0)
+    for step in range(1, 201):
+        qty = most * step // 200
+        cost = g.quote(p, good, qty, "buy")[0] if qty else 0
+        if cost > p["cash"]:
+            break
+        gain = sale_there(g, p, good, qty, tip["port"], base * tip["mult"], tip["mult"]) - cost
+        if gain > best[1]:
+            best = (qty, gain)
+    return best
+
+
+def grade_tip(right_port, waited, gain, best, spec=TIPS):
+    if not right_port or gain is None:
+        return "disaster"
+    return "good" if not waited and gain >= spec["good_share"] * best else "risky"
+
+
+def replay_tip(good, base, visit, moves, family, spec, version):
+    best_qty, best_gain = best_load(good, base, visit, spec)
+    g, pid, p, tip = open_tip(good, base, visit, spec)
+    home = p["port"]
+    paid, waited, dest = 0, 0, None
+    for move in moves:
+        if dest:
+            raise Refused("over", "a move after she sailed")
+        if move["do"] == "buy":
+            qty = move["qty"]
+            if qty > g.capacity(p) - g.used(p) or g.quote(p, good, qty, "buy")[0] > p["cash"]:
+                raise Refused("quantity", "more than the hold or the silver allows")
+            before = p["cash"]
+            g.act(pid, {"type": "buy", "good": good, "qty": qty})
+            p = g.s["players"][pid]
+            paid += int(before - p["cash"])
+        elif move["do"] == "wait":
+            if waited >= spec["max_waits"]:
+                raise Refused("wait", "no more months to wait")
+            waited += 1
+        else:
+            if move["dest"] not in tip["courses"]:
+                raise Refused("move", "not one of this attempt's courses: {!r}".format(move["dest"])[:200])
+            dest = move["dest"]
+    item, m = engine.GOODS[good], engine.R["market"]
+    name = lambda k: engine.PORTS[k]["name"]
+    good_name = (item.get("family_name") if family else None) or item["name"]
+    aboard = p["cargo"].get(good, 0)
+    view = {"visit": visit, "port": home, "port_name": name(home), "good": good, "good_name": good_name,
+            "base": item["base"], "price": g.s["prices"][home][good], "aboard": aboard,
+            "paid_each": p["basis"].get(good, 0), "cash": int(p["cash"]), "capacity": g.capacity(p),
+            "spread": g.spread(p, home), "impact": m["impact"], "depth": item["depth"],
+            "purse_left": g.purse_left(home, good), "purse_size": g.purse_size(home, good),
+            "purse_over": m["purse_over"], "avg_amber": m["avg_amber"], "avg_red": m["avg_red"],
+            "waited": waited, "max_waits": spec["max_waits"], "tip_port": tip["port"],
+            "tip_text": engine.tx("l.registrar_hot.{}".format(tip["line"]), goods=good_name, where=name(tip["port"]),
+                                  port=name(home), home=name(home), when=engine.tx("l.when.next")),
+            "courses": [{"port": k, "price": int(round(g.s["prices"][k][good]))} for k in tip["courses"]]}
+    out = {"ok": True, "lesson": spec["id"], "version": version, "view": view, "done": bool(dest)}
+    if dest:
+        right = dest == tip["port"]
+        running = right and waited < tip["months"]          # she lands as a ship that sailed at once arrives
+        if running:
+            price, lift = base * tip["mult"], tip["mult"]
+        else:
+            price, lift = (base * tip["after"] if right else g.s["prices"][dest][good]), 1.0
+        sale = sale_there(g, p, good, aboard, dest, price, lift)
+        # Graded on the move, not the luck: what the load would earn if the boom still runs where it was promised.
+        gain = sale_there(g, p, good, aboard, tip["port"], base * tip["mult"], tip["mult"]) - paid if aboard else None
+        low, high = g._hot_span()
+        out["result"] = {
+            "grade": grade_tip(right, waited, gain, best_gain, spec), "dest": dest, "tip_port": tip["port"],
+            "waited": waited, "qty": aboard, "paid": paid, "sale": sale, "profit": sale - paid, "running": running,
+            "promised": gain or 0, "best_qty": best_qty, "best_profit": best_gain,
+            "chances": [round(max(0, min(1.0, (high - late) / float(high - low + 1))), 4) for late in range(3)]}
+    return out
+
+
+# ---------------------------------------------------------------- fleet: the yard --
+def cheapest_fit(g, p, ships, need, want):
+    """(wage bill, the ships that sail) at its lowest: every way of laying some of the fleet up, the sailing
+    ships carrying just the guns asked for."""
+    f = engine.R["fleet"]
+    best = None
+    for pick in range(1, 2 ** len(ships)):
+        sail = [s for i, s in enumerate(ships) if pick >> i & 1]
+        rest = [s for i, s in enumerate(ships) if not pick >> i & 1]
+        mounts = sum(engine.SHIPS[s["type"]]["slots"] for s in sail)
+        hold = sum(engine.SHIPS[s["type"]]["hold"] for s in sail) - engine.gun_hold() * want
+        if mounts < want or hold < need:
+            continue
+        armed = [dict(s, guns=0) for s in sail]
+        armed[0]["guns"] = want                       # the bill is the same however the guns are shared
+        bill = g.upkeep(dict(p, ships=armed, laid_up=rest))
+        if best is None or bill < best[0]:
+            best = (bill, [s["name"] for s in sail])
+    return best
+
+
+def open_fleet(visit, spec=FLEET):
+    """A throwaway game at home with five merchantmen, and a run and a number of guns they can be fitted to."""
+    rng = random.Random("fleet:{}".format(visit))
+    g = engine.Game(seed=spec["seed"] + visit)
+    g.s["game_id"] = "{}-{}".format(spec["game_id"], visit)
+    pid = g.pid_for_token(g.join("Practice", "Practice House"))
+    p = g.s["players"][pid]
+    g.s.update(phase="port", windfalls=[], shocks=[], purse={}, pushes={}, crackdown={})
+    start = dict(p["ships"][0])
+    while True:
+        ships = [dict(start, type=t, name=spec["names"][i], hull=engine.SHIPS[t]["hull"], guns=rng.randint(*spec["guns"]),
+                      cannons=0) for i, t in enumerate(rng.sample(spec["ships"], spec["count"]))]
+        p.update(port=engine.HOME, home=engine.HOME, cargo={}, basis={}, cash=spec["silver"], customs=None,
+                 ships=ships, laid_up=[], ready=False)
+        whole = sum(engine.ship_hold(s) for s in ships)
+        need = int(round(whole * rng.uniform(*spec["load"]) / 10.0)) * 10
+        want = rng.randint(*spec["want"])
+        best = cheapest_fit(g, p, ships, need, want)
+        if best and best[0] <= (1 - spec["saving"]) * g.upkeep(p):
+            return g, pid, p, {"need": need, "want": want, "bill": g.upkeep(p), "best": best}
+
+
+def grade_fleet(meets, bill, best, spec=FLEET):
+    return "disaster" if not meets else "good" if bill <= best * spec["close"] else "risky"
+
+
+def replay_fleet(visit, moves, spec, version):
+    g, pid, p, start = open_fleet(visit, spec)
+    order = [s["name"] for s in p["ships"]]
+    done = False
+    for move in moves:
+        if done:
+            raise Refused("over", "a move after the month was settled")
+        if move["do"] == "done":
+            done = True
+            continue
+        # The page names a ship by her place in the opening list; the game by her place in its own two lists.
+        name = order[move["index"]]
+        where = p.get("laid_up", []) if move["do"] == "recall" else p["ships"]
+        at = next((i for i, s in enumerate(where) if s["name"] == name), None)
+        if at is None:
+            raise Refused("yard", "{} is not there to {}".format(name, move["do"]))
+        try:
+            g.act(pid, {"type": move["do"], "index": at})
+        except engine.GameError as e:
+            raise Refused("yard", str(e))
+        p = g.s["players"][pid]
+    mult, rate = g.upkeep_rank_mult(p), float(engine.R["fleet"]["laid_up_wage"])
+    sailing = {s["name"]: s for s in p["ships"]}
+    every = dict(sailing, **{s["name"]: s for s in p.get("laid_up") or ()})
+    ships = []
+    for index, name in enumerate(order):
+        s, laid = every[name], name not in sailing
+        kind, wage = engine.SHIPS[s["type"]], g.ship_wage(s) * mult
+        last = len(p["ships"]) <= 1
+        ships.append({"index": index, "name": name, "type": s["type"], "kind": kind["name"], "laid": laid,
+                      "guns": s["guns"], "slots": kind["slots"], "hold": engine.ship_hold(s), "full_hold": kind["hold"],
+                      "wage": int(round(wage)), "laid_wage": int(round(wage * rate)),
+                      "can_lay_up": not laid and not last,
+                      "can_arm": not laid and s["guns"] < kind["slots"] and p["cash"] >= engine.R["fleet"]["gun_price"],
+                      "can_disarm": not laid and s["guns"] > 0})
+    hold, guns, bill = g.capacity(p), g.guns(p), g.upkeep(p)
+    view = {"visit": visit, "port": p["port"], "silver": int(p["cash"]), "need": start["need"], "want": start["want"],
+            "hold": hold, "guns": guns, "bill": bill, "opening": start["bill"], "ships": ships,
+            "gun_price": engine.R["fleet"]["gun_price"], "laid_rate": rate}
+    out = {"ok": True, "lesson": spec["id"], "version": version, "view": view, "done": done}
+    if done:
+        best_bill, best_ships = start["best"]
+        meets = hold >= start["need"] and guns >= start["want"]
+        out["result"] = {"grade": grade_fleet(meets, bill, best_bill, spec), "meets": meets, "bill": bill,
+                         "opening": start["bill"], "saved": (start["bill"] - bill) * 12, "hold": hold, "guns": guns,
+                         "best": best_bill, "best_ships": best_ships}
+    return out
 
 
 # ---------------------------------------------------------------- sea battles: the sighting --

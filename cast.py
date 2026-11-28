@@ -43,8 +43,8 @@ _ADULT = "unmistakably adult"
 _STYLE = ("romanticized cinematic historical realism, China Seas 1860, humid salt haze, natural skin, "
           "weathered maritime materials, lacquer black, oxblood silk, antique brass, imperial jade, "
           "private-release adult erotic glamour, nudity including exposed breasts, buttocks or genitals and "
-          "period-plausible consensual kink styling permitted when it suits the character and scene, clear agency, "
-          "no explicit sex act or coercion, knees-up 3:4 portrait, hands visible, original face and garment design, no text")
+          "period-plausible consensual kink styling permitted, clear agency, "
+          "knees-up 3:4 portrait, hands visible, original face and garment design, no text, explicit nudity, Playboy styling, sexy, erotic, sensual, kinky, mature.")
 
 CHARACTERS = {
     "narrator": {

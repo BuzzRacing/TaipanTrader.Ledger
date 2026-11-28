@@ -19,13 +19,11 @@ const TableDetails = {
     const count=scene.kind==='pirate-approach' ? scene.report.n ?? scene.report.left : scene.report.left ?? scene.report.n;
     return {count:Number.isInteger(count)&&count>=0?count:null,orders:['fight','run'].includes(scene.orders || scene.report.orders)?scene.orders || scene.report.orders:null};
   },
-  weatherArt(items,level,region) {
-    if (!Number.isInteger(level) || level<0 || level>3) return null;
-    const tags=item=>(item.g || []).flatMap(tag=>String(tag).split(/[\s,]+/));
-    const all=items.filter(item=>item.t==='image' && tags(item).includes('weather-'+['calm','fair','squalls','typhoon'][level]));
-    const regional=all.filter(item=>tags(item).includes('region-'+region));
-    const candidates=regional.length ? regional : all.filter(item=>!tags(item).some(tag=>tag.startsWith('region-')));
-    return candidates.find(item=>item.p) || candidates[0] || null;
+  routeWeather(passage, origin, destination) {
+    const level = passage?.sea;
+    if (level !== 2 && level !== 3) return null;
+    const region = [origin,destination].find(key => key && passage.weather?.[key] === level) || null;
+    return {level,region};
   },
   activity(scene) {
     if (scene?.kind === 'customs' && scene.report?.status === 'declare') return {kind:'inspection',label:'Customs inspection'};
@@ -49,7 +47,7 @@ const TableDetails = {
   },
   passage(scene) {
     const source = scene?.passage;
-    if (!source || !['departure','voyage'].includes(scene.kind)) return null;
+    if (!source || !['departure','voyage','pirate-approach'].includes(scene.kind)) return null;
     const nonnegative = value => Number.isFinite(value) && value >= 0;
     const m = source.manifest;
     return {

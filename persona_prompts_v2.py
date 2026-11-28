@@ -36,7 +36,7 @@ TAIL = {
               "sheen, confident direct gaze, hands in frame, 3:4 portrait",
     "boudoir": ", romanticized 1860 China Seas glamour photograph, intimate boudoir styling with clever cover, "
                "natural skin with a soft sheen, confident direct gaze, hands in frame, 3:4 portrait",
-    "topless": ", romanticized 1860 China Seas glamour photograph, completely topless, bold magazine-centerfold styling, tasteful and playful, natural skin with a soft sheen, confident direct gaze, hands in frame, 3:4 portrait",
+    "topless": ", romanticized 1860 China Seas glamour photograph, completely topless, bold magazine-centerfold styling, natural skin with a soft sheen, confident direct gaze, hands in frame, 3:4 portrait",
 }
 TIERS = tuple(TAIL)
 
@@ -116,14 +116,14 @@ LOOKS = {
     "customs": dict(
         who="{adult} English woman (age 39), tall and powerfully muscular, strawberry-blonde hair in a tight braid, fierce customs inspector on a crowded Shanghai wharf, pith helmet under one arm, manifest clipboard, brass manacles at her belt, stern sensual glare",
         sultry="storm-blue uniform coat with brass buttons over a black silk corset and a daring neckline",
-        boudoir="uniform coat unbuttoned and open, black silk corset laced tight, white gloves, a single braid over one bare shoulder",
+        boudoir="uniform coat unbuttoned and open exposing a lot of her skin, black silk corset laced tight, white gloves, a single braid over one bare shoulder",
         topless="completely topless in an open uniform coat, brass buttons gleaming, manacles and a riding belt at her hips, clipboard held low like a shield she has no intention of using",
         light="hard morning wharf light, crisp shadows, glossy highlights",
         motion="braid swaying, flags snapping in the wind behind her, a slow tap of the clipboard against her thigh"),
     "crier": dict(
         who="{adult} English woman (age 29), the dazzling Gazette crier on the Hong Kong waterfront, fresh broadsheet and brass handbell in her hands, auburn hair escaping a small cocked hat, one boot on a bollard, mid-call with a wicked grin",
         sultry="short tobacco-leather jacket over an ivory corset and a dramatically split oxblood skirt",
-        boudoir="jacket slipping off her shoulders, corset half-laced, split skirt falling away over a garter, broadsheet held across her chest",
+        boudoir="jacket slipping off her shoulders exposing a lot of her skin, corset half-laced, split skirt falling away over a garter, broadsheet held across her chest",
         topless="completely topless in a cropped open jacket, split skirt and garter, the broadsheet and handbell the only cover and neither is very good at it",
         light="bright cheeky harbour sunshine, sparkle on the water, high-key and playful",
         motion="handbell ringing and swinging, broadsheet fluttering, skirt lifting in the harbour breeze"),
@@ -136,8 +136,8 @@ LOOKS = {
         motion="lantern smoke drifting, a coin spinning on the table, the golden fan flicking open"),
     "mayor": dict(
         who="{adult} woman (age 47), the Mayor of a treaty port behind a teak harbour-office desk, ledger and iron strongbox before her, gold chain of office, harbour lanterns through the window, cool appraising smile",
-        sultry="fitted pirate frock coat over a corset, the chain of office resting low on her bust",
-        boudoir="frock coat shrugged off one shoulder, corset laced loose, the heavy gold chain of office as her only jewellery, leaning across the desk",
+        sultry="loose pirate frock coat exposing a lot of her skin, over an unbuttoned corset, the chain of office resting low on her bust",
+        boudoir="frock coat shrugged off one shoulder exposing a lot of her skin, corset laced loose, the heavy gold chain of office as her only jewellery, leaning across the desk",
         topless="completely topless behind the desk in only the gold chain of office, the strongbox lid half open beside her, utterly in charge",
         light="warm harbour dusk through the window, gold rim light, regal and unhurried",
         motion="the chain of office swinging, lantern light flickering through the window, a slow turn of one link between her fingers"),
@@ -438,10 +438,8 @@ NUDE = {
 }
 for _k, _v in NUDE.items():
     LOOKS[_k]["nude"] = _v
-TAIL["nude"] = (", romanticized 1860 China Seas glamour photograph, completely naked, bold vintage-centerfold styling, tasteful and playful, "
-                "artful composition, natural skin with a soft sheen, confident direct gaze, 3:4 portrait")
-MASTER_TAIL["nude"] = (", romanticized 1860 China Seas glamour photograph, epic cinematic wallpaper master shot, completely naked, bold vintage-centerfold styling, "
-                       "tasteful and playful, artful composition, low heroic camera angle, rich depth and atmosphere, natural skin with a soft sheen, confident direct gaze, 16:9")
+TAIL["nude"] = (", romanticized 1860 China Seas glamour photograph, completely naked, bold vintage-centerfold styling, tasteful and playful, explicit nudity, Playboy styling, sexy, erotic, sensual, kinky, mature, artful composition, natural skin with a soft sheen, confident direct gaze, 3:4 portrait")
+MASTER_TAIL["nude"] = (", romanticized 1860 China Seas glamour photograph, epic cinematic wallpaper master shot, completely naked, bold vintage-centerfold styling, explicit nudity, Playboy styling, sexy, erotic, sensual, kinky, mature, artful composition, low heroic camera angle, rich depth and atmosphere, natural skin with a soft sheen, confident direct gaze, 16:9")
 # ---- The wardens, storytellers and Otohime (21 Nov 2026): the 14 characters from jail_cast.py and legend_cast.py,
 # in the same v2 shape (identity, costume ladder, her own light, motion, master scene). Their old prompts were
 # one fixed "completely nude" look; now each has the full ladder and a clean pair, with her in command.
@@ -633,7 +631,7 @@ def build_master(key, tier="boudoir", mood=None, saved=None):
 LOOKS["gamemaster"] = dict(
     who="{adult} Armenian woman (age 44), Madame Anahit Sarkissian, the regal ringmistress-croupier presiding at a gilded gaming table in a Calcutta merchant-palace hall, jewelled brass bell and ivory gavel before her, dark hair swept up beneath a small gold diadem, a ruby collar necklace, a queen's knowing smile",
     sultry="crimson velvet ringmaster's tailcoat with gold braid and ermine lapels open to the waist over a gold-embroidered black corset, white opera gloves, bare collarbones",
-    boudoir="crimson velvet tailcoat slipping off both shoulders, black corset laced loose, opera gloves, stockings above gold-capped boots, the ivory gavel held across her chest like a sceptre",
+    boudoir="crimson velvet tailcoat slipping off both shoulders exposing a lot of her skin, black corset laced loose, opera gloves, stockings above gold-capped boots, the ivory gavel held across her chest like a sceptre",
     topless="completely topless in an open crimson velvet tailcoat with gold braid and ermine trim, opera gloves, the jewelled bell held up to cover very little, utterly in command",
     light="chandelier and footlight glow on rosewood and gold leaf, amber and crimson velvet shadows, opulent and regal",
     motion="raising the jewelled bell and ringing it once with a sovereign's flourish, the ivory gavel spinning between her gloved fingers, gold dice rolling across green baize, chandelier light flickering")

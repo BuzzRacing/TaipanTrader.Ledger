@@ -1,4 +1,4 @@
-"""Preview the real Table UI with disposable scenes and the live gallery; never opens a saved game."""
+"""Preview the Table with sample scenes or recorded Table events and the live gallery."""
 import argparse
 import copy
 import json
@@ -68,9 +68,24 @@ def main():
     ap.add_argument("--port", type=int, default=18884)
     ap.add_argument("--bind", default="127.0.0.1")
     ap.add_argument("--audio-test", action="store_true", help="Use an eight-second generated tone to check Table audio timing.")
+    ap.add_argument("--recording", type=Path, help="Local Table feed JSON with the events to replay at /table?scene=recorded.")
     args = ap.parse_args()
     gallery = args.gallery.rstrip("/")
     cache = {}
+    recording = None
+    if args.recording:
+        try:
+            recording = json.loads(args.recording.read_text(encoding="utf-8-sig"))
+            if (recording["level"] != "open" or not isinstance(recording["focus"], dict)
+                    or not isinstance(recording["state"], dict)):
+                raise ValueError("Expected an open Table feed with a captain snapshot.")
+            rows = recording.pop("events")
+            numbers = [row["n"] for row in rows]
+            if (not numbers or any(type(n) is not int or n < 1 for n in numbers)
+                    or numbers != sorted(set(numbers))):
+                raise ValueError("Expected a nonempty sequence with strictly increasing event numbers.")
+        except (OSError, KeyError, TypeError, ValueError) as exc:
+            ap.error("Invalid Table recording: {}".format(exc))
 
     def remote(path):
         if path not in cache:
@@ -80,6 +95,16 @@ def main():
 
     info = json.loads(remote("/api/info")[0])
     info["voice"]["enabled"] = args.audio_test
+    if recording is not None:
+        first = rows[0]
+        recording["state"].update(cfg=info["cfg"], turn=first["turn"], date=first.get("date"), news=[])
+        recording["focus"].update(first.get("focus") or {})
+        for field in ("storm", "battle", "jail", "legend", "robbery", "customs", "promotion"):
+            recording["focus"][field] = None
+        recording["focus"]["fights"] = []
+        if first["type"] == "sailed":
+            recording["focus"]["port"] = first["origin"]
+        recording.update(turn=first["turn"], activity=[], voice={})
     tone = io.BytesIO()
     if args.audio_test:
         with wave.open(tone, "wb") as wav:
@@ -138,16 +163,18 @@ def main():
                     f["port"] = s["players"][0]["port"] = "hongkong"
                     feed["events"][0].update(port="hongkong",focus=copy.deepcopy(f))
                     feed["events"][0]["welcome"] = "Welcome to Hong Kong, Captain."
-        elif kind == "hongkong-visit":
+        elif kind in ("hongkong-visit", "singapore-visit"):
             if elapsed >= 2:
+                origin, destination = ("hongkong", "singapore") if kind == "hongkong-visit" else ("singapore", "hongkong")
+                f["port"] = s["players"][0]["port"] = origin
                 f["ships"].append({"type":"clipper","name":"New Dawn","hull":engine.SHIPS["clipper"]["hull"],"guns":0})
                 passage = copy.deepcopy(journey_events[0]["passage"])
                 passage["manifest"]["ships"] = len(f["ships"])
                 passage["manifest"]["capacity"] = sum(engine.ship_hold(sh) for sh in f["ships"])
-                feed["events"] = [dict(n=1,pid="p1",turn=5,port="hongkong",type="sailed",
-                                      origin="hongkong",dest="singapore",focus=copy.deepcopy(f),
+                feed["events"] = [dict(n=1,pid="p1",turn=5,port=origin,type="sailed",
+                                      origin=origin,dest=destination,focus=copy.deepcopy(f),
                                       passage=passage,
-                                      visit={"port":"hongkong","buy":{"tea":20},"sell":{"silk":10},
+                                      visit={"port":origin,"buy":{"tea":20},"sell":{"silk":10},
                                              "cash":[100000,84600],"bank":[180000,200000],"debt":[0,0],
                                              "bank_moves":{"deposit":25000,"withdraw":5000},
                                              "counts":{"repair":1,"ship":1},"dues":300})]
@@ -158,16 +185,22 @@ def main():
             if elapsed >= 2:
                 f.update(port="singapore", customs=None)
                 s["players"][0]["port"] = "singapore"
-        elif kind in ("battle-sequence", "lord-sequence"):
+        elif kind in ("battle-sequence", "lord-sequence", "squall-sequence", "typhoon-sequence", "escape-sequence"):
             if elapsed >= 2:
                 sailed = copy.deepcopy(journey_events[0])
                 battle = copy.deepcopy(fight_sample)
                 ships = [{**ship, "hull1": round(ship["max"]*.6), "lost": False} for ship in battle["ships"][:3]]
                 ships[-1].update(hull1=0, lost=True)
                 sailed["passage"]["orders"] = "fight"
-                sailed["focus"]["ships"] = [{"type":ship["type"], "name":ship["name"], "hull":ship["hull0"]} for ship in ships]
+                if kind in ("squall-sequence", "typhoon-sequence"):
+                    level = 2 if kind == "squall-sequence" else 3
+                    sailed["passage"].update(sea=level, weather={"china":level, "south":1})
+                sailed["focus"].update(firm=f["firm"], worth=f["worth"], ships=[
+                    {"type":ship["type"], "name":ship["name"], "hull":ship["hull0"]} for ship in ships])
                 sailed["passage"]["manifest"]["ships"] = len(ships)
                 sailed["passage"]["manifest"]["capacity"] = sum(engine.ship_hold(ship) for ship in sailed["focus"]["ships"])
+                sailed["passage"]["manifest"]["guns"] = sum(ship["guns0"] for ship in ships)
+                sailed["passage"]["manifest"]["cannons"] = sum(ship["cannons0"] for ship in ships)
                 battle.update(kind="pirates", orders="fight", outcome="won", n=4, sunk=4, ships=ships,
                               booty=18000, paid=0, net=-24000, prize=[{"good":"silk","qty":12}],
                               cargo=[{"good":"tea","qty":20}], beat={"frames":[{"moment":"broadside",
@@ -177,6 +210,12 @@ def main():
                     battle.update(kind="lord", outcome="broke_off", sunk=1, booty=0, prize=[])
                     battle["beat"]["frames"].insert(0, {"moment":"broadside", "say":"All hands, hold the line!",
                                                       "cap":"Under fire"})
+                elif kind == "escape-sequence":
+                    sailed["passage"]["orders"] = "run"
+                    battle.update(orders="run", outcome="away", sunk=0, booty=0, prize=[], net=0, cargo=[],
+                                  beat={"frames":[{"moment":"got_away","cap":"Clear of the pirates","say":"Keep her under sail!"}]})
+                    for ship in ships:
+                        ship.update(hull1=ship["hull0"], lost=False)
                 feed["events"] = [sailed, dict(n=2, pid=sailed["pid"], turn=sailed["turn"],
                     type="battle_result", port=sailed["dest"], report=battle)]
         elif kind in ("battle-result","aftermath","aftermath-wrecked"):
@@ -314,7 +353,7 @@ def main():
                 const previewQuery=new URLSearchParams(location.search);
                 const previewKey="tablePreviewClient:"+location.search;
                 const newPreviewClient=()=>Math.random().toString(36).slice(2);
-                const replay=["battle-sequence","lord-sequence"].includes(previewQuery.get("scene"));
+                const replay=["battle-sequence","lord-sequence","squall-sequence","typhoon-sequence","escape-sequence","hongkong-visit","singapore-visit","recorded"].includes(previewQuery.get("scene"));
                 const previewClient=replay ? newPreviewClient() : (sessionStorage[previewKey] ||= newPreviewClient());
                 window.fetch=(u,o)=>{
                     const url=new URL(u,location.href);
@@ -345,6 +384,17 @@ def main():
                 now = time.monotonic()
                 elapsed = now - clients.setdefault(query.get("client", [""])[0], now)
                 kind = query.get("scene", ["host"])[0]
+                if kind == "recorded":
+                    if recording is None:
+                        return self.send_error(404, "Start the preview with --recording")
+                    game_id = "preview-recorded-" + query.get("client", [""])[0]
+                    start = numbers[0] - 1
+                    latest = numbers[-1] if elapsed >= 3 else start
+                    raw = query.get("after", [""])[0]
+                    after = max(start, min(int(raw), latest)) if raw.isdecimal() and query.get("game", [""])[0] == game_id else start
+                    delivery = {"from":after, "through":latest, "latest":latest, "more":False, "gap":False}
+                    return self.send(dict(recording, game_id=game_id, delivery=delivery,
+                                          events=[row for row in rows if after < row["n"] <= latest]))
                 if kind in ("delivery", "catch-up"):
                     feed = copy.deepcopy(base)
                     feed["game_id"] = "preview-" + kind

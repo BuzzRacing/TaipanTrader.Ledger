@@ -1,6 +1,3 @@
-#app .hv-board{transform-origin:100% 0;transition:transform .75s cubic-bezier(.22,1,.36,1)}
-.hv-table.battle-stage .hv-board{transform:scale(.29);z-index:7}
-.hv-table.battle-stage .hv-board-edge{border:5px double #e6b964;box-shadow:0 8px 24px #000c}
 .battle-stage .hv-map-note,.battle-stage #hv-sky,.battle-stage #hv-harbor{display:none}
 .hv-battle-pin{fill:#a43f2b;stroke:#ffda85;stroke-width:4}
 .hv-table.battle-stage .hv-frame{border-color:#d0a359;outline-color:#d0a35988}
@@ -20,7 +17,6 @@
 .hv-table.has-battle-composition.has-battle-portraits:not(.speaker-right) #hv-counterpart,.hv-table.has-battle-composition.has-battle-portraits.speaker-right #hv-persona{opacity:1;filter:brightness(.8) saturate(.9)}
 .hv-table.battle-stage .hv-story,.hv-caption-retiring{position:absolute;left:40px;right:auto;bottom:145px;width:calc(var(--w,1920px)*.27);padding:16px 20px;color:#fff;z-index:9;background:linear-gradient(0deg,#100d0cea,transparent);text-shadow:0 2px 6px #000}
 .hv-table.battle-stage.speaker-right .hv-story,.hv-caption-retiring[data-side=right]{left:auto;right:40px}
-.hv-table.battle-stage .hv-caption h1,.hv-caption-retiring h1{color:#fff;font:32px/1.12 var(--serif,Georgia,serif);margin:0}
 .hv-table.battle-stage .hv-caption blockquote,.hv-caption-retiring blockquote{color:#fff;font:23px/1.3 var(--sans,Georgia,serif);margin:8px 0}
 .hv-caption-retiring{pointer-events:none}
 .hv-battle-result{position:absolute;z-index:8;bottom:151px;left:37%;right:45px;padding:22px 30px;border:4px double #d5aa64;background:linear-gradient(135deg,#4b1d16f5,#200f0dec);color:#ffe7b5;box-shadow:0 10px 35px #0009}
@@ -41,7 +37,6 @@
 .hv-result-destination>span{justify-content:center;align-items:baseline;color:#eed6ab;font-style:italic}
 .hv-result-destination b{font-weight:500}
 @media(max-aspect-ratio:3/2){
-  .hv-table.battle-stage .hv-board{transform:scale(.48)}
   .hv-table.battle-stage #hv-persona,.hv-table.battle-stage #hv-counterpart{top:29%;bottom:auto;height:38%;width:47%}
   .hv-table.has-battle-portraits #hv-persona,.hv-table.has-battle-portraits #hv-counterpart{top:34%;height:38%}
   .hv-table.has-reckoning-portrait #hv-persona{width:47%;height:38%}

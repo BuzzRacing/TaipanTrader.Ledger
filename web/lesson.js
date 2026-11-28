@@ -147,7 +147,7 @@ const PurseLesson = (() => {
   }
 
   function questionHtml(v) {
-    const choices = [["all", T3("ask_all")], ["silver", T3("ask_silver")], ["units", T3("ask_units", { depth: num(v.depth) })]];
+    const choices = [["silver", T3("ask_silver")], ["all", T3("ask_all")], ["units", T3("ask_units", { depth: num(v.depth) })]];
     return `<h3 id="ls-ask">${T3("ask", { qty: num(v.aboard) })}</h3>
       <div class="ls-answers" role="group" aria-labelledby="ls-ask">${choices.map(([id, text]) => `<button type="button" id="ls-a-${id}" data-answer="${id}">${text}</button>`).join("")}</div>
       <p class="note bad" role="alert"${L.wrong ? "" : " hidden"}>${T3("ask_wrong")}</p>`;
@@ -479,6 +479,7 @@ const PurseLesson = (() => {
       render();
       if (changed) { await ask(L.moves, L.show); render(); }
     },
+    done: KEY_DONE,                 // this device's note that the lesson was passed
     /* The table's month, as "game:turn". A new one while the reader practises is worth a word. */
     month(key) {
       const changed = L.month !== null && key !== L.month;

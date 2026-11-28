@@ -6,7 +6,7 @@ picture queues the missing half of the usual pair (persona_pairs.py): NSFW, and 
 Pictures already there, or already waiting in the queue, are not queued again, so it is safe to run twice.
 
 Run on BIGBOX: Queue_Warden_Looks.bat, or
-    python tools/queue_warden_looks.py [--dry] [--only nsfw|clean] [--server URL]
+    python tools/queue_warden_looks.py [--table] [--dry] [--only nsfw|clean] [--look LOOK] [--server URL]
 """
 import argparse
 import json
@@ -49,6 +49,21 @@ def missing(wardens, items, jobs):
     return out
 
 
+def table(wardens, names, todo):
+    """The gaps as a grid: one row per warden, one column per look."""
+    gaps = set(todo)
+    row = "  {:26}" + "{:>9}" * len(LOOKS) + "{:>7}"
+    out = [row.format("WARDEN", *LOOKS, "gaps")]
+    for cid in sorted(wardens, key=lambda c: -sum(t[0] == c for t in todo)):
+        cells = []
+        for look in LOOKS:
+            need = [v for v in ("nsfw", "clean") if (cid, look, v) in gaps]
+            cells.append("both" if len(need) == 2 else need[0] if need else ".")
+        out.append(row.format(names.get(cid, cid)[:25], *cells, sum(t[0] == cid for t in todo)))
+    out.append(row.format("ALL WARDENS", *[sum(t[1] == look for t in todo) for look in LOOKS], len(todo)))
+    return "\n".join(out)
+
+
 def call(url, job=None):
     req = urllib.request.Request(url, data=json.dumps(job).encode("utf-8") if job else None,
                                  headers={"Content-Type": "application/json", "X-SeaTrader": "admin"})
@@ -61,6 +76,8 @@ def main():
     ap.add_argument("--server", default="http://192.168.1.69:8765")
     ap.add_argument("--only", choices=["nsfw", "clean"], default="")
     ap.add_argument("--dry", action="store_true", help="list what is missing and its prompt; queue nothing")
+    ap.add_argument("--look", choices=LOOKS, default="", help="only this look")
+    ap.add_argument("--table", action="store_true", help="show the gaps as a grid; queue nothing")
     a = ap.parse_args()
     server = a.server.rstrip("/")
     try:
@@ -71,9 +88,14 @@ def main():
         return 1
     prompts, names = pairs.cast_prompts(server)
     wardens = sorted(k for k in prompts if k.startswith("warden_"))
-    todo = [t for t in missing(wardens, items, jobs) if not a.only or t[2] == a.only]
+    todo = [t for t in missing(wardens, items, jobs)
+            if (not a.only or t[2] == a.only) and (not a.look or t[1] == a.look)]
+    if a.table:
+        print("\n" + table(wardens, names, todo))
+        print("\n  both / nsfw / clean = that picture is missing and not queued.   . = covered")
+        return 0
     if not todo:
-        print("Every warden has every look. Nothing to queue.")
+        print("Nothing missing there (or it is already queued). Nothing to queue.")
         return 0
     ok = 0
     for cid, look, version in todo:

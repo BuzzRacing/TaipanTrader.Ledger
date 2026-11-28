@@ -14,7 +14,11 @@ const before = JSON.stringify(scene);
 const plan = Harbour.plan(scene,layouts);
 assert.equal(plan.actions.length,7);
 assert.equal(JSON.stringify(scene),before);
-assert.equal(Harbour.plan({...scene,port:'singapore'},layouts),null,'other ports keep their existing scene');
+const singapore = Harbour.plan({...scene,port:'singapore'},layouts);
+assert.equal(singapore.layout,layouts.ports.singapore);
+assert.equal(singapore.actions.length,7);
+assert.match(Harbour.markup(singapore,{u:'/singapore.webp'},String,'Singapore'), /aria-label="Singapore harbour"/);
+assert.equal(Harbour.plan({...scene,port:'manila'},layouts),null,'ports without a harbour layout keep their existing scene');
 assert.equal(Harbour.plan({...scene,kind:'storm'},layouts),null);
 assert.equal(Harbour.plan({...scene,report:{bank:[100,200],counts:{bank:1}}},layouts).actions.length,0,
   'bank balance changes alone cannot imply a deposit');
@@ -37,7 +41,7 @@ for (const type of ['buy','sell']) {
 assert.equal(Harbour.plan({kind:'customs',port:'hongkong',report:{status:'declare'}},layouts).actions[0].from,'customs');
 assert.equal(Harbour.plan({...scene,kind:'arrival'},layouts).arriving,true);
 assert.equal(Harbour.plan({...scene,focus:{}},layouts).ships,0);
-console.log('Hong Kong harbour: validated anchors, recorded actions, directional transfers, finite motion and port isolation passed');
+console.log('Harbours: Hong Kong and Singapore anchors, recorded actions, directional transfers, finite motion and port isolation passed');
 
 const fs = require('node:fs'), vm = require('node:vm');
 const source = fs.readFileSync(require.resolve('../web/table.js'),'utf8');

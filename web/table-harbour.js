@@ -61,7 +61,7 @@ const TableHarbour = {
       y: from[1] + (to[1] - from[1]) * eased - Math.sin(t * Math.PI) * 18,
       progress: t, opacity: reduced || t >= 1 ? 0 : Math.min(1, t * 10)};
   },
-  markup(plan, art, escape) {
+  markup(plan, art, escape, portName) {
     const {layout, actions} = plan;
     const boat = '<path class="harbour-hull" d="M-48 0Q0 20 48 0L32 18H-30Z"/><path class="harbour-mast" d="M0 0V-74"/><path class="harbour-sail" d="M-4 -70L-35 -12H-4ZM4 -60L33 -10H4Z"/>';
     const labels = new Map();
@@ -85,7 +85,7 @@ const TableHarbour = {
       return route + tokens;
     }).join('');
     const fleet = plan.ships ? `<g class="harbour-fleet" aria-label="Recorded fleet, ${plan.ships} ships">${boat}<text y="48">${plan.ships} ${plan.ships === 1 ? 'ship' : 'ships'}</text></g>` : '';
-    return `<svg viewBox="0 0 ${layout.width} ${layout.height}" role="img" aria-label="Hong Kong harbour"><image href="${escape(art.u)}" width="${layout.width}" height="${layout.height}"/><g class="harbour-work">${markers}${moves}${fleet}</g></svg>`;
+    return `<svg viewBox="0 0 ${layout.width} ${layout.height}" role="img" aria-label="${escape(portName)} harbour"><image href="${escape(art.u)}" width="${layout.width}" height="${layout.height}"/><g class="harbour-work">${markers}${moves}${fleet}</g></svg>`;
   },
   fit(stage, plan) {
     const bounds = stage.getBoundingClientRect();

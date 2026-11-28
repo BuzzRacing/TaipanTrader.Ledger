@@ -12,6 +12,19 @@
         "shipyard": [620, 353],
         "anchorage": [610, 514]
       }
+    },
+    "singapore": {
+      "mediaId": "m2c83211a7d",
+      "width": 1915,
+      "height": 821,
+      "anchors": {
+        "dock": [750, 408],
+        "warehouse": [1350, 395],
+        "bank": [1190, 337],
+        "customs": [1068, 398],
+        "shipyard": [673, 367],
+        "anchorage": [389, 447]
+      }
     }
   }
 }

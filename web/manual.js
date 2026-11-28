@@ -9,6 +9,9 @@
 
    - Anyone can open it. A captain with a seat (the token the game screen keeps) also gets their name, their
      own row in the rank table, and the personas' voices (manual_feed).
+   - Start here is the voyage chart: every chapter, which lessons this device has passed, and one button into
+     the next. It has no practice of its own.
+   - Fair winds, the last tab, wishes a new captain well and leads to the game's own join screen ("/").
    - /manual/purse opens straight at the Market chapter.
    - All wording ("man.*") comes from /api/info like the rest of the game, so Admin > Language & Text edits it
      and a Family-friendly screen gets the family wording. Nothing is hard-coded here.
@@ -26,7 +29,12 @@ const LESSONS = { market: [{ id: "orders", run: () => OrdersLesson }, { id: "pur
   authority: [{ id: "desk", run: () => DeskLesson }],
   money: [{ id: "clock", run: () => MoneyLesson }],
   storms: [{ id: "glass", run: () => StormLesson }],
-  battles: [{ id: "sighting", run: () => SeaLesson }] };
+  battles: [{ id: "sighting", run: () => SeaLesson }],
+  fleet: [{ id: "yard", run: () => FleetLesson }],
+  tips: [{ id: "hot", run: () => TipsLesson }],
+  late: [{ id: "shares", run: () => LateLesson }],
+  ledger: [{ id: "leak", run: () => LedgerLesson }],
+  tally: [{ id: "runs", run: () => TallyLesson }] };
 const M = {
   token: store("seatrader_token") || "",
   info: null, cast: {}, book: null, chapter: "cover",
@@ -55,6 +63,9 @@ function face(cid, cls) {
   return html || `<i>${esc(monogram(c.name))}</i>`;
 }
 
+/* The roles that name no emotion: a request led by one of these is for her profile pictures. */
+const NEUTRAL = ["portrait", "speaking", "idle"];
+
 /* THE TUTOR'S PICTURES: a persona flush right on the right-hand page, fading into the words on the left, her
    name in white at the bottom (as in the Captain's log), from every picture and clip she has in the Media
    Library that this screen may show (a Family-friendly screen is sent no NSFW ones). A new step, or a tap on
@@ -65,12 +76,11 @@ const Tutor = (() => {
   /* What the left page and the open tab already show. She is never shown the same twice on one page. */
   const taken = () => new Set(Array.from(app.querySelectorAll(".mn-keeper img, .mn-keeper video, .mn-tab.on .mn-face img, .mn-tab.on .mn-face video"),
     e => e.getAttribute("src")));
-  /* Clips first among what is free: when her only clip is on the left page, the practice panel shows her stills. */
+  /* All her pictures and clips that are free. */
   const library = cid => {
     const all = (typeof Media !== "undefined") ? Media.items("persona", cid, "", true) : [];
     const used = taken(), free = all.filter(i => !used.has(i.u));
-    const clips = free.filter(i => i.t === "video");
-    return clips.length ? clips : free.length ? free : all;
+    return free.length ? free : all;
   };
   /* Her wide result pictures (Media Library roles "tax_good", "tax_bad"), which media.js keeps off other screens. */
   const rulings = (cid, role) => (typeof Media !== "undefined") ? Media.items("persona", [cid], role, false, "ruling").filter(i => i.r.includes(role)) : [];
@@ -85,8 +95,11 @@ const Tutor = (() => {
      face must match what is happening. A list repeats a picture before it shows the wrong feeling. */
   function pick(cid, mood) {
     const all = library(cid), strict = Array.isArray(mood);
+    const plain = NEUTRAL.includes(strict ? mood[0] : mood || "portrait");   // no emotion asked: her profile pictures
     let pool = [];
-    if (strict) {
+    if (plain) {
+      pool = all.filter(i => (!(i.r || []).length || i.r.some(r => NEUTRAL.includes(r))) && !(i.g || []).includes("sad"));
+    } else if (strict) {
       for (const role of mood) {
         // a mood is a picture's role or its tag (as at the desk); a "sad" picture shows for sad alone
         pool = role.startsWith("tax_") ? rulings(cid, role)
@@ -103,8 +116,8 @@ const Tutor = (() => {
       shown[cid] = (shown[cid] || []).filter(id => !pool.some(i => i.id === id));
       left = pool.filter(i => pool.length < 2 || i.id !== last);
     }
-    const fitting = strict ? left : left.filter(i => i.r.includes(mood));
-    const item = Media.pickFace(fitting.length ? fitting : left, cid);
+    const fitting = strict || plain ? left : left.filter(i => i.r.includes(mood));
+    const item = Media.pickFace(fitting.length ? fitting : left, cid, { profile: plain });
     shown[cid] = (shown[cid] || []).concat(item.id);
     return item;
   }
@@ -115,6 +128,8 @@ const Tutor = (() => {
     return (typeof Media !== "undefined" && Media.fallback(c, "tu-art")) || `<i>${esc(monogram(c.name))}</i>`;
   }
   return {
+    /* A chapter opened again deals new pictures; those already shown still wait their turn. */
+    fresh() { Object.keys(now).forEach(k => delete now[k]); },
     /* The card: words (escaped markup) on the left, her picture behind and to the right. */
     panel(cid, step, mood, words) {
       const had = now[cid];
@@ -140,12 +155,12 @@ const Tutor = (() => {
   };
 })();
 app.addEventListener("click", e => { const b = e.target.closest("[data-picture]"); if (b) Tutor.another(b); });
-/* The lesson after this one in its chapter, else the next chapter. */
+/* The lesson after this one in its chapter, else the next chapter; after the last, back to the chart. */
 app.addEventListener("lesson-next", () => {
   const list = LESSONS[M.chapter] || [], at = list.indexOf(lessonOf(M.chapter));
   if (list[at + 1]) { openLesson(list[at + 1].id); return; }
   const chapters = M.book.chapters, index = chapters.findIndex(c => c.id === M.chapter);
-  if (index >= 0 && chapters[index + 1]) open(chapters[index + 1].id);
+  if (index >= 0) open(chapters[(index + 1) % chapters.length].id);
 });
 app.addEventListener("click", e => { const b = e.target.closest("[data-lesson]"); if (b) openLesson(b.dataset.lesson); });
 
@@ -305,7 +320,57 @@ window.addEventListener("keydown", e => {
   else if (e.key === "Tab") e.preventDefault();      // Close is the card's only control
 });
 
+/* ---------------------------------------------------------------- the voyage chart -- */
+/* A lesson is passed once its own module has noted it on this device. */
+const passed = l => !!store(l.run().done);
+
+function chartHtml(c) {
+  const rows = M.book.chapters.filter(x => LESSONS[x.id]).map(x => {
+    const list = LESSONS[x.id], done = list.filter(passed).length;
+    return { chapter: x, list, done, next: list.find(l => !passed(l)) };
+  });
+  const all = rows.reduce((n, r) => n + r.list.length, 0), done = rows.reduce((n, r) => n + r.done, 0);
+  const next = rows.find(r => r.next), complete = all > 0 && done === all;
+  const name = x => t("man." + x.id + ".tab");
+  const go = next ? `<button type="button" class="primary ls-set-sail ls-chart-go" data-leg="${next.chapter.id}" data-first="${next.next.id}">${
+    te("man.vc." + (done ? "resume" : "start"), { chapter: name(next.chapter) })}</button>` : "";
+  const cheer = complete ? `<header class="ls-verdict ls-chart-done">${`<span class="ls-confetti" aria-hidden="true">${Array.from({ length: 24 }, (_, i) =>
+    `<i style="--x:${(i * 41 + 7) % 100}%;--d:${(i % 8) * 0.11}s"></i>`).join("")}</span>`}<span class="ls-verdict-mark" aria-hidden="true">${LessonKit.tickIcon()}</span>
+    <div><h2>${te("man.vc.complete")}</h2><small>${te("man.vc.complete_text")}</small></div></header>` : "";
+  const list = rows.map((r, i) => {
+    const who = M.cast[r.chapter.who] || {}, whole = r.done === r.list.length;
+    const state = whole ? `${LessonKit.tickIcon()} ${te("man.vc.passed")}` : r.done ? te("man.vc.count", { done: r.done, all: r.list.length }) : te("man.vc.open");
+    return `<li><button type="button" class="ls-leg${whole ? " passed" : ""}${next && next.chapter === r.chapter ? " next" : ""}" data-leg="${r.chapter.id}"${
+      r.next ? ` data-first="${r.next.id}"` : ""}><i>${i + 1}</i><span><b>${esc(name(r.chapter))}</b><small>${esc(who.name || "")}</small></span>
+      <em>${r.chapter.level ? te("man.level." + r.chapter.level) : ""}</em><strong>${state}</strong></button></li>`;
+  }).join("");
+  return `<div class="ls">${Tutor.panel(c.who, complete ? "chart:done" : "chart", complete ? ["happy", "portrait"] : ["portrait", "speaking", "idle"],
+      `<h2>${te("man.vc.title")}</h2><p>${te("man.vc.intro")}</p>${go}<p class="tu-say">${te("man.vc.say." + (complete ? "done" : "start"))}</p>`)}
+    ${cheer}<section class="card ls-chart"><header><h2>${te("man.vc.chart")}</h2><span>${te("man.vc.tally", { done, all })}</span></header>
+      <span class="ls-chart-bar" aria-hidden="true"><i style="width:${all ? Math.round(100 * done / all) : 0}%"></i></span>
+      <ol>${list}</ol><p class="ls-chart-note">${te("man.vc.device")}</p></section></div>`;
+}
+app.addEventListener("click", e => {
+  const b = e.target.closest("[data-leg]");
+  if (!b || !b.closest(".ls")) return;
+  if (b.dataset.first) { M.lesson = b.dataset.first; store(KEY_LESSON, M.lesson); }
+  open(b.dataset.leg);
+});
+
+/* ---------------------------------------------------------------------- fair winds -- */
+/* The send-off, and the way to the harbour register: "/" shows the join screen to a captain with no seat, and
+   the game itself to one who has taken a seat. */
+function farewellHtml(c) {
+  const seated = !!M.book.seated;
+  return `<div class="ls ls-farewell">${Tutor.panel(c.who, "farewell", ["happy", "portrait"],
+    `<h2>${te("man.fw.title")}</h2><p class="ls-wish">${te("man.fw.wish")}</p>
+    <a class="ls-register" href="/">${te(seated ? "man.fw.back" : "man.fw.register")}</a>
+    <p class="tu-say">${te("man.fw.say")}</p>`)}</div>`;
+}
+
 function rightPage(c) {
+  if (c.id === "cover") return chartHtml(c);
+  if (c.id === "farewell") return farewellHtml(c);
   if (LESSONS[c.id]) {
     const on = lessonOf(c.id).id;
     const tabs = LESSONS[c.id].length < 2 ? "" : `<nav class="mn-lessons" aria-label="${esc(t("man.lessons"))}">${LESSONS[c.id].map(l =>
@@ -367,6 +432,7 @@ function open(id) {
   if (id === M.chapter && document.querySelector(".mn")) return;
   M.chapter = id;
   store(KEY_CHAPTER, id);
+  Tutor.fresh();
   draw(true);
 }
 

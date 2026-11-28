@@ -615,5 +615,6 @@ const Ledger = (() => {
   // The quill drawn on the rail button until her pictures are filed.
   const QUILL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 3c-6 1-11 6-13 13l-2 5 2-1c1-3 3-5 5-6l3-1-2-1 3-2-1-1c3-1 5-3 5-6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M4 21h9" stroke="currentColor" stroke-width="1.6"/></svg>';
 
-  return { html, open, close, turnTo, step, after, drag, load, hello, QUILL, SPREADS };
+  return {
+    parts: { waterfall }, html, open, close, turnTo, step, after, drag, load, hello, QUILL, SPREADS };
 })();

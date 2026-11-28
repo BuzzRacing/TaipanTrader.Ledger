@@ -132,3 +132,25 @@ function sailIcon(kind) {
   };
   return `<svg class="dest-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${paths[kind] || paths.distance}</svg>`;
 }
+
+/* The hot tip's flame (player.js pin, log and Market badge; the Manual's Tips lesson). */
+const HOT_FLAME = `<svg viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true"><path fill="currentColor" d="M8.6 1c.3 2.2-1 3.4-2.1 4.6C5.4 6.8 4.5 8 4.5 9.8A3.6 3.6 0 0 0 8 13.5a3.6 3.6 0 0 0 3.5-3.7c0-1.3-.6-2.3-1.2-3 .1 1-.3 1.8-1 2.1.3-2.6-.4-5.6-1.7-7.9zM8 15a5 5 0 0 1-5-5c0-2.4 1.3-3.9 2.4-5.1C6.6 3.6 7.6 2.6 7 0c3.3 1.6 5.5 5.3 5.5 9.8A4.9 4.9 0 0 1 8 15z"/></svg>`;
+
+/* The books: short figures, the profit and loss groups and its total (player.js, ledger.js and the Manual). */
+function moneyShort(n) {
+  const v = Math.round(Number(n) || 0), a = Math.abs(v), sign = v < 0 ? "-" : "";
+  if (a < 10000) return money(v);
+  const [div, unit] = a >= 1e9 ? [1e9, "B"] : a >= 1e6 ? [1e6, "M"] : [1e3, "K"];
+  const x = a / div, dp = x >= 100 ? 0 : x >= 10 ? 1 : 2;
+  let s = (Math.floor(x * 10 ** dp + 1e-6) / 10 ** dp).toFixed(dp);
+  if (dp) s = s.replace(/\.?0+$/, "");
+  return sign + CUR + s + unit;
+}
+const PL_GROUPS = [
+  ["trade", ["sales", "pa_sold", "cost"]],
+  ["port", ["dues", "gift", "depot", "wh_rent", "repairs", "protection", "upkeep", "estate_upkeep", "pa_tax", "pa_fine", "pa_bribe", "pa_premium", "tips"]],
+  ["money", ["interest", "bank_interest", "contracts", "remit_fee", "remit_lost", "bankrupt"]],
+  ["perils", ["booty", "parley", "plundered", "seized", "fines", "overboard", "rot", "ships_lost", "wreck", "wreck_cargo", "robbed", "wh_robbed",
+              "jail_drink", "jail_spoil", "legend"]],
+];
+const plTotal = lines => Object.values(lines || {}).reduce((a, b) => a + b, 0);

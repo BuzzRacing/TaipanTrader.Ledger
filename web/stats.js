@@ -153,7 +153,7 @@ function takerPic(r, cls) {
   }
 }
 /* The sea-fight picture for one battle: war junks or pirate junks, at the moment it ended. */
-const BATTLE_MOMENT = { won: "victory", ransomed: "victory", escaped: "got_away", broke_off: "got_away", retreated: "retreat", plundered: "boarding",
+const BATTLE_MOMENT = { won: "victory", ransomed: "victory", spared: "got_away", escaped: "got_away", broke_off: "got_away", retreated: "retreat", plundered: "boarding",
                         paid: "sighting", sunk: "ship_lost", fought: "broadside" };
 function battlePic(b, i) {
   return mpic("scene", b.lord ? "seafight_lord" : "seafight_pirates", BATTLE_MOMENT[b.result] || "broadside", "bl-img", { slot: "battle-" + i });
@@ -559,6 +559,7 @@ const VOYAGE = {
         .concat((me.promotions || []).map(pr => ({ i: m.findIndex(x => x.turn >= pr.turn), label: t("st.commissioned", { rank: pr.rank, port: portName(pr.port) }),
                                                    img: rankBadgeUrl(pr.rank_id), short: "★", kind: "rank" })))
         .concat(me.moments.filter(x => x.kind === "wreck").map(x => ({ i: m.findIndex(r => r.turn === x.turn + 1), label: t("st.m.wreck"), short: "", kind: "bad" })))
+        .concat(me.moments.filter(x => x.kind === "bankrupt").map(x => ({ i: m.findIndex(r => r.turn >= x.turn), label: t("st.m.bankrupt"), short: "", kind: "bad" })))
         .filter(x => x.i >= 0),
       tipExtra: i => `<div class="tip-note">${esc(portName(m[i].port))} · ${te("st.ships_n", { n: m[i].ships })} · ${te("st.guns_n", { n: m[i].guns })}</div>` }, a));
     later(a => lineChart({ id: "purse", xs, series: [
@@ -717,9 +718,12 @@ const VOYAGE = {
       ["prize", t("st.t.prizes"), p.prizes || 0, t("st.t.prizes_sub", { v: money(p.prize_value || 0), n: p.prize_units || 0 })],
       ["purse", t("st.t.bargains"), (p.paid_off || 0) + " / " + me.battles.filter(b => b.asked).length, t("st.t.bargains_sub", { n: p.lowballs || 0, v: money(-(me.lines.parley || 0)) })]
     ];
+    const jl = me.jail || { arrests: 0, months: 0, drunk: 0 };
+    if (jl.arrests || jl.months) tiles.push(["lock", t("st.t.jail"), jl.months, t("st.t.jail_sub", { n: jl.arrests, v: money(jl.drunk) })]);
+    if (p.bankruptcies) tiles.push(["robbed", t("st.t.bankrupt"), p.bankruptcies, t("st.t.bankrupt_sub")]);
     const losses = [["plunder_value", p.plunder_value], ["seized_value", p.seized_value], ["fines", p.fines],
       ["robbed_value", p.robbed_value], ["wreck_cash", p.wreck_cash], ["wreck_cargo_value", p.wreck_cargo_value],
-      ["cargo_lost_value", p.cargo_lost_value]].filter(x => x[1]).map(([k, val]) => ({ label: te("st.loss." + k), value: -val }));
+      ["cargo_lost_value", p.cargo_lost_value], ["rot_value", p.rot_value], ["jail_drink", p.jail_drink]].filter(x => x[1]).map(([k, val]) => ({ label: te("st.loss." + k), value: -val }));
     later(a => bars("losses", losses, { empty: "st.no_losses" }, a));
     return `<div class="pg pg-perils">
       ${panel("race", te("st.p.race"), v.game.reveal ? te("st.p.race_sub") : te("st.p.race_fair"), "", { cls: "wide" })}

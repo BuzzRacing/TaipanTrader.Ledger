@@ -64,7 +64,7 @@
   // Anthony, 22 Nov 2026: 20 general presets, blunt and exact so the video model has nothing to guess.
   // [label, motion, group, clean twin]. A NSFW preset carries a tamer "clean twin" for the clean half of a pair.
   const END = " Steady camera, smooth natural motion.";
-  const ENDNUDITY = " Explicit nudity required. Exposed female genitalia. Playboy styling. Sexy, erotic, sensual, kinky, and smutty is encouraged.";
+  const ENDNUDITY = " Explicit nudity required. Exposed female genitalia. Playboy styling, sexy, erotic, sensual, kinky, mature, and explicit  is encouraged.";
   const MOTIONS = {
     idle: ["Breathe and blink", "She stands still and breathes slowly, chest and shoulders rising and falling gently, blinks every two to three seconds, a faint closed-mouth smile, loose strands of hair stirring in a light breeze. Nothing else moves." + END, "clean"],
     look: ["Turn to camera", "She starts looking slightly away, turns her head to look straight into the camera, holds eye contact for three seconds with a slow smile, then looks away again to where she began. Her body stays still." + END, "clean"],
@@ -729,8 +729,8 @@
   const CLEAN_STYLE = "romanticized cinematic historical realism, China Seas 1860, humid salt haze, natural skin, weathered maritime materials, lacquer black, oxblood silk, antique brass, imperial jade, waist-up 3:4 portrait, hands visible, no text";
   // Undressed wording in the profile prompts, made decent for the clean version (same list as tools/queue_persona_pairs.py).
   const DECENT = [
-    [/worn loose off both shoulders with the obi half undone/g, "loosly tied exposing her skin"], [/off-shoulder /g, ""], [/slipping from one shoulder/g, "worn neatly"],
-    [/draped over one bare shoulder/g, "draped loosly exposing her skin"], [/half-laced /g, ""], [/loosened /g, ""],
+    [/worn loose off both shoulders with the obi half undone/g, "loosely tied exposing her skin"], [/off-shoulder /g, ""], [/slipping from one shoulder exposing a lot of her skin/g, "worn loosely"],
+    [/draped over one bare shoulder/g, "draped loosely exposing her skin"], [/half-laced /g, ""], [/loosened /g, ""],
     [/with a thigh-high slit unbuttoned at the collar/g, "buttoned to the collar"], [/open over a black lace corset/g, "buttoned over a black lace blouse"],
     [/open over a black silk corset, high collar undone/g, "with the unbuttoned exposing a lot of her skin"], [/with a laced leather corset over it/g, ""],
     [/plunging /g, "high-necked "], [/with a deep neckline/g, ""], [/\bundone\b/g, "fastened"], [/across her skin/g, "across the room"], [/bedroom gaze/g, "gaze"],

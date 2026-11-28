@@ -423,6 +423,159 @@ try:
     other = {post({"lesson": "sea-sighting", "moves": []})["view"]["visit"] for _i in range(5)}
     check("a new sighting is picked each attempt", first["visit"] > 0 and len(other) > 1, (first, other))
 
+    # ---- fleet: the yard ----
+    def yard(*moves, visit=11):
+        return post({"lesson": "fleet-yard", "visit": visit, "moves": list(moves)})
+
+    at = lambda kind, i: {"do": kind, "index": i}
+    for visit in range(1, 13):
+        v = yard(visit=visit)["view"]
+        left = yard({"do": "done"}, visit=visit)["result"]
+        best = left["best_ships"]
+        moves = [at("lay_up", s["index"]) for s in v["ships"] if s["name"] not in best]
+        w = yard(*moves, visit=visit)["view"]
+        have = w["guns"]
+        for s in (s for s in w["ships"] if not s["laid"]):
+            guns = s["guns"]
+            while have < w["want"] and guns < s["slots"]:
+                moves, guns, have = moves + [at("buy_gun", s["index"])], guns + 1, have + 1
+            while have > w["want"] and guns > 0:
+                moves, guns, have = moves + [at("sell_gun", s["index"])], guns - 1, have - 1
+        r = yard(*(moves + [{"do": "done"}]), visit=visit)["result"]
+        check("yard {}: the cheapest fit is good and leaving it is not".format(visit),
+              r["grade"] == "good" and r["meets"] and r["bill"] <= r["best"] * 1.05 and r["saved"] > 0
+              and left["grade"] != "good" and r["best"] < v["opening"], (r, left, v))
+    v = yard()["view"]
+    laid = yard(at("lay_up", 0))["view"]
+    check("laying a ship up costs a quarter of her wage and her hold sails no more",
+          laid["bill"] < v["bill"] and laid["hold"] == v["hold"] - v["ships"][0]["hold"]
+          and laid["ships"][0]["laid"] and laid["ships"][0]["laid_wage"] == round(v["ships"][0]["wage"] * 0.25), (v, laid))
+    check("calling her back restores the fleet", yard(at("lay_up", 0), at("recall", 0))["view"]["bill"] == v["bill"])
+    armed = yard(at("buy_gun", 0))["view"]
+    check("a gun costs silver and hold", armed["guns"] == v["guns"] + 1 and armed["hold"] == v["hold"] - 5
+          and armed["silver"] == v["silver"] - v["gun_price"] and armed["bill"] > v["bill"], (v, armed))
+    for label, moves, code in (("a ship that is not there", [at("lay_up", 9)], "move"),
+                               ("calling back a ship at sea", [at("recall", 0)], "yard"),
+                               ("laying up the last ship", [at("lay_up", i) for i in range(5)], "yard"),
+                               ("a sale", [sell(5)], "move"),
+                               ("a move after the month", [{"do": "done"}, at("lay_up", 0)], "over")):
+        r = yard(*moves)
+        check("the yard refuses " + label, r.get("ok") is False and r.get("error") == code, r)
+    first = post({"lesson": "fleet-yard", "moves": []})["view"]
+    other = {post({"lesson": "fleet-yard", "moves": []})["view"]["visit"] for _i in range(5)}
+    check("a new fleet is picked each attempt", first["visit"] > 0 and len(other) > 1, (first, other))
+
+    # ---- tips: the hot tip ----
+    def tip(*moves, visit=11, **extra):
+        return post(dict({"lesson": "tips-boom", "good": "silk", "base": 3520, "visit": visit, "moves": list(moves)}, **extra))
+
+    for visit in range(1, 13):
+        v = tip(visit=visit)["view"]
+        port = v["tip_port"]
+        to = {"do": "sail", "dest": port}
+        other = [c["port"] for c in v["courses"] if c["port"] != port][0]
+        best = tip(to, visit=visit)["result"]["best_qty"]
+        right = tip(buy(best), to, visit=visit)["result"]
+        grades = [tip(*m, visit=visit)["result"]["grade"] for m in
+                  ((buy(best), {"do": "wait"}, to), (buy(max(1, best // 10)), to), (buy(best), {"do": "sail", "dest": other}), (to,))]
+        check("tip {}: straight and loaded is good; late or light risky; elsewhere or empty a disaster".format(visit),
+              right["grade"] == "good" and right["running"] and right["profit"] > 0 and best > 0
+              and grades == ["risky", "risky", "disaster", "disaster"] and right["chances"][0] == 1.0
+              and right["chances"][0] > right["chances"][1] > right["chances"][2], (right, grades, v))
+    r = tip()
+    check("the tip names the cargo and the port and keeps the length to itself",
+          not r["done"] and "{" not in r["view"]["tip_text"] and r["view"]["good_name"] in r["view"]["tip_text"]
+          and "months" not in r["view"] and "result" not in r and len(r["view"]["courses"]) == 3, r)
+    check("the same tip answers the same", tip(buy(100)) == tip(buy(100)))
+    for label, moves, code in (("a third wait", [{"do": "wait"}] * 3, "wait"),
+                               ("a port that is not a course", [{"do": "sail", "dest": "hongkong"}], "move"),
+                               ("more than the silver allows", [buy(10 ** 7)], "quantity"),
+                               ("a sale", [sell(5)], "move"),
+                               ("a move after sailing", [{"do": "sail", "dest": r["view"]["tip_port"]}, {"do": "wait"}], "over")):
+        x = tip(*moves)
+        check("the tip refuses " + label, x.get("ok") is False and x.get("error") == code, x)
+
+    # ---- late game: the patron's shares ----
+    def shares(*moves, visit=11):
+        return post({"lesson": "patron-shares", "visit": visit, "moves": list(moves)})
+
+    place = lambda kind, port: {"do": kind, "port": port}
+    seal = {"do": "done"}
+    for visit in range(1, 13):
+        v = shares(visit=visit)["view"]
+        table = shares(seal, visit=visit)["table"]
+        best = [place("place", x["port"]) for x in table for _n in range(x["best"])]
+        done = shares(*best, seal, visit=visit)["result"]
+        home = shares(*[place("place", "hongkong")] * v["earned"], seal, visit=visit)["result"]
+        check("shares {}: the best placing is good, idle or at home a disaster".format(visit),
+              done["grade"] == "good" and done["saved"] == done["best"] > 0 and done["placed"] == v["earned"]
+              and shares(seal, visit=visit)["result"]["grade"] == "disaster" and home["grade"] == "disaster"
+              and len([x for x in table if x["best"]]) >= 2, (v, table, done, home))
+    v = shares()["view"]
+    port = next(x["port"] for x in v["ports"] if not x["home"])
+    one = shares(place("place", port))["view"]
+    check("placing takes a share from the hand, and taking it back returns it",
+          one["free"] == v["free"] - 1 and shares(place("place", port), place("take", port))["view"] == v, (v, one))
+    check("nothing about the saving shows before the seal", "result" not in shares() and "table" not in shares(), v)
+    for label, moves, code in (("taking a share it does not hold", [place("take", port)], "shares"),
+                               ("more shares than were earned", [place("place", "hongkong")] * (v["earned"] + 1), "shares"),
+                               ("a port off the route", [place("place", "atlantis")], "move"),
+                               ("a sale", [sell(5)], "move"),
+                               ("a move after the seal", [seal, place("place", port)], "over")):
+        r = shares(*moves)
+        check("the shares refuse " + label, r.get("ok") is False and r.get("error") == code, r)
+    first = post({"lesson": "patron-shares", "moves": []})["view"]
+    other = {post({"lesson": "patron-shares", "moves": []})["view"]["visit"] for _i in range(5)}
+    check("a new route is picked each attempt", first["visit"] > 0 and len(other) > 1, (first, other))
+
+    # ---- ledger: the leak ----
+    def books(*moves, visit=11):
+        return post({"lesson": "ledger-leak", "visit": visit, "moves": list(moves)})
+
+    fix = lambda k: {"do": "choose", "remedy": k}
+    for visit in range(1, 13):
+        v = books(visit=visit)["view"]
+        got = {k: books(fix(k), visit=visit) for k in v["remedies"]}
+        best = max(v["remedies"], key=lambda k: -v["lines"][k])
+        check("books {}: the dearest cost's remedy is good, the next risky, the rest a disaster".format(visit),
+              sorted(r["result"]["grade"] for r in got.values()) == ["disaster", "disaster", "good", "risky"]
+              and got[best]["result"]["grade"] == "good" and len(v["remedies"]) == 4, (v, got[best]))
+    r = books()
+    check("the books open with nothing marked", not r["done"] and "result" not in r and "ranked" not in r, r)
+    check("the same year answers the same", books() == books())
+    spare = next(k for k in ("upkeep", "interest", "pa_fine", "robbed", "plundered", "wh_rent") if k not in r["view"]["remedies"])
+    for label, moves, code in (("a remedy not on offer", [fix(spare)], "move"), ("a made-up remedy", [fix("luck")], "move"),
+                               ("two remedies", [fix(r["view"]["remedies"][0])] * 2, "over"), ("a sale", [sell(5)], "move")):
+        x = books(*moves)
+        check("the books refuse " + label, x.get("ok") is False and x.get("error") == code, x)
+    first = post({"lesson": "ledger-leak", "moves": []})["view"]
+    other = {post({"lesson": "ledger-leak", "moves": []})["view"]["visit"] for _i in range(5)}
+    check("a new year is picked each attempt", first["visit"] > 0 and len(other) > 1, (first, other))
+
+    # ---- the tally: the runs ----
+    def tally(*moves, visit=11):
+        return post({"lesson": "tally-runs", "visit": visit, "moves": list(moves)})
+
+    back = lambda i: {"do": "back", "run": i}
+    for visit in range(1, 13):
+        rows = tally(visit=visit)["view"]["runs"]
+        got = [tally(back(i), visit=visit)["result"] for i in range(4)]
+        each = [r["profit"] / float(r["voyages"]) for r in rows]
+        best, most = each.index(max(each)), max(range(4), key=lambda i: rows[i]["profit"])
+        check("record {}: the best earner a voyage is good, and the biggest total is not it".format(visit),
+              sorted(x["grade"] for x in got) == ["disaster", "disaster", "good", "risky"] and got[best]["grade"] == "good"
+              and most != best and got[most]["grade"] == "risky" and len({r["good"] for r in rows}) == 4, (rows, got))
+    r = tally()
+    check("the record opens with nothing averaged", not r["done"] and "result" not in r and "ranked" not in r, r)
+    check("the same record answers the same", tally() == tally())
+    for label, moves, code in (("a fifth run", [back(4)], "move"), ("a run named in words", [{"do": "back", "run": "one"}], "move"),
+                               ("two bets", [back(0), back(1)], "over"), ("a sale", [sell(5)], "move")):
+        x = tally(*moves)
+        check("the tally refuses " + label, x.get("ok") is False and x.get("error") == code, x)
+    first = post({"lesson": "tally-runs", "moves": []})["view"]
+    other = {post({"lesson": "tally-runs", "moves": []})["view"]["visit"] for _i in range(5)}
+    check("a new record is picked each attempt", first["visit"] > 0 and len(other) > 1, (first, other))
+
     house, family = play(), play(family=True)
     check("family screens get the clean fields, with the same numbers",
           family["view"]["good_name"] and family["view"]["price"] == house["view"]["price"], family)

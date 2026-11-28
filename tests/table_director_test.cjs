@@ -56,6 +56,26 @@ const page = (from, through, events=[], more=false) => ({
 });
 const voyage = n => ({n, at:1, type:'sailed', pid:'p1', origin:'hongkong', dest:'singapore', visit:{port:'hongkong'}});
 const storm = n => ({n, at:1, type:'storm_report', pid:'p1', turn:n, report:{id:n,turn:n}});
+
+const lossReplay = new Director(()=>{}, () => now);
+lossReplay.ingest(page(0,2,[voyage(1),{n:2,type:'ship_lost',pid:'p1',text:'Hard Ram was sunk.'}],true));
+const survivingLine = {c:'bosun',text:'Hold course.'};
+const lossReport = {
+  id:'loss', kind:'pirates', outcome:'broke_off', ships:[{name:'Hard Ram',lost:true},{name:'Silver Fern',lost:false,hull1:12}],
+  beat:{frames:[
+    {moment:'ship_lost',say:'Hard Ram was sunk.',foe:'One ship fewer.',foe_by:'liyuen'},
+    {moment:'we_are_hit',say:'Hold course.'}
+  ]}
+};
+lossReplay.ingest(page(2,3,[{n:3,type:'battle_result',pid:'p1',report:lossReport,
+  voice:{battle:{loss:[{c:'bosun'},survivingLine]}}}]));
+const lossScenes=[];
+while(lossReplay.current){lossScenes.push(lossReplay.current);lossReplay.skip();}
+assert.deepEqual(lossScenes.map(s=>s.kind),['port-visit','voyage','pirate-approach','battle','reckoning','battle-aftermath','battle-homeward']);
+assert.deepEqual(lossScenes.find(s=>s.kind==='battle').clips,[survivingLine]);
+assert.equal(lossScenes.find(s=>s.kind==='reckoning').report.ships[0].name,'Hard Ram');
+assert.equal(lossReplay.checkpoint(),3);
+
 live.ingest(page(0,0));
 live.ingest(page(0,1,[voyage(1)]));
 assert.equal(live.current.duration,5000);

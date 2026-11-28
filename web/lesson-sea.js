@@ -207,6 +207,7 @@ const SeaLesson = (() => {
       render();
       if (changed) { await ask(L.moves); render(); }
     },
+    done: KEY_DONE,                 // this device's note that the lesson was passed
     /* The table's month, as "game:turn". A new one while the reader practises is worth a word. */
     month(key) {
       const changed = L.month !== null && key !== L.month;

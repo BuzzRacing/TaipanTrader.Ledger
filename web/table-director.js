@@ -90,11 +90,13 @@ class TableDirector {
     if (report.kind === 'pirates' || report.kind === 'lord') {
       const focus = ended && Array.isArray(report.ships) && report.ships.length ?
         {...base.focus, ships: report.ships.map(s => ({type:s.type, name:s.name, hull:s.hull0}))} : base.focus;
-      const approach = {...common,kind:'pirate-approach',who:'bosun',orders,focus,text:'',duration:4500};
+      const approach = {...common,kind:'pirate-approach',who:'bosun',orders,focus,passage:travel?.passage,text:'',duration:4500};
       this.enqueue('pirate-approach:'+base.pid+':'+base.turn, [approach],9);
     }
     const beats = [];
-    frames.forEach((frame, i) => {
+    const cleanEscape = ended && report.outcome==='away' && !frames.some(frame=>frame.moment!=='got_away' && frame.moment!=='sighting');
+    (cleanEscape ? [] : frames).forEach((frame, i) => {
+      if (frame.moment === 'ship_lost') return;
       const ours = voice.battle?.[id]?.[i], foe = voice.battle_foe?.[id]?.[i];
       const who = ours?.c || 'bosun';
       beats.push({ ...common, kind: 'battle', frame, beat: i, text: frame.say || '', who, mood: frame.mood || 'speaking',
@@ -198,9 +200,9 @@ class TableDirector {
         {...shot,kind:'milestone',phase:'estate-summary',report:e.milestone,who:'mayor',mood:'happy',text:'',duration:6500}
       ],6);
       else if (['estate','promotion'].includes(type)) continue;
-      else if (!['sail','stay','battle','round','storm','legend','won','ransom','retreat','broke_off','paid','offcourse'].includes(type)) {
+      else if (!['sail','stay','battle','round','storm','legend','won','ransom','retreat','broke_off','paid','offcourse','ship_lost'].includes(type)) {
         this.enqueue('event:' + e.n, [{ ...shot, ...e, kind: 'trade', text: e.text,
-          mood: ['sell','promotion','promoted'].includes(type) ? 'happy' : 'speaking', duration: 6500 }], ['ship_lost','shipwreck','seized'].includes(type) ? 9 : 2);
+          mood: ['sell','promotion','promoted'].includes(type) ? 'happy' : 'speaking', duration: 6500 }], ['shipwreck','seized'].includes(type) ? 9 : 2);
       }
     }
     this.eventNumber = null;

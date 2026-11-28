@@ -38,7 +38,9 @@ def lesson_goods(lesson=None):
 def lesson_cargo(request):
     """A new attempt (no cargo named) gets one the lesson's ports trade, not the one just practised, at the
     table's usual price for it."""
-    if request.get("lesson") in (lessons.MONEY["id"], lessons.GLASS["id"], lessons.SEA["id"]):   # only which attempt
+    if request.get("lesson") in (lessons.MONEY["id"], lessons.GLASS["id"], lessons.SEA["id"],
+                                 lessons.FLEET["id"], lessons.SHARES["id"],
+                                 lessons.LEDGER["id"], lessons.TALLY["id"]):   # only which attempt
         return request if request.get("visit") else dict(request, visit=_dice.randrange(1, 10 ** 6))
     if request.get("good"):
         return request

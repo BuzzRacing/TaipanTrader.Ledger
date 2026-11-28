@@ -89,7 +89,7 @@ const OrdersLesson = (() => {
     const goal = `<p class="ls-goal">${T2("goal", { fill: num(v.fill), good: v.good_name, pct: Math.round(v.buy_confirm_share * 100) })}</p>`;
     const scene = start ? `<p>${T2("scene", { port: v.port_name, cap: num(v.capacity), good: v.good_name, price: shortMoney(v.price) })}</p>` : "";
     if (!L.answered) {
-      const choices = [["all", T2("ask_all")], ["half", T2("ask_half")], ["none", T2("ask_none")]];
+      const choices = [["all", T2("ask_all")], ["none", T2("ask_none")], ["half", T2("ask_half")]];
       return tutorHtml("order", "portrait", "open", `${goal}${scene}<h3 id="ls-ask">${T2("ask", { qty: num(v.ask), good: v.good_name })}</h3>
         <div class="ls-answers" role="group" aria-labelledby="ls-ask">${choices.map(([id, text]) => `<button type="button" id="ls-a-${id}" data-answer="${id}">${text}</button>`).join("")}</div>
         <p class="note bad" role="alert"${L.wrong ? "" : " hidden"}>${T2("ask_wrong")}</p>`);
@@ -313,6 +313,7 @@ const OrdersLesson = (() => {
       render();
       if (changed) { await ask(L.moves, L.show); render(); }
     },
+    done: KEY_DONE,                 // this device's note that the lesson was passed
     /* The table's month, as "game:turn". A new one while the reader practises is worth a word. */
     month(key) {
       const changed = L.month !== null && key !== L.month;

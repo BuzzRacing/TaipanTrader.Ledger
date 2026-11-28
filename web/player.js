@@ -640,7 +640,7 @@ function tabFaceUrl(k) {
     let list = tagged(me.port);
     if (!list.length && f.woman !== "mayor") list = tagged(Object.keys(D.ports));   // never a stranger for the Mayor (see stageWomanHtml)
     if (list.length) {
-      const key = f.woman + ":" + me.port;   // same pick as the stage, so tab and stage match
+      const key = f.woman + ":" + me.port + ":" + S.turn;   // same pick as the stage, so tab and stage match
       let it = list.find(i => i.id === womanPick[key]);
       if (!it) { it = list[Math.floor(Math.random() * list.length)]; womanPick[key] = it.id; }
       return it.t === "video" ? (it.po || "") : it.u;
@@ -650,7 +650,7 @@ function tabFaceUrl(k) {
     const it = Media.choose("port", me.port, "banner", { slot: "tab", mode: "fixed" });
     return (it && it.u) || (D.graphics.ports || {})[me.port] || "";
   }
-  const pic = Media.choose("persona", f.cast, "portrait", { slot: "tab" });
+  const pic = Media.choose("persona", f.cast, "portrait", { slot: "tab:" + S.turn });    // a new one each month
   return (pic && pic.u) || ((VS.cast || {})[f.cast] || {}).portrait || "";
 }
 function womanTabbed(k) {
@@ -670,13 +670,10 @@ function plainWomen(subs, role, video) {
   return Media.items("port", subs, role, video)
     .filter(i => i.r.includes(role) && !i.r.some(r => r !== role && r.startsWith(role + "_")));
 }
-/* Her pictures and clips for a role. When she has a clip it is the only thing offered (always the
-   clip, as on the jail screen); with "Images only" on, or no clip yet, her pictures. The tab rail and the
-   stage both use this, so their shared pick (womanPick) is always in both lists. */
+/* Her pictures and clips for a role, all taking turns ("Images only" leaves the clips out). The tab rail and the
+   stage both use this, so their shared pick (womanPick, one a month) is always in both lists. */
 function womanList(subs, role) {
-  const list = plainWomen(subs, role, true);
-  const clips = list.filter(i => i.t === "video");
-  return clips.length ? clips : list;
+  return plainWomen(subs, role, true);
 }
 function stageWomanHtml(port, role) {
   const tagged = subs => womanList(subs, role);
@@ -685,7 +682,7 @@ function stageWomanHtml(port, role) {
   // Port tab and the news show. With no Mayor of her own the stage falls back to the port's own banner.
   if (!list.length && role !== "mayor") list = tagged(Object.keys(D.ports));
   if (!list.length) return "";
-  const key = role + ":" + port;
+  const key = role + ":" + port + ":" + S.turn;
   let it = list.find(i => i.id === womanPick[key]);
   if (!it) { it = list[Math.floor(Math.random() * list.length)]; womanPick[key] = it.id; }
   const u = esc(it.u), cls = "stg-img stg-keeper stg-" + role;
@@ -860,15 +857,6 @@ function portPlate() {
 
 /* Short money for the masthead plaques: exact below $10,000, then $12.5K / $112K, $1.25M / $12.5M / $125M,
    and B past a billion. Three significant figures at most, so a plaque never grows past "$999K". */
-function moneyShort(n) {
-  const v = Math.round(Number(n) || 0), a = Math.abs(v), sign = v < 0 ? "-" : "";
-  if (a < 10000) return money(v);
-  const [div, unit] = a >= 1e9 ? [1e9, "B"] : a >= 1e6 ? [1e6, "M"] : [1e3, "K"];
-  const x = a / div, dp = x >= 100 ? 0 : x >= 10 ? 1 : 2;
-  let s = (Math.floor(x * 10 ** dp + 1e-6) / 10 ** dp).toFixed(dp);
-  if (dp) s = s.replace(/\.?0+$/, "");
-  return sign + CUR + s + unit;
-}
 
 /* Silver and hold after every trade lined up on the market bars (the live ones, before Buy/Sell). */
 function pending() {
@@ -1000,7 +988,6 @@ function meButton() {
 
 /* Her hot tip's log line (l.registrar_hot_logged) carries a brass "Hot tip" badge, here and in Port > Log.
    Log lines are plain text, so it is found by the wording's fixed opening. */
-const HOT_FLAME = `<svg viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true"><path fill="currentColor" d="M8.6 1c.3 2.2-1 3.4-2.1 4.6C5.4 6.8 4.5 8 4.5 9.8A3.6 3.6 0 0 0 8 13.5a3.6 3.6 0 0 0 3.5-3.7c0-1.3-.6-2.3-1.2-3 .1 1-.3 1.8-1 2.1.3-2.6-.4-5.6-1.7-7.9zM8 15a5 5 0 0 1-5-5c0-2.4 1.3-3.9 2.4-5.1C6.6 3.6 7.6 2.6 7 0c3.3 1.6 5.5 5.3 5.5 9.8A4.9 4.9 0 0 1 8 15z"/></svg>`;
 function isHotLog(line) {
   // The Registrar's (at home) and a port officer's (anywhere else) hot-tip log lines.
   return ["l.registrar_hot_logged", "l.officer_hot_logged"].some(k => {
@@ -1728,13 +1715,6 @@ function clearanceLedger() {
    The port's services (bank, moneylender, warehouse, protection agent, commissions, estate, shares) are part
    of Arrival since 20 Nov 2026: there is no Services sub-tab.
    The figures come from the account book the server keeps (me.books, engine.py _book). */
-const PL_GROUPS = [
-  ["trade", ["sales", "pa_sold", "cost"]],
-  ["port", ["dues", "gift", "depot", "wh_rent", "repairs", "protection", "upkeep", "estate_upkeep", "pa_tax", "pa_fine", "pa_bribe", "pa_premium", "tips"]],
-  ["money", ["interest", "bank_interest", "contracts", "remit_fee", "remit_lost", "bankrupt"]],
-  ["perils", ["booty", "parley", "plundered", "seized", "fines", "overboard", "rot", "ships_lost", "wreck", "wreck_cargo", "robbed", "wh_robbed",
-              "jail_drink", "jail_spoil", "legend"]],
-];
 /* A month's bank interest on a deposit, as the engine pays it (Game.bank_interest): the full rate on the first
    slice, less on the next (S.bank_tiers, sized for this game's length), plus the great house's bonus. */
 function bankInterestOn(bank) {
@@ -1750,7 +1730,6 @@ function bankInterestOn(bank) {
   }
   return total;
 }
-const plTotal = lines => Object.values(lines || {}).reduce((a, b) => a + b, 0);
 const signed = n => (n > 0 ? "+" : "") + money(n);
 const tone = n => n > 0.5 ? "up" : n < -0.5 ? "down" : "";
 /* "1 month" / "3 months": a key with "_1" after it is used for exactly one. */

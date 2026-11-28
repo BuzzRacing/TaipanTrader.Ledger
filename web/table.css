@@ -223,19 +223,10 @@ button:focus-visible{outline:3px solid #e9cb85;outline-offset:4px}
 .hull-track{stroke:#292b28;stroke-width:5;fill:none}
 .hull-remaining{stroke:#b6dbb2;stroke-width:3;fill:none;stroke-dasharray:1}
 .loss-mark{stroke:#e3c78c;stroke-width:2;fill:none}
-#hv-encounter .encounter-water{fill:#102d3399;stroke:#ccad6c66;stroke-width:1}
 #hv-encounter .pirate-hull{fill:#292527;stroke:#bca477;stroke-width:1}
 #hv-encounter .pirate-sail{fill:#494246;stroke:#d0bf9b;stroke-width:.8}
-#hv-encounter .pirate-pennant{fill:#141517;stroke:#d3c7a5;stroke-width:.8}
 #hv-encounter .our-silhouette{fill:#e5c887;stroke:#4b3320;stroke-width:1}
-.hv-weather-report{position:absolute;left:65px;top:155px;width:230px;z-index:6;pointer-events:none;color:#fff;filter:drop-shadow(0 8px 15px #0009)}
-.hv-weather-report img{display:block;width:230px;height:260px;object-fit:cover;border:1px solid #c9a34e88;mask-image:linear-gradient(#000 75%,transparent)}
-.hv-weather-report>div{position:relative;margin-top:-45px;padding:16px;background:linear-gradient(transparent,#102820ec 25%);text-shadow:0 2px 4px #000}
-.hv-weather-report small,.hv-weather-report span{display:block;font-size:16px;line-height:1.4}
-.hv-weather-report strong{display:block;font:30px Georgia,serif;margin:5px 0}
-.hv-table.focus-right .hv-weather-report{left:auto;right:65px}
 .sea-swells{fill:none;stroke:#d0e3dc;stroke-width:2;stroke-linecap:round}
-@media(max-aspect-ratio:3/2){.hv-weather-report{left:52px;top:125px;width:190px}.hv-weather-report img{width:190px;height:200px}.hv-weather-report small,.hv-weather-report span{font-size:14px}.hv-weather-report strong{font-size:24px}}
 .commission-route{fill:none;stroke:#a7dfba;stroke-width:2;stroke-dasharray:1;opacity:.8}
 .commission-target{fill:#d8b55b33;stroke:#f4d99b;stroke-width:2}
 .inspection-lantern{fill:#ffeab2;filter:drop-shadow(0 0 4px #ffeab2)}

@@ -20,6 +20,8 @@ Reference code: `web/manual.js`, `web/manual.css`, `web/lesson.js`, `web/lesson-
 - Jade = good, oxblood = bad and the red buttons, brass = headings, trim and "better", ivory = text.
 - Meters and health bars run brass, orange, oxblood: never teal.
 - The right answer to a lesson's question is not always in the same place.
+- A choice of two to four actions is drawn as the sea battle's buttons (`.sf-scope` > `.sf-btns` > `.sf-btn`):
+  a short serif title over one small line, never a row of plain buttons. Retreat's green is brass here.
 - **No pale aqua** (`--jade-hi`) in lesson panels. Good figures use jade mixed into ivory.
 - Text is a step larger than the game's: left page body about 1.18rem, nothing important under about .9rem.
 - Headings are the game's: serif, with a brass rule fading out to the right. Captions in `--special`.
@@ -39,6 +41,9 @@ Reference code: `web/manual.js`, `web/manual.css`, `web/lesson.js`, `web/lesson-
   picture never changes or blinks while the player is still in that scene; a tap brings another.
 - No two pictures of a persona on one page are the same: the practice panel leaves out what the left page shows
   (so with a single clip, the left page has the clip and the panel her stills).
+- A persona's profile pictures (no emotion asked: portrait, speaking, idle) rotate at random through all her
+  stills and clips, everywhere in the game, and a chapter opened again deals new ones. A request for an emotion or
+  a moment still takes her clip for it first (`media.js`, `tests/media_rotate_test.cjs`).
 - Pictures and clips come from the Media Library; Family-friendly screens get clean ones only.
 
 ## Game objects: use the game's own

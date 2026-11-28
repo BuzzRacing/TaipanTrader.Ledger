@@ -52,7 +52,7 @@ const MoneyLesson = (() => {
   function stepHtml(v) {
     const goal = `<p class="ls-goal">${T("goal")}</p>`;
     if (!L.answered) {
-      const choices = [["silver", T("ask_silver")], ["ships", T("ask_ships")], ["cargo", T("ask_cargo")]];
+      const choices = [["ships", T("ask_ships")], ["silver", T("ask_silver")], ["cargo", T("ask_cargo")]];
       return tutorHtml("money:ask", ["portrait", "speaking", "idle"], "open",
         `${goal}<p>${T("scene", { port: v.port_name, debt: shortMoney(v.debt), silver: shortMoney(v.silver) })}</p><h3 id="ls-ask">${T("ask")}</h3>
         <div class="ls-answers" role="group" aria-labelledby="ls-ask">${choices.map(([id, text]) => `<button type="button" id="ls-a-${id}" data-answer="${id}">${text}</button>`).join("")}</div>
@@ -261,6 +261,7 @@ const MoneyLesson = (() => {
       render();
       if (changed) { await ask(L.moves); render(); }
     },
+    done: KEY_DONE,                 // this device's note that the lesson was passed
     /* The table's month, as "game:turn". A new one while the reader practises is worth a word. */
     month(key) {
       const changed = L.month !== null && key !== L.month;
