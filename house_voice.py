@@ -917,7 +917,6 @@ LINES.update({
     "e.no_spare": "There's no one here to spare, Captain. Only a small band, after the first broadside, gets to beg you prettily.",
     "e.repair_yard": "This port can only patch a hull to {pct}%, Captain. To be done properly she needs a shipyard.",
     "l.anchor": "You remained at anchor in {port}. Lying about suits you, Captain.",
-    "l.anchored": "You dropped anchor in {port}. It went down smoothly, Captain.",
     "l.band_tip": "Their parting gift, whispered very close: {goods} is fetching {price} in {where}.",
     "l.bank_drawn": "Port Authority of {port}: your purse couldn't finish the job, so the bank stepped in with {drawn} of the bill.",
     "l.crippled": "The {ship} '{name}' limped out of the fight crippled: hull 1, every gun gone. She'll need a shipyard and very gentle hands, Captain.",

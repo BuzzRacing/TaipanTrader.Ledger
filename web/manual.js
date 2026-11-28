@@ -20,11 +20,19 @@
    - A change of rating, settings or pictures redraws the open book (watch). */
 const KEY_VOICE = "seatrader_manual_voice";
 const KEY_CHAPTER = "seatrader_manual_chapter";
+const KEY_LESSON = "seatrader_manual_lesson";
+/* A chapter's lessons in teaching order; each takes the right-hand page. */
+const LESSONS = { market: [{ id: "orders", run: () => OrdersLesson }, { id: "purse", run: () => PurseLesson }],
+  authority: [{ id: "desk", run: () => DeskLesson }],
+  money: [{ id: "clock", run: () => MoneyLesson }],
+  storms: [{ id: "glass", run: () => StormLesson }],
+  battles: [{ id: "sighting", run: () => SeaLesson }] };
 const M = {
   token: store("seatrader_token") || "",
   info: null, cast: {}, book: null, chapter: "cover",
   voiceOn: store(KEY_VOICE) === "1", voiceReady: false,
   bag: {}, said: "", saidKey: "", loading: 0, card: "",
+  lesson: location.pathname === "/manual/purse" ? "purse" : store(KEY_LESSON) || "",
 };
 const app = document.getElementById("app");
 const famQ = () => (screenFamily() ? "&family=1" : "");
@@ -54,18 +62,48 @@ function face(cid, cls) {
    has clips, only clips are picked (media.js). */
 const Tutor = (() => {
   const shown = {}, now = {};      // cast key -> ids already shown / {step, item}
+  /* What the left page and the open tab already show. She is never shown the same twice on one page. */
+  const taken = () => new Set(Array.from(app.querySelectorAll(".mn-keeper img, .mn-keeper video, .mn-tab.on .mn-face img, .mn-tab.on .mn-face video"),
+    e => e.getAttribute("src")));
+  /* Clips first among what is free: when her only clip is on the left page, the practice panel shows her stills. */
   const library = cid => {
     const all = (typeof Media !== "undefined") ? Media.items("persona", cid, "", true) : [];
-    const clips = all.filter(i => i.t === "video");
-    return clips.length ? clips : all;
+    const used = taken(), free = all.filter(i => !used.has(i.u));
+    const clips = free.filter(i => i.t === "video");
+    return clips.length ? clips : free.length ? free : all;
   };
+  /* Her wide result pictures (Media Library roles "tax_good", "tax_bad"), which media.js keeps off other screens. */
+  const rulings = (cid, role) => (typeof Media !== "undefined") ? Media.items("persona", [cid], role, false, "ruling").filter(i => i.r.includes(role)) : [];
+  /* Her pictures out on one sea in its weather, "weather:<level>:<sea>", as the Newspaper's glass picks them. */
+  const seas = role => {
+    const [, level, sea] = role.split(":");
+    return (typeof WeatherGlass !== "undefined") ? WeatherGlass.shots(+level, sea) : [];
+  };
+  const known = (cid, id) => library(cid).concat(rulings(cid, "tax_good"), rulings(cid, "tax_bad"),
+    (typeof Media !== "undefined") ? Media.items("persona", [cid], "", false, "weather") : []).some(i => i.id === id);
+  /* mood: one role she would rather show, or a list of roles in order of preference, which is then kept to: the
+     face must match what is happening. A list repeats a picture before it shows the wrong feeling. */
   function pick(cid, mood) {
-    const all = library(cid);
-    if (!all.length) return null;
+    const all = library(cid), strict = Array.isArray(mood);
+    let pool = [];
+    if (strict) {
+      for (const role of mood) {
+        // a mood is a picture's role or its tag (as at the desk); a "sad" picture shows for sad alone
+        pool = role.startsWith("tax_") ? rulings(cid, role)
+          : role.startsWith("weather:") ? seas(role)
+          : all.filter(i => (i.r.includes(role) || (i.g || []).includes(role)) && (role === "sad" || !(i.g || []).includes("sad")));
+        if (pool.length) break;
+      }
+    }
+    if (!pool.length) pool = all;
+    if (!pool.length) return null;
     const last = now[cid] && now[cid].item && now[cid].item.id;
-    let left = all.filter(i => !(shown[cid] || []).includes(i.id));
-    if (!left.length) { shown[cid] = []; left = all.filter(i => all.length < 2 || i.id !== last); }
-    const fitting = left.filter(i => i.r.includes(mood));
+    let left = pool.filter(i => !(shown[cid] || []).includes(i.id));
+    if (!left.length) {
+      shown[cid] = (shown[cid] || []).filter(id => !pool.some(i => i.id === id));
+      left = pool.filter(i => pool.length < 2 || i.id !== last);
+    }
+    const fitting = strict ? left : left.filter(i => i.r.includes(mood));
     const item = Media.pickFace(fitting.length ? fitting : left, cid);
     shown[cid] = (shown[cid] || []).concat(item.id);
     return item;
@@ -80,17 +118,18 @@ const Tutor = (() => {
     /* The card: words (escaped markup) on the left, her picture behind and to the right. */
     panel(cid, step, mood, words) {
       const had = now[cid];
-      if (!had || had.step !== step || !had.item || !library(cid).some(i => i.id === had.item.id)) now[cid] = { step, item: pick(cid, mood) };
+      if (!had || had.step !== step || !had.item || !known(cid, had.item.id)) now[cid] = { step, mood, item: pick(cid, mood) };
       const c = M.cast[cid] || {};
       return `<section class="card tu">
-        <button type="button" class="tu-pic" data-picture="${esc(cid)}" aria-label="${te("man.picture")}">${art(cid)}</button>
+        <button type="button" class="tu-pic" data-picture="${esc(cid)}" data-shown="${esc((now[cid].item || {}).id || "")}" aria-label="${te("man.picture")}">${art(cid)}</button>
         <div class="tu-words">${words}</div>
         <p class="tu-name"><b>${esc(c.name || "")}</b>${c.title ? `<span>${esc(c.title)}</span>` : ""}</p></section>`;
     },
     another(button) {
       const cid = button.dataset.picture;
       if (!now[cid]) return;
-      now[cid].item = pick(cid, "");
+      now[cid].item = pick(cid, Array.isArray(now[cid].mood) ? now[cid].mood : "");
+      button.dataset.shown = (now[cid].item || {}).id || "";
       button.innerHTML = art(cid);
     },
     /* A cargo's picture: as the Market row shows it, or under another class where it is shown large. */
@@ -101,10 +140,37 @@ const Tutor = (() => {
   };
 })();
 app.addEventListener("click", e => { const b = e.target.closest("[data-picture]"); if (b) Tutor.another(b); });
+/* The lesson after this one in its chapter, else the next chapter. */
 app.addEventListener("lesson-next", () => {
-  const chapters=M.book.chapters, index=chapters.findIndex(c=>c.id===M.chapter);
-  if(index>=0 && chapters[index+1]) open(chapters[index+1].id);
+  const list = LESSONS[M.chapter] || [], at = list.indexOf(lessonOf(M.chapter));
+  if (list[at + 1]) { openLesson(list[at + 1].id); return; }
+  const chapters = M.book.chapters, index = chapters.findIndex(c => c.id === M.chapter);
+  if (index >= 0 && chapters[index + 1]) open(chapters[index + 1].id);
 });
+app.addEventListener("click", e => { const b = e.target.closest("[data-lesson]"); if (b) openLesson(b.dataset.lesson); });
+
+function lessonOf(chapterId) {
+  const list = LESSONS[chapterId] || [];
+  return list.find(l => l.id === M.lesson) || list[0];
+}
+
+function mountLesson() {
+  const host = document.getElementById("mn-lesson");
+  M.mounted = host ? lessonOf(M.chapter).run().mount(host, M.info) : null;
+}
+
+/* Only the right-hand page changes, so the left page keeps its place. */
+function openLesson(id) {
+  if (id === lessonOf(M.chapter).id) return;
+  M.lesson = id;
+  store(KEY_LESSON, id);
+  const page = app.querySelector(".mn-right");
+  page.innerHTML = rightPage(chapter());
+  page.scrollTop = 0;
+  mountLesson();
+  const tab = page.querySelector(`[data-lesson="${id}"]`);
+  if (tab) tab.focus({ preventScroll: true });
+}
 
 /* The next line of a bank: shuffled, and none repeats until all have been heard. */
 function pick(ch, moment) {
@@ -240,7 +306,12 @@ window.addEventListener("keydown", e => {
 });
 
 function rightPage(c) {
-  if (c.id === "market") return `<div class="mn-lesson" id="mn-lesson"></div>`;
+  if (LESSONS[c.id]) {
+    const on = lessonOf(c.id).id;
+    const tabs = LESSONS[c.id].length < 2 ? "" : `<nav class="mn-lessons" aria-label="${esc(t("man.lessons"))}">${LESSONS[c.id].map(l =>
+      `<button type="button" class="mn-lesson-tab${l.id === on ? " on" : ""}" data-lesson="${l.id}" aria-current="${l.id === on ? "step" : "false"}">${esc(t("man.lesson." + l.id))}</button>`).join("")}</nav>`;
+    return `${tabs}<div class="mn-lesson" id="mn-lesson"></div>`;
+  }
   const title = t("man." + c.id + ".bench_title");
   const known = title !== "man." + c.id + ".bench_title";
   return `<div class="ls">${Tutor.panel(c.who, c.id, "portrait",
@@ -256,12 +327,16 @@ function draw(turn, keep) {
         <button type="button" class="mn-btn" id="mn-voice" aria-pressed="${M.voiceOn ? "true" : "false"}" title="${esc(t("man.voice_hint"))}">${M.voiceOn ? "🔊 " + esc(t("man.voice_on")) : "🔇 " + esc(t("man.voice_off"))}</button>
         <a class="mn-btn" href="/">${esc(t("man.back"))}</a></div></header>
     <div class="mn-body"><nav class="mn-tabs" aria-label="${esc(t("man.title"))}">${M.book.chapters.map(tabHtml).join("")}</nav>
-      <div class="mn-book${c.id === "market" ? " has-lesson" : ""}"><section class="mn-page mn-left">${leftPage(c)}</section><section class="mn-page mn-right deck">${rightPage(c)}</section></div></div></div>`;
+      <div class="mn-book${LESSONS[c.id] ? " has-lesson" : ""}"><section class="mn-page mn-left">${leftPage(c)}</section><section class="mn-page mn-right deck"></section></div></div></div>`;
+  // Her left-page picture stays put while the chapter is open (the library's rotation would bring it round to
+  // the one beside it), and the right page is drawn after it so its picture can be a different one.
+  const keeper = app.querySelector(".mn-keeper .mslot");
+  if (keeper) keeper.classList.remove("mslot");
+  app.querySelector(".mn-right").innerHTML = rightPage(c);
   wire(c);
   if (M.card) showCard(c.id === "market" ? M.card : "");
   say(c, turn, keep);
-  const lesson = document.getElementById("mn-lesson");
-  M.mounted = lesson ? PurseLesson.mount(lesson, M.info) : null;
+  mountLesson();
 }
 
 function wire(c) {
@@ -346,7 +421,7 @@ function watch() {
   });
   new EventSource("/events").onmessage = e => {
     const game = JSON.parse(e.data), cfg = game.cfg;
-    PurseLesson.month(game.game_id + ":" + game.turn);
+    Object.values(LESSONS).flat().forEach(l => l.run().month(game.game_id + ":" + game.turn));
     if (M.info && cfg !== M.info.cfg) { M.info.cfg = cfg; reload(); }
   };
 }

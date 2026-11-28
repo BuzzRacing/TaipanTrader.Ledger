@@ -20,7 +20,7 @@ async function scenario(ok, reduced) {
   const {L,sail}=context.testLesson;
   L.info={data:{ships:{junk:{}}}};
   L.presentation=JSON.parse(fs.readFileSync('web/assets/manual/lesson.json','utf8'));
-  L.host={isConnected:false,querySelector:()=>({offsetHeight:300})};
+  L.host={isConnected:false,querySelector:()=>({offsetHeight:300,animate:()=>{}}),scrollIntoView:()=>{}};
   L.reply={view:{port:'singapore',port_name:'Singapore',next_port_name:'Calcutta',aboard:1800},sales:[]};
   L.moves=[{do:'sell',qty:200}];
   const pending=sail();
@@ -43,7 +43,7 @@ async function scenario(ok, reduced) {
   assert.equal(L.busy,false);
   assert.equal(L.reply.view.port,ok?'calcutta':'singapore','failed travel never claims arrival');
   assert.equal(L.moves.filter(m=>m.do==='sail').length,ok?1:0);
-  context.te=(key,vars)=>key+(vars?JSON.stringify(vars):'');
+  context.CUR='$'; context.te=(key,vars)=>key+(vars?JSON.stringify(vars):'');
   context.esc=String; context.money=n=>'$'+Math.round(n);
   context.Tutor={cargo:()=>'<img class="cargo">',panel:()=>'<section class="card tu"></section>'};
   context.store=()=> '1';

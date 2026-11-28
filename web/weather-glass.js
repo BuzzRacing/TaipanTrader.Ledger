@@ -179,5 +179,5 @@ const WeatherGlass = (() => {
     });
   }
 
-  return { html, glyph, open, close };
+  return { html, glyph, shots, open, close };
 })();

@@ -46,6 +46,26 @@ def test_nothing_is_counted_until_started():
     assert not usage.heard("screen", "abc")
 
 
+def test_a_table_line_counts_when_a_table_shows_it_not_when_it_is_sent():
+    fresh()
+    key = "gm.arrival"
+    with usage.paused():
+        text = engine.tx(key, name="Ann", port="Manila")
+    usage.offer(key, text, "manila")
+    usage.offer(key, text, "manila")                            # the Table polls: sent again and again
+    assert usage.report(key)["shown"] == 0                      # sent, and dropped or skipped: never shown
+    assert usage.shown_on_screen(text, "g1:arrival:7:0")
+    assert not usage.shown_on_screen(text, "g1:arrival:7:0")    # a second Table showing the same scene
+    assert usage.shown_on_screen(text, "g1:arrival:9:0")        # the same words on a later voyage
+    assert not usage.shown_on_screen("Words the server never sent.", "g1:arrival:9:0")
+    assert not usage.shown_on_screen("", "x") and not usage.shown_on_screen(None, None)
+    assert usage.report(key)["shown"] == 2
+    rows = [r for r in usage.history() if r[1] == key]
+    assert [r[2] for r in rows] == [0, 0] and rows[0][6] == "manila" and rows[0][3] == "g1", rows
+    usage.stop()
+    assert not usage.shown_on_screen(text, "g1:arrival:11:0")   # statistics off: nothing breaks, nothing counts
+
+
 def test_a_screen_asking_again_counts_once_a_month():
     fresh()
     for _ in range(5):
@@ -189,6 +209,15 @@ def test_the_report_is_built_from_it():
     d = dialogue_report.build(config.defaults(), config.load_lang("en"))
     assert d["ok"] and sum(r[7] for r in d["events"]) == 3 and len(d["chart"]) >= 10, d["events"]
     assert d["lines"][d["events"][0][2]]["k"] == KEY and d["games"][d["events"][0][3]] == "g1"
+    # Month names, weather words and estate stages are labels, not dialogue: drawn all day, left out of the report.
+    with usage.acting():
+        engine.tx("mon.0"), engine.tx("wx.1")
+    d = dialogue_report.build(config.defaults(), config.load_lang("en"))
+    assert sum(r[7] for r in d["events"]) == 3
+    assert not [x for x in d["lines"] if x["b"] in dialogue_report.LABELS] and len(d["lines"]) > 1000
+    # The Table's rationed voyage banks come with their settings, and every one is a real bank.
+    assert [r["bank"] for r in d["routine"]] == ["gm.departure", "l.table_underway", "gm.arrival", "gm.customs_clear"]
+    assert all(0 <= r["chance"] <= 1 and r["gap"] >= 0 and r["bank"] in {x["b"] for x in d["lines"]} for r in d["routine"])
     usage.stop()
     assert not dialogue_report.build(config.defaults())["ok"]
 

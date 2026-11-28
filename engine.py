@@ -6295,7 +6295,6 @@ class Game:
                 p["tab"] = self._new_tab()
                 p["net"] = {}
                 self._mayor_greeting(p)
-                log.append(tx("l.anchored", port=PORTS[dest]["name"]))
                 self._offer_lot(p, dest)
                 self._ev("voyage", "arrived", "{} anchored in {}: {} ship{}, hull {}, hold {}/{}, silver {}".format(
                     who, PORTS[dest]["name"], len(p["ships"]), "" if len(p["ships"]) == 1 else "s",
@@ -7478,7 +7477,7 @@ class Game:
                                                 port=PORTS[dest]["name"] if dest in PORTS else ""))
             p.setdefault("fights", []).append({
                 "id": "{}:{}-{}".format(self.s.get("game_id", ""), self.s["turn"], len(p.get("fights") or [])), "outcome": outcome, "kind": b["kind"],
-                "enemy": b["label"], "n": b["n"], "sunk": b["n"] - len(b["hp"]),
+                "enemy": b["label"], "n": b["n"], "sunk": b["n"] - len(b["hp"]), "orders": b["orders"],
                 "rounds": b["round"], "ships": ships, "cargo": cargo, "booty": b["booty"], "paid": b["paid"],
                 "prize": [{"good": g, "qty": q, "worth": int(q * GOODS[g]["base"])}
                           for g, q in sorted((b.get("prize") or {}).get("goods", {}).items(), key=lambda kv: -kv[1])],
@@ -7780,6 +7779,7 @@ class Game:
         out = {
             "phase": s["phase"], "turn": s["turn"], "date": date_label(s["turn"]),
             "years": s["years"], "turns_left": max(0, s["years"] * 12 - s["turn"]),
+            "bank_tiers": [{"to": t, "rate": r} for t, r in self.bank_tiers()],   # this game's length, not the default's
             "free_play": bool(s.get("free_play")),
             "players": standings, "news": s["news"][:14],
             "news_heat": [self.news_heat(n) for n in s["news"][:14]],

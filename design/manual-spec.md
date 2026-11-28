@@ -6,6 +6,8 @@ nothing is deployed. Next: the playtest. Draft 2 applies
 
 First build: **one purse lesson (M3)**, playtested before the Market screen is split out.
 
+**Look and feel:** `manual-style.md` is the approved model (27 November) and wins over older wording here.
+
 ## 1. What the Manual is
 
 | Layer | Purpose | Length |
@@ -95,9 +97,11 @@ Exact behaviour of steps 3 and 8 is checked against the engine when the page is 
 ## 8. Practice rules
 
 - Never touches the live save, market, journal, ranks, balances or the live game's random sequence.
-- Looks **exactly like the game** (cards, market row, drag bar, Sell button, purse box): no PRACTICE band, frame
+- Silver in K, M and B, and no Max buttons (they are advanced): the two agreed differences from the game.
+- One picture per port: setting sail keeps it, with the panel short; the next port brings a new one as it slides back.
+- Looks **like the game** (cards, market row, drag bar, Sell button, purse box): no PRACTICE band, frame
   or watermark (Anthony, 27 November).
-- Compact. The persona is shown **large**, flush right and faded to the left, her name in white at the bottom, at each step: a new picture each time and on a tap, from every library
+- Compact. The persona is shown **large**, flush right and faded to the left, her name in white at the bottom, at each step: a new picture at each port and for the result, and on a tap, from every library
   picture the screen may show (clean and NSFW; Family-friendly screens get clean only).
 - Each scenario has a **stable id and rules version** (for M3: `market-m3`, version 1).
 - Each attempt fixes the seed **and the game id**. A seed alone is not enough: a new game gets a time-based id that feeds several rolls.
@@ -141,7 +145,7 @@ Predict which part of a sale will be discounted, then sell a large lot without p
 Both purses start full. The second port's price is shown as known and does not move.
 
 ### Flow
-1. Scene in Singapore with the picked cargo. The bar starts with the whole lot lined up; purse tags are hidden.
+1. Scene in Singapore with the picked cargo. As on arriving at any market, the bar starts at the cargo aboard with nothing lined up; purse tags are hidden.
 2. **Question:** "Sell all {the lot} here. Which part is paid at the reduced rate?" All of it / **only the silver past the purse** / only the units past the cargo's depth.
 3. Bar unlocks with the live total, average, purse tag and "Sell anyway / Keep it" box.
 4. Sell any amount, or none. **Sail** (one practice step) to Calcutta.
@@ -183,6 +187,7 @@ Losses count even when cargo is left aboard.
   The paid / reduced / left-behind bar shows only for a port that ran past its purse.
 - What went well, what went badly and the better move washed in jade, oxblood and brass (Art Bible; no pale aqua).
 - **Start again** (red) and **Next Chapter** (green, tick) on one row.
+- The persona has no frame: full height, flush right, faded to the left.
 
 ### Completion
 The question answered correctly (retry allowed) and one Good attempt. Show me appears after two
@@ -205,6 +210,111 @@ Only the quote, slider and confirm behaviour. The full `web/market.js` split is 
 
 ### First test
 Text feedback and persona pictures. Check on a phone and with a keyboard. Voice and sound follow once it teaches well.
+
+## 10b. M2: big orders (built 27 November, Anthony's choice of next lesson)
+
+The Market chapter's first lesson tab; the purse lesson is the second (`/manual/purse` opens it).
+
+| | |
+|---|---|
+| Objective | Predict what a large buy costs, then fill an order without paying far over the price |
+| Opening | Empty hold in Singapore, silver to fill it, a random cargo at the table's usual price |
+| Sizes, in the cargo's depth | Hold 4.0, the question 2.0, the least to load 0.75 (silk: 4,800 / 2,400 / 900) |
+| Question | Buy 2.0 depths and sell them straight back: what do you get? Nearly all / **about half** / nothing |
+| Moves | Buy (as often as liked), Finish |
+| Controls | The Market's row: slider, Buy with the sells-back chip, row heat, "Buy anyway / Keep it" |
+
+| Grade | Rule (share = what sells straight back / silver paid) |
+|---|---|
+| Good | At least 0.75 depths aboard and share above the game's warning line (67%) |
+| Safe, unfinished | Share above 67% with less aboard |
+| Risky | Share above 50%, up to 67% |
+| Disaster | Share 50% or less |
+
+Silk at 3,520 (`tests/practice_test.py`): 300 units 1.07x posted, 92% back; 1,200: 1.17x, 82%; 2,400: 1.30x, 55%;
+4,800: 1.56x, 42%. These replace the sample figures in section 11, which used other opening conditions.
+Sells back is not a profit forecast, and the result says so.
+
+## 10c. Port Authority: the declaration desk (built 27 November)
+
+| | |
+|---|---|
+| Objective | Declare a big hold so that no ruling can cost more than the tax |
+| Opening | Just arrived in Manila with a random cargo worth about 5M at its usual price; silver aboard a fifth of that |
+| Question | Declare nothing and she buys: what does she pay? Its worth / her figure less tax / **the price declared** |
+| Move | One declaration: Pay Nothing, Less, Correct or More, or the cargo sealed aboard; then the jail's plea if the fine is big (pay it all, 1 month or 3) |
+| Controls | The game's desk (rate badge, her tell, seal box, four buttons, tax due); the worth stays hidden |
+| Dice | The game's own desk rolls them. `visit` fixes the officer's mood, her figure and the roll |
+| Left out | The crew hiding cargo |
+| Cast | Left page and tab: Mevrouw Anneke van der Berg. Desk: Manila's collector. Jail: Manila's warden and cell |
+| Faces | By button as at the real desk (Manila has no "sad" picture, so Pay Less shows sly); the ruling uses tax_good / tax_bad |
+
+Grades are for the button, never the dice: **Correct or More: Good. Less: Risky. Nothing: Disaster. Sealed: Safe,
+unfinished.**
+
+The result sets all four buttons side by side on that hold: what each costs if she waves it through, on average
+(her own chances, `customs_odds`) and at worst. Cost = tax + fine + the value of cargo bought less what she paid.
+Over 40 landings for each cargo, Pay Less averaged about 0.97 to 0.99 of Pay Correct (0.91 to 1.33) with a far higher
+worst case; Pay Nothing averaged more than five times Correct. The real desk shows no odds or averages. (Those
+Pay Less figures were measured in Calcutta, before the lesson moved to Manila.) The worst case is the full fine.
+
+## 10d. Money: the debt clock (built 27 November)
+
+| | |
+|---|---|
+| Objective | Get the debt under the collectors' line and leave no silver ashore worth stealing |
+| Opening | At home in Hong Kong, 1.4 to 1.8 times the collectors' line in debt, grace spent: they call at this month's end. Silver ashore covers the repayment with 2 to 3.5 thief thresholds to spare; a little in the bank |
+| Question | What is the line built from? Silver / **ships and standing at home** / cargo |
+| Moves | Repay or borrow, deposit or withdraw (as often as liked), then End the month |
+| Controls | The game's lender and bank cards: transfer bar, All and half, Repay (whole debt), Bank the rest |
+| Month's end | Bank interest, loan interest and the collectors' call by the game's own sums. Thieves are a chance, never rolled |
+
+| Grade | Rule |
+|---|---|
+| Good | Under the line, and silver ashore at or below the thieves' threshold |
+| Risky | Under the line with more silver than that ashore |
+| Disaster | Still over the line: the collectors call and home standing falls |
+
+The result sets the month left alone beside the month as played. Persona: Madam Wu Lian.
+
+## 10e. Storms: the weather glass (built 27 November)
+
+| | |
+|---|---|
+| Objective | Mend the fleet and take the safer course |
+| Opening | At home in Hong Kong, three ships at 35 to 60% hull, hold 70 to 90% full. One course into each other sea (Shanghai, Singapore, Calcutta), with fair, squalls and typhoon dealt among them; home waters calm |
+| Question | What does a Fair forecast promise? **Right about as often as the glass is accurate** |
+| Moves | Repair all (once, the yard's price), pick a course, Set sail |
+| Controls | The game's Set sail cards (weather and distance) and Repair all button |
+| Result | No storm is rolled. Chance of a storm and of a heavy or savage one for the course taken, and every course as the fleet lay and mended, assuming the forecast holds. Pirates are left out |
+
+| Grade | Rule |
+|---|---|
+| Good | Mended, and the course with the lowest chance of a heavy or savage storm |
+| Risky | One of the two |
+| Disaster | Neither |
+
+Persona: Tilly Marsh. When a course is picked, and on the result, she is shown on that sea in its weather
+(the Newspaper's weather-glass pictures). With the usual settings the fair course is always the safest.
+
+## 10f. Sea battles: the sighting (built 27 November)
+
+| | |
+|---|---|
+| Objective | Open with the move that does best against this enemy |
+| Opening | One of three sightings: raiders the fleet outguns, raiders asking too much of a thinly armed fleet, the war fleet. The enemy is fixed for each; the fight's luck changes. No lowball price |
+| Question | When can you pay them to let you pass? **Only before the first shot** |
+| Moves | The battle screen's buttons, round after round until the fight ends. No round clock |
+| Controls | The game's enemy bar, fleet panel, four buttons and battle pictures |
+| Result | The fight as played, and the sighting fought 150 times for each opening: average, one bad day in ten, how often a ship is lost |
+
+| Grade (of the opening move) | Rule |
+|---|---|
+| Good | The best average |
+| Risky | Anything between |
+| Disaster | The worst average, or an opening that loses a ship half the time or more |
+
+The averages count silver, cargo at its usual price, and the fleet's value less repairs. Persona: Powder.
 
 ## 11. Rest of the Market (after the playtest)
 

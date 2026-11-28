@@ -114,10 +114,106 @@ recent journal window, missing history, a five-minute hidden interval and
 now have browser coverage through the LAN preview for port-ledger rendering,
 disconnect status, reload recovery and catch-up indication. The preview now
 preserves cursor parameters and includes delivery and catch-up scenarios.
-Audio and the full scene-by-scene composition audit remain open before harbour
-art. Initial readability work counter-scales port labels, dims unrelated ports,
+Initial readability work counter-scales port labels, dims unrelated ports,
 hides weather plaques during scenes and clears pirate diagrams during dialogue.
 Paused resize now recomposes the camera.
+
+### Verification checkpoint
+
+Browser checks used the disposable LAN preview at 1600x900, 1200x900 and
+900x1600. Storm, battle dialogue, aftermath and voyage frames were inspected.
+Arrival, customs, Legend, robbery, promotion, estate, purchase, repair and fleet
+caption bounds passed at all three sizes with no overflow. Battle dialogue
+contained no pirate diagram. These checks cover the preview samples.
+
+An eight-second generated tone verified actual browser playback, mute and pause.
+A departure handed off after about 5.25 seconds, including browser sampling
+delay. Ordinary scenes intentionally stop narration at the five-second handoff.
+Major stories retain voice-completion pacing. A stopped clip now records
+completion during manual pause, avoiding the stalled-audio timeout on resume.
+Camera and ship positions use the same held clock when resizing a paused voyage.
+The test tone checks playback behavior. Final voice quality, pronunciation and
+mix still need a listening pass with actual game dialogue before release.
+
+The preview accepts --audio-test for reproducible playback checks without
+requesting generated voice clips. This checkpoint clears the sampled layout and
+playback checks for the next consequences batch. Harbour artwork follows that
+batch in the revised order.
+
+### Consequences checkpoint
+
+The requested storm aftermath, protection pennant and Run/Fight movement are
+implemented locally and verified.
+
+- Storms with recorded ship snapshots get a five-second aftermath after the
+  reckoning. Hull bars show the recorded before/after damage, lost vessels fade,
+  survivors close the vacant slots, and the ledger lists recorded cargo, guns,
+  cannons and the landing port. Older reports without ship snapshots retain
+  their existing storm sequence.
+- A green and gold pennant appears during voyages with a positive recorded
+  protection term. The label identifies Li Yue's protection and the months
+  recorded at departure. Zero, invalid or absent terms produce no pennant.
+- Pirate approaches use distinct Run and Fight trajectories. Run increases the
+  separation and Fight turns toward the opposing fleet. Captions describe the
+  attempt and recorded orders. The diagram clears when dialogue starts.
+  Completed battle reports now preserve their initial orders and replay the
+  pre-battle fleet from their ship snapshots.
+
+Browser checks covered 1600x900, 1200x900 and 900x1600. Storm damage values,
+survivor gap-closing, paused resizing, missing snapshots, protected/unprotected
+voyages and both final encounter formations passed. The sampled pennants,
+formations and captions stayed inside their chart or screen bounds. The
+browser reported no warnings or errors. Reduced-motion final poses and
+five-second pacing passed automated checks.
+
+All 14 Node Table suites and 37 Python Table, feed and storm checks passed.
+The broader battle suite had 33 passes and one existing cannon-power failure
+in test_a_cannon_fires_like_ten_guns. The same failure was reproduced using the
+unchanged HEAD engine in memory. It expects ten gun-equivalents while the game
+reports two.
+
+Disposable preview scenarios are storm-aftermath, storm-missing, protected,
+unprotected, battle (Fight) and pirates-run. These changes have not been
+deployed. Harbour artwork can follow review of this checkpoint.
+
+### Hong Kong harbour checkpoint
+
+Hong Kong now has a painting-led harbour stage for arrival, port-visit summaries,
+recorded trades, banking, repairs, launches and customs. The painting is pinned
+to the existing Media Library item m6f3bbd1b2c. Its six named anchor positions
+live in web/assets/table/harbours.json. The image and overlays share one SVG
+coordinate system, keeping activity aligned through resizing.
+
+The full waterfront painting carries the scene. Focused actions show a
+screen-sized callout. Busy visit summaries put their detailed labels and exact
+values in the ledger. The fleet boat and transfer props represent activity.
+Repair sparks mark recorded shipyard work, with no allocation to named ships.
+Bank deposit and withdrawal totals come from individual recorded transactions,
+so interest and other balance changes cannot imply a bank transfer.
+
+The stage uses the existing five-second scene clock, Pause and Linger controls.
+Transfers finish once and clear. Reduced motion presents final positions with
+static activity markers. Missing or filtered painting data keeps the sea chart
+and logs the missing asset. The selected image remains subject to Media Library
+filtering.
+
+In-app browser checks covered Hong Kong arrival, buying, selling, deposit, withdrawal,
+repair, launch and customs at 1600x900, 1200x900 and 900x1600. The port-visit
+summary also passed all three layouts. Captions fit their screens, callouts
+maintain their screen size, docking reaches its anchor, cargo transfers finish,
+and paused transfer coordinates survive resizing. Sea chart works while paused,
+the departure handoff restores the map viewport, and Singapore retains its
+existing arrival scene. Browser checks reported no warnings or errors.
+
+All 15 Node Table suites and 21 Python Table/feed checks passed. Added checks
+cover anchor validation, directional transfers, finite/reduced motion, port
+isolation, missing media and transaction-derived bank flows. The local and live
+Hong Kong paintings have identical SHA-256 hashes.
+
+Preview scenarios hongkong-arrival and hongkong-visit supplement the existing
+buy, sell, bank-deposit, bank-withdraw, repair, launch and customs fixtures.
+This implementation is local and scoped to Hong Kong for review before the
+other-port rollout.
 
 ## Revised order
 
@@ -133,6 +229,8 @@ Paused resize now recomposes the camera.
    preview scene at three sizes.
 3. **Consequences** — storm aftermath, protection pennant, run/fight movement,
    flagship and ship sizes, formation closing after losses.
+   The requested storm/pennant/Run-Fight subset and gap-closing are verified
+   above. Flagship emphasis and ship-size differentiation remain separate work.
 4. **Living ports** — Hong Kong harbour scene with anchor data, repairs on the
    affected ships, new ship joining, dues, then the other ports.
 5. **Twenty years** — estate art, commission seals, chapter cards.

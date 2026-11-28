@@ -31,6 +31,10 @@ keeps them from overwriting each other.
 The big shared files (`engine.py`, `strings.py`, `config.py`, `server.py`) are
 where clashes happen. Keep changes to them focused and check in promptly.
 
+## The Captain's Manual
+Before building or changing any Manual chapter or lesson, read `design/manual-style.md`: the approved look and the
+game objects every chapter must use.
+
 ## Writing dialogue
 Every line a character says aloud follows the house voice in `house_voice.py` (`HOUSE_STYLE`):
 sexy, funny, full of innuendo, never explicit, each character in her own voice. Brand-new lines go in

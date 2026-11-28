@@ -19,6 +19,7 @@ import jail_text
 import legend_cast
 import legend_text
 import strings
+import table_chatter
 import robbery_text
 import spice_text
 import trade_text
@@ -573,7 +574,7 @@ def tier_prompt(cid, tier, mood=None, saved=None):
 
 LINE_DEFAULTS = {}
 for _who, _keys in {
-    "narrator": ["l.arrive", "l.anchor", "l.collectors", "l.collectors_warn", "l.sailed", "l.anchored",
+    "narrator": ["l.arrive", "l.anchor", "l.collectors", "l.collectors_warn", "l.sailed",
                  "l.ship_lost", "l.cargo_lost", "l.wrecked", "m.unsail", "m.forced"],
     # Silent (owner's decision, 17 Nov 2026): giving orders can turn the month at once, so "Orders given:
     # sail for ..." was heard after the voyage had already begun, over the sea battle or the captain's log.
@@ -895,7 +896,7 @@ VOICE_DEFAULTS = {
     "model_id": "inworld-tts-2-flash",
     "temperature": 1.0,
     "read_log": True,
-    "read_routine_log": False,   # sailed / anchored / dues (paid or short) / customs paid: shown, not read
+    "read_routine_log": False,   # sailed / at anchor / dues (paid or short) / customs paid: shown, not read
     "read_news_board": True,
     "read_news_players": False,
     "read_confirmations": True,
@@ -903,6 +904,7 @@ VOICE_DEFAULTS = {
     "custom_news": "crier",
     "lines": {},
     "say": {},    # key -> spoken version ("" = read the line exactly as shown)
+    "table_routine": copy.deepcopy(table_chatter.DEFAULTS),   # how often the Table's routine voyage lines are said
 }
 
 ID_RE = re.compile(r"^[a-z][a-z0-9_]{0,23}$")
@@ -1089,4 +1091,5 @@ def clean(cfg, url_re, errors):
         if isinstance(key, str) and key.split(".")[0] in SPOKEN_GROUPS and isinstance(txt, str):
             say[key] = _text(txt, 400)
     nv["say"] = say
+    nv["table_routine"] = table_chatter.rules(v.get("table_routine"))
     cfg["voice"] = nv

@@ -14,5 +14,18 @@
       "angry": "table-angry.webp"
     }
   },
+  "battlePortraits": {
+    "bosun": "battle-peggy-v1.webp",
+    "pirate": "battle-li-yue-v1.webp"
+  },
+  "battleReckoningPortrait": "reckoning-peggy-v1.webp",
+  "chartPaint": {
+    "water": "/assets/table/chart-water-v1.webp",
+    "relief": "/assets/table/chart-relief-v1.webp"
+  },
+  "battleBackdrops": {
+    "duel": "battle-broadside-v1.webp",
+    "victory": "reckoning-sea-v1.webp"
+  },
   "cabin": "table-cabin.webp"
 }

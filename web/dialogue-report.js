@@ -1,5 +1,5 @@
 /* Crimson Ledger Admin: Voices > Dialogue Results (27 Nov 2026). What every line of dialogue has done in play:
-   one row of filters over six views of charts and a table. Data: GET /api/admin/dialogue-report
+   one row of filters over seven views of charts and a table. Data: GET /api/admin/dialogue-report
    (dialogue_report.py); charts: dialogue-charts.js. "Preview with sample data" invents a campaign in the
    browser so the charts can be tried before much has been played; nothing about it is saved. */
 (function () {
@@ -8,7 +8,7 @@
   const C = DCharts;
   const e = s => esc(s);
   const num = C.num;
-  const VIEWS = [["overview", "Overview"], ["time", "Over time"], ["speakers", "Who speaks"], ["lines", "The lines"], ["places", "Ports & captains"], ["table", "Every line"]];
+  const VIEWS = [["overview", "Overview"], ["time", "Over time"], ["speakers", "Who speaks"], ["lines", "The lines"], ["banks", "The banks"], ["places", "Ports & captains"], ["table", "Every line"]];
   const MEASURES = [["both", "Delivered + heard"], ["shown", "Delivered"], ["heard", "Heard"]];
   const PERIODS = [["all", "All time"], ["1", "Today"], ["7", "Last 7 days"], ["30", "Last 30 days"]];
   const OUTCOMES = { heard: ["Heard", "c3"], shown: ["Delivered, not heard", "c1"], never: ["Not used", "c0"] };
@@ -16,7 +16,7 @@
   const MARKS = { keep: ["Keep", "c3"], rework: ["Rework", "c4"], cut: ["Cut", "c2"], note: ["Note only", "c1"] };
   const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
   const DAYS = "Mon Tue Wed Thu Fri Sat Sun".split(" ");
-  const BLANK = () => ({ period: "all", surface: "", persona: "", captain: "", game: "", port: "", mark: "", outcome: "", kind: "spoken", q: "" });
+  const BLANK = () => ({ period: "all", surface: "", persona: "", captain: "", game: "", port: "", mark: "", outcome: "", kind: "spoken", bank: "", q: "" });
 
   const st = {
     data: null, real: null, err: "", loading: false, sample: false, view: "overview", measure: "both", f: BLANK(),
@@ -125,7 +125,7 @@
   function slice() {
     const d = st.data, f = st.f, q = f.q.trim().toLowerCase();
     const from = f.period === "all" ? "" : iso(new Date(Date.now() - (Number(f.period) - 1) * 864e5));
-    const inSet = d.lines.map(l => !l.re && (!f.surface || l.s === f.surface) && (!f.persona || l.o === f.persona) &&
+    const inSet = d.lines.map(l => !l.re && (!f.surface || l.s === f.surface) && (!f.persona || l.o === f.persona) && (!f.bank || l.b === f.bank) &&
       (!f.kind || (f.kind === "spoken") === l.sp) && (!f.mark || (f.mark === "note" ? l.note && !l.mark : l.mark === f.mark)) &&
       (!q || l.k.toLowerCase().includes(q) || l.t.toLowerCase().includes(q) || l.o.toLowerCase().includes(q)));
     let events = d.events.filter(v => inSet[v[2]] && v[0] >= from && (f.captain === "" || d.captains[v[5]] === f.captain) &&
@@ -372,6 +372,42 @@
     </div>`;
   }
 
+  /* -------------------------------------------------------------- banks -- */
+  /* Every bank with a line in the slice: how many live lines it holds and how hard they are worked. */
+  function bankRows(S) {
+    const L = S.d.lines, size = new Map(), map = new Map();
+    L.forEach(l => { if (!l.re) add(size, l.b, 1); });
+    S.ids.forEach(i => {
+      const l = L[i], r = map.get(l.b) || map.set(l.b, { id: l.b, o: l.o, d: 0, h: 0, v: 0, used: 0, top: 0 }).get(l.b);
+      r.d += S.D[i]; r.h += S.H[i]; r.v += S.val(i); r.used += S.D[i] || S.H[i] ? 1 : 0; r.top = Math.max(r.top, S.val(i));
+    });
+    return [...map.values()].map(r => Object.assign(r, { lines: size.get(r.id) || 1, per: r.v / (size.get(r.id) || 1) }));
+  }
+  const ROUTINE = {
+    departure: "Host in fair weather, First Mate in rough; never both.",
+    arrival: "Always said on a first landfall in a port.",
+    customs_clear: "Always said when cargo was hidden.",
+  };
+  function theBanks(S) {
+    const rows = bankRows(S), one = n => (Math.round(n * 10) / 10).toFixed(1), by = new Map(rows.map(r => [r.id, r]));
+    const tipOf = r => [r.id, r.o, `${num(r.lines)} ${r.lines === 1 ? "line" : "lines"} in the bank, ${num(r.used)} used`, `Delivered ${num(r.d)} · heard ${num(r.h)}`, `Busiest line: ${num(r.top)} ${unit()}`];
+    const thin = rows.filter(r => r.v >= 3).sort((a, b) => b.per - a.per || b.v - a.v).slice(0, 15);
+    const deep = rows.filter(r => r.lines >= 10).sort((a, b) => pct(a.used, a.lines) - pct(b.used, b.lines) || b.lines - a.lines).slice(0, 15);
+    const t = list => [["Bank", "Speaker", "Lines", "Used", "Delivered", "Heard", "Per line", "Busiest line"]].concat(list.map(r => [r.id, r.o, r.lines, r.used, r.d, r.h, one(r.per), r.top]));
+    const item = (r, value, note) => ({ label: r.id, face: faceOf(r.o), values: [value], note, tip: tipOf(r), pick: "bank=" + r.id });
+    const routine = (S.d.routine || []).map(x => Object.assign({ rule: `${Math.round(x.chance * 100)}% of voyages, resting ${x.gap} after each. ${ROUTINE[x.beat] || ""}` },
+      by.get(x.bank) || { id: x.bank, o: "", lines: S.d.lines.filter(l => !l.re && l.b === x.bank).length, used: 0, d: 0, h: 0 }));
+    const rationed = `<div class="dr-scroll"><table class="dr-t"><thead><tr>${["Bank", "Speaker", "Lines", "Used", "Delivered", "Heard", "How often it is said"].map(h => `<th>${h}</th>`).join("")}</tr></thead><tbody>${
+      routine.map(r => `<tr><td class="mono pick" data-pick="bank=${e(r.id)}">${e(r.id)}</td><td>${avatar(r.o)}${e(r.o)}</td><td>${num(r.lines)}</td><td>${num(r.used)}</td><td>${num(r.d)}</td><td>${num(r.h)}</td><td>${e(r.rule)}</td></tr>`).join("")}</tbody></table></div>`;
+    return `<div class="dr-grid">
+      ${card("thin", "Banks wearing thin", `Average ${unit()} for each line in the bank. A one-line bank says the same thing every time. Press one to read its lines.`,
+        C.bars(thin.map(r => item(r, r.per, one(r.per))), [{ name: unit() + " a line", cls: "c4" }], { lollipop: true, left: 190, empty: "No bank has been used three times in this slice yet." }), t(thin))}
+      ${card("deep", "Deep banks barely touched", "Banks of ten lines or more, by the share of their lines used so far. More writing here will not be heard soon.",
+        C.bars(deep.map(r => item(r, Math.round(100 * pct(r.used, r.lines)), `${num(r.used)} of ${num(r.lines)}`)), [{ name: "% of lines used", cls: "c1" }], { lollipop: true, left: 190, max: 100, empty: "No bank of ten lines or more in this slice." }), t(deep))}
+      ${routine.length ? card("routine", "Rationed at the Table", "The routine voyage lines and how often the Table says them (voice.table_routine in the settings).", rationed, null, "wide") : ""}
+    </div>`;
+  }
+
   /* ------------------------------------------------------------- places -- */
   function places(S) {
     const d = S.d, byPort = new Map(), byCaptain = new Map(), byGame = new Map(), speakersAt = new Map(), capMonth = new Map(), flow = new Map(), flow2 = new Map();
@@ -460,6 +496,7 @@
       ${sel("game", "Game", any("All games", d.games.filter(Boolean).map(g => [g, g])))}${sel("outcome", "Outcome", any("Any", Object.entries(OUTCOMES).map(([k, v]) => [k, v[0]])))}
       ${sel("mark", "Mark", any("Any", Object.entries(MARKS).map(([k, v]) => [k, v[0]])))}
       <label class="grow">Search<input type="search" id="dr-q" value="${e(f.q)}" placeholder="Line, wording or speaker"></label>
+      ${f.bank ? `<button type="button" class="dr-mini" data-pick="bank=${e(f.bank)}" title="Show every bank again">Bank: ${e(f.bank)} ✕</button>` : ""}
       <button type="button" class="dr-mini" data-dr="reset" ${chips.length || f.q ? "" : "disabled"}>Clear filters</button></div>`;
   }
   /* Every speaker the other filters leave, as portraits; press one to filter the report to that speaker. */
@@ -490,14 +527,14 @@
     const S = slice();
     const nothing = !S.events.length && !st.sample ? `<div class="dr-note"><b>${st.data.events.length ? "Nothing was played under these filters." : "No lines have been recorded as played yet."}</b>
       <span>${st.data.events.length ? "Clear a filter to widen the view." : "Counts build up as games are played on this server. Preview with sample data to see every chart working."}</span></div>` : "";
-    const view = { overview, time: overTime, speakers: whoSpeaks, lines: theLines, places, table: everyLine }[st.view];
+    const view = { overview, time: overTime, speakers: whoSpeaks, lines: theLines, banks: theBanks, places, table: everyLine }[st.view];
     return nothing + view(S);
   }
   const CLIPS = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><clipPath id="dr-round"><circle cx="50" cy="50" r="50"/></clipPath><clipPath id="dr-soft"><rect width="100" height="100" rx="18"/></clipPath></svg>`;
   function render() {
     people = new Map();
     const tabs = typeof voiceTabs === "function" ? voiceTabs("dreport") : "";
-    const top = head("Dialogue Results", "What every line has done in play: delivered to a player, heard from a screen, and recorded.");
+    const top = head("Dialogue Results", "What every line has done in play: put on a screen, heard from one, and recorded. A Table's own lines count when it shows them, not when they are sent.");
     if (!st.data) return top + tabs + `<section class="card">${st.err ? `<p class="dr-err">${e(st.err)}</p><button type="button" data-dr="refresh">Try again</button>` : '<p class="muted">Reading the results…</p>'}</section>`;
     return `<div id="dr" class="${st.quiet ? "quiet" : ""}">${CLIPS}${top}${tabs}
       <div class="dr-top"><div class="dr-seg" role="group" aria-label="Count">${MEASURES.map(([id, n]) => `<button type="button" data-dr="measure" data-v="${id}" class="${st.measure === id ? "on" : ""}" aria-pressed="${st.measure === id}">${n}</button>`).join("")}</div>
@@ -572,7 +609,7 @@
     const at = spec.indexOf("="), dim = spec.slice(0, at), v = spec.slice(at + 1);
     st.page = 0;
     if (dim === "line") { st.f.q = v; st.view = "table"; }
-    else if (dim === "bank") { st.f.q = v + "."; st.view = "table"; }
+    else if (dim === "bank") { st.f.bank = st.f.bank === v ? "" : v; if (st.f.bank) st.view = "table"; }
     else st.f[dim] = st.f[dim] === v ? BLANK()[dim] : v;
     redraw();
   }

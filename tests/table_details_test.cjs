@@ -10,6 +10,11 @@ assert.deepEqual(Details.passage(departure).manifest.cargo,[['tea',50],['silk',2
 assert.equal(Details.passage({kind:'voyage',passage:{sea:99,orders:'invented',protect:-1}}).sea,null);
 assert.equal(Details.passage({kind:'voyage',passage:{sea:0,orders:'fight',protect:3}}).sea,0);
 assert.equal(Details.passage({kind:'arrival',passage}),null);
+for (const value of [-1,NaN,Infinity,'3',true]) {
+  assert.equal(Details.passage({kind:'voyage',passage:{protect:value}}).protect,null);
+}
+assert.equal(Details.passage({kind:'voyage',passage:{protect:0}}).protect,0);
+assert.equal(Details.passage({kind:'voyage',passage:{protect:3}}).protect,3);
 assert.equal(Details.passage({kind:'departure'}),null,'old events do not borrow a current manifest');
 const receipt={kind:'trade',type:'sell',good:'tea',qty:20,total:400,cash:[1000,1400]};
 assert.deepEqual(Details.receipt(receipt),{good:'tea',quantity:20,total:400,buying:false,cashAfter:1400,delta:400});

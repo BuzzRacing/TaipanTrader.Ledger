@@ -6,11 +6,26 @@ from pathlib import Path
 from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import engine
+import config
 import harbor_view
 import journal
 from tools.preview_table import journey_sample
 
 class TableStoryTests(unittest.TestCase):
+    def test_completed_battle_preserves_recorded_orders(self):
+        from tools.preview_battle_results import simulate
+        orders = []
+        close = engine.Game._battle_close
+
+        def record(game, player, battle, outcome, frames):
+            orders.append(battle["orders"])
+            return close(game, player, battle, outcome, frames)
+
+        with patch.object(engine.Game, "_battle_close", record):
+            result = simulate(config.defaults(), 7)["result"]
+        self.assertEqual(result["orders"], orders[-1])
+        self.assertIn(result["orders"], ("run", "fight"))
+
     def test_milestones_use_recorded_fields(self):
         game, _=journey_sample()
         raw=[{'n':1,'pid':'p1','turn':1,'type':'promotion','cat':'players','promotion_id':9,'rank':'Merchant','port':'hongkong'},

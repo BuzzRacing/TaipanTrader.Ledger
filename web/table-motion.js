@@ -91,6 +91,18 @@ const TableMotion = {
     if (reduced) return 0;
     return this.progress((progress-.06)*100,20)*(1-this.progress((progress-.8)*100,20));
   },
+  encounter(orders, progress, reduced = false) {
+    const t = reduced ? 1 : Math.max(0, Math.min(1, progress));
+    if (orders === 'run') return {
+      ours: {x: -45 - 95 * t, y: 15 + 45 * t, angle: -25 - 35 * t},
+      pirates: {x: 145 - 35 * t, y: -75 + 20 * t, angle: -30}
+    };
+    if (orders === 'fight') return {
+      ours: {x: -45 + 50 * t, y: 15 - 35 * t, angle: -25 + 55 * t},
+      pirates: {x: 145 - 75 * t, y: -75 + 45 * t, angle: -30}
+    };
+    return {ours: {x: -45, y: 15, angle: -25}, pirates: {x: 145, y: -75, angle: -30}};
+  },
   camera(shot, course, progress, reduced = false) {
     const mix = (a,b,t) => a+(b-a)*t;
     if (shot.level !== 'voyage' || !course) {

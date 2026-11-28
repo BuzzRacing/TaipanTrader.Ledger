@@ -370,7 +370,10 @@ const Ledger = (() => {
   }
   function projection() {
     const m = me(), p = projected();
-    const bankInt = p.bank * D.bank_rate, loanInt = p.debt * D.loan_rate, net = bankInt - loanInt;
+    // As the engine charges it: the bank pays by slices, and interest stops adding once the debt is at its cap.
+    const grown = p.debt * (1 + D.loan_rate);
+    const debtNext = m.debt_cap > 0 && grown > m.debt_cap ? Math.max(p.debt, m.debt_cap) : grown;
+    const bankInt = bankInterestOn(p.bank), loanInt = debtNext - p.debt, net = bankInt - loanInt;
     const row = (label, value, cls) => `<div class="ldg-prow ${cls || ""}"><span>${label}</span><b>${value}</b></div>`;
     const c = m.collectors;
     const line = c && c.line ? (p.debt > c.line
@@ -381,7 +384,7 @@ const Ledger = (() => {
     return row(te("acct.proj.bank_int"), esc(signedMoney(bankInt)), "up") +
       (p.debt > 0 || m.debt > 0 ? row(te("acct.proj.loan_int"), esc(signedMoney(-loanInt)), "down") : "") +
       row(te("acct.proj.net_int"), esc(signedMoney(net)), toneOf(net)) +
-      row(te("acct.proj.debt_next"), p.debt > 0 ? esc(money(p.debt * (1 + D.loan_rate))) : te("acct.proj.never"), p.debt > 0 ? "down" : "up") +
+      row(te("acct.proj.debt_next"), p.debt > 0 ? esc(money(debtNext)) : te("acct.proj.never"), p.debt > 0 ? "down" : "up") +
       line +
       row(te("acct.proj.ashore"), esc(money(p.cash)) + ` <small>${risky
         ? te("acct.proj.risk", { lo: Math.round((mug.mug_min || 0) * 100), hi: Math.round((mug.mug_max || 0) * 100) })

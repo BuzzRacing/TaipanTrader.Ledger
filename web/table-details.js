@@ -1,6 +1,12 @@
 "use strict";
 
 const TableDetails = {
+  stormLosses(report) {
+    const cargo = Array.isArray(report?.cargo) ? report.cargo.filter(item =>
+      typeof item.good === 'string' && Number.isFinite(item.qty) && item.qty > 0) : [];
+    const count = value => Number.isInteger(value) && value >= 0 ? value : null;
+    return {cargo, guns: count(report?.guns_lost), cannons: count(report?.cannons_lost)};
+  },
   aftermath(report) {
     if (!Array.isArray(report?.ships) || !report.ships.length) return null;
     const ships=report.ships.filter(s=>typeof s.type==='string' && typeof s.name==='string' && typeof s.lost==='boolean' && [s.hull0,s.hull1,s.max].every(Number.isFinite) && s.max>0 && s.hull0>=0 && s.hull1>=0)
@@ -9,7 +15,7 @@ const TableDetails = {
     return {ships,lost:ships.filter(s=>s.lost).length,survivors:ships.filter(s=>!s.lost).length};
   },
   pirates(scene) {
-    if (!['pirate-approach','battle'].includes(scene?.kind) || scene.report?.kind!=='pirates') return null;
+    if (!['pirate-approach','battle'].includes(scene?.kind) || !['pirates','lord'].includes(scene.report?.kind)) return null;
     const count=scene.kind==='pirate-approach' ? scene.report.n ?? scene.report.left : scene.report.left ?? scene.report.n;
     return {count:Number.isInteger(count)&&count>=0?count:null,orders:['fight','run'].includes(scene.orders || scene.report.orders)?scene.orders || scene.report.orders:null};
   },

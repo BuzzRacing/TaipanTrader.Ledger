@@ -89,6 +89,18 @@ class HarborViewTests(unittest.TestCase):
             rows.pop(0)
             self.assertTrue(harbor_view.delivery(self.game, "open", resume)[1]["gap"])
 
+    def test_visit_bank_flows_use_transactions_not_interest(self):
+        rows = [
+            dict(n=1,type="arrived",pid="p1",port="hongkong",table_focus={"bank":100}),
+            dict(n=2,type="bank",pid="p1",port="hongkong",bank=[100,200]),
+            dict(n=3,type="bank",pid="p1",port="hongkong",bank=[200,160]),
+            dict(n=4,type="bank",cat="rejected",pid="p1",port="hongkong",bank=[160,900])
+        ]
+        departure = dict(n=5,type="sailed",pid="p1",origin="hongkong",focus={"bank":350})
+        visit = harbor_view.port_visit(self.game,departure,rows)
+        self.assertEqual(visit["bank"],[100,350])
+        self.assertEqual(visit["bank_moves"],{"deposit":100,"withdraw":40})
+
     def test_table_endpoint_resumes_after_a_disconnect(self):
         game = self.game
         gid = game.s["game_id"]

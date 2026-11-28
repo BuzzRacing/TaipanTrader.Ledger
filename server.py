@@ -52,6 +52,7 @@ import dialogue_report
 import harbor_view
 import imagegen
 import journal
+import table_chatter
 import captain_review
 import manual_feed
 import practice_runner
@@ -1157,26 +1158,28 @@ class Handler(BaseHTTPRequestHandler):
                         "gm.customs_buyout", "gm.reckoning"]
 
                 def table_line(key, port=None, cid="gamemaster"):
-                    text = engine.tx(key, name=name, port=(engine.PORTS.get(port) or {}).get("name", ""))
+                    # The Table drops and skips scenes, so sending a line is not showing it: it is counted when a
+                    # Table says the line was on screen (/api/table/shown) and when one plays it (/api/voice/heard).
+                    with usage.paused():
+                        text = engine.tx(key, name=name, port=(engine.PORTS.get(port) or {}).get("name", ""))
+                    usage.offer(key, text, port)
                     return {"text": text, "clip": voice.PLAN._clip(text, cid, key) if voice.PLAN.ready() else None}
 
                 here = (table.get("focus") or {}).get("port")
-                with usage.paused():        # lines held ready for the host: counted only when one is heard
-                    table["host"] = {k: table_line(k, here) for k in keys}
-                    for alias, real in picked.items():
-                        if real:
-                            table["host"][alias] = table_line(real, here)
+                table["host"] = {k: table_line(k, here) for k in keys}
+                for alias, real in picked.items():
+                    if real:
+                        table["host"][alias] = table_line(real, here)
+                quiet = {"text": "", "clip": None, "quiet": True}      # the scene plays with the host saying nothing
                 for event in table["events"]:
                     kind, report = event["type"], event.get("report")
-                    if kind == "sailed":
-                        event["bridge"] = table_line("gm.departure", event.get("dest"))
-                        event["narration"] = table_line("l.table_underway", event.get("dest"), "narrator")
-                    elif kind == "arrived":
-                        event["bridge"] = table_line("gm.arrival", event.get("port"))
-                    elif kind == "customs_declare" and report:
-                        result = report.get("result") or {}
-                        key = "gm.customs_caught" if result.get("caught") else "gm.customs_buyout" if result.get("paid") else "gm.customs_clear"
-                        event["bridge"] = table_line(key, event.get("port"))
+                    if kind in ("sailed", "arrived") or (kind == "customs_declare" and report):
+                        # Routine voyage lines are rationed and drawn from their banks (table_chatter.py).
+                        said = table_chatter.plan(engine.CFG, HUB.game.s.get("game_id"), event)
+                        where = event.get("dest") if kind == "sailed" else event.get("port")
+                        event["bridge"] = table_line(said["host"], where) if said["host"] else quiet
+                        if said["narrator"]:
+                            event["narration"] = table_line(said["narrator"], where, "narrator")
                     if not voice.PLAN.ready():
                         continue
                     if kind == "storm_report" and report:
@@ -1245,6 +1248,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, dict(voicefloor.FLOOR.ask(self._addr(), body.get("id"),
                                                                  body.get("op"), once, role=body.get("role", ""),
                                                                  channels=body.get("channels") or []), ok=True))
+            if path == "/api/table/shown":      # a Table has put one of its own lines on screen (usage.py)
+                usage.shown_on_screen(str(body.get("line") or "")[:1000], body.get("scene"))
+                return self._send(200, {"ok": True})
             if path == "/api/voice/heard":      # a screen has started playing a line (usage.py)
                 usage.heard("{} {}".format(self._addr(), body.get("id")), body.get("clip"))
                 return self._send(200, {"ok": True})

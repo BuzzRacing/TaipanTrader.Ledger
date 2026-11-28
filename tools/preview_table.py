@@ -8,6 +8,10 @@ import sys
 import time
 from urllib.parse import parse_qs, unquote, urlparse
 import urllib.request
+import io
+import math
+import struct
+import wave
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -63,6 +67,7 @@ def main():
     ap.add_argument("--gallery", required=True)
     ap.add_argument("--port", type=int, default=18884)
     ap.add_argument("--bind", default="127.0.0.1")
+    ap.add_argument("--audio-test", action="store_true", help="Use an eight-second generated tone to check Table audio timing.")
     args = ap.parse_args()
     gallery = args.gallery.rstrip("/")
     cache = {}
@@ -74,7 +79,13 @@ def main():
         return cache[path]
 
     info = json.loads(remote("/api/info")[0])
-    info["voice"]["enabled"] = False
+    info["voice"]["enabled"] = args.audio_test
+    tone = io.BytesIO()
+    if args.audio_test:
+        with wave.open(tone, "wb") as wav:
+            wav.setparams((1, 2, 8000, 0, "NONE", "not compressed"))
+            wav.writeframes(b"".join(struct.pack("<h", int(900 * math.sin(2 * math.pi * 220 * i / 8000)))
+                                     for i in range(8 * 8000)))
     engine.configure(config.defaults())
     game = engine.Game(seed=19)
     game.join("Anthony", "")
@@ -97,7 +108,7 @@ def main():
         f["jail"] = None
         if kind == "campaign":
             feed["campaign"]={"year":18,"home":"hongkong","estate":{"stage":3,"title":"Palace"},"history_available":True,"visits":{"hongkong":28,"singapore":21,"manila":13,"calcutta":8,"batavia":5},"routes":[{"origin":"hongkong","dest":"singapore","count":18},{"origin":"singapore","dest":"calcutta","count":8},{"origin":"hongkong","dest":"manila","count":12},{"origin":"singapore","dest":"batavia","count":5}]}
-        if kind in ("route", "rough-voyage", "fleet"):
+        if kind in ("route", "rough-voyage", "fleet", "protected", "unprotected"):
             if kind == "fleet":
                 f["ships"] = [{"type":key,"name":"Preview " + key,"hull":spec["hull"]*(.35 if i==2 else 1),"guns":0,"cannons":0}
                               for i,(key,spec) in enumerate(engine.SHIPS.items())][:8]
@@ -115,12 +126,31 @@ def main():
                     feed["events"][0]["passage"]["weather"] = {key:2 for key in s["weather"]}
                 if kind == "fleet":
                     feed["events"][0]["passage"].pop("manifest",None)
-        elif kind == "arrival":
+                if kind in ("protected", "unprotected"):
+                    feed["events"][0]["passage"]["protect"] = 3 if kind == "protected" else 0
+        elif kind in ("arrival", "hongkong-arrival"):
             if elapsed >= 2:
                 feed["events"] = [copy.deepcopy(next(e for e in journey_events if e["type"] == "arrived"))]
                 feed["events"][0]["n"] = 1
                 f["port"] = "singapore"
                 s["players"][0]["port"] = "singapore"
+                if kind == "hongkong-arrival":
+                    f["port"] = s["players"][0]["port"] = "hongkong"
+                    feed["events"][0].update(port="hongkong",focus=copy.deepcopy(f))
+                    feed["events"][0]["welcome"] = "Welcome to Hong Kong, Captain."
+        elif kind == "hongkong-visit":
+            if elapsed >= 2:
+                f["ships"].append({"type":"clipper","name":"New Dawn","hull":engine.SHIPS["clipper"]["hull"],"guns":0})
+                passage = copy.deepcopy(journey_events[0]["passage"])
+                passage["manifest"]["ships"] = len(f["ships"])
+                passage["manifest"]["capacity"] = sum(engine.ship_hold(sh) for sh in f["ships"])
+                feed["events"] = [dict(n=1,pid="p1",turn=5,port="hongkong",type="sailed",
+                                      origin="hongkong",dest="singapore",focus=copy.deepcopy(f),
+                                      passage=passage,
+                                      visit={"port":"hongkong","buy":{"tea":20},"sell":{"silk":10},
+                                             "cash":[100000,84600],"bank":[180000,200000],"debt":[0,0],
+                                             "bank_moves":{"deposit":25000,"withdraw":5000},
+                                             "counts":{"repair":1,"ship":1},"dues":300})]
         elif kind in ("journey", "voyage"):
             feed["events"] = copy.deepcopy(journey_events) if elapsed >= 2 else []
             for e in feed["events"]:
@@ -128,6 +158,27 @@ def main():
             if elapsed >= 2:
                 f.update(port="singapore", customs=None)
                 s["players"][0]["port"] = "singapore"
+        elif kind in ("battle-sequence", "lord-sequence"):
+            if elapsed >= 2:
+                sailed = copy.deepcopy(journey_events[0])
+                battle = copy.deepcopy(fight_sample)
+                ships = [{**ship, "hull1": round(ship["max"]*.6), "lost": False} for ship in battle["ships"][:3]]
+                ships[-1].update(hull1=0, lost=True)
+                sailed["passage"]["orders"] = "fight"
+                sailed["focus"]["ships"] = [{"type":ship["type"], "name":ship["name"], "hull":ship["hull0"]} for ship in ships]
+                sailed["passage"]["manifest"]["ships"] = len(ships)
+                sailed["passage"]["manifest"]["capacity"] = sum(engine.ship_hold(ship) for ship in sailed["focus"]["ships"])
+                battle.update(kind="pirates", orders="fight", outcome="won", n=4, sunk=4, ships=ships,
+                              booty=18000, paid=0, net=-24000, prize=[{"good":"silk","qty":12}],
+                              cargo=[{"good":"tea","qty":20}], beat={"frames":[{"moment":"broadside",
+                                  "say":"Run out the bloody guns!","cap":"A broadside through the smoke",
+                                  "foe":"Li Yue does not chase, darling. She waits.","foe_by":"pirate"}]})
+                if kind == "lord-sequence":
+                    battle.update(kind="lord", outcome="broke_off", sunk=1, booty=0, prize=[])
+                    battle["beat"]["frames"].insert(0, {"moment":"broadside", "say":"All hands, hold the line!",
+                                                      "cap":"Under fire"})
+                feed["events"] = [sailed, dict(n=2, pid=sailed["pid"], turn=sailed["turn"],
+                    type="battle_result", port=sailed["dest"], report=battle)]
         elif kind in ("battle-result","aftermath","aftermath-wrecked"):
             if elapsed >= 2:
                 feed["events"] = [{"n":1, "pid":"p1", "turn":5, "type":"battle_result", "port":"manila", "report":fight_sample}]
@@ -142,10 +193,20 @@ def main():
         elif kind in ("robbery","robbery-house"):
             f["robbery"]={"id":1,"turn":5,"port":"hongkong","kind":"house" if kind.endswith("house") else "street","value":4200,"silver":4200,"goods":{"tea":12,"silk":4} if kind.endswith("house") else {}}
             feed["voice"]={"robbery":{"text":"Preview: Magpie's recorded robbery line.","clip":None}}
-        elif kind == "storm":
+        elif kind in ("storm", "storm-aftermath", "storm-missing"):
             f["storm"] = {"id": 1, "turn": 5, "band": "heavy", "card": True, "typhoon": False,
                           "lines": {"open": "storm.open.heavy.0", "close":"storm.close.0"}, "hull_lost": 24, "hull_full": 100,
                           "cargo_cost": 4600, "landing": {"port": "singapore"}}
+            if kind == "storm-aftermath":
+                f["storm"].update(
+                    ships=[
+                        {"name":"Jade Wind","type":"junk","max":100,"hull0":100,"hull1":35,"lost":False},
+                        {"name":"Silver Dawn","type":"clipper","max":160,"hull0":160,"hull1":0,"lost":True},
+                        {"name":"Sea Lantern","type":"barque","max":200,"hull0":180,"hull1":150,"lost":False}
+                    ],
+                    cargo=[{"good":"tea","qty":20,"cost":4600}], guns_lost=2, cannons_lost=1)
+                f["ships"] = [{"name":sh["name"], "type":sh["type"], "hull":sh["hull1"], "guns":0}
+                              for sh in f["storm"]["ships"] if not sh["lost"]]
         elif kind == "customs":
             f["customs"] = {"status": "declare", "turn":5, "port":"hongkong", "officer": "officer_hongkong", "welcome": "Declare what's in your hold, darling. All of it."}
         elif kind in ("battle","pirates-run"):
@@ -162,6 +223,8 @@ def main():
                 feed["events"] = [dict(copy.deepcopy(trade_events[kind]),n=1,turn=5,port="hongkong",pid="p1",date="June 1860")]
         elif kind in ("launch","commission"):
             if elapsed>=2:
+                if kind == "launch":
+                    f["ships"].append({"type":"clipper","name":"New Dawn","hull":engine.SHIPS["clipper"]["hull"],"guns":0})
                 feed["events"]=[{"n":1,"pid":"p1","turn":5,"port":"hongkong","focus":copy.deepcopy(f),"type":"ship" if kind=="launch" else "contract_taken","ship":"clipper","commission":{"port":"singapore","kind":"delivery"},"text":"Preview: a new clipper joins the fleet." if kind=="launch" else "Preview: the Mayor's commission for Singapore is accepted."}]
         elif kind in ("bank-deposit","bank-withdraw","repair"):
             if elapsed >= 2:
@@ -175,6 +238,16 @@ def main():
                                "at": int(time.time() * 1000), "type": "protect", "pid": "p1",
                                "port": "hongkong", "text": "Protection secured. Li Yue's fleets will honour the token.",
                                "cash": [96600, 84600]}]
+        if args.audio_test:
+            clip = {"u":"/preview-tone.wav", "c":"narrator"}
+            for event in feed["events"]:
+                event["clips"] = [clip]
+                if event.get("narration"):
+                    event["narration"]["clip"] = clip
+                if event.get("bridge"):
+                    event["bridge"]["clip"] = clip
+            if f.get("legend"):
+                feed["voice"]["legend"] = [clip]
         return feed
 
     journey_game, journey_events = journey_sample()
@@ -209,6 +282,8 @@ def main():
         def do_GET(self):
             parsed = urlparse(self.path)
             path = unquote(parsed.path)
+            if path == "/preview-tone.wav":
+                return self.send(tone.getvalue(), "audio/wav")
             if path == "/original-jail":
                 from tools.preview_jail import build_preview
                 html = build_preview(config.defaults()).replace("</head>", '<link rel="stylesheet" href="/battle.css"><link rel="stylesheet" href="/ceremony.css"></head>')
@@ -236,18 +311,33 @@ def main():
                 html = (ROOT / "web/table.html").read_text(encoding="utf-8")
                 script = '''<script>
                 const realFetch=window.fetch.bind(window);
+                const previewQuery=new URLSearchParams(location.search);
                 const previewKey="tablePreviewClient:"+location.search;
-                const previewClient=sessionStorage[previewKey] ||= Math.random().toString(36).slice(2);
+                const newPreviewClient=()=>Math.random().toString(36).slice(2);
+                const replay=["battle-sequence","lord-sequence"].includes(previewQuery.get("scene"));
+                const previewClient=replay ? newPreviewClient() : (sessionStorage[previewKey] ||= newPreviewClient());
                 window.fetch=(u,o)=>{
                     const url=new URL(u,location.href);
                     if(url.pathname==="/api/table"){
                         url.searchParams.set("client",previewClient);
-                        for(const [key,value] of new URLSearchParams(location.search)) url.searchParams.set(key,value);
+                        for(const [key,value] of previewQuery) url.searchParams.set(key,value);
                     }
                     return realFetch(url,o);
                 };
                 </script>'''
-                return self.send(html.replace('<script src="/table.js', script + '<script src="/table.js'), "text/html; charset=utf-8")
+                if args.audio_test:
+                    script += '''<script>
+                    const NativeAudio=window.Audio;
+                    window.Audio=function(...args){
+                        const player=new NativeAudio(...args);
+                        player.hidden=true;
+                        player.dataset.previewAudio="true";
+                        document.body.append(player);
+                        return player;
+                    };
+                    window.Audio.prototype=NativeAudio.prototype;
+                    </script>'''
+                return self.send(html.replace('<script src="/common.js', script + '<script src="/common.js'), "text/html; charset=utf-8")
             if path == "/api/info":
                 return self.send(info)
             if path == "/api/table":

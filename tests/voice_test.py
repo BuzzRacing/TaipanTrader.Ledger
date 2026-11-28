@@ -134,10 +134,10 @@ plan = voice.PLAN.lines(log, "log")
 check(plan[0] is not None and plan[0]["c"] == "bosun", "log plan speakers: {}".format(plan))
 check(plan[1] is None and plan[2] is None, "the storm lines are shown but never read (the storm screen replaces them): {}".format(plan))
 routine = voice.PLAN.lines([tx("l.sailed", origin="Hong Kong", dest="Manila", weather=tx("l.sea.1")),
-                            tx("l.anchored", port="Manila"), tx("l.anchor", port="Manila")], "log")
-check(routine == [None, None, None], "routine log lines are shown but not read: {}".format(routine))
+                            tx("l.anchor", port="Manila")], "log")
+check(routine == [None, None], "routine log lines are shown but not read: {}".format(routine))
 cfg["voice"]["read_routine_log"] = True
-check(voice.PLAN.lines([tx("l.anchored", port="Manila")], "log")[0] is not None, "routine lines can be switched back on")
+check(voice.PLAN.lines([tx("l.anchor", port="Manila")], "log")[0] is not None, "routine lines can be switched back on")
 cfg["voice"]["read_routine_log"] = False
 check(all(p is None or p["u"].startswith("/voice/") for p in plan), "log plan has audio links")
 check(not CALLS, "planning alone never calls Inworld")

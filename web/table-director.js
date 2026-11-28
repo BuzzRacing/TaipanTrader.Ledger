@@ -59,7 +59,11 @@ class TableDirector {
     this.enqueue(root, [
       { ...common, kind: 'storm', textKey: report.lines?.open, clips: voice.storm?.open ? [voice.storm.open] : [] },
       { ...common, kind: 'reckoning', source: 'storm', textKey: report.lines?.close,
-        clips: voice.storm?.close ? [voice.storm.close] : [], duration: 6500 }
+        clips: voice.storm?.close ? [voice.storm.close] : [], duration: 6500 },
+      ...(Array.isArray(report.ships) && report.ships.length ? [
+        { ...common, kind: 'storm-aftermath', port: report.landing?.port || base.port,
+          focus: base.focus && {...base.focus, port: report.landing?.port || base.port}, text: '', duration: 5000 }
+      ] : [])
     ], 10);
   }
   robbery(report, base, voice = {}) {
@@ -80,9 +84,13 @@ class TableDirector {
     const id = ended ? report.id : 'now';
     const frames = report.beat?.frames || [];
     const orders = report.orders || (this.travel?.pid === base.pid && this.travel?.turn === base.turn ? this.travel.passage?.orders : null);
-    const common = { ...base, report, voice, fightId: id, orders };
-    if (report.kind === 'pirates') {
-      const approach = {...common,kind:'pirate-approach',who:'bosun',orders,text:'',duration:4500};
+    const travel = this.travel?.pid === base.pid && this.travel?.turn === base.turn ? this.travel : null;
+    const encounterRoute = travel?.origin && travel?.dest ? {from:travel.origin, to:travel.dest, voyage:'voyage:' + travel.n} : null;
+    const common = { ...base, report, voice, fightId: id, orders, encounterRoute };
+    if (report.kind === 'pirates' || report.kind === 'lord') {
+      const focus = ended && Array.isArray(report.ships) && report.ships.length ?
+        {...base.focus, ships: report.ships.map(s => ({type:s.type, name:s.name, hull:s.hull0}))} : base.focus;
+      const approach = {...common,kind:'pirate-approach',who:'bosun',orders,focus,text:'',duration:4500};
       this.enqueue('pirate-approach:'+base.pid+':'+base.turn, [approach],9);
     }
     const beats = [];
@@ -106,6 +114,10 @@ class TableDirector {
     const root = ended ? 'fight:' + id : 'round:' + base.pid + ':' + base.turn + ':' + report.kind + ':' + report.step;
     if (ended) this.queue = this.queue.filter(g => !g.category.startsWith('round:' + base.pid + ':'));
     this.enqueue(root, beats, 9, ended ? '' : 'round:' + base.pid + ':' + report.kind);
+  }
+  voyageEndpoint(scene) {
+    const next = this.queue[0]?.scenes[0];
+    return next?.kind === 'pirate-approach' && next.encounterRoute?.voyage === scene.sequence ? .5 : 1;
   }
   legend(l, base, voice) {
     const root = 'legend:' + base.pid + ':' + l.id + ':' + l.chapter_id + ':' + l.node + ':' + l.step;

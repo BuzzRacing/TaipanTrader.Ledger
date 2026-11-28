@@ -12,6 +12,7 @@ Visibility (Harbor View decision 1):
 Later slices (port prices, share rings, trades for the zoom popup) are held back at "public" until the finale.
 """
 import copy
+import math
 import engine
 import journal
 import stats
@@ -162,7 +163,8 @@ def port_visit(game, departure, recent):
     start, arrival, actions = collect(recent)
     if start is None and (not recent or recent[0]["n"] > 1):
         start, arrival, actions = collect(list(journal._iter(game.s["game_id"])))
-    report = {"port": port, "start": start, "end": end, "buy": {}, "sell": {}, "counts": {}, "dues": 0}
+    report = {"port": port, "start": start, "end": end, "buy": {}, "sell": {}, "counts": {}, "dues": 0,
+              "bank_moves": {"deposit": 0, "withdraw": 0}}
     for event in actions:
         kind = VISIT_KINDS.get(event["type"], event["type"])
         report["counts"][kind] = report["counts"].get(kind, 0) + 1
@@ -174,6 +176,11 @@ def port_visit(game, departure, recent):
                 cargo[good] = cargo.get(good, 0) + qty
         elif kind == "dues":
             report["dues"] += event.get("total") or 0
+        elif kind == "bank":
+            bank = event.get("bank")
+            if isinstance(bank, list) and len(bank) == 2 and all(isinstance(v, (int, float)) and math.isfinite(v) for v in bank):
+                delta = bank[1] - bank[0]
+                report["bank_moves"]["deposit" if delta > 0 else "withdraw"] += abs(delta)
     for field in ("cash", "bank", "debt"):
         close = (departure.get("focus") or {}).get(field)
         opening = (arrival or {}).get(field)

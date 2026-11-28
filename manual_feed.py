@@ -27,22 +27,24 @@ _dice = random.SystemRandom()          # never the game's own dice
 _direct = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
-def lesson_goods():
-    """The table's cargo that both lesson ports trade and the lesson's pinned rules know."""
+def lesson_goods(lesson=None):
+    """The table's cargo that the lesson's ports trade and its pinned rules know."""
     with open(os.path.join(lessons.ROOT, "presets", lessons.M3["preset"]), encoding="utf-8") as f:
         known = json.load(f)["settings"]["goods"]
-    return [g for g in engine.GOODS
-            if g in known and all(engine.sold_here(port, g) for port in lessons.M3["ports"])]
+    ports = (lessons.DESK["port"],) if lesson == lessons.DESK["id"] else lessons.M3["ports"]
+    return [g for g in engine.GOODS if g in known and all(engine.sold_here(port, g) for port in ports)]
 
 
 def lesson_cargo(request):
-    """A new attempt (no cargo named) gets one both lesson ports trade, not the one just practised, at the
+    """A new attempt (no cargo named) gets one the lesson's ports trade, not the one just practised, at the
     table's usual price for it."""
+    if request.get("lesson") in (lessons.MONEY["id"], lessons.GLASS["id"], lessons.SEA["id"]):   # only which attempt
+        return request if request.get("visit") else dict(request, visit=_dice.randrange(1, 10 ** 6))
     if request.get("good"):
         return request
-    goods = lesson_goods()
+    goods = lesson_goods(request.get("lesson"))
     good = _dice.choice([g for g in goods if g != request.get("last")] or goods)
-    return dict(request, good=good, base=engine.GOODS[good]["base"])
+    return dict(request, good=good, base=engine.GOODS[good]["base"], visit=_dice.randrange(1, 10 ** 6))
 
 
 def practice(request):

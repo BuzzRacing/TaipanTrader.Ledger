@@ -333,11 +333,12 @@ MEMO_KEEP = 16
 
 
 def live_keys(prefix, text=None):
-    """Keys of the bank `prefix` (`prefix.0`, `prefix.1`, ...) that have wording right now, in order."""
+    """Keys of the bank `prefix` (`prefix` itself when it is a line, then `prefix.0`, `prefix.1`, ...) that have
+    wording right now, in order."""
     if text is None:
         apply()
         text = strings.EN
-    keys, i = [], 0
+    keys, i = ([prefix] if text.get(prefix) else []), 0
     while "{}.{}".format(prefix, i) in text:
         k = "{}.{}".format(prefix, i)
         if text[k]:

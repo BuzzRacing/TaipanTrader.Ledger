@@ -43,6 +43,8 @@ _moments = OrderedDict()    # (game, month, key, text) already counted
 _texts = OrderedDict()      # wording as filled in -> key
 _clips = OrderedDict()      # clip id -> key
 _plays = OrderedDict()      # (screen, clip) -> when
+_offers = OrderedDict()     # wording handed to a screen that reports what it shows -> (key, port)
+_scenes = OrderedDict()     # (wording, scene) a screen has shown and that is counted
 _recorded = {"stamp": None, "keys": {}, "rows": []}
 
 
@@ -104,7 +106,7 @@ def stop():
     with _lock:
         _data = None
         del _pending[:]
-        for box in (_moments, _texts, _clips, _plays, _open):
+        for box in (_moments, _texts, _clips, _plays, _open, _offers, _scenes):
             box.clear()
 
 
@@ -220,6 +222,45 @@ def shown(key, text):
             _dirty = True
     except Exception as err:
         _fail("count a line", err)
+
+
+def offer(key, text, port=""):
+    """A line handed to a screen that may never show it (the Table drops scenes when it falls behind, and scenes
+    can be skipped). Nothing is counted until that screen says it showed the line (shown_on_screen)."""
+    if _data is None or key not in strings.EN or not text:
+        return
+    with _lock:
+        if _data is not None:
+            _put(_offers, str(text), (key, str(port or "")))
+
+
+def shown_on_screen(text, scene):
+    """A screen put an offered line in front of its audience: one delivery for each scene it is shown in,
+    however many screens show that scene. True when it was counted."""
+    global _dirty
+    if _data is None:
+        return False
+    try:
+        with _lock:
+            if _data is None:
+                return False
+            found = _offers.get(str(text or ""))
+            tag = (str(text), str(scene or "")[:120])
+            if not found or tag in _scenes:
+                return False
+            _put(_scenes, tag, True)
+            key, port = found
+            game, month = _context() if _context else ("", "")
+            e, when = _entry(key), _stamp()
+            e["shown"] = e.get("shown", 0) + 1
+            e.setdefault("first", when)
+            e.update(last=when, game=game, month=month, captain="", port=port)
+            _pending.append([int(time.time()), key, 0, game, month, "", port])
+            _dirty = True
+            return True
+    except Exception as err:
+        _fail("count a line a screen showed", err)
+        return False
 
 
 def seen_by(texts, captain, port=""):

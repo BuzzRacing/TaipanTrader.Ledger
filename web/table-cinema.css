@@ -1,0 +1,66 @@
+#app .hv-board{transform-origin:100% 0;transition:transform .75s cubic-bezier(.22,1,.36,1)}
+.hv-table.battle-stage .hv-board{transform:scale(.29);z-index:7}
+.hv-table.battle-stage .hv-board-edge{border:5px double #e6b964;box-shadow:0 8px 24px #000c}
+.battle-stage .hv-map-note,.battle-stage #hv-sky,.battle-stage #hv-harbor{display:none}
+.hv-battle-pin{fill:#a43f2b;stroke:#ffda85;stroke-width:4}
+.hv-table.battle-stage .hv-frame{border-color:#d0a359;outline-color:#d0a35988}
+.hv-table.battle-stage .hv-context,.hv-table.battle-stage .hv-ledger{background:linear-gradient(90deg,#29130ff0,#170d0cef);border-block:1px solid #b88b5290}
+.hv-table.battle-stage .hv-context{padding-inline:20px}
+.hv-battle-title:empty{display:none}
+.hv-battle-title{position:absolute;z-index:8;top:94px;left:33%;right:33%;text-align:center;color:#ffe7b2;font:italic 32px Georgia,serif;text-shadow:0 3px 8px #000;padding:12px;background:linear-gradient(90deg,transparent,#471d15e8,transparent)}
+.hv-table.battle-stage #hv-persona,.hv-table.battle-stage #hv-counterpart{top:auto;bottom:125px;height:calc(var(--h,1080px)*.66);width:calc(var(--w,1920px)*.28)}
+.hv-table.battle-stage #hv-persona{left:0;right:auto}
+.hv-table.battle-stage #hv-counterpart{right:0;left:auto}
+.hv-table.battle-stage #hv-persona .figure,.hv-table.battle-stage #hv-counterpart .figure{mask-image:linear-gradient(0deg,transparent,#000 25%,#000 89%,transparent),linear-gradient(270deg,transparent,#000 27%);mask-composite:intersect}
+.hv-table.battle-stage #hv-counterpart .figure{mask-image:linear-gradient(0deg,transparent,#000 25%,#000 89%,transparent),linear-gradient(90deg,transparent,#000 27%)}
+.hv-table.has-battle-portraits #hv-persona,.hv-table.has-battle-portraits #hv-counterpart{top:calc(116px + (var(--h,1080px) - 244px)*.29);height:auto}
+.hv-table.has-battle-portraits #hv-persona .figure,.hv-table.has-battle-portraits #hv-counterpart .figure,.hv-table.has-reckoning-portrait #hv-persona .figure{object-fit:contain;object-position:center bottom;mask-image:linear-gradient(0deg,transparent,#000 19%);filter:drop-shadow(0 8px 14px #100d0c85)}
+.hv-table.has-reckoning-portrait #hv-persona{width:34%;height:72%}
+.hv-table.has-battle-portraits:not(.speaker-right) #hv-counterpart,.hv-table.has-battle-portraits.speaker-right #hv-persona{opacity:.7;transform:scale(.98)}
+.hv-table.has-battle-composition.has-battle-portraits:not(.speaker-right) #hv-counterpart,.hv-table.has-battle-composition.has-battle-portraits.speaker-right #hv-persona{opacity:1;filter:brightness(.8) saturate(.9)}
+.hv-table.battle-stage .hv-story,.hv-caption-retiring{position:absolute;left:40px;right:auto;bottom:145px;width:calc(var(--w,1920px)*.27);padding:16px 20px;color:#fff;z-index:9;background:linear-gradient(0deg,#100d0cea,transparent);text-shadow:0 2px 6px #000}
+.hv-table.battle-stage.speaker-right .hv-story,.hv-caption-retiring[data-side=right]{left:auto;right:40px}
+.hv-table.battle-stage .hv-caption h1,.hv-caption-retiring h1{color:#fff;font:32px/1.12 var(--serif,Georgia,serif);margin:0}
+.hv-table.battle-stage .hv-caption blockquote,.hv-caption-retiring blockquote{color:#fff;font:23px/1.3 var(--sans,Georgia,serif);margin:8px 0}
+.hv-caption-retiring{pointer-events:none}
+.hv-battle-result{position:absolute;z-index:8;bottom:151px;left:37%;right:45px;padding:22px 30px;border:4px double #d5aa64;background:linear-gradient(135deg,#4b1d16f5,#200f0dec);color:#ffe7b5;box-shadow:0 10px 35px #0009}
+.hv-battle-result h2,.hv-battle-result h3,.hv-result-outcome{margin:0;text-align:center;font-family:var(--serif,Georgia,serif)}
+.hv-battle-result h2{font-size:42px;letter-spacing:.08em;font-variant:small-caps}
+.hv-result-outcome{font-size:23px}
+.hv-result-columns{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin:14px 0;border-block:1px solid #cb9b5f88;padding-block:9px}
+.hv-result-columns h3{font-size:26px;color:#ffdfab}
+.hv-result-columns h3{background:linear-gradient(90deg,transparent,#73372585,transparent)}
+.hv-result-columns>div:first-child h3{background:linear-gradient(90deg,transparent,#37482dba,transparent)}
+.hv-battle-result span{display:flex;justify-content:space-between;gap:12px;font-size:23px;padding:3px 0}
+.hv-battle-result small{font-size:inherit}
+.hv-battle-result p{margin:4px 0}
+.hv-booked-result{border-top:1px solid #e1ae6766;text-align:center}
+.hv-booked-result>span{justify-content:center;align-items:baseline;column-gap:20px;flex-wrap:wrap}
+.hv-booked-result small{font:24px var(--special,Georgia,serif);letter-spacing:.07em;text-transform:uppercase}
+.hv-booked-result b{font:700 39px var(--serif,Georgia,serif);color:#ffdf9f;font-variant-numeric:tabular-nums}
+.hv-result-destination>span{justify-content:center;align-items:baseline;color:#eed6ab;font-style:italic}
+.hv-result-destination b{font-weight:500}
+@media(max-aspect-ratio:3/2){
+  .hv-table.battle-stage .hv-board{transform:scale(.48)}
+  .hv-table.battle-stage #hv-persona,.hv-table.battle-stage #hv-counterpart{top:29%;bottom:auto;height:38%;width:47%}
+  .hv-table.has-battle-portraits #hv-persona,.hv-table.has-battle-portraits #hv-counterpart{top:34%;height:38%}
+  .hv-table.has-reckoning-portrait #hv-persona{width:47%;height:38%}
+  .hv-battle-title{top:105px;left:46px;right:53%;font-size:26px}
+  .hv-table.battle-stage .hv-story,.hv-caption-retiring{bottom:27%;width:44%}
+  .hv-table.battle-result-stage .hv-story{bottom:43%}
+  .hv-battle-result{left:42px;right:42px;bottom:143px}
+}
+
+@media(min-aspect-ratio:151/100){
+  .hv-table.has-battle-composition .hv-battle-title{top:auto;bottom:120px;left:31%;right:31%;font-size:24px;letter-spacing:.11em;text-transform:uppercase;padding:9px 14px;border-bottom:1px solid #d9aa6866}
+  .hv-table.has-battle-composition.has-battle-portraits #hv-persona,.hv-table.has-battle-composition.has-battle-portraits #hv-counterpart{top:auto;bottom:87px;width:38%;height:78%}
+  .hv-table.has-battle-composition.has-battle-portraits #hv-persona{left:-2%}
+  .hv-table.has-battle-composition.has-battle-portraits #hv-counterpart{right:-2%;height:68%}
+  .hv-table.has-battle-composition.has-reckoning-portrait #hv-persona{left:-1%;bottom:92px;width:36%;height:84%}
+  .hv-table.has-battle-composition .hv-story,.hv-table.has-battle-composition .hv-caption-retiring{bottom:121px;width:29%}
+  .hv-table.has-battle-composition .hv-battle-result{bottom:144px;left:37%;padding:24px 34px}
+  .hv-table.has-battle-composition .hv-battle-result h2{font-size:53px;line-height:1.1}
+  .hv-table.has-battle-composition .hv-result-columns{margin-block:15px;padding-block:12px}
+  .hv-table.has-battle-composition .hv-result-columns h3{margin-bottom:7px;font-size:33px}
+  .hv-table.has-battle-composition .hv-result-columns span{font-size:28px;padding-block:5px}
+}

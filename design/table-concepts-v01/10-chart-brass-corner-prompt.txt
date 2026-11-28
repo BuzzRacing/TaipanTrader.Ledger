@@ -1,0 +1,6 @@
+Chart frame fitting
+
+Reference: 06-pirate-battle-v01.png (chart hardware)
+Tool: Built-in ImageGen, transparent background enabled
+
+Stylized-concept asset for original period maritime game Crimson Ledger. Create exactly one isolated antique brass TOP LEFT corner cap for a shipboard nautical chart frame, orthographic flat front view, fully transparent alpha background. The object is an L-shaped metal fitting: the horizontal arm extends to the RIGHT and the vertical arm extends DOWN, the two meeting in a softly rounded sculpted outer elbow in the upper left. Negative space where the chart belongs, LOWER RIGHT, must be completely transparent, and at least 60 percent of the square is empty alpha. Picture a quarter of a rectangular nautical instrument, not a complete frame or a shield. Low relief classic East Asian merchant-chart ornament, shallow fine engraved double lines and a small concentric round bolt at the elbow, two tiny functional rivets, lightly oxidized honey brass, antique amber edge highlights, dark brown patina in grooves. Bright enough to read at 48 pixels. No paper, wood, background, loose parts, shadows outside metal, lettering, text or symbols. One object only, centered in a square with a small transparent margin. Use the top-left chart bezel corner in the attached original mockup only as style reference.

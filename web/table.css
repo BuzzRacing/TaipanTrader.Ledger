@@ -216,6 +216,10 @@ button:focus-visible{outline:3px solid #e9cb85;outline-offset:4px}
 .aftermath-vessel .aftermath-art{filter:drop-shadow(0 5px 4px #000b)}
 .aftermath-vessel.damaged .aftermath-art{filter:saturate(.4) drop-shadow(0 5px 4px #000b)}
 .aftermath-label{text-anchor:middle;font:9px Georgia,serif;fill:#fff;paint-order:stroke;stroke:#112c2b;stroke-width:3}
+.protection-mast{fill:none;stroke:#ead99c;stroke-width:2}
+.protection-cloth{fill:#1d7860;stroke:#ead99c;stroke-width:1.6;transform-origin:18px -40px;animation:protection-flutter 1.7s ease-in-out infinite alternate}
+.protection-seal{fill:#ead99c}
+@keyframes protection-flutter{to{transform:scaleX(.82) skewY(5deg)}}
 .hull-track{stroke:#292b28;stroke-width:5;fill:none}
 .hull-remaining{stroke:#b6dbb2;stroke-width:3;fill:none;stroke-dasharray:1}
 .loss-mark{stroke:#e3c78c;stroke-width:2;fill:none}
@@ -224,7 +228,6 @@ button:focus-visible{outline:3px solid #e9cb85;outline-offset:4px}
 #hv-encounter .pirate-sail{fill:#494246;stroke:#d0bf9b;stroke-width:.8}
 #hv-encounter .pirate-pennant{fill:#141517;stroke:#d3c7a5;stroke-width:.8}
 #hv-encounter .our-silhouette{fill:#e5c887;stroke:#4b3320;stroke-width:1}
-#hv-encounter .encounter-caption{text-anchor:middle;fill:#fff;font:12px Georgia,serif;paint-order:stroke;stroke:#10242a;stroke-width:3}
 .hv-weather-report{position:absolute;left:65px;top:155px;width:230px;z-index:6;pointer-events:none;color:#fff;filter:drop-shadow(0 8px 15px #0009)}
 .hv-weather-report img{display:block;width:230px;height:260px;object-fit:cover;border:1px solid #c9a34e88;mask-image:linear-gradient(#000 75%,transparent)}
 .hv-weather-report>div{position:relative;margin-top:-45px;padding:16px;background:linear-gradient(transparent,#102820ec 25%);text-shadow:0 2px 4px #000}

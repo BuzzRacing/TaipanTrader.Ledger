@@ -19,7 +19,10 @@ body.manual #app { height: 100%; }
 .mn-tools { display: flex; gap: .5rem; align-items: center; }
 .mn-btn { min-height: 0; padding: .4rem .9rem; border-radius: 999px; font: 600 1rem/1 var(--sans); background: #2a1b14; border: 1px solid #8a6a38;
   color: #f0d79a; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: .35rem; }
-.mn-btn:hover { background: #3a2416; }
+/* hover and keyboard focus: solid brass with dark ink, easy to see on the paper and on the wood */
+body.player.manual .mn-btn:hover:not(:disabled), body.player.manual .mn-btn:focus-visible {
+  background: linear-gradient(#f2d489, #c9a34e); color: #1d110a; border-color: #fff0c2; text-shadow: none;
+  box-shadow: 0 0 0 2px #3a2416, 0 4px 14px #0007; transform: translateY(-1px); }
 .mn-btn[aria-pressed="true"] { background: linear-gradient(#f4e7cc, #e7d3ad); color: var(--ink); border-color: #a8772c; }
 .mn-btn:focus-visible, .mn-tab:focus-visible { outline: 2px solid #f6d98c; outline-offset: 2px; }
 
@@ -63,10 +66,25 @@ body.manual #app { height: 100%; }
 .mn-who h2 { margin: .2rem 0 .35rem; padding-bottom: .4rem; font: 400 clamp(1.3rem, 1.8vw, 2.1rem)/1.15 var(--serif); color: var(--ink);
   border-bottom: 1px solid; border-image: linear-gradient(90deg, var(--gilt), transparent 80%) 1; }
 .mn-name { font: italic 1.05rem/1.35 var(--sans); color: var(--sepia); }
-.mn-say { margin: .7rem 0 0; padding: .6rem .8rem; border-radius: var(--radius, 8px); background: #fff8e4d9; border: 1px solid #c9a34e88;
-  border-left: 4px solid var(--gilt); font: italic clamp(1.05rem, 1.2vw, 1.2rem)/1.45 var(--sans); color: var(--ink); text-shadow: none; }
-.mn-say-tools { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .5rem; }
-.mn-say-tools .mn-btn { background: #fff8e4; color: var(--ink); border-color: #a8772c; padding: .4rem .85rem; font-size: .95rem; text-shadow: none; }
+/* Her line as a captain's note: lacquered board, a double brass rule, rivets in the corners and a great quote mark. */
+.mn-say { position: relative; margin: 1rem 0 0; padding: 1.35rem 1.05rem .9rem; text-align: center; text-shadow: 0 1px 2px #000;
+  font: italic clamp(1.1rem, 1.3vw, 1.3rem)/1.45 var(--serif); color: #f6e7c4; border: 2px solid #c9a34e; border-radius: 4px;
+  background:
+    radial-gradient(circle at .55rem .55rem, #f6d98c 0 2px, #6b452d 3px, transparent 4px),
+    radial-gradient(circle at calc(100% - .55rem) .55rem, #f6d98c 0 2px, #6b452d 3px, transparent 4px),
+    radial-gradient(circle at .55rem calc(100% - .55rem), #f6d98c 0 2px, #6b452d 3px, transparent 4px),
+    radial-gradient(circle at calc(100% - .55rem) calc(100% - .55rem), #f6d98c 0 2px, #6b452d 3px, transparent 4px),
+    linear-gradient(160deg, #3a2416, #1d110a 60%, #2a1b14);
+  box-shadow: inset 0 0 0 3px #1d110a, inset 0 0 0 4px #c9a34e88, 0 8px 20px #3a241666; }
+.mn-say::before { content: "\201C"; position: absolute; left: 50%; top: -1.05rem; transform: translateX(-50%); width: 2.1rem; height: 2.1rem;
+  font: normal 2.6rem/2.7rem var(--serif); color: #1d110a; text-shadow: none; border-radius: 50%; border: 2px solid #3a2416;
+  background: radial-gradient(circle at 40% 30%, #fff0c2, #c9a34e 60%, #8a6a38); }
+.mn-say:empty { display: none; }
+.mn-say-tools { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; margin-top: .65rem; }
+body.player.manual .mn-say-tools .mn-btn { background: linear-gradient(#4a2e1d, #2a1b14); color: #f6d98c; border: 1px solid #c9a34e; border-radius: 4px;
+  padding: .45rem 1rem; font: 400 1.05rem/1.2 var(--special); letter-spacing: .06em; text-shadow: none; box-shadow: 0 3px 8px #3a241655; }
+body.player.manual .mn-say-tools .mn-btn:hover:not(:disabled), body.player.manual .mn-say-tools .mn-btn:focus-visible {
+  background: linear-gradient(#f2d489, #c9a34e); color: #1d110a; border-color: #3a2416; box-shadow: 0 0 0 2px #fff0c2, 0 6px 14px #3a241688; }
 .mn-note { margin: .3rem 0 .4rem; font: italic 1rem/1.4 var(--sans); color: var(--sepia); }
 
 .mn-page h3 { font: 400 1.5rem/1.2 var(--serif); margin: 1.1rem 0 .5rem; padding-bottom: .3rem; color: var(--oxblood);
@@ -113,6 +131,14 @@ body.player button.mn-card:focus-visible { outline: 3px solid #8a2219; outline-o
   --ink: var(--deck-ivory); --sepia: var(--muted); --oxblood: var(--blood-hi); --jade: var(--jade-hi); }
 
 .mn-lesson { min-width: 0; }
+/* A chapter's lessons, as small tabs above the practice. */
+.mn-lessons { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .5rem; }
+.mn .mn-right:has(.ls-result) .mn-lessons { display: none; }    /* a result has the whole page */
+.mn .mn-lessons button.mn-lesson-tab { min-height: 0; padding: .25rem .9rem; border-radius: 999px; font: 400 1.05rem/1.2 var(--serif); }
+.mn .mn-lessons button.mn-lesson-tab.on { color: var(--deck-night); background: var(--deck-brass); border-color: var(--brass-hi); text-shadow: none; }
+
+/* On two facing pages the lesson can ask how tall its page is (the result's picture fills it). */
+@media (min-width: 901px) { .mn .mn-page.mn-right.deck { container-type: size; } }
 
 /* ---- the gate and the errors ---- */
 .mn-gate { min-height: 100%; display: grid; place-items: center; padding: 1.5rem; }

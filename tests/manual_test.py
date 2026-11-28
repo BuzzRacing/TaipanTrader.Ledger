@@ -35,12 +35,13 @@ check("every spoken line exists", all(k in EN for k in spoken), [k for k in spok
 check("every spoken line has a family version", all(k in FAMILY for k in spoken), [k for k in spoken if k not in FAMILY])
 check("family versions only exist for real lines", all(k in EN for k in FAMILY), [k for k in FAMILY if k not in EN])
 # lesson page text is filled with live numbers; persona lines (spoken, or to be) never are
-persona = [k for k in EN if k in manual_text.SPEAKER or k.startswith("man.m3.say.")]
+lessons = ("man.m2.", "man.m3.", "man.a1.", "man.mo.", "man.st.", "man.sb.")
+persona = [k for k in EN if k in manual_text.SPEAKER or k.startswith(tuple(p + "say." for p in lessons))]
 check("no placeholders except in lesson page text",
       not [k for k, v in list(EN.items()) + list(FAMILY.items()) if ("{" in v or "}" in v)
-           and (k in persona or not k.startswith("man.m3."))])
+           and (k in persona or not k.startswith(lessons))])
 check("lesson persona lines have family versions and no amounts",
-      all(k in FAMILY and not re.search(r"[$0-9{]", EN[k] + FAMILY[k]) for k in persona if k.startswith("man.m3.")))
+      all(k in FAMILY and not re.search(r"[$0-9{]", EN[k] + FAMILY[k]) for k in persona if k.startswith(lessons)))
 check("no amount in a spoken line", not [k for k in spoken if re.search(r"[$0-9]", EN[k]) or re.search(r"[$0-9]", FAMILY.get(k, ""))])
 check("family wording differs from the house voice only where it should",
       sum(1 for k in spoken if FAMILY[k] != EN[k]) >= len(spoken) // 2)
@@ -55,7 +56,8 @@ check("each chapter lists its banks", all(c["bank"] and len(c["bank"]["open"]) =
 # the persona keys must exist in the cast (read as text so this test needs no game imports)
 cast_src = read("cast.py") if os.path.exists(os.path.join(ROOT, "cast.py")) else ""
 for c in manual_text.CHAPTERS:
-    check("persona %s exists in cast.py" % c["who"], re.search(r'^    "%s": \{' % re.escape(c["who"]), cast_src, re.M) is not None)
+    check("persona %s exists in cast.py" % c["who"],
+          re.search(r'^    "%s": (\{|dict\()' % re.escape(c["who"]), cast_src, re.M) is not None)
 
 # every man.* key the page asks for by name must exist (keys built from chapter ids are covered above)
 js = read("web", "manual.js")

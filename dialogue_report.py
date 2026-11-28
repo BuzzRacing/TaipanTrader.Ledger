@@ -6,7 +6,12 @@ hour, so a long campaign stays a small page. All filtering and charting happens 
 import time
 
 import banks
+import table_chatter
 import usage
+
+# Banks that are interface labels (month names, weather words, estate stages): they pass through the same
+# wording table and are redrawn all day, but nobody says them, so they would drown the dialogue.
+LABELS = frozenset({"mon", "wx", "estate.stage"})
 
 
 def _number(table, value):
@@ -20,6 +25,8 @@ def build(cfg, lang=None):
         return {"ok": False, "error": "Line statistics are not running. Restart the game server."}
     lines, at = [], {}
     for b in data["banks"]:
+        if b["id"] in LABELS:
+            continue
         for x in b["lines"]:
             use = x.get("use") or {}
             rec = use.get("rec")
@@ -55,7 +62,11 @@ def build(cfg, lang=None):
             chart.append({"id": pid, "name": p.get("name") or pid, "lon": p["lon"], "lat": p["lat"],
                           "officer": officer.get("name", "")})
 
-    return {"ok": True, "since": data["usage"], "lines": lines,
+    rule = table_chatter.rules((cfg.get("voice") or {}).get("table_routine"))
+    routine = [{"beat": beat, "bank": bank, "chance": rule[beat]["chance"], "gap": rule[beat]["gap"]}
+               for beat, bank in table_chatter.BANKS]
+
+    return {"ok": True, "since": data["usage"], "lines": lines, "routine": routine,
             "events": [list(k) + v for k, v in sorted(rolled.items())],
             "games": list(games), "months": list(months), "captains": list(captains), "ports": list(ports),
             "chart": chart, "recordings": recordings,

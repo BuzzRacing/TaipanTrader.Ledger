@@ -1,0 +1,17 @@
+{
+  "ports": {
+    "hongkong": {
+      "mediaId": "m6f3bbd1b2c",
+      "width": 1913,
+      "height": 822,
+      "anchors": {
+        "dock": [1010, 484],
+        "warehouse": [900, 323],
+        "bank": [1180, 288],
+        "customs": [1070, 352],
+        "shipyard": [620, 353],
+        "anchorage": [610, 514]
+      }
+    }
+  }
+}

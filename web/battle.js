@@ -346,7 +346,8 @@ const Battle = (() => {
 
   /* ------------------------------------------------------------------ drawing -- */
   /* Each original ship contributes one share of the fleet bar; sunk ships leave an empty share. */
-  function junks(n, left, ships) {
+  function junks(n, left, ships, scope) {
+    const $ = sel => (scope || root).querySelector(sel);
     const show = Math.min(n, 60);
     const el = $(".sf-junks");
     const live = (ships || []).slice(0, left);
@@ -415,7 +416,7 @@ const Battle = (() => {
     return `<button type="button" class="sf-btn ${cls || ""}" data-sf="${choice}" ${disabled ? "disabled" : ""}>
       <b>${label}</b><span>${sub || ""}</span>${extra || ""}</button>`;
   }
-  function actsHtml(b) {
+  function actsHtml(b, silver = money) {
     const o = b.odds, exact = b.view === "exact", bar = b.view === "bar";
     // The buttons are live while the round's pictures play (19 Nov 2026): a captain may choose at any
     // moment; choosing cuts the pictures short. Locking them until the pictures ended let the clock
@@ -438,27 +439,27 @@ const Battle = (() => {
       // Paying (19 Nov 2026): silver aboard and the bank together pay first (a bank note, no fee). When
       // they fall short, the Pay button gives way to two: the rest in cargo, or the rest on Madam Wu's books.
       const tl = b.toll || {};
-      const fromBank = tl.bank ? te("battle.btn.pay_bank", { bank: money(tl.bank) }) : "";
+      const fromBank = tl.bank ? te("battle.btn.pay_bank", { bank: silver(tl.bank) }) : "";
       if (b.can_pay || !(tl.can_cargo || tl.can_wu)) {
-        money4.push(action("pay", te("battle.btn.pay", { price: money(b.price) }),
+        money4.push(action("pay", te("battle.btn.pay", { price: silver(b.price) }),
           b.can_pay && fromBank && !bg && !b.repriced ? fromBank : paySub, meter, off || !b.can_pay,
           "pay" + (bg && b.view !== "tell" ? " bargain" : "")));
       } else {
         const goods = Object.keys(tl.cargo || {}).map(g => `${tl.cargo[g]} ${a(D.goods[g] ? D.goods[g].name : g)}`).join(", ");
-        const have = money((tl.cash || 0) + (tl.bank || 0));
-        money4.push(action("pay_cargo", te("battle.btn.pay_cargo", { price: money(b.price) }),
-          te("battle.btn.pay_cargo_sub", { have, short: money(tl.short) }) + (goods ? `<small>${goods}</small>` : ""),
+        const have = silver((tl.cash || 0) + (tl.bank || 0));
+        money4.push(action("pay_cargo", te("battle.btn.pay_cargo", { price: silver(b.price) }),
+          te("battle.btn.pay_cargo_sub", { have, short: silver(tl.short) }) + (goods ? `<small>${goods}</small>` : ""),
           meter, off || !tl.can_cargo, "pay cargo"));
-        money4.push(action("pay_wu", te("battle.btn.pay_wu", { price: money(b.price) }),
-          tl.can_wu ? te("battle.btn.pay_wu_sub", { have, short: money(tl.short), debt: money(tl.wu) }) : te("battle.btn.pay_wu_none"),
+        money4.push(action("pay_wu", te("battle.btn.pay_wu", { price: silver(b.price) }),
+          tl.can_wu ? te("battle.btn.pay_wu_sub", { have, short: silver(tl.short), debt: silver(tl.wu) }) : te("battle.btn.pay_wu_none"),
           "", off || !tl.can_wu, "pay wu"));
       }
     }
     const o4 = b.offer;
     if (o4) {
       const goods = Object.keys(o4.goods || {}).map(g => `${o4.goods[g].toLocaleString()} ${a(goodName(g))}`).join(", ");
-      money4.push(action("accept", te("battle.btn.accept", { silver: money(o4.silver) }),
-        (goods ? te("battle.btn.accept_sub", { worth: money(o4.worth) }) + `<small>${goods}</small>` : te("battle.btn.accept_silver")),
+      money4.push(action("accept", te("battle.btn.accept", { silver: silver(o4.silver) }),
+        (goods ? te("battle.btn.accept_sub", { worth: silver(o4.worth) }) + `<small>${goods}</small>` : te("battle.btn.accept_silver")),
         "", off, "accept"));
     }
     // A small band, once the first broadside is traded: let them go, and they tell a price they know.
@@ -854,5 +855,6 @@ const Battle = (() => {
     return S.me.battle && S.me.battle.stage === "parley" ? "suspense" : "battle";
   }
 
-  return { sync, busy, mood };
+  /* The pieces the Manual's sea battle lesson lays out on its own page. */
+  return { sync, busy, mood, parts: { acts: actsHtml, fleet: fleetHtml, junks, picture: pictureFor } };
 })();

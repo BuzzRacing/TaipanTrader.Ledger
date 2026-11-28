@@ -226,7 +226,6 @@ EN = {
     "l.offcourse": "You were blown far off course and made port in {port} instead.",
     "l.driven_off": "{n} pirate junks closed in, but {pirate}'s fleet drove them off.",
     "l.lord_found": "{pirate}'s fleet found you. You have paid her no tribute.",
-    "l.anchored": "You dropped anchor in {port}.",
     "l.dues": "You paid the Mayor of {port} {total} in harbour dues.",
     "l.slip_away": "You slipped out of {port} at night. The harbour watch never saw you, and the Mayor's {total} went unpaid.",
     "l.gift": "You called on the Mayor of {port} with a purse of {amount}. Your standing there rose by {gain}.",
@@ -753,6 +752,8 @@ EN = {
     "port.pl.wh_rent": "Warehouse rent", "port.pl.depot": "Warehouses opened, enlarged and sold back",
     "port.pl.upkeep": "Crew wages and ship upkeep", "port.pl.estate_upkeep": "Upkeep of the great house and patronages",
     "port.pl.bankrupt": "Bankruptcy: everything taken, debt cleared, stake given",
+    "port.pl.rot": "Cargo rotted in the hold (at cost)", "port.pl.legend": "Legends met at sea",
+    "port.pl.jail_drink": "Silver the crew drank while you were in jail", "port.pl.jail_spoil": "Cargo spoiled while you were in jail (at cost)",
     "port.pl.aboard": "Still aboard: {n} units would fetch {worth} here, against {paid} paid ({gain}). Not counted until sold.",
     "port.pl.note": "Cargo counts at what you paid for it on average. Ships and guns bought are not costs: you still own them.",
     "port.owe.title": "Debts and dues",
@@ -2493,6 +2494,28 @@ FAMILY.update({
 
 EN["l.table_underway"] = "Bound for {port}, Captain. The shore has let go of us. Keep your nerve; the sea can smell hesitation."
 FAMILY["l.table_underway"] = "Bound for {port}, Captain. We have left the harbour. Keep a steady course."
+# More of the same bank (27 Nov 2026). The First Mate only takes the Table's departure line in squalls or a typhoon
+# (table_chatter.py, voice.table_routine.narrator_sea), so these are rough-weather lines.
+EN.update({
+    "l.table_underway.0": "She's rolling hard, Captain. Hold on to me if you must; I'll allow it this once.",
+    "l.table_underway.1": "Bound for {port}, and the sea is in a mood. I'd say she's jealous, Captain.",
+    "l.table_underway.2": "Weather's turning rough, Captain. I've always found you at your best when things get rough.",
+    "l.table_underway.3": "The swell is up and so is my pulse. Keep her nose to it, Captain.",
+    "l.table_underway.4": "Wet decks all the way to {port}, Captain. Mind your footing. I'll mind the rest of you.",
+    "l.table_underway.5": "The wind has its hands in everything today, Captain. I can't say I blame it.",
+    "l.table_underway.6": "Hard going to {port}. Lash down what you want to keep, Captain. I've already tied myself to something sturdy.",
+    "l.table_underway.7": "She's taking it over the bow, Captain, and not complaining. A fine ship. I do admire stamina.",
+})
+FAMILY.update({
+    "l.table_underway.0": "She's rolling hard, Captain. Hold on to the rail.",
+    "l.table_underway.1": "Bound for {port}, and the sea is in a mood. Steady as she goes, Captain.",
+    "l.table_underway.2": "Weather's turning rough, Captain. This is when a good crew shows itself.",
+    "l.table_underway.3": "The swell is up. Keep her nose to it, Captain.",
+    "l.table_underway.4": "Wet decks all the way to {port}, Captain. Mind your footing.",
+    "l.table_underway.5": "The wind is into everything today, Captain. Lash it all down.",
+    "l.table_underway.6": "Hard going to {port}. Lash down what you want to keep, Captain.",
+    "l.table_underway.7": "She's taking it over the bow, Captain, and holding well. A fine ship.",
+})
 
 # The Voyage Certificate's wording and its women's lines (cert_text.py, 21 Nov 2026).
 import cert_text as _cert_text  # noqa: E402

@@ -40,7 +40,7 @@ except ImportError:
     pp = None
 
 # Expressions. The first five match the Media Library's own persona moods (media-admin.js PERSONA_MOODS);
-# bored / curious / hungry are the Port Authority's tells.
+# bored / curious / hungry / sad are the Port Authority's tells.
 MOODS = {
     "speaking": "caught mid-sentence, lips parted, one hand raised as she makes her point",
     "happy": "a broad, triumphant, delighted smile, eyes bright, good news written all over her face",
@@ -49,6 +49,8 @@ MOODS = {
     "idle": "a relaxed, unguarded moment, looking off to one side, lost in thought",
     "bored": "utterly bored, chin propped on one hand, heavy-lidded eyes drifting away from the papers, stifling a yawn",
     "curious": "suddenly interested, one eyebrow arched, head tilted, studying the viewer closely over the papers",
+    "sad": "a wistful, wounded little pout, eyes lowered then lifting to the viewer, one hand resting over her heart "
+           "beside a thin declaration, plainly disappointed to be offered less than she is due",
     "hungry": "leaning in over her desk with a hungry, predatory look, eyes lit with greed and fixed on the viewer, "
               "lips parted in a wolfish smile, as if she has just spotted a big lie in the manifest and can already "
               "taste the cargo",

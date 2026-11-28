@@ -136,9 +136,14 @@ try:
             break
     else:
         check("a new attempt is another cargo at the table's usual price", len(picked) > 1, picked)
+    at_desk = {post({"lesson": "authority-desk", "moves": []})["view"]["good"] for _i in range(12)}
+    check("the desk picks only cargo Manila trades", at_desk <= set(manual_feed.lesson_goods("authority-desk")), at_desk)
     check("only cargo both ports trade is picked", picked <= set(manual_feed.lesson_goods()), picked)
-    for good in manual_feed.lesson_goods():
-        base = engine.GOODS[good]["base"]
+    with open(os.path.join(ROOT, "presets", "market-m3.v1.json"), encoding="utf-8") as f:
+        known = json.load(f)["settings"]["goods"]
+    # every cargo the game server may pick: all the preset knows, the luxuries included (the Pi's tiers are on)
+    for good, spec in known.items():
+        base = spec["base"]
         ask = lambda *m: post({"lesson": "market-m3", "good": good, "base": base, "moves": list(m), "show": True})
         w = ask()
         lot, best = w["view"]["aboard"], w["better"]
@@ -188,11 +193,235 @@ try:
             ("sailing twice", {"lesson": "market-m3", "moves": [SAIL, SAIL]}, "sail"),
             ("finishing early", {"lesson": "market-m3", "moves": [FINISH]}, "finish"),
             ("a move after the end", {"lesson": "market-m3", "moves": [sell(2000), SAIL]}, "over"),
-            ("a long replay", {"lesson": "market-m3", "moves": [sell(1)] * 9}, "too_many"),
+            ("a long replay", {"lesson": "market-m3", "moves": [sell(1)] * 41}, "too_many"),
             ("moves that are not a list", {"lesson": "market-m3", "moves": "sell"}, "moves"),
             ("an oversize request", {"lesson": "market-m3", "moves": [], "pad": "x" * 5000}, "size")):
         r = post(dict(SILK, **body))
         check("refuses " + label, r.get("ok") is False and r.get("error") == code, r)
+
+    # ---- big orders (M2): the figures for silk at its usual price of 3,520 ----
+    def order(*moves, **more):
+        return post(dict({"lesson": "market-m2", "good": "silk", "base": 3520, "moves": list(moves)}, **more))
+
+    def buy(qty):
+        return {"do": "buy", "qty": qty}
+
+    w = order()["view"]
+    check("big orders open with an empty hold, silver to fill it and the posted price",
+          w["aboard"] == 0 and w["price"] == 3520 and w["capacity"] == 4800 and w["ask"] == 2400 and w["fill"] == 900, w)
+    for qty, times, share, word in ((300, 1.07, .92, "unfinished"), (1200, 1.17, .82, "good"),
+                                    (2400, 1.30, .55, "risky"), (4800, 1.56, .42, "disaster")):
+        res = order(buy(qty), FINISH).get("result") or {}
+        check("{:,} units: {}x posted, {:.0%} back, {}".format(qty, times, share, word),
+              res.get("grade") == word and abs(res.get("times", 0) - times) < .006
+              and abs(res.get("share", 0) - share) < .006, res)
+    one, two = order(buy(2400), FINISH)["result"], order(buy(1200), buy(1200), FINISH)["result"]
+    check("splitting an order in one visit does not make it cheaper", two["paid"] >= one["paid"], (one, two))
+    best = order(show=True)["better"]
+    check("the better order is the span that grades good",
+          best["from"] == 900 and order(buy(best["to"]), FINISH)["result"]["grade"] == "good"
+          and order(buy(best["to"] + 1), FINISH)["result"]["grade"] == "risky", best)
+    for label, moves, code in (("selling in a buying lesson", [sell(5)], "move"), ("finishing empty", [FINISH], "finish"),
+                               ("more than the hold", [buy(4801)], "quantity"), ("no units bought", [buy(0)], "quantity"),
+                               ("buying after the end", [buy(900), FINISH, buy(1)], "over")):
+        r = order(*moves)
+        check("big orders refuse " + label, r.get("ok") is False and r.get("error") == code, r)
+    for good, spec in known.items():
+        ask = lambda *m: post({"lesson": "market-m2", "good": good, "base": spec["base"], "moves": list(m), "show": True})
+        r = ask()
+        w, best = r["view"], r["better"]
+        mid = (best["from"] + best["to"]) // 2
+        asked = ask(buy(w["ask"]), FINISH)["result"]
+        grades = [ask(buy(n), FINISH)["result"]["grade"] for n in (best["from"], mid, best["to"], w["capacity"])]
+        check(good + ": the asked order sells back about half, the span is good, a full hold a disaster",
+              .45 < asked["share"] < .62 and grades == ["good"] * 3 + ["disaster"] and w["aboard"] == 0,
+              (asked["share"], best, grades))
+    check("big orders answer the same twice", order(buy(1200), FINISH) == order(buy(1200), FINISH))
+    picked = post({"lesson": "market-m2", "moves": []})["view"]
+    check("a new order is at the table's usual price", picked["price"] == engine.GOODS[picked["good"]]["base"], picked)
+
+    # ---- the Port Authority desk ----
+    def desk(choice=None, sealed=False, good="silk", visit=7):
+        moves = [{"do": "declare", "choice": choice, "sealed": sealed}] if choice else []
+        return post({"lesson": "authority-desk", "good": good, "base": known[good]["base"] if good in known else 1,
+                     "visit": visit, "moves": moves})
+
+    with open(os.path.join(ROOT, "presets", "market-m3.v1.json"), encoding="utf-8") as f:
+        known = json.load(f)["settings"]["goods"]
+    w = desk()
+    v = w["view"]
+    check("the desk opens taxed, with the hold's worth kept back",
+          not w["done"] and v["rate"] > 0 and v["tax"]["nothing"] == 0 and v["tax"]["correct"] > 0
+          and "value" not in v and "table" not in w and "result" not in w, w)
+    def settled(choice, months=0, **more):
+        """One declaration, answering the jail's plea when the fine brings one."""
+        r = desk(choice, **more)
+        if r.get("plea"):
+            r = post({"lesson": "authority-desk", "good": r["view"]["good"], "base": r["view"]["base"],
+                      "visit": r["view"]["visit"], "moves": [{"do": "declare", "choice": choice, "sealed": False},
+                                                             {"do": "plea", "months": months}]})
+        return r
+
+    check("the desk is Manila's", v["port"] == "manila", v)
+    for choice, word in (("correct", "good"), ("more", "good"), ("less", "risky"), ("nothing", "disaster")):
+        r = settled(choice)
+        check("Pay {} grades {}".format(choice, word), r["result"]["grade"] == word and len(r["table"]) == 4, r)
+    caught = next(w for w in (desk("nothing", visit=n) for n in range(1, 60)) if w.get("plea"))
+    plea, n = caught["plea"], caught["view"]["visit"]
+    check("a big fine brings the jail's plea and waits",
+          not caught["done"] and "result" not in caught and "table" not in caught
+          and [o["months"] for o in plea["opts"]] == [0, 1, 3]
+          and plea["opts"][0]["pay"] > plea["opts"][1]["pay"] > plea["opts"][2]["pay"] > 0, caught)
+    for months in (0, 1, 3):
+        r = settled("nothing", months=months, visit=n)
+        res, opt = r["result"], next(o for o in plea["opts"] if o["months"] == months)
+        check("{} months in the cell costs what the plea said".format(months),
+              r["done"] and res["jail"] == {"months": months, "paid": opt["pay"]} and res["fine"] == opt["pay"]
+              and res["grade"] == "disaster", res)
+    declare = {"do": "declare", "choice": "correct", "sealed": False}
+    for label, moves, code in (("a plea nobody offered", [declare, {"do": "plea", "months": 1}], "plea"),
+                               ("a plea first", [{"do": "plea", "months": 1}], "plea"),
+                               ("a sentence not on offer", [declare, {"do": "plea", "months": 2}], "move")):
+        r = post({"lesson": "authority-desk", "good": "silk", "base": 3520, "visit": 7, "moves": moves})
+        check("the desk refuses " + label, r.get("error") == code, r)
+    r = desk("correct", sealed=True)["result"]
+    check("sealed cargo pays nothing and does not finish the lesson", r["grade"] == "unfinished" and r["cost"] == 0, r)
+    check("the same landing rules the same twice", desk("nothing") == desk("nothing"))
+    for good in known:
+        bad = []
+        for visit in range(1, 9):
+            table = None
+            for choice in ("correct", "nothing", "less", "more"):
+                r = settled(choice, good=good, visit=visit)
+                table = {row["choice"]: row for row in r["table"]}
+                if r["result"]["cost"] > table[choice]["worst"] + 2:
+                    bad.append((visit, choice, r["result"]["cost"], table[choice]))
+            if not (table["correct"]["usual"] == table["correct"]["worst"] and table["less"]["worst"] > table["correct"]["worst"]
+                    and table["nothing"]["average"] > 5 * table["correct"]["average"]):
+                bad.append((visit, table))
+        check(good + ": Correct is certain, Less risks more, Nothing is ruinous", not bad, bad[:2])
+    for label, body, code in (
+            ("an unknown button", {"do": "declare", "choice": "half", "sealed": False}, "move"),
+            ("a seal that is not yes or no", {"do": "declare", "choice": "correct", "sealed": 1}, "move"),
+            ("a sale at the desk", {"do": "sell", "qty": 1}, "move")):
+        r = post({"lesson": "authority-desk", "moves": [body]})
+        check("the desk refuses " + label, r.get("ok") is False and r.get("error") == code, r)
+    r = post({"lesson": "authority-desk", "good": "silk", "base": 3520, "visit": 0, "moves": []})
+    check("the desk refuses a bad visit", r.get("error") == "visit", r)
+    r = post({"lesson": "authority-desk", "good": "silk", "base": 3520, "visit": 7, "moves": [declare, declare]})
+    check("the desk refuses a second declaration", r.get("error") == "plea", r)
+    first = post({"lesson": "authority-desk", "moves": []})["view"]
+    check("a new landing is at the table's usual price", first["base"] == engine.GOODS[first["good"]]["base"], first)
+
+    # ---- money: the debt clock ----
+    def money(*moves, visit=11):
+        return post({"lesson": "money-clock", "visit": visit, "moves": list(moves)})
+
+    end = {"do": "month"}
+    pay = lambda kind, op, amount: {"do": kind, "op": op, "amount": amount}
+    for visit in range(1, 13):
+        v = money(visit=visit)["view"]
+        left = money(end, visit=visit)
+        need = left["better"]["repay"]
+        repay = pay("loan", "repay", need + 1)
+        rest = v["silver"] - need - 1
+        grades = [money(*m, visit=visit)["result"]["grade"] for m in
+                  ((end,), (repay, end), (repay, pay("bank", "deposit", rest), end),
+                   (pay("loan", "repay", need - 2000), end))]
+        check("month {}: leaving it is a disaster, repaying risky, banking too good, short a disaster".format(visit),
+              v["calls_in"] == 1 and grades == ["disaster", "risky", "good", "disaster"]
+              and left["result"]["called"] and left["result"]["standing"] < 0 and left["alone"]["called"],
+              (grades, v, left["result"]))
+    r = money()
+    check("the month opens with the clock running and nothing revealed",
+          not r["done"] and r["view"]["thieves"] > 0 and "result" not in r and "better" not in r, r)
+    r = money(pay("loan", "repay", 5000))
+    check("a payment lowers the debt and the silver by the game's own sums",
+          r["view"]["debt"] == money()["view"]["debt"] - 5000 and r["view"]["silver"] == money()["view"]["silver"] - 5000, r)
+    check("the same month answers the same", money(end) == money(end))
+    for label, moves, code in (("paying nothing", [pay("loan", "repay", 0)], "move"),
+                               ("an odd payment", [pay("loan", "give", 5)], "move"),
+                               ("a sale", [sell(5)], "move"),
+                               ("withdrawing from an empty bank", [pay("bank", "withdraw", 10 ** 6), pay("bank", "withdraw", 1)], "money"),
+                               ("a move after the month ends", [end, pay("loan", "repay", 1)], "over")):
+        r = money(*moves)
+        check("money refuses " + label, r.get("ok") is False and r.get("error") == code, r)
+    first = post({"lesson": "money-clock", "moves": []})["view"]
+    other = {post({"lesson": "money-clock", "moves": []})["view"]["visit"] for _i in range(5)}
+    check("a new month is picked each attempt", first["visit"] > 0 and len(other) > 1, (first, other))
+
+    # ---- storms: the weather glass ----
+    def glass(*moves, visit=11):
+        return post({"lesson": "storm-glass", "visit": visit, "moves": list(moves)})
+
+    mend = {"do": "repair"}
+    to = lambda k: {"do": "sail", "dest": k}
+    for visit in range(1, 13):
+        v = glass(visit=visit)["view"]
+        ports = [c["port"] for c in v["courses"]]
+        best = glass(to(ports[0]), visit=visit)["result"]["best"]
+        grades = {(k, m): glass(*([mend, to(k)] if m else [to(k)]), visit=visit)["result"]["grade"]
+                  for k in ports for m in (True, False)}
+        want = {(k, m): "good" if k == best and m else "risky" if k == best or m else "disaster" for k, m in grades}
+        mended = glass(mend, to(best), visit=visit)
+        check("departure {}: mended on the safest course is good, half of that risky, neither a disaster".format(visit),
+              grades == want and sorted(c["level"] for c in v["courses"]) == [1, 2, 3]
+              and 0 < v["repair"] <= v["silver"] and v["hull"] < 100
+              and mended["result"]["paid"] == v["repair"] and mended["view"]["hull"] == 100
+              and mended["view"]["silver"] == v["silver"] - v["repair"]
+              and all(s["damaging"] <= w["damaging"] for s, w in zip(mended["sound"], mended["worn"])),
+              (grades, v, mended))
+    r = glass()
+    check("the glass opens in harbour with nothing revealed",
+          not r["done"] and not r["view"]["mended"] and "result" not in r and "worn" not in r, r)
+    check("the same departure answers the same", glass(mend, to("singapore")) == glass(mend, to("singapore")))
+    for label, moves, code in (("a port that is not a course", [to("manila")], "move"),
+                               ("a second repair", [mend, mend], "repair"),
+                               ("a sale", [sell(5)], "move"),
+                               ("a move after sailing", [to("singapore"), mend], "over")):
+        r = glass(*moves)
+        check("the glass refuses " + label, r.get("ok") is False and r.get("error") == code, r)
+    unused = glass()
+    post({"lesson": "market-m2", "good": "silk", "base": 3520, "moves": []})
+    check("the buying lesson leaves the other lessons' holds alone", glass() == unused, (unused, glass()))
+    first = post({"lesson": "storm-glass", "moves": []})["view"]
+    other = {post({"lesson": "storm-glass", "moves": []})["view"]["visit"] for _i in range(5)}
+    check("a new departure is picked each attempt", first["visit"] > 0 and len(other) > 1, (first, other))
+
+    # ---- sea battles: the sighting ----
+    def sea(*choices, visit=3, **extra):
+        return post(dict({"lesson": "sea-sighting", "visit": visit, "moves": [{"do": "sea", "choice": c} for c in choices]}, **extra))
+
+    for visit, best in ((3, "fight"), (4, "run"), (5, "pay")):
+        for opening in ("fight", "run", "retreat", "pay"):
+            chosen = [opening]
+            r = sea(*chosen, visit=visit)
+            while r.get("ok") and not r["done"]:
+                b = r["view"]["battle"]
+                shut = (opening == "pay" and b["stage"] != "parley") or (opening == "fight" and not b["can_fight"])
+                chosen.append("run" if shut else opening)
+                r = sea(*chosen, visit=visit)
+            res = r.get("result", {})
+            check("sighting {}, opening {}: {} is the good one".format(visit % 3, opening, best),
+                  r.get("ok") and res["best"] == best and (res["grade"] == "good") == (opening == best)
+                  and (opening != "retreat" or res["grade"] == "disaster") and len(r["table"]) == 4, r)
+    r = sea()
+    check("the sighting opens at the price with nothing revealed",
+          not r["done"] and r["view"]["battle"]["stage"] == "parley" and r["view"]["battle"]["can_pay"]
+          and "table" not in r and "result" not in r and r["view"]["frames"][0]["say"], r)
+    check("the same sighting answers the same", sea("run") == sea("run"))
+    clean = sea(family=True)
+    check("a family screen hears the clean lines over the same fight",
+          clean["view"]["frames"][0]["say"] != r["view"]["frames"][0]["say"]
+          and clean["view"]["battle"]["price"] == r["view"]["battle"]["price"]
+          and sea()["view"]["frames"] == r["view"]["frames"], (clean["view"]["frames"], r["view"]["frames"]))
+    for label, choices, code in (("an unknown button", ["surrender"], "move"), ("an offer nobody made", ["accept"], "choice"),
+                                 ("a choice after the fight", ["pay", "run"], "over")):
+        r = sea(*choices)
+        check("the sighting refuses " + label, r.get("ok") is False and r.get("error") == code, r)
+    first = post({"lesson": "sea-sighting", "moves": []})["view"]
+    other = {post({"lesson": "sea-sighting", "moves": []})["view"]["visit"] for _i in range(5)}
+    check("a new sighting is picked each attempt", first["visit"] > 0 and len(other) > 1, (first, other))
 
     house, family = play(), play(family=True)
     check("family screens get the clean fields, with the same numbers",

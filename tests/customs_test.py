@@ -296,7 +296,7 @@ def main():
     voice.PLAN.configure(cfg, engine.TEXT)
     assert voice.PLAN._who("m.customs_clean", "batavia") == "officer_batavia"
     assert voice.PLAN._who("m.customs_clean", None) == "taxlady"
-    assert voice.PLAN._who("l.anchored", "batavia") == cast.speaker_for(cfg, "l.anchored")
+    assert voice.PLAN._who("l.anchor", "batavia") == cast.speaker_for(cfg, "l.anchor")
     # 7. Standing in the port cuts both her buyouts and her audits; low standing raises both.
     g = Game(seed=7)
     g.join("Ann", "")

@@ -134,26 +134,6 @@ const input = (k, ph, extra) =>
 const btn = (label, action, data, cls, disabled) =>
   `<button type="button" class="${cls || ""}" data-act="${action}" ${data || ""} ${disabled ? "disabled" : ""}>${label}</button>`;
 
-/* SELL-BACK PRICE (Game 5 review, Phase 2, 21 Nov 2026). What a buy would fetch if it were sold straight
-   back here. The buy lifts the price from mid to mid * (1 + k); selling the same units brings it back
-   down, so the dealers pay the average of the two less their margin, and the purse cuts it like any other
-   sale (a buy never uses the purse up). It is quote(buy) then quote(sell) of engine.Game, run on the
-   state before the buy. A buy of rules.market.sellback_depths x the cargo's depth or more is "big". */
-function fullSellBack(good, qty) {
-  const mid = S.me.prices[good], k = D.impact * qty / D.goods[good].depth;
-  return Math.floor(qty * (mid * (1 + k) + mid) / 2 * (1 - S.me.spread));
-}
-function sellBackOf(good, qty) { return purseCut(good, fullSellBack(good, qty)); }
-function bigBuy(good, qty) {
-  const depths = D.market && D.market.sellback_depths;
-  return qty > 0 && depths != null && qty >= depths * D.goods[good].depth;
-}
-/* "ok", "amber" or "red": how little of the cost comes back, on the same lines as the trade bar's average
-   (rules.market.avg_amber and avg_red, upside down). */
-function backHeat(cost, back) {
-  const mk = D.market || {}, share = cost > 0 ? back / cost : 1;
-  return share <= 1 / (mk.avg_red || 2.5) ? "red" : share <= 1 / (mk.avg_amber || 1.5) ? "amber" : "ok";
-}
 /* A big buy in the amber or red tints its whole market row (bar, thumb and button), not just the chip. */
 function rowHeat(g, tr) {
   if (tr.side !== "buy" || !bigBuy(g, tr.qty)) return "";
@@ -168,15 +148,6 @@ function sellBackChip(g, qty) {
   const tip = te("market.back_tip", { n: qty.toLocaleString(), good: name, back: money(back), pct: Math.round(share * 100), cost: money(cost) })
     + (back < fullSellBack(g, qty) ? te("market.back_tip_purse", { left: money(left), good: name, over: Math.round(D.market.purse_over * 100) }) : "");
   return `<em class="mk-pl back ${backHeat(cost, back)}" title="${tip}"><small>${te("market.back")}</small><b>${moneyShort(back)}</b></em>`;
-}
-/* THE BIG-BUY CONFIRM (Game 6 review, 22 Nov 2026). A big buy (bigBuy) that would sell straight back for
-   rules.market.buy_confirm_share of its cost or less waits for "Buy anyway" or "Keep it" too, on the same
-   modal. Switched off by rules.market.buy_confirm. The server still takes any buy. */
-function buyPast(good, qty) {
-  const mk = D.market || {};
-  if (mk.buy_confirm === false || !S.me || !S.me.prices || !bigBuy(good, qty)) return false;
-  const cost = quote(good, qty, "buy");
-  return cost > 0 && sellBackOf(good, qty) / cost <= (mk.buy_confirm_share != null ? mk.buy_confirm_share : 0.67);
 }
 function sellPast(good, qty) {
   return !(D.market && D.market.purse_confirm === false) && pursePast(good, qty);
@@ -252,22 +223,6 @@ const guns = () => S.me.ships.reduce((n, s) => n + s.guns, 0);
 const cannons = () => S.me.ships.reduce((n, s) => n + (s.cannons || 0), 0);
 const cannonSlots = () => D.cannon_slots || 2;
 const pct = (x, digits) => (x * 100).toFixed(digits == null ? 1 : digits).replace(/\.0+$/, "");
-
-function sailIcon(kind) {
-  const paths = {
-    calm: '<path d="M3 13c2-2 4-2 6 0s4 2 6 0 4-2 6 0M5 17c2-1.7 4-1.7 6 0s4 1.7 6 0"/>',
-    fair: '<circle cx="12" cy="12" r="3.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2.1 2.1M16.9 16.9 19 19M19 5l-2.1 2.1M7.1 16.9 5 19"/>',
-    squalls: '<path d="M6 15a4 4 0 0 1 .7-7.9A5.5 5.5 0 0 1 17.4 9 3.2 3.2 0 0 1 18 15H6Z"/><path d="m8 18-1 2M13 18l-1 2M18 18l-1 2"/>',
-    typhoon: '<path d="M20 7.5c-2.8-3.6-8.7-4.4-12.4-1.7C4.2 8.3 3.5 13 5.8 16.1c2 2.8 6 3.5 8.7 1.4 2.4-1.8 2.9-5.3 1.1-7.6-1.5-2-4.4-2.4-6.3-.9-1.6 1.2-1.9 3.6-.7 5.1"/>',
-    distance: '<circle cx="12" cy="12" r="8.5"/><path d="m15.5 8.5-2.1 4.9-4.9 2.1 2.1-4.9 4.9-2.1Z"/>',
-    intel: '<path d="M2.5 12s3.5-5.5 9.5-5.5 9.5 5.5 9.5 5.5-3.5 5.5-9.5 5.5S2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.4"/>',
-    standing: '<path d="M12 2.5 20 6v5.8c0 4.7-3.2 7.7-8 9.7-4.8-2-8-5-8-9.7V6l8-3.5Z"/><path d="m9 12 2 2 4-4"/>',
-    best: '<path d="M3 17 9 11l4 4 8-8"/><path d="M15 7h6v6"/>',
-    run: '<path d="M4 8h14l-3.5-3.5M20 16H6l3.5 3.5"/>',
-    danger: '<path d="M12 3a7 7 0 0 0-7 7c0 2.4 1.2 4.2 3 5.3V18h8v-2.7c1.8-1.1 3-2.9 3-5.3a7 7 0 0 0-7-7Z"/><circle cx="9.3" cy="10.5" r="1.4"/><circle cx="14.7" cy="10.5" r="1.4"/><path d="M10 18v3M14 18v3"/>',
-  };
-  return `<svg class="dest-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${paths[kind] || paths.distance}</svg>`;
-}
 
 function voyageRisk(a, b, level) {
   const r = D.voyage_risk || { risk_min: .6, risk_max: 1.8, risk_div: 350,
@@ -1776,9 +1731,25 @@ function clearanceLedger() {
 const PL_GROUPS = [
   ["trade", ["sales", "pa_sold", "cost"]],
   ["port", ["dues", "gift", "depot", "wh_rent", "repairs", "protection", "upkeep", "estate_upkeep", "pa_tax", "pa_fine", "pa_bribe", "pa_premium", "tips"]],
-  ["money", ["interest", "bank_interest", "contracts", "remit_fee", "remit_lost"]],
-  ["perils", ["booty", "parley", "plundered", "seized", "fines", "overboard", "ships_lost", "wreck", "wreck_cargo", "robbed", "wh_robbed"]],
+  ["money", ["interest", "bank_interest", "contracts", "remit_fee", "remit_lost", "bankrupt"]],
+  ["perils", ["booty", "parley", "plundered", "seized", "fines", "overboard", "rot", "ships_lost", "wreck", "wreck_cargo", "robbed", "wh_robbed",
+              "jail_drink", "jail_spoil", "legend"]],
 ];
+/* A month's bank interest on a deposit, as the engine pays it (Game.bank_interest): the full rate on the first
+   slice, less on the next (S.bank_tiers, sized for this game's length), plus the great house's bonus. */
+function bankInterestOn(bank) {
+  const es = (S.me && S.me.estate) || {};
+  const extra = es.stage && (es.bank_anywhere || S.me.port === myHome()) ? es.bank_bonus || 0 : 0;
+  let left = Math.max(0, bank), low = 0, total = 0;
+  for (const tier of S.bank_tiers || D.bank_tiers || [{ to: null, rate: D.bank_rate || 0 }]) {
+    const part = tier.to == null ? left : Math.min(left, Math.max(0, tier.to - low));
+    total += part * Math.max(0, tier.rate + extra);
+    left -= part;
+    if (tier.to != null) low = tier.to;
+    if (left <= 0) break;
+  }
+  return total;
+}
 const plTotal = lines => Object.values(lines || {}).reduce((a, b) => a + b, 0);
 const signed = n => (n > 0 ? "+" : "") + money(n);
 const tone = n => n > 0.5 ? "up" : n < -0.5 ? "down" : "";
@@ -2114,11 +2085,11 @@ function monthEnd() {
   const house = december && me.estate ? Math.max(0, me.estate.upkeep || 0) : 0;
   const patrons = december && me.shares ? (me.shares.patron_of || []).length : 0;
   const out = dues + wages + rent + house;
-  const rate = D.loan_rate || 0, bankRate = D.bank_rate || 0;
+  const rate = D.loan_rate || 0;
   let interest = me.debt > 0 ? me.debt * rate : 0, capped = false;
   if (me.debt > 0 && me.debt_cap > 0 && me.debt + interest > me.debt_cap) { interest = Math.max(0, me.debt_cap - me.debt); capped = true; }
   interest = Math.round(interest);
-  const earned = me.bank > 0 ? Math.round(me.bank * bankRate) : 0;
+  const earned = me.bank > 0 ? Math.round(bankInterestOn(me.bank)) : 0;
   const rot = me.rot && me.rot.on && me.rot.age
     ? Object.keys(me.rot.age).filter(g => (me.cargo || {})[g] > 0 && D.goods[g] && me.rot.age[g] + 1 > me.rot.grace).map(g => ({ g, age: me.rot.age[g] })) : [];
   return { staying, slipping, dues, cut: cut && cut.amount > 0 ? cut : null, profitRate: (bill.profit_rate || 0) * level,
@@ -2366,7 +2337,7 @@ function portOwe() {
   const remit = rt && rt.n ? row(te("port.remit.sent"), amt(rt.sent), ten("port.remit.trips_note", rt.n))
     + row(te("port.remit.fees"), amt(rt.fee, "down")) + row(te("port.remit.lost"), amt(rt.lost, rt.lost > 0 ? "down" : ""))
     + row(`<b>${te("port.remit.arrived", { home: esc(portName(myHome())) })}</b>`, amt(rt.arrived, "up")) : "";
-  const bank = me.bank > 0 ? row(te("port.owe.bank"), amt(me.bank, "up"), te("port.owe.bank_note", { rate: pct(D.bank_rate, 2), interest: money(me.bank * D.bank_rate) })) : "";
+  const bank = me.bank > 0 ? row(te("port.owe.bank"), amt(me.bank, "up"), te("port.owe.bank_note", { rate: pct(D.bank_rate, 2), interest: money(bankInterestOn(me.bank)) })) : "";
 
   return `${hero}<table class="pt-table pt-owetable">${group(te("port.owe.grp_lender"), lender)}${group(te("port.remit.title"), remit)}${group(te("port.owe.grp_collect"), collect)}${group(te("port.owe.grp_port"), port)}${group(te("port.owe.grp_bank"), bank)}</table>
     ${home ? `<div class="pt-actions">${btn(te("port.owe.to_services") + ' <span aria-hidden="true">&rsaquo;</span>', "port_jump", 'data-to="lender"', "pt-go")}</div>` : ""}`;
@@ -2469,7 +2440,6 @@ function portPaper() {
    sits mid-bar and each direction gets its own half, however lopsided the amounts (a direction with
    nothing to move gets no half at all). The bar's value is a position, SVC_STEPS a side; ui.vals still
    holds the amount moved (- left, + right). */
-const SVC_STEPS = 1000;
 /* What it takes to clear the debt: at home the debt itself; from another port's office, enough that the debt is
    still cleared after the merchant's fee (a robbery on the road can still leave some). */
 function repayNeed() {
@@ -2494,19 +2464,9 @@ function serviceTransfer(k, g) {
   const delta = at - have, qty = Math.abs(delta);
   const label = g ? qty.toLocaleString() : money(qty);
   const side = delta < 0 ? "sell" : delta > 0 ? "buy" : "";
-  // Where things sit along the bar, 0..1: nothing-moved in the middle when both directions are open.
-  const zero = have && room ? .5 : have ? 1 : 0;
-  const frac = delta < 0 ? zero * (1 + delta / have) : delta > 0 ? zero + (1 - zero) * delta / room : zero;
-  const pos = delta < 0 ? -Math.max(1, Math.round(-delta / have * SVC_STEPS))
-    : delta > 0 ? Math.max(1, Math.round(delta / room * SVC_STEPS)) : 0;
-  return { key, have, room, max, at, qty, left, right, label, pos,
-    op: delta < 0 ? left : right, side, bar: { max: 1, have: zero, at: frac, side } };
-}
-
-/* A bar position back to the amount it stands for (- left, + right); both ends are exact. */
-function serviceAmount(range) {
-  const p = +range.value || 0, have = +range.dataset.have || 0, room = +range.dataset.room || 0;
-  return p < 0 ? -Math.round(-p / SVC_STEPS * have) : Math.round(p / SVC_STEPS * room);
+  const place = serviceBar(have, room, delta);
+  return { key, have, room, max, at, qty, left, right, label, pos: place.pos,
+    op: delta < 0 ? left : right, side, bar: place.bar };
 }
 
 /* Short labels for the service cards (kept here, not in strings.py: they are headings, not spoken lines). */
@@ -2625,7 +2585,7 @@ function portServiceCards() {
     const stats = svcStats([
       [SVC.balance, money(me.bank)],
       [SVC.rate, pct(D.bank_rate, 2) + "%"],
-      [SVC.next, me.bank > 0 ? "+" + money(me.bank * D.bank_rate) : "—", me.bank > 0 ? "up" : ""],
+      [SVC.next, me.bank > 0 ? "+" + money(bankInterestOn(me.bank)) : "—", me.bank > 0 ? "up" : ""],
       [SVC.ashore, money(me.cash), "", br ? `${SVC.theft} ~${(br.odds * 100).toFixed(1).replace(/\.0$/, "")}%` : ""],
     ]);
     const rest = br ? `<div class="pt-actions pt-bank-rest">${btn(te("bank.rest", { amount: money(br.amount) }), "bank_rest", "", "pt-go primary")}</div>` : "";

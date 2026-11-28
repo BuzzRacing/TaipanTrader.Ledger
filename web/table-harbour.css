@@ -1,0 +1,21 @@
+.hv-port-theatre{position:absolute;inset:98px 32px 244px;z-index:3;pointer-events:none}
+.hv-port-theatre svg{display:block;width:100%;height:100%;filter:drop-shadow(0 12px 25px #0009)}
+.hv-table.is-harbour .hv-board,.hv-table.is-harbour .hv-persona,.hv-table.is-harbour #hv-harbor{display:none}
+.hv-table.is-harbour .hv-story{left:44px;right:44px;bottom:150px;width:auto;padding:20px 24px;background:linear-gradient(90deg,#0e1816ed,#0e1816bd);border-top:1px solid #d4b86e88}
+.hv-table.is-harbour .hv-story h1{font-size:32px}
+.hv-table.is-harbour .hv-details .facts{gap:18px 30px}
+.harbour-marker circle{fill:#143f3866;stroke:#edd69b;stroke-width:2;vector-effect:non-scaling-stroke}
+.harbour-work text{fill:#fff5da;font:24px Georgia,serif;text-anchor:middle;paint-order:stroke;stroke:#112923;stroke-width:5;stroke-linejoin:round}
+.harbour-transfer-path{stroke:#efd394;stroke-width:2;stroke-dasharray:5 10;fill:none;opacity:.45}
+.harbour-crate{fill:#b88449;stroke:#ffe0a2;stroke-width:2}
+.harbour-crate-band{fill:none;stroke:#52351e;stroke-width:2}
+.harbour-silver{fill:#f3ede0;stroke:#af9457;stroke-width:2}
+.harbour-spark{fill:none;stroke:#ffe8a2;stroke-width:3}
+.harbour-hull{fill:#3e3024;stroke:#e1b875;stroke-width:2}
+.harbour-mast{fill:none;stroke:#d5b475;stroke-width:3}
+.harbour-sail{fill:#b88c5b;stroke:#e9d1a0;stroke-width:2}
+.harbour-fleet,.harbour-prop{filter:drop-shadow(0 4px 3px #0009)}
+@media(max-aspect-ratio:3/2){
+  .hv-port-theatre{height:calc((var(--w,1080px) - 64px)*822/1913);bottom:auto}
+  .hv-table.is-harbour .hv-story{left:42px;right:42px;top:calc(130px + (var(--w,1080px) - 64px)*822/1913);bottom:auto}
+}
