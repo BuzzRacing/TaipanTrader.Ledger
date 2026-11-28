@@ -108,16 +108,18 @@ def generate_portrait(prompt, character):
     return data
 
 
-def generate_image(prompt, prefix, width, height, negative=None, seed=None):
+def generate_image(prompt, prefix, width, height, negative=None, seed=None, refs=()):
     """Render one image on the farm. Returns (png_bytes, seed). Pass seed to re-render a known picture
-    (Media Library "Regen"); leave it out for a fresh random one."""
+    (Media Library "Regen"); leave it out for a fresh random one. refs are picture files the model paints from
+    ("<image 1>" in the prompt is the first): Qwen Image 2.1 only."""
     prompt = str(prompt or "").strip()
     if len(prompt) < 20:
         raise ImageGenError("Write a prompt before generating.")
     if len(prompt) > 6000:
         raise ImageGenError("The prompt is longer than 6,000 characters.")
     cfg, base, workflow_path = _settings()
-    cfg = render_profile(cfg, prompt)
+    if not refs:                      # reference pictures need the main Qwen workflow, whatever the prompt says
+        cfg = render_profile(cfg, prompt)
     workflow_path = _workflow_path(cfg)
     with open(workflow_path, encoding="utf-8") as f:
         workflow = json.load(f)
@@ -141,6 +143,14 @@ def generate_image(prompt, prefix, width, height, negative=None, seed=None):
         workflow["7"]["inputs"]["steps"] = steps
         workflow["9"]["inputs"]["filename_prefix"] = prefix
 
+    if refs:
+        if (workflow.get("4") or {}).get("class_type") != "TextEncodeQwenImage21":
+            raise ImageGenError("Painting from reference pictures needs the Qwen Image 2.1 workflow.")
+        for n, path in enumerate(refs, 1):
+            node = str(100 + n)
+            workflow[node] = {"class_type": "LoadImage", "inputs": {"image": _upload_image(base, path)}}
+            workflow["4"]["inputs"]["images.image_{}".format(n)] = [node, 0]
+        workflow["4"]["inputs"]["vae"] = ["3", 0]
     result = _json(base + "/prompt", "POST", {"prompt": workflow}, 30)
     if result.get("node_errors"):
         raise ImageGenError("The image farm rejected part of the workflow.")

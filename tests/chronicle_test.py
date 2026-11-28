@@ -147,6 +147,35 @@ def test_the_picture_queue_paints_the_places_the_page_reads():
             assert {"chronicle", q.PLACES[place][1]} <= set(job["tags"].split(", "))
 
 
+def test_the_group_shot_is_painted_from_its_cast():
+    import config
+    import group_shot
+    import media
+    import recipes
+    cfg = config.defaults()
+    cast = group_shot.DEFAULT_CAST
+    for clean in (True, False):
+        text = group_shot.prompt(cfg, cast, clean)
+        assert "exactly four women" in text and "<image 4>" in text and "<image 5>" not in text
+        assert text.count(group_shot.pp.ADULT) == 4 and text.count("(age ") == 4
+    assert not media.NSFW_WORDS.search(group_shot.prompt(cfg, list(cfg["characters"])[:6], True))
+    for bad in (cast[:1], cast + ["lender", "taxlady", "customs"], ["bosun", "bosun"], ["bosun", "nobody"]):
+        try:
+            group_shot.prompt(cfg, bad, True)
+            raise AssertionError(bad)
+        except group_shot.CastError:
+            pass
+    picture = lambda url, nsfw, roles: {"kind": "persona", "subject": "bosun", "type": "image", "url": url, "nsfw": nsfw,
+                                        "roles": roles, "tags": [], "enabled": True}
+    items = [picture("/media/a.webp", True, ["portrait"]), picture("/media/w.webp", False, ["wallpaper"]),
+             picture("/media/b.webp", False, ["idle"]), picture("/media/c.webp", False, ["portrait"])]
+    cfg["characters"]["narrator"]["portrait"] = "/uploads/n.webp"
+    assert group_shot.reference_urls(cfg, items, ["bosun", "narrator"]) == ["/media/c.webp", "/uploads/n.webp"]
+    assert "finale" in [k for k, _name in media.SCENES]
+    saved = recipes.clean_one({r["id"]: r for r in recipes.STARTERS}["finale_group_shot"])
+    assert saved["cast"] == cast and saved["exact"] and saved["subjects"] == ["finale"]
+
+
 def test_periods_are_months_for_a_short_voyage_and_years_for_a_long_one():
     engine.configure()
     short, long_ = chronicle._Periods(0, 12), chronicle._Periods(0, 59)

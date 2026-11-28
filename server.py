@@ -49,6 +49,7 @@ import certificate
 import chronicle
 import config
 import engine
+import group_shot
 import finale
 import fonts
 import dashboard_feed
@@ -2247,13 +2248,23 @@ class Handler(BaseHTTPRequestHandler):
             if aspect not in imagegen.ASPECTS:
                 return self._send(200, {"ok": False, "error": "That shape is not supported."})
             prompt = str(body.get("prompt") or "").strip()
+            nsfw = body.get("nsfw") if body.get("nsfw") in ("auto", "yes", "no") else "auto"
+            cast = body.get("cast") if isinstance(body.get("cast"), list) else []
+            if cast:                # a group shot: the game writes the prompt, from the cast (any wording sent is extra)
+                if kind != "scene" or subject != group_shot.SUBJECT:
+                    return self._send(200, {"ok": False, "error": "A cast is for the Chronicle's group shot only."})
+                nsfw = "no" if nsfw == "no" else "yes"
+                try:
+                    prompt = group_shot.prompt(cfg, cast, nsfw == "no", prompt)
+                    group_shot.reference_urls(cfg, media.load(cfg)["items"], cast)
+                except group_shot.CastError as e:
+                    return self._send(200, {"ok": False, "error": str(e)})
             if len(prompt) < 20:
                 return self._send(200, {"ok": False, "error": "Write a prompt (at least 20 characters) first."})
             try:
                 count = max(1, min(8, int(body.get("count") or 1)))
             except (TypeError, ValueError):
                 count = 1
-            nsfw = body.get("nsfw") if body.get("nsfw") in ("auto", "yes", "no") else "auto"
             # Needs Attention's clean twins are filed as family-friendly with nobody reading the prompt first.
             if body.get("require_clean") and media.nsfw_from_prompt(prompt):
                 return self._send(200, {"ok": False, "error": "That prompt still reads as NSFW; reword it by hand."})
@@ -2262,7 +2273,7 @@ class Handler(BaseHTTPRequestHandler):
             w, h = imagegen.ASPECTS[aspect]
             job = media.JOBS.add(kind, subject, roles, prompt[:6000], w, h, count, nsfw,
                                  tags=media._tags(body.get("tags") or ""), aspect=aspect,
-                                 replaces=str(body.get("replaces") or ""))
+                                 replaces=str(body.get("replaces") or ""), cast=cast)
             journal.log("INFO", "admin", "Media library: queued {} picture(s) for {}/{}".format(
                 count, kind, subject or "-"), **self._via())
             return self._send(200, {"ok": True, "job": job["id"], "msg": "Queued {} picture{}. Each is filed as it "
@@ -2295,7 +2306,7 @@ class Handler(BaseHTTPRequestHandler):
             nsfw = "yes" if it.get("nsfw") else "no"
             job = media.JOBS.add(kind, it.get("subject") or "", it.get("roles") or [], prompt[:6000], w, h, 1, nsfw,
                                  tags=it.get("tags") or [], aspect=aspect, replaces=iid,
-                                 seed=seed if mode == "same" else None)
+                                 seed=seed if mode == "same" else None, cast=it.get("cast") or ())
             journal.log("INFO", "admin", "Media library: {} {} ({}/{}){}".format(
                 "regen" if mode == "same" else "reroll", it.get("url"), kind, it.get("subject") or "-",
                 " seed {}".format(seed) if mode == "same" else ""), **self._via())

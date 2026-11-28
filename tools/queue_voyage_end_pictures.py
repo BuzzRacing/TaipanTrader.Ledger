@@ -1,4 +1,4 @@
-"""The Voyage Chronicle's "voyage's end" pictures: one shared look for all 13 places, and every woman reading the
+"""The Voyage Chronicle's "voyage's end" pictures: one shared look for all 12 places, and every woman reading the
 page instead of looking out of it. Used by Queue_Voyage_End_Pictures.bat and by the Media Gallery recipe
 "Voyage Chronicle: voyage's end" (recipe_scenes.py), so both paint the same thing.
 
@@ -6,7 +6,7 @@ The look: the last evening of the voyage. One warm low light, oxblood, aged bras
 memory-like finish, and something from the voyage in her hands. A woman on the left of the page faces right and a
 woman on the right faces left (SIDES, which web/chronicle.js follows), in a tall 3:4 frame.
 
-Default = 13 places x 2 looks (sultry + clean) = 26 pictures, tagged "chronicle", "voyage-end" and the place's
+Default = 12 places x 2 looks (sultry + clean) = 24 pictures, tagged "chronicle", "voyage-end" and the place's
 chronicle-* tag, role "portrait". Where a place has voyage-end pictures, the Chronicle shows those and leaves the
 older chronicle ones aside. Nothing is replaced or deleted.
 
@@ -30,7 +30,7 @@ TAG = "voyage-end"
 # Which side of the page each place's woman stands on; web/chronicle.js SIDES must match
 # (tests/chronicle_test.py checks it). The six fortune moments all stand on the right.
 SIDES = {"breath": "left", "race": "right", "golden": "left", "night": "right", "guns": "left", "crown": "right",
-         "close": "left", "beat_start": "right", "beat_debt_free": "right", "beat_night": "right",
+         "beat_start": "right", "beat_debt_free": "right", "beat_night": "right",
          "beat_sale": "right", "beat_peak": "right", "beat_end": "right"}
 
 SCENES = {
@@ -45,8 +45,6 @@ SCENES = {
     "guns": "sitting astride a cooling deck cannon on a quiet deck, the slow match burnt low, a powder-stained sea "
             "chart across her knee",
     "crown": "perched on a sealed crate in an emptying customs shed, pressing a red wax seal onto the last manifest",
-    "close": "on the home wharf at last light with the harbour register open in her arms and a lantern just lit, "
-             "ships riding at anchor behind her",
     "beat_start": "at her rosewood desk weighing a small first purse of silver in her palm beside an open ledger",
     "beat_debt_free": "at the brass teller's grille pressing a red wax seal onto a paid account",
     "beat_night": "alone in the great cabin by a single swinging lamp, writing a black entry in the crimson logbook, "

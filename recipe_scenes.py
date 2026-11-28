@@ -51,7 +51,7 @@ ROT_ROLES = ["rot_" + k for k in ("general", "marijuana", "rice", "tea", "spices
 PICK_ROLES = ["pick_pose_point", "pick_pose_thumbs"]
 CHRON_LABELS = {"breath": "Chronicle, in one breath", "race": "Chronicle, the race", "golden": "Chronicle, Golden Sale",
                 "night": "Chronicle, worst month", "guns": "Chronicle, sea battles",
-                "crown": "Chronicle, the Crown's share", "close": "Chronicle, books closed",
+                "crown": "Chronicle, the Crown's share",
                 "beat_start": "Chronicle moment, first purse", "beat_debt_free": "Chronicle moment, debt cleared",
                 "beat_night": "Chronicle moment, worst month", "beat_sale": "Chronicle moment, golden sale",
                 "beat_peak": "Chronicle moment, the crest", "beat_end": "Chronicle moment, home"}

@@ -39,6 +39,7 @@ import threading
 import time
 
 import config
+import group_shot
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 WEB = os.path.join(ROOT, "web")
@@ -150,6 +151,8 @@ SCENES = [["holding_nsfw", "Holding NSFW"], ["title", "Title & lobby"], ["loadin
           ["seafight_flagship", "Sea battle: the flagship"],
           ["wreck", "Shipwreck"], ["seizure", "Customs seizure"], ["robbery", "Robbery"],
           ["victory", "Game over / winner"], ["voyage", "At sea"], ["market", "Trading"],
+          # The Voyage Chronicle's last picture (group_shot.py).
+          ["finale", "Chronicle finale: the group shot"],
           # Legends (legend.py, 20 Nov 2026): the picture behind a chapter. "legend" is the fallback for any
           # chapter with none of its own; a chapter with no picture at all shows the port by night or the sea.
           ["legend", "Legend: any chapter (fallback)"],
@@ -428,6 +431,10 @@ def _clean_item(it):
         "added": str(it.get("added") or "")[:20],
         "replaces": str(it.get("replaces") or "") if ITEM_RE.match(str(it.get("replaces") or "")) else "",
     }
+    # The women a group shot was painted from, left to right (group_shot.py), so a Regen uses them again.
+    cast = [str(k) for k in it.get("cast") or [] if ID_RE.match(str(k))][:8] if isinstance(it.get("cast"), list) else []
+    if cast:
+        out["cast"] = cast
     # Clips made from a picture (Anthony, 20 Nov 2026: videos in the Media Library). "from_item" is the
     # picture it was made from (its poster), "pair" links the clean and NSFW clips made together.
     if out["type"] == "video":
@@ -1099,6 +1106,8 @@ def public(cfg):
                  "p": it["primary"], "g": it["tags"]}
         if it["type"] == "video" and it.get("from_item"):
             entry["from"] = it["from_item"]
+        if it.get("cast"):                       # who is in a group shot, for the Chronicle's billing line
+            entry["c"] = it["cast"]
         items.setdefault(it["kind"], {}).setdefault(it["subject"], []).append(entry)
     # A clip made from a picture shows that picture as its poster (and while it loads), but only if the
     # picture may be shown on this screen too.
@@ -1201,7 +1210,7 @@ def admin_view(cfg):
             scene_prompts.setdefault(subject, {}).update(entries)
     except Exception as exc:
         scene_notes = ["The tax and weather recipes could not be prepared: {}".format(exc)]
-    return {"scene_prompts": scene_prompts, "virtual_roles": virtual_roles, "scene_notes": scene_notes, "items": items, "rules": lib["rules"], "options": lib["options"], "kinds": KINDS, "modes": MODES,
+    return {"group_max": group_shot.MAX, "scene_prompts": scene_prompts, "virtual_roles": virtual_roles, "scene_notes": scene_notes, "items": items, "rules": lib["rules"], "options": lib["options"], "kinds": KINDS, "modes": MODES,
             "prompts": prompts, "promotion_styles": config.promotion_styles(),
             "subjects": subjects(cfg), "in_use": sorted(in_use), "counts": counts, "family": family(cfg),
             "rule_defaults": RULE_DEFAULTS, "slots": slot_status(cfg), "nsfw_words": NSFW_WORDS.pattern}
@@ -1330,7 +1339,7 @@ class Jobs:
         return job
 
     def add(self, kind, subject, roles, prompt, width, height, count, nsfw, negative=None, tags=(), aspect="",
-            replaces="", seed=None):
+            replaces="", seed=None, cast=()):
         job = {"id": "j" + secrets.token_hex(4), "kind": kind, "subject": subject, "roles": list(roles),
                "tags": list(tags), "prompt": prompt, "negative": negative, "width": width, "height": height,
                "aspect": aspect, "count": count, "done": 0, "failed": 0, "items": [], "nsfw": nsfw,
@@ -1338,6 +1347,8 @@ class Jobs:
                "replaces": replaces if ITEM_RE.match(replaces or "") else "",
                # Anthony, 20 Nov 2026: a fixed seed re-renders a known picture (Media Library quick "Regen").
                "seed": seed if isinstance(seed, int) and seed >= 0 else None}
+        if cast:
+            job["cast"] = list(cast)
         return self._push(job)
 
     def add_video(self, source, motion, seeds, nsfw, tags=(), pair="", seconds=10, loop=True, width=0, height=0):
@@ -1644,6 +1655,9 @@ class Jobs:
                         break
                     try:
                         fixed = {"seed": job["seed"]} if job.get("seed") is not None else {}
+                        if job.get("cast"):       # a group shot is painted from each woman's own picture
+                            urls = group_shot.reference_urls(config.load(), load()["items"], job["cast"])
+                            fixed["refs"] = [path_for(u) for u in urls]
                         t0 = job["item_started"] = time.time()
                         data, seed = self.render(job["prompt"], "seatrader/{}-{}".format(job["kind"], job["subject"] or "item"),
                                                  job["width"], job["height"], job["negative"], **fixed)
@@ -1652,7 +1666,8 @@ class Jobs:
                         data, ext = compact_picture(data)
                         it = add_bytes(data, ext, job["kind"], job["subject"], job["roles"], job["tags"], nsfw,
                                        "generated", job["prompt"], seed, stem="{}-{}".format(job["kind"], job["subject"]),
-                                       reviewed=not nsfw, replaces=job.get("replaces") or "")
+                                       reviewed=not nsfw, replaces=job.get("replaces") or "",
+                                       extra={"cast": job["cast"]} if job.get("cast") else None)
                         job["items"].append(it["id"])
                         job["done"] += 1
                         if self.log:

@@ -284,6 +284,19 @@
     return out;
   }
   const roleHit = (i, r) => i.roles.some(x => x === r || x.startsWith(r + "_")) || i.tags.some(t => String(t).toLowerCase() === r);
+  // The Role filter's own option list: the current Kind's roles, or every kind's roles grouped when none is chosen.
+  function roleOptions() {
+    const K = kinds()[M.kind];
+    return K ? K.roles.map(([k, n]) => `<option value="${e(k)}"${k === M.role ? " selected" : ""}>${e(shortRole(M.kind, n))}</option>`).join("")
+      : allRoles().map(([g, rs]) => `<optgroup label="${e(g)}">${rs.map(([k, n]) => `<option value="${e(k)}"${k === M.role ? " selected" : ""}>${e(n)}</option>`).join("")}</optgroup>`).join("");
+  }
+  // Every tag in the whole library (not just the current scope's top few), for the Tag filter in the toolbar.
+  function tagOptions() {
+    const count = {};
+    items().forEach(i => i.tags.forEach(t => { if (t && !String(t).startsWith("motion-")) count[t] = (count[t] || 0) + 1; }));
+    return Object.entries(count).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .map(([t, n]) => `<option value="${e(t)}"${t === M.tag ? " selected" : ""}>${e(t)} (${n})</option>`).join("");
+  }
   // Wallpapers, weather pictures and storm pictures belong to a woman's scenery, not to her port. With a Port or Job
   // chosen and no Role picked, they stay out of the way; pick the Role (Wallpaper, Weather, Storm) to see them.
   const SCENERY = ["wallpaper", "weather", "storm", "tax_good", "tax_bad", "rot", "pick_point", "pick_thumbs"];
@@ -315,7 +328,7 @@
       if (M.review && i.reviewed) return false;
       if (M.tag && !i.tags.includes(M.tag)) return false;
       if (M.motion && motionKeyOf(i) !== M.motion) return false;
-      if (q && ![i.title, i.subject, i.url, i.tags.join(" "), i.prompt, i.motion || "", i.model || ""].join(" ").toLowerCase().includes(q)) return false;
+      if (q && ![i.title, i.subject, i.url, i.tags.join(" "), i.prompt, i.motion || "", i.model || "", i.roles.map(r => roleName(i.kind, r)).join(" ")].join(" ").toLowerCase().includes(q)) return false;
       return true;
     }).sort(SORTS[M.sort] || SORTS.new);
   }
@@ -446,7 +459,6 @@
     const subs = M.kind ? subjectsFor(M.kind) : [];
     const subBtns = subs.map(([k, n]) => `<button type="button" data-mlsubject="${M.subject === k ? "" : e(k)}" class="${M.subject === k ? "on" : ""}"><span>${e(n)}</span><i>${all.filter(i => i.kind === M.kind && i.subject === k).length}</i></button>`).join("");
     const K = kinds()[M.kind];
-    const roles = K ? K.roles : [];
     const sc = scopeItems();
     const nReview = sc.filter(i => !i.reviewed).length, nClips = sc.filter(i => i.type === "image" && clipsOf(i.id).length).length;
     const tagCount = {};
@@ -465,7 +477,7 @@
       ${findBox()}
       <div class="ml-rail-sec"><h3>Kind</h3><div class="ml-list">${kindBtns}<button type="button" data-mlkind="" class="${M.kind === "" ? "on" : ""}"><span>Everything</span><i>${all.length}</i></button></div></div>
       ${subs.length ? `<div class="ml-rail-sec"><h3>${e(K.one)}</h3><div class="ml-list ml-scroll">${subBtns}</div></div>` : ""}
-      <div class="ml-rail-sec"><h3>Role</h3><select data-mlf="role"><option value="">Any</option>${K ? roles.map(([k, n]) => `<option value="${e(k)}"${k === M.role ? " selected" : ""}>${e(shortRole(M.kind, n))}</option>`).join("") : allRoles().map(([g, rs]) => `<optgroup label="${e(g)}">${rs.map(([k, n]) => `<option value="${e(k)}"${k === M.role ? " selected" : ""}>${e(n)}</option>`).join("")}</optgroup>`).join("")}</select></div>
+      <div class="ml-rail-sec"><h3>Role</h3><select data-mlf="role"><option value="">Any</option>${roleOptions()}</select></div>
       <div class="ml-rail-sec"><h3>Rating</h3><div class="ml-seg ml-seg-v">${RATINGS.map(([k, n]) => `<button type="button" data-mlrating="${k}" class="${M.nsfw === k ? "on" : ""}">${n}</button>`).join("")}</div></div>
       <div class="ml-rail-sec"><h3>Status</h3><div class="ml-list">
         <button type="button" data-mlreview="1" class="${M.review ? "on" : ""}"><span>Needs review</span><i>${nReview}</i></button>
@@ -504,6 +516,8 @@
     return `<div class="ml-tools ml-top">
       <button type="button" data-mlrailtoggle="1" class="${M.railOpen ? "on" : ""}" title="Show or hide the filter rail">☰ Filters</button>
       ${viewToggle()}
+      <label class="ml-mini" title="Some pictures are filed by Role, not Tag — this catches those too">Role<select data-mlf="role"><option value="">Any</option>${roleOptions()}</select></label>
+      <label class="ml-mini">Tag<select data-mlf="tag"><option value="">Any</option>${tagOptions()}</select></label>
       <input type="search" id="mlq" class="ml-search" data-mlf="q" value="${e(M.q)}" placeholder="Search tag, title, prompt, movement…">
       <label class="ml-mini">Sort<select data-mlf="sort">${SORT_NAMES.map(([k, n]) => `<option value="${k}"${k === M.sort ? " selected" : ""}>${n}</option>`).join("")}</select></label>
       <div class="ml-seg ml-dens" title="Tile size">${[["s", "S"], ["m", "M"], ["l", "L"]].map(([k, t]) => `<button type="button" data-mldens="${k}" class="${M.density === k ? "on" : ""}">${t}</button>`).join("")}</div>
@@ -771,8 +785,17 @@
     return `${d}${mood ? ", " + mood : ""}, ${CLEAN_STYLE}`;
   }
   const slug = t => String(t || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30);
-  const newRecipe = () => ({ id: "r" + Math.random().toString(36).slice(2, 9), name: "New recipe", kind: M.kind || "persona", subjects: [], roles: [], by: "subject", mode: "pairs",
-    clean: 1, nsfw: 5, count: 3, mood: "", pose: true, tag: "", exact: false, last_run: "", last_made: 0 });
+  const newRecipe = () => ({ id: "r" + Math.random().toString(36).slice(2, 9), name: "New recipe", kind: M.kind || "persona", subjects: [], roles: [], matchTags: "", by: "subject", mode: "pairs",
+    clean: 1, nsfw: 5, count: 3, mood: "", pose: true, tag: "", exact: false, cast: [], last_run: "", last_made: 0 });
+  // The Chronicle's group shot (group_shot.py): one scene painted from a chosen cast, left to right.
+  const isGroup = r => r.kind === "scene" && r.subjects.length === 1 && r.subjects[0] === "finale";
+  const GROUP_MAX = 6;
+  function castPicker(d) {
+    const people = subjectsFor("persona"), picked = d.cast || [];
+    const rows = Array.from({ length: GROUP_MAX }, (_, i) => `<label>${i + 1}<select data-mlreccast="${i}"><option value="">${i < 2 ? "Choose…" : "Nobody"}</option>${people.map(([k, n]) => `<option value="${e(k)}"${picked[i] === k ? " selected" : ""}${picked.includes(k) && picked[i] !== k ? " disabled" : ""}>${e(n)}</option>`).join("")}</select></label>`).join("");
+    return `<div class="ml-rec-pick"><div class="ml-rec-pickhead"><b>Cast of the group shot</b> <small>${picked.length} chosen, left to right (2 to ${GROUP_MAX})</small></div>
+      <div class="ml-rec-grid">${rows}</div><p class="help">Four to six hold their own faces best. Each is painted from her own picture in this library.</p></div>`;
+  }
   const womanRole = r => !!r && (["keeper", "shipmaster", "mayor", "taxlady"].includes(r) || r.startsWith("mayor_"));
 
   function recTargets(r) {
@@ -787,14 +810,17 @@
     return out;
   }
   const recRoleOk = (r, t, roles) => t.role ? roles.includes(t.role) : (r.roles.length ? roles.some(x => r.roles.includes(x)) : true);
+  // A recipe can also require tags on top of role, so "idle + hungry" counts separately from plain idle.
+  const recTagsNeeded = r => String(r.matchTags || "").split(",").map(s => s.trim()).filter(Boolean);
+  const tagsOk = (need, tags) => !need.length || need.every(n => (tags || []).some(x => String(x).toLowerCase() === n.toLowerCase()));
   // A recipe's own role stands for one exact picture: the real role it is filed under plus the tags that tell it apart
   // from her other pictures (a desk tell is role idle + tag hungry, not every idle picture). Null for an ordinary role.
   const recSpec = (r, t) => { const sp = scenePrompt(r.kind, t.s, t.role); return sp && sp.role ? { role: sp.role, need: sp.need || [], not: sp.not || [] } : null; };
   const specHit = (sp, roles, tags) => (roles || []).includes(sp.role) && sp.need.every(n => (tags || []).includes(n)) && sp.not.every(n => !(tags || []).includes(n));
   function recPics(r, t) {
-    const sp = recSpec(r, t);
+    const sp = recSpec(r, t), need = recTagsNeeded(r);
     return items().filter(i => i.type === "image" && !i.missing && i.kind === r.kind && i.subject === t.s
-      && (sp ? specHit(sp, i.roles, i.tags) : recRoleOk(r, t, i.roles)));
+      && (sp ? specHit(sp, i.roles, i.tags) : recRoleOk(r, t, i.roles) && tagsOk(need, i.tags)));
   }
   const ACTIVE = ["waiting", "running", "cancelling"];
   // The server's own test (media.py) for a prompt that reads as NSFW. Clean pictures are filed as family-friendly
@@ -810,8 +836,8 @@
     return recTargets(r).map(t => {
       const have = recPics(r, t).filter(i => i.enabled);
       let pendC = 0, pendN = 0;
-      const sp = recSpec(r, t);
-      M.jobs.filter(j => j.type !== "video" && ACTIVE.includes(j.status) && j.kind === r.kind && j.subject === t.s && (sp ? specHit(sp, j.roles, j.tags) : recRoleOk(r, t, j.roles || [])))
+      const sp = recSpec(r, t), need = recTagsNeeded(r);
+      M.jobs.filter(j => j.type !== "video" && ACTIVE.includes(j.status) && j.kind === r.kind && j.subject === t.s && (sp ? specHit(sp, j.roles, j.tags) : recRoleOk(r, t, j.roles || []) && tagsOk(need, j.tags)))
         .forEach(j => { const left = Math.max(0, (j.count || 0) - (j.done || 0) - (j.failed || 0)); if (j.nsfw === "no") pendC += left; else pendN += left; });
       const haveC = have.filter(isClean).length, haveN = have.length - haveC;
       let needC, needN;
@@ -820,6 +846,7 @@
       else { needC = Math.max(0, r.clean - haveC - pendC); needN = Math.max(0, r.nsfw - haveN - pendN); }
       let held = 0;
       if (needC && cleanHeld(r, t)) { held = needC; needC = 0; }
+      if (isGroup(r) && (r.cast || []).length < 2) { needC = 0; needN = 0; }
       const K = kinds()[r.kind] || {};
       const label = subjectName(r.kind, t.s) + (t.role ? " · " + roleName(r.kind, t.role) : "");
       return { t, label, haveC, haveN, pendC, pendN, needC, needN, held, plain: r.mode === "plain" };
@@ -827,6 +854,11 @@
   }
   // The prompts for one target: personas use their own cast prompt (pair rule), everything else copies its own pictures.
   function recPrompts(r, t) {
+    if (isGroup(r)) {       // the game writes this prompt when it queues, from the cast (the mood goes along as extra wording)
+      const who = (r.cast || []).map(k => subjectName("persona", k)).join(", ");
+      const say = "Group shot on the dock, left to right: " + (who || "nobody yet") + ".";
+      return { nsfwP: say, cleanP: say, plainP: say, aspect: "16:9", person: false, fixed: true, tags: ["chronicle", "chronicle-finale"], variants: null };
+    }
     // Her wide result pictures are not portraits: they have their own prompts and shape, the same ones the batch used.
     const sp = scenePrompt(r.kind, t.s, t.role);
     if (sp) return { nsfwP: sp.nsfw, cleanP: sp.clean, plainP: sp.clean || sp.nsfw, aspect: sp.aspect || "16:9", person: false,
@@ -874,9 +906,13 @@
         <button type="button" class="link" data-mlrec="allsubs">all</button><button type="button" class="link" data-mlrec="nosubs">none</button>
         ${ports.length ? `<select data-mlrecport="1"><option value="">By home port…</option>${ports.map(p => `<option value="${e(p)}">${e(subjectName("port", p))}</option>`).join("")}</select>` : ""}</div>
         <div class="ml-rec-checks">${subs.map(([k, n]) => `<label class="ml-check"><input type="checkbox" data-mlrecsub="${e(k)}"${d.subjects.includes(k) ? " checked" : ""}> ${e(n)}</label>`).join("")}</div></div>
+      ${isGroup(d) ? castPicker(d) : ""}
       ${K.roles.length ? `<div class="ml-rec-pick"><div class="ml-rec-pickhead"><b>Roles</b> <small>${d.roles.length ? d.roles.length + " chosen" : "any role"}</small>
         <button type="button" class="link" data-mlrec="allroles">all</button><button type="button" class="link" data-mlrec="noroles">none</button></div>
         <div class="ml-rec-checks">${K.roles.concat(d.kind === "persona" ? Object.entries(virtualRoles()) : []).map(([k, n]) => `<label class="ml-check" title="${e(n)}"><input type="checkbox" data-mlrecrole="${k}"${d.roles.includes(k) ? " checked" : ""}> ${e(shortRole(d.kind, n))}</label>`).join("")}</div></div>` : ""}
+      <div class="ml-rec-grid">
+        <label class="wide">Also require tags <small>(comma separated; only a picture carrying all of them counts as "have", and new ones are tagged with them too — e.g. role idle + tag hungry)</small><input type="text" value="${e(d.matchTags || "")}" data-mlrecf="matchTags" placeholder="e.g. hungry"></label>
+      </div>
       <div class="ml-rec-sliders">
         ${d.exact
           ? (d.mode === "plain"
@@ -933,7 +969,7 @@
   async function recQueue(d, plan, progress) {
     const total = plan.reduce((a, p) => a + p.needC + p.needN, 0);
     let made = 0, failed = 0, last = "";
-    const tag = d.tag || slug(d.name) || "recipe";
+    const tag = d.tag || slug(d.name) || "recipe", need = recTagsNeeded(d);
     for (const p of plan) {
       if (!p.needC && !p.needN) continue;
       const pr = recPrompts(d, p.t), pool = pr.person ? POSES : CAMERAS;
@@ -948,8 +984,9 @@
           : d.pose && !pr.fixed ? Array.from({ length: n }, (_, i) => [1, `${base}, ${pool[(have + i) % pool.length]}`])
           : Array.from({ length: Math.ceil(n / 8) }, (_, i) => [Math.min(8, n - i * 8), base]);      // the farm takes at most 8 in one job
         for (const [count, prompt] of jobs) {
-          const tags = pr.tags ? pr.tags.concat(nsfw === "no" ? ["clean"] : []).join(", ") : [tag, extra].filter(Boolean).join(", ");
-          const res = await api("media/generate", { kind: d.kind, subject: p.t.s, roles, prompt, aspect: pr.aspect, count: Math.min(8, count), nsfw, tags, require_clean: nsfw === "no" });
+          const tags = pr.tags ? pr.tags.concat(nsfw === "no" ? ["clean"] : []).join(", ") : [tag, extra].concat(need).filter(Boolean).join(", ");
+          const group = isGroup(d) ? { cast: d.cast, prompt: d.mood } : {};
+          const res = await api("media/generate", Object.assign({ kind: d.kind, subject: p.t.s, roles, prompt, aspect: pr.aspect, count: Math.min(8, count), nsfw, tags, require_clean: nsfw === "no" }, group));
           if (res.ok) made += count; else { failed += count; last = res.error || last; }
           progress(`Queued ${made} of ${total}…`);
         }
@@ -982,6 +1019,12 @@
   }
   function recField(el, ev) {
     const d = el.dataset, dr = M.rec.draft; if (!dr) return;
+    if (d.mlreccast !== undefined) {
+      const cast = Array.from({ length: GROUP_MAX }, (_, i) => (dr.cast || [])[i] || "");
+      cast[Number(d.mlreccast)] = el.value;
+      dr.cast = cast.filter(Boolean);
+      return drawRec();
+    }
     if (d.mlrecsub !== undefined) { dr.subjects = dr.subjects.filter(x => x !== d.mlrecsub); if (el.checked) dr.subjects.push(d.mlrecsub); return drawRec(); }
     if (d.mlrecrole !== undefined) { dr.roles = dr.roles.filter(x => x !== d.mlrecrole); if (el.checked) dr.roles.push(d.mlrecrole); return drawRec(); }
     if (d.mlrecport !== undefined) {
@@ -1715,7 +1758,7 @@
       }
       return;
     }
-    if (d.mlrecf !== undefined || d.mlrecsub !== undefined || d.mlrecrole !== undefined || d.mlrecport !== undefined) return recField(el, ev);
+    if (d.mlrecf !== undefined || d.mlreccast !== undefined || d.mlrecsub !== undefined || d.mlrecrole !== undefined || d.mlrecport !== undefined) return recField(el, ev);
     if (d.mlpickq) { M.pickQ = el.value; clearTimeout(M.timers.p); M.timers.p = setTimeout(redraw, 200); return; }
     if (d.mlvidf) {
       const k = d.mlvidf;

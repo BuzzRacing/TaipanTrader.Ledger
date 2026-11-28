@@ -177,13 +177,21 @@ body.player .vc-map .chart .port .label-leader { stroke: color-mix(in srgb, var(
 #vc .vc-rung.top img { animation: vc-glow 2.6s ease-in-out infinite; } @keyframes vc-glow { 50% { filter: drop-shadow(0 0 28px rgba(232,184,74,.95)); } }
 
 /* honours and close */
-.vc-medals { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .8rem; margin-top: 1.8rem; }
-.vc-medal { text-align: center; background: rgba(21,16,12,.85); border: 1px solid var(--edge); border-radius: 12px; padding: 1rem .6rem; } .vc-medal.won { border-color: var(--deck-brass); box-shadow: 0 0 30px rgba(201,163,78,.25); }
-.vc-medal i { font-style: normal; font-size: 2.2rem; display: grid; place-items: center; width: 68px; height: 68px; margin: 0 auto .5rem; border-radius: 50%; border: 3px double var(--deck-brass); color: var(--brass-hi); }
-.vc-medal b { display: block; font: 700 1.15rem var(--serif); } .vc-medal span { display: block; color: var(--brass-hi); } .vc-medal small { display: block; color: var(--muted); font-size: .85rem; }
-.vc-close { display: grid; align-items: center; }
-#vc .vc-close h2 { font-size: clamp(2.8rem, 6vw, 5.2rem); line-height: 1.02; color: var(--brass-hi); text-shadow: 0 4px 30px #000; }
-.vc-seal { width: 120px; height: 120px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #c8413f, var(--deck-oxblood) 60%, #4b1215); margin-top: 1.6rem; display: grid; place-items: center; font: 2.4rem var(--title); color: #e9b3a6; box-shadow: 0 10px 30px rgba(0,0,0,.6), inset 0 0 0 8px rgba(0,0,0,.12); opacity: 0; scale: 3; transition: .5s cubic-bezier(.3,1.4,.5,1) .8s; } .in .vc-seal { opacity: 1; scale: 1; }
+/* honours: each one large over a picture of what it was won for, stepping left and right down the page */
+.vc-medals { display: flex; flex-direction: column; gap: 3.2rem; margin-top: 2.2rem; }
+#vc .vc-medal { position: relative; align-self: flex-start; width: min(100%, 68%); aspect-ratio: 16 / 9; margin: 0; overflow: hidden; border-radius: 14px; border: 1px solid var(--edge); background: var(--deck-lacquer); box-shadow: 0 22px 60px rgba(0,0,0,.55); }
+#vc .vc-medal:nth-child(even) { align-self: flex-end; }
+#vc .vc-medal.won { border: 2px solid var(--deck-brass); box-shadow: 0 0 44px rgba(201,163,78,.35); }
+#vc .vc-medal img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; scale: 1.12; transition: scale 3s cubic-bezier(.2,.7,.3,1); }
+#vc .vc-medal.in img { scale: 1; }
+#vc .vc-medal::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(10,7,5,.92), rgba(10,7,5,.45) 42%, transparent 70%); }
+.vc-medal figcaption { position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: auto 1fr; column-gap: 1.1rem; align-items: center; padding: 1.4rem 1.6rem; color: #fff; text-shadow: 0 2px 12px #000; text-align: left; }
+.vc-medal i { grid-row: 1 / span 3; font-style: normal; font-size: 2.6rem; display: grid; place-items: center; width: 84px; height: 84px; border-radius: 50%; border: 3px double var(--deck-brass); color: #fff; background: rgba(21,16,12,.55); }
+.vc-medal b { font: 700 clamp(1.7rem, 3.4vw, 2.8rem) / 1.05 var(--serif); }
+.vc-medal span { font: 700 1.15rem var(--special); letter-spacing: .06em; }
+.vc-medal small { font: 1.15rem var(--serif); }
+@media (max-width: 700px) { #vc .vc-medal { width: 100%; aspect-ratio: 4 / 3; } .vc-medal figcaption { padding: .9rem 1rem; column-gap: .7rem; } .vc-medal i { width: 52px; height: 52px; font-size: 1.6rem; } .vc-medal span, .vc-medal small { font-size: .95rem; } }
+@media (prefers-reduced-motion: reduce) { #vc .vc-medal img { scale: 1; transition: none; } }
 .vc-acts { display: flex; gap: .8rem; flex-wrap: wrap; margin-top: 1.6rem; }
 
 @media (max-width: 900px) {
@@ -207,12 +215,40 @@ body.player .vc-map .chart .port .label-leader { stroke: color-mix(in srgb, var(
 @media (prefers-reduced-motion: reduce) {
   html:has(body.chronicle) { scroll-behavior: auto; }
   #vc *, #vc *::before, #vc *::after { animation: none !important; transition: none !important; }
-  [data-rv], .vc-chart > * { opacity: 1; transform: none; } .vc-seal, .vc-rung { opacity: 1; scale: 1; } #vc .vc-persona :is(img, video) { scale: 1; }
+  [data-rv], .vc-chart > * { opacity: 1; transform: none; } .vc-rung { opacity: 1; scale: 1; } #vc .vc-persona :is(img, video) { scale: 1; }
 }
 /* what a woman says about the chapter */
 #vc .vc-said { margin: 1.4rem 0; max-width: 46ch; border-left: 4px solid var(--deck-oxblood); padding-left: 1rem; text-align: left; }
 #vc .vc-said blockquote { margin: 0; font: italic 1.45rem/1.35 var(--serif); }
 #vc .vc-said figcaption { margin-top: .35rem; font: 1rem var(--special); opacity: .8; }
 #vc .vc-night .vc-said { border-color: #c7d6e2; }
-#vc .vc-close .vc-said { margin-inline: auto; }
 @media (max-width: 700px) { #vc .vc-said blockquote { font-size: 1.2rem; } }
+/* the close: the company's group shot framed as a playbill */
+#vc .vc-close { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.4rem; min-height: 100vh; padding: 3.8rem 1.5rem 2rem; background: var(--deck-night); }
+#vc .vc-close .vc-bg img { filter: blur(28px) brightness(.38); }
+#vc .vc-board { position: relative; z-index: 2; width: min(1360px, 100%, calc((100vh - 15rem) * 16 / 9)); min-width: min(100%, 640px); margin: 0; padding: 12px; border: 3px solid var(--deck-brass); border-radius: 6px;
+  background: linear-gradient(160deg, var(--deck-oxblood), var(--deck-lacquer) 45%, var(--deck-oxblood)); box-shadow: 0 0 0 1px #000, 0 0 0 7px rgba(21,16,12,.85), 0 0 0 9px color-mix(in srgb, var(--deck-brass) 70%, transparent), 0 40px 90px rgba(0,0,0,.7), 0 0 80px rgba(201,163,78,.22); }
+#vc .vc-board::before, #vc .vc-board::after { content: "◆"; position: absolute; left: 50%; translate: -50% 0; z-index: 3; color: var(--brass-hi); font-size: 1.5rem; line-height: 1; text-shadow: 0 0 10px #000; }
+#vc .vc-board::before { top: -.8rem; } #vc .vc-board::after { bottom: -.8rem; }
+.vc-screen { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border: 1px solid var(--brass-hi); }
+#vc .vc-screen .vc-group { display: block; width: 100%; height: 100%; max-width: none; object-fit: cover; object-position: 50% 20%; cursor: pointer; }
+.vc-screen::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(0deg, rgba(10,7,5,.95), rgba(10,7,5,.62) 24%, transparent 46%), linear-gradient(180deg, rgba(10,7,5,.55), transparent 14%); }
+.vc-ribbon { position: absolute; z-index: 1; top: .8rem; left: 0; right: 0; text-align: center; font: 700 clamp(.8rem, 1.4vw, 1.15rem) var(--special); letter-spacing: .34em; text-transform: uppercase; color: var(--brass-hi); text-shadow: 0 1px 8px #000; pointer-events: none; }
+.vc-board figcaption { position: absolute; z-index: 2; left: 12px; right: 12px; bottom: 12px; display: flex; flex-direction: column; align-items: center; gap: .25rem; padding: 0 1rem .9rem; text-align: center; text-shadow: 0 2px 12px #000; pointer-events: none; }
+/* the game's lettered logo (wordmark.js), large */
+#vc .vc-logo { width: 100%; text-shadow: none; } #vc .vc-logo .st-wordmark { font-size: clamp(2.2rem, 5.6vw, 5rem); }
+#vc .vc-logo .st-wordmark-rule { margin-top: 0; }
+#vc .vc-board h2 { font: 400 clamp(1.5rem, 3.2vw, 2.9rem) / 1.1 var(--title); color: #fff3cf; }
+.vc-house { font: clamp(.95rem, 1.5vw, 1.25rem) var(--serif); color: #fff; }
+.vc-billing { font: 700 clamp(.75rem, 1.2vw, 1.05rem) var(--special); letter-spacing: .12em; color: var(--brass-hi); }
+.vc-billing:empty { display: none; } .vc-billing small { font-size: .8em; opacity: .75; letter-spacing: .22em; } .vc-billing i { font-style: normal; font-size: .6em; vertical-align: middle; opacity: .8; }
+.vc-after { position: relative; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 1rem 2.4rem; max-width: 1100px; }
+#vc .vc-after .vc-said { margin: 0; max-width: 56ch; } #vc .vc-after .vc-said blockquote { font-size: 1.2rem; }
+.vc-after .vc-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: .7rem; }
+@media (max-width: 900px) {
+  #vc .vc-close { padding-inline: 1rem; }
+  #vc .vc-board { width: 100%; min-width: 0; padding: 8px; }
+  .vc-board figcaption { position: static; padding: .9rem .5rem .4rem; }
+  .vc-screen::after { background: linear-gradient(180deg, rgba(10,7,5,.55), transparent 22%); }
+  .vc-ribbon { letter-spacing: .1em; font-size: .68rem; top: .35rem; }
+}

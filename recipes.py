@@ -60,6 +60,12 @@ STARTERS = [
     {"id": "voyage_end_looks", "name": "Voyage Chronicle: voyage's end, 1 clean + 1 NSFW each place", "kind": "persona",
      "subjects": [], "roles": recipe_scenes.CHRON_ROLES, "by": "role", "mode": "pairs", "clean": 1, "nsfw": 1,
      "count": 1, "mood": "", "pose": False, "tag": "voyage-end"},
+    # The Chronicle's last picture (28 Nov 2026, group_shot.py): the chosen women together on the dock. Exact count,
+    # because a change of cast is a new picture however many are already filed.
+    {"id": "finale_group_shot", "name": "Voyage Chronicle: the group shot", "kind": "scene",
+     "subjects": ["finale"], "roles": ["event"], "by": "subject", "mode": "pairs", "exact": True, "clean": 1,
+     "nsfw": 1, "count": 1, "mood": "", "pose": False, "tag": "chronicle-finale",
+     "cast": ["narrator", "bosun", "comprador", "banker"]},
     {"id": "starter_persona", "name": "Cast top-up: 2 clean + 2 NSFW each", "kind": "persona", "subjects": [],
      "roles": [], "by": "subject", "mode": "pairs", "clean": 2, "nsfw": 2, "count": 3, "mood": "", "pose": True,
      "tag": "cast-topup"},
@@ -67,7 +73,7 @@ STARTERS = [
 
 # Starters added after a game's recipes were first saved. load() appends each one once; a recipe the user deletes later
 # stays deleted (the file keeps a "seeded" list of the ones already offered).
-ADDED = ["exact_count", "rot_cargo_looks", "powder_pick_looks", "voyage_end_looks"]
+ADDED = ["exact_count", "rot_cargo_looks", "powder_pick_looks", "voyage_end_looks", "finale_group_shot"]
 
 
 def _num(v, lo, hi, dflt):
@@ -79,6 +85,13 @@ def _num(v, lo, hi, dflt):
 
 def _keys(v, limit=300):
     return [x for x in (v or []) if isinstance(x, str) and KEY.match(x)][:limit]
+
+
+# A recipe's own extra tags to require on top of role, comma-separated and free-form (tags can have spaces,
+# e.g. "mood hungry"), unlike the single "tag" slug stamped onto pictures the recipe makes.
+def _tag_list_str(v, limit=400):
+    parts = [re.sub(r"[^a-z0-9 _-]", "", p.strip().lower())[:40] for p in str(v or "")[:limit].split(",")]
+    return ", ".join(p for p in parts if p)[:limit]
 
 
 def clean_one(r):
@@ -93,6 +106,7 @@ def clean_one(r):
         "kind": str(r.get("kind") or "persona")[:20],
         "subjects": _keys(r.get("subjects")),
         "roles": _keys(r.get("roles"), 60),
+        "matchTags": _tag_list_str(r.get("matchTags")),
         "by": "role" if r.get("by") == "role" else "subject",
         "mode": "plain" if r.get("mode") == "plain" else "pairs",
         "exact": bool(r.get("exact", False)),
@@ -101,6 +115,7 @@ def clean_one(r):
         "count": _num(r.get("count"), 0, 500 if r.get("exact") else 20, 3),
         "mood": str(r.get("mood") or "").strip()[:400],
         "pose": bool(r.get("pose", True)),
+        "cast": _keys(r.get("cast"), 6),
         "tag": re.sub(r"[^a-z0-9_-]", "", str(r.get("tag") or "").lower())[:40],
         "last_run": str(r.get("last_run") or "")[:30],
         "last_made": _num(r.get("last_made"), 0, 100000, 0),

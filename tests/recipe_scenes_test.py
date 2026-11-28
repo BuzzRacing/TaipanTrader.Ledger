@@ -59,7 +59,7 @@ class RecipeScenesTest(unittest.TestCase):
             for e in (nude, top, clean):
                 for text in e["variants"]["nsfw"] + e["variants"]["clean"]:
                     self.assertEqual(theme_guard.leaks(text), [], e["label"])
-        self.assertEqual(len(labels), 12 + 4 + 5 + 2 + 13)    # weather, desk tells, rotten cargo, pick button, Chronicle
+        self.assertEqual(len(labels), 12 + 4 + 5 + 2 + 12)    # weather, desk tells, rotten cargo, pick button, Chronicle
 
     def test_the_weather_prompts_match_the_two_weather_bats(self):
         import queue_weather_pictures as q
@@ -86,7 +86,8 @@ class RecipeScenesTest(unittest.TestCase):
                 with open(recipes.PATH, "w", encoding="utf-8") as f:
                     json.dump({"recipes": [{"id": "mine", "name": "Mine"}]}, f)
                 self.assertEqual([r["id"] for r in recipes.load()], ["mine", "exact_count", "rot_cargo_looks",
-                                                                     "powder_pick_looks", "voyage_end_looks"])
+                                                                     "powder_pick_looks", "voyage_end_looks",
+                                                                     "finale_group_shot"])
                 self.assertTrue(recipes.load()[1]["exact"])
                 recipes.save([r for r in recipes.load() if r["id"] == "mine"])
                 self.assertEqual([r["id"] for r in recipes.load()], ["mine"])   # deleted stays deleted

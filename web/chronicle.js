@@ -12,14 +12,13 @@
   const SLOTS = {
     breath: ["narrator", "chronicle-breath"], race: ["bookmaker", "chronicle-race"], golden: ["comprador", "chronicle-golden"],
     night: ["lender", "chronicle-night"], guns: ["bosun", "chronicle-guns"], crown: ["customs", "chronicle-crown"],
-    close: ["taxlady", "chronicle-farewell"],
     beat_start: ["lender", "chronicle-beat-purse"], beat_debt_free: ["banker", "chronicle-beat-debt"],
     beat_night: ["narrator", "chronicle-beat-night"], beat_sale: ["comprador", "chronicle-beat-sale"],
     beat_peak: ["bookmaker", "chronicle-beat-crest"], beat_end: ["taxlady", "chronicle-beat-home"],
   };
   /* The side of the page each chapter's woman stands on. Fixed, because her voyage-end pictures are painted facing
      inward towards the words (tools/queue_voyage_end_pictures.py SIDES). The fortune moments stand on the right. */
-  const SIDES = { breath: "left", race: "right", golden: "left", night: "right", guns: "left", crown: "right", close: "left" };
+  const SIDES = { breath: "left", race: "right", golden: "left", night: "right", guns: "left", crown: "right" };
   const CREAM = new Set(["breath", "race", "golden", "guns", "crown"]);
   const NIGHT_SCENE = { typhoon: "typhoon", storm: "storm", wreck: "wreck", seized: "seizure", robbed: "robbery", battle: "pirates", plundered: "pirates", sunk_cargo: "storm", ship_lost: "wreck" };
   const MEDAL = { golden_sale: "⚖︎", sea_wolf: "⚔︎", sharp_eye: "◉", far_sailed: "⚓︎", weathered: "☂︎", hard_luck: "☠︎" };
@@ -287,9 +286,22 @@
     },
     honours() {
       const of = id => book.compare.find(h => h.id === id) || {};
+      const shot = (key, role) => { const item = Media.choose("scene", key, role || "event", { mode: "fixed" }); return item && item.t === "image" ? item.u : ""; };
+      const art = o => {
+        const won = book.houses.find(h => h.id === o.id) || H, sale = (won.golden || {}).sale;
+        const pick = {
+          golden_sale: () => (sale && cargoArt(sale.good)) || shot("market"),
+          sea_wolf: () => shot("seafight_pirates", "victory") || shot("victory") || shot("pirates"),
+          sharp_eye: () => shot("market"),
+          far_sailed: () => shot("voyage"),
+          weathered: () => shot("typhoon") || shot("storm"),
+          hard_luck: () => shot("wreck") || shot("robbery"),
+        }[o.key];
+        return (pick && pick()) || portArt(won.home || ports[0]);
+      };
       const medals = book.honours.map(o => {
         const value = /golden_sale|hard_luck/.test(o.key) ? short(o.value) : num(o.value);
-        return `<div class="vc-medal${o.id === H.id ? " won" : ""}" data-rv><i aria-hidden="true">${MEDAL[o.key] || "✦"}</i><b>${te("fin.h." + o.key)}</b><span>${esc(of(o.id).firm || "")}</span><small>${te("fin.h." + o.key + ".d", { value })}</small></div>`;
+        return `<figure class="vc-medal${o.id === H.id ? " won" : ""}" data-rv><img src="${esc(art(o))}" alt="" loading="lazy"><figcaption><i aria-hidden="true">${MEDAL[o.key] || "✦"}</i><b>${te("fin.h." + o.key)}</b><span>${esc(of(o.id).firm || "")}</span><small>${te("fin.h." + o.key + ".d", { value })}</small></figcaption></figure>`;
       }).join("");
       const list = book.compare, cls = i => CLS[i % CLS.length];
       let more = "";
@@ -389,14 +401,38 @@
     const start = (D.start_year || 1860) + Math.floor(turn / 12);
     return `${t("mon." + (((turn % 12) + 12) % 12))} ${start}`;
   }
+  /* The last page: the company's group shot (Media Library, Scenes > "Chronicle finale"; group_shot.py) framed as a
+     playbill, with the logo, the closing words and the way on. With no group shot yet, the home port stands in. */
+  const shots = () => Media.items("scene", "finale", "", false);
+  const billing = item => {
+    const names = ((item && item.c) || []).map(castName).filter(Boolean);
+    return names.length ? `<small>${te("chron.starring")}</small> ${names.map(esc).join(" <i>◆</i> ")}` : "";
+  };
   function closing() {
     const list = book.houses, next = list[(list.indexOf(H) + 1) % list.length];
-    const body = `<h2 data-rv>${te("chron.closed")}</h2>${said("close." + MOOD.close(), "taxlady")}<div data-rv><div class="vc-seal">${esc((D.brand.title_a || "C").slice(0, 1) + (D.brand.title_b || "L").slice(0, 1))}</div></div>
-      <div class="vc-acts" data-rv>${next !== H ? `<button type="button" class="vc-btn" data-house="${esc(next.id)}">${te("chron.next_house", { firm: next.firm })}</button>` : ""}<a class="vc-btn" href="/">${te("chron.back")}</a></div>`;
-    const has = tagged("close").length, p = nextPort();
-    return `<section class="vc-sec vc-close${has ? " vc-soul vc-left" : ""}" id="vc-close" data-ch="${te("chron.closed")}">${bg(portArt(H.home || p))}
-      ${has ? `<figure class="vc-persona" data-slot="close"><div></div>${caption(SLOTS.close[0])}</figure>` : ""}
-      <div class="vc-wrap"><div class="vc-copy">${body}</div></div></section>`;
+    const all = shots(), item = all.length ? all[Math.floor(Math.random() * all.length)] : null;
+    const url = item ? item.u : portArt(H.home || nextPort());
+    return `<section class="vc-sec vc-close" id="vc-close" data-ch="${te("chron.closed")}">${bg(url)}
+      <figure class="vc-board" data-rv><div class="vc-screen"><img class="vc-group" src="${esc(url)}" alt="" loading="lazy">
+          <p class="vc-ribbon">${esc(D.brand.tagline || "")}</p></div>
+        <figcaption><div class="vc-logo">${wordmarkHtml(brandName(D.brand))}</div><h2>${te("chron.closed")}</h2>
+          <p class="vc-house">${te("chron.finale_house", { firm: H.firm, first: book.first, last: book.last })}</p>
+          <p class="vc-billing">${billing(item)}</p></figcaption></figure>
+      <div class="vc-after">${said("close." + MOOD.close(), "taxlady")}
+        <div class="vc-acts" data-rv>${next !== H ? `<button type="button" class="vc-btn" data-house="${esc(next.id)}">${te("chron.next_house", { firm: next.firm })}</button>` : ""}<a class="vc-btn" href="/">${te("chron.back")}</a></div></div></section>`;
+  }
+  /* Tapping the billboard shows another group shot. */
+  function startFinale() {
+    const img = $(".vc-group");
+    if (!img) return;
+    img.onclick = () => {
+      const others = shots().filter(i => i.u !== img.getAttribute("src"));
+      if (!others.length) return;
+      const item = others[Math.floor(Math.random() * others.length)];
+      img.src = item.u;
+      $("#vc-close .vc-bg img").src = item.u;
+      $("#vc-close .vc-billing").innerHTML = billing(item);
+    };
   }
 
   /* ------------------------------------------------------------- the race -- */
@@ -469,6 +505,7 @@
     rail.innerHTML = sections.map(s => `<a href="#${s.id}" aria-label="${esc(s.dataset.ch)}"><span>${esc(s.dataset.ch)}</span></a>`).join("");
     watch(new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting) return; e.target.classList.add("seen"); $$("a", rail).forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + e.target.id)); }), { rootMargin: "-45% 0px -45% 0px" }), ...sections);
     startRace();
+    startFinale();
     fortune = startFortune();
     if (fortune) { fortune.build(); fortune.step(); document.fonts.ready.then(() => { if (fortune) { fortune.build(); fortune.step(); } }); }
     $$("[data-house]").forEach(b => b.onclick = () => {

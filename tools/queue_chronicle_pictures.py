@@ -1,12 +1,12 @@
 """Queue the Voyage Chronicle's persona pictures on the live game (the Pi). See design/voyage-chronicle-plan.md.
 
-The Chronicle (web/chronicle.js) has 13 places for a woman: seven chapters and six moments beside the fortune
+The Chronicle (web/chronicle.js) has 12 places for a woman: six chapters and six moments beside the fortune
 line. Each place shows only one persona's pictures carrying its own chronicle-* tag in the Media Library, so this
 paints every place its own scene, in a tall 3:4 frame with her in the middle (the page fades the inner edge).
 Her face, age and origin come from the live game's Cast & Voices card, her costume and light from
 persona_prompts_v2.
 
-Default = 13 places x 2 looks (sultry + clean) = 26 pictures. The clean one is filed NOT NSFW with the extra tag
+Default = 12 places x 2 looks (sultry + clean) = 24 pictures. The clean one is filed NOT NSFW with the extra tag
 "clean", so it is the only one a family-friendly screen sees. Every picture is tagged "chronicle" and its place's
 tag, role "portrait". The tags are shared: these pictures also take their turn as her portrait elsewhere in the
 game. Nothing is replaced or deleted.
@@ -16,7 +16,7 @@ Usage (run on BIGBOX; the Pi trusts its Admin requests):
     python tools/queue_chronicle_pictures.py                               (the lot)
     python tools/queue_chronicle_pictures.py --places race,golden --count 3
 Options:
-    --places   comma-separated, from: breath, race, golden, night, guns, crown, close, beat_start,
+    --places   comma-separated, from: breath, race, golden, night, guns, crown, beat_start,
                beat_debt_free, beat_night, beat_sale, beat_peak, beat_end (default all)
     --tiers    looks, comma-separated: sultry, boudoir, topless, nude, clean (default sultry,clean)
     --count    pictures per place and look (1-8, default 1)
@@ -56,9 +56,6 @@ PLACES = {
     "crown": ("customs", "chronicle-crown",
               "one boot planted on a pried-open contraband crate in a customs shed, manifest in hand and an iron bar "
               "over her shoulder, a hard triumphant stare at the viewer"),
-    "close": ("taxlady", "chronicle-farewell",
-              "waiting on the home wharf at golden evening with the closed harbour register held to her side and a "
-              "lantern just lit, ships riding at anchor behind her, a warm welcoming smile"),
     "beat_start": ("lender", "chronicle-beat-purse",
                    "sliding a small drawstring purse of silver across her rosewood desk towards the viewer, one "
                    "eyebrow raised, morning light through carved shutters"),

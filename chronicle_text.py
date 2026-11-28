@@ -25,6 +25,7 @@ EN = {
     "chron.houses": "Whose voyage",
     "chron.next_house": "Read next: {firm}",
     "chron.closed": "The books are closed",
+    "chron.starring": "Starring", "chron.finale_house": "The House of {firm} · {first} to {last}",
     "chron.chapter": "Chapter {n}",
 
     "chron.breath": "Your voyage in one breath",
