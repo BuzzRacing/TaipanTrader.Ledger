@@ -6,8 +6,10 @@
 
 const DCharts = (() => {
   const e = s => esc(s);
-  const num = n => Math.round(n).toLocaleString("en-US");
-  const short = n => n >= 10000 ? (n / 1000).toFixed(n >= 100000 ? 0 : 1) + "K" : num(n);
+  let say = null;        // set by using(): how figures are written while one chart is drawn (money, say)
+  const num = n => say ? say(n) : Math.round(n).toLocaleString("en-US");
+  const short = n => say ? say(n) : n >= 10000 ? (n / 1000).toFixed(n >= 100000 ? 0 : 1) + "K" : num(n);
+  function using(write, draw) { say = write; try { return draw(); } finally { say = null; } }
   const cut = (s, n) => { s = String(s); return s.length > n ? s.slice(0, n - 1) + "…" : s; };
   const tip = (lines, pick) => ` data-tip="${e(lines.filter(Boolean).join("|"))}" tabindex="0"${pick ? ` data-pick="${e(pick)}"` : ""}`;
   const delay = (i, step) => `style="--d:${Math.min(i * (step || 25), 900)}ms"`;
@@ -115,7 +117,7 @@ const DCharts = (() => {
       left = s.total ? s.value : from;
       const x = L + slot * (i + .5) - bw / 2, h = Math.max(1, y(from) - y(to)), words = s.label.split(" ");
       const half = Math.ceil(words.length / 2);
-      return `${link}<g class="mark${s.pick ? " pick" : ""}"${tip([s.label, num(s.value) + " lines", s.help], s.pick)}><rect class="hit" x="${x - 6}" y="${T}" width="${bw + 12}" height="${H - T - B}"/>
+      return `${link}<g class="mark${s.pick ? " pick" : ""}"${tip([s.label, num(s.value) + (o.unit === undefined ? " lines" : o.unit), s.help], s.pick)}><rect class="hit" x="${x - 6}" y="${T}" width="${bw + 12}" height="${H - T - B}"/>
         <path class="${s.cls} a-grow" ${delay(i, 140)} d="${column(x, y(to), bw, h)}"/>
         <text class="value" x="${x + bw / 2}" y="${y(to) - 6}" text-anchor="middle">${s.total ? "" : "−"}${num(s.value)}</text></g>
         <text class="tick" x="${x + bw / 2}" y="${H - B + 16}" text-anchor="middle">${e(words.slice(0, half).join(" "))}</text>
@@ -320,7 +322,7 @@ const DCharts = (() => {
     const top = Math.max(...curves.flatMap(c => c.d)), x = v => L + (W - L - R) * v / max, y = v => T + (H - T - B) * (1 - v / top);
     const body = curves.map(c => {
       const d = c.d.map((v, i) => `${i ? "L" : "M"}${x(max * i / steps).toFixed(1)} ${y(v).toFixed(1)}`).join("");
-      return `<g${tip([c.name, num(c.values.length) + " lines", "Middle value: " + num(c.mid) + " " + (o.unit || "")])}><path class="${c.cls} area a-fade" d="${d}L${x(max)} ${y(0)}L${x(0)} ${y(0)}Z"/><path class="${c.cls} trace a-draw" pathLength="1" d="${d}"/></g>`;
+      return `<g${tip([c.name, c.values.length.toLocaleString("en-US") + " " + (o.count || "lines"), "Middle value: " + num(c.mid) + " " + (o.unit || "")])}><path class="${c.cls} area a-fade" d="${d}L${x(max)} ${y(0)}L${x(0)} ${y(0)}Z"/><path class="${c.cls} trace a-draw" pathLength="1" d="${d}"/></g>`;
     }).join("");
     const foot = ticks(max, 6).filter(v => v <= max).map(v => `<text class="tick" x="${x(v)}" y="${H - B + 16}" text-anchor="middle">${short(v)}</text>`).join("");
     return svg(W, H, `<line class="axis" x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}"/>` + body + foot + `<text class="axis-name" x="${W / 2}" y="${H - 6}" text-anchor="middle">${e(o.x || "")}</text>`, o.title);
@@ -345,5 +347,5 @@ const DCharts = (() => {
     return svg(1000, 650, `<clipPath id="dr-sea"><rect y="-20" width="1000" height="650" rx="10"/></clipPath><g clip-path="url(#dr-sea)"><rect class="sea" y="-20" width="1000" height="650"/>${land}</g>` + marks, o.title || "Bubble map of ports").replace('viewBox="0 0 1000 650"', 'viewBox="0 -20 1000 650"');
   }
 
-  return { dial, columns, bars, waterfall, line, candles, donut, sunburst, sankey, heatmap, scatter, density, map, num, short, cut, empty };
+  return { dial, columns, bars, waterfall, line, candles, donut, sunburst, sankey, heatmap, scatter, density, map, num, short, cut, empty, using };
 })();

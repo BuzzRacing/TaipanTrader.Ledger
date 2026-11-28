@@ -1150,6 +1150,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._file("picture-use.html")        # most-used pictures, friendly page (admin sign-in)
         if path == "/stats":
             return self._file("stats.html")
+        if path == "/chronicle":
+            return self._file("chronicle.html")      # the Voyage Chronicle (chronicle.py)
         if path == "/api/stats":
             return self._stats_get(query)
         if path == "/api/finale":

@@ -250,6 +250,11 @@ const Media = (() => {
       });
     },
     html, has, choose, fallback,
+    /* Only this subject's pictures and clips carrying a tag set in the Media Library, and nothing else: the
+       Voyage Chronicle's persona slots (chronicle-*). Tagged pictures still show everywhere else too. */
+    tagged(kind, subject, tag) {
+      return ((L.items[kind] || {})[subject] || []).filter(i => (i.g || []).includes(tag) && (!imagesOnly || i.t === "image"));
+    },
     /* Every item of a kind for these subjects that fits a role (an item with no roles fits any role).
        Used for full-screen backgrounds, which rotate on their own clock. */
     items(kind, subjects, role, video, scene) {

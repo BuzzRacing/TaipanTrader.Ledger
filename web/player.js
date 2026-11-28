@@ -3699,6 +3699,7 @@ app.addEventListener("click", async e => {
     case "newgame": ui.confirmNew = false; ui.meOpen = false; return act("new_game");
     case "free_play": return act("free_play");
     case "ledger": return Ceremony.openLedger(S, D, app);
+    case "chronicle": return location.assign("/chronicle?house=" + encodeURIComponent(S.me.id));
     case "certificate": return typeof Certificate !== "undefined" ? Certificate.open(S, D) : null;   // the Voyage Certificate, again
     default: if (d.act.startsWith("cx_")) return Customs.click(d);
   }
