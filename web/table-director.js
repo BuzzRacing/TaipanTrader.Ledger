@@ -1,5 +1,8 @@
 "use strict";
 
+const TABLE_HOLD = 5000;
+const QUICK_SCENES = new Set(['host', 'departure', 'voyage', 'landfall', 'arrival', 'port-visit', 'trade', 'news', 'return']);
+
 class TableDirector {
   constructor(show, clock = () => Date.now()) {
     this.show = show; this.clock = clock; this.reset(null);
@@ -8,6 +11,8 @@ class TableDirector {
     this.game = game; this.cursor = null; this.queue = []; this.current = null; this.group = null;
     this.seen = new Set(); this.news = new Set(); this.last = null; this.until = 0;
     this.paused = false; this.linger = false; this.serial = 0; this.travel = null;
+    this.hidden = false; this.deliveryMode = false; this.deliveryLevel = null;
+    this.eventNumber = null; this.catchUp = 0; this.gap = false; this.recovering = false;
   }
   enqueue(key, beats, priority = 2, category = '') {
     if (!beats.length || this.seen.has(key)) return;
@@ -15,16 +20,18 @@ class TableDirector {
     if (this.seen.size > 2000) this.seen.delete(this.seen.values().next().value);
     const created = this.clock();
     const scenes = beats.map((b, i) => ({ ...b, key: key + ':' + i, sequence: key, beatIndex: i, beatCount: beats.length,
-      priority, created, duration: b.duration || Math.min(10000, Math.max(3400, 1600 + (b.text || '').length * 40)) }));
+      priority, created, quick: QUICK_SCENES.has(b.kind),
+      duration: QUICK_SCENES.has(b.kind) ? TABLE_HOLD : b.duration || Math.min(TABLE_HOLD, Math.max(3400, 1600 + (b.text || '').length * 40)) }));
     if (category.startsWith('round:')) this.queue = this.queue.filter(g => g.category !== category);
-    if (priority >= 8 && this.group && this.group.priority < 6) {
+    if (priority >= 8 && this.group && this.group.priority < 6 && this.group.n == null) {
       this.group.scenes = []; this.until = 0; this.linger = false;
-      this.queue = this.queue.filter(g => g.priority >= 6);
+      this.queue = this.queue.filter(g => g.n != null || g.priority >= 6);
     }
-    this.queue.push({ key, scenes, priority, category, created, serial: ++this.serial });
+    this.queue.push({ key, scenes, priority, category, created, n: this.eventNumber, serial: ++this.serial });
     // Core story sequences keep their chronology; bulletins and routine receipts wait for the stage.
-    this.queue.sort((a, b) => a.priority >= 6 && b.priority >= 6 ? a.serial - b.serial : b.priority - a.priority || a.serial - b.serial);
-    if (this.queue.length > 20) this.queue = this.queue.filter((g, i) => g.priority >= 6 || i < 12);
+    this.queue.sort((a, b) => Number(b.n != null) - Number(a.n != null) ||
+      (a.n != null || (a.priority >= 6 && b.priority >= 6) ? a.serial - b.serial : b.priority - a.priority || a.serial - b.serial));
+    if (this.queue.length > 20) this.queue = this.queue.filter((g, i) => g.n != null || g.priority >= 6 || i < 12);
   }
   host(key, base, line, mood = 'host') {
     return { ...base, kind: 'host', hostKey: key, who: 'gamemaster', mood,
@@ -100,17 +107,52 @@ class TableDirector {
     if (ended) this.queue = this.queue.filter(g => !g.category.startsWith('round:' + base.pid + ':'));
     this.enqueue(root, beats, 9, ended ? '' : 'round:' + base.pid + ':' + report.kind);
   }
+  legend(l, base, voice) {
+    const root = 'legend:' + base.pid + ':' + l.id + ':' + l.chapter_id + ':' + l.node + ':' + l.step;
+    const respondent = (l.beats || []).find(b => b.side === 'right')?.who;
+    const beats = (l.beats || []).map((b, i) => ({ ...base, kind: 'legend', who: b.who || l.teller,
+      peer: b.side === 'right' ? l.teller : respondent, side: b.side, report: l, beat: i,
+      text: b.text, clips: voice.legend?.[i] ? [voice.legend[i]] : [] }));
+    this.enqueue(root, beats, 8);
+  }
+  checkpoint() {
+    const pending = [this.group, ...this.queue].find(g => g?.n != null);
+    return pending ? Math.min(this.cursor, pending.n - 1) : this.cursor;
+  }
+  updateCatchUp() {
+    if (!this.deliveryMode) return;
+    const queued = this.queue.reduce((ms, g) => ms + g.scenes.reduce((sum, s) => sum + s.duration, 0), 0);
+    const estimate = queued + (this.group?.scenes.reduce((ms, s) => ms + s.duration, 0) || 0);
+    this.catchUp = estimate > 90000 || (this.catchUp === 2 && estimate > 45000) ? 2 :
+      estimate > 30000 || (this.catchUp && estimate > 15000) ? 1 : 0;
+  }
   ingest(feed) {
-    if (feed.game_id !== this.game) this.reset(feed.game_id);
+    const delivery = feed.delivery;
+    if (feed.game_id !== this.game || (delivery && feed.level !== this.deliveryLevel)) {
+      const {hidden, paused, pausedAt, current} = this;
+      this.reset(feed.game_id);
+      this.hidden = hidden;
+      this.paused = paused;
+      this.pausedAt = pausedAt;
+      this.deliveryLevel = feed.level;
+      if (current) this.show(null);
+    }
+    this.deliveryMode = Boolean(delivery);
     const s = feed.state, p = feed.focus, events = feed.events || [];
     if (!s) return;
     const initial = this.cursor === null;
+    if (delivery) {
+      this.cursor = delivery.from;
+      this.gap ||= delivery.gap;
+    }
     const base = { pid: p?.id, port: p?.port, turn: s.turn, focus: p, state: s, host: feed.host || {}, voice: feed.voice || {} };
     const top = events.reduce((n, e) => Math.max(n, e.n), 0);
-    if (initial) {
+    if (initial && !delivery) {
       for (const f of p?.fights || []) this.seen.add('fight:' + f.id);
-    } else for (const e of events) {
-      if (e.n <= this.cursor || (e.at && this.clock() - e.at > 90000)) continue;
+    }
+    if (delivery || !initial) for (const e of events) {
+      if (e.n <= this.cursor) continue;
+      this.eventNumber = delivery ? e.n : null;
       const type = e.type, report = e.report;
       const shot = { ...base, pid: e.pid, turn: e.turn, port: e.port || p?.port, date: e.date,
         state: { ...s, turn: e.turn, date: e.date || s.date },
@@ -121,6 +163,7 @@ class TableDirector {
         shot.passage = e.passage;
         shot.fleetSnapshot = e.focus?.ships || e.ships || [];
         this.enqueue('voyage:' + e.n, [
+          ...(e.visit ? [{...shot, kind: 'port-visit', report: e.visit, port: e.origin, who: 'bosun'}] : []),
           { ...this.host('gm.departure', shot, e.bridge, 'sly'), kind: 'departure', port: e.origin, dest: e.dest },
           { ...shot, kind: 'voyage', from: e.origin, port: e.dest, who: 'narrator', mood: 'voyage', sea: e.sea,
             text: e.narration?.text || '', clips: e.narration?.clip ? [e.narration.clip] : [], duration: 6500 }
@@ -136,6 +179,7 @@ class TableDirector {
       else if (type === 'storm_report' && report) this.storm(report, shot, e.voice || {});
       else if (type === 'battle_result' && report) this.battle(report, shot, e.voice || {}, true);
       else if (type === 'robbery_story' && report) this.robbery(report,shot,e.voice || (p?.robbery?.id===report.id && p.robbery.turn===report.turn ? feed.voice : {}) || {});
+      else if (type === 'legend_story' && report) this.legend(report, shot, e.voice || {});
       else if (type==='promotion' && e.milestone) this.promotion(e.milestone,shot,p?.promotion?.id===e.milestone.id?feed.voice:{});
       else if (type==='estate' && e.milestone) this.enqueue('estate:'+e.n,[
         {...shot,kind:'milestone',phase:'estate',report:e.milestone,who:'mayor',mood:'happy',text:'',duration:5000},
@@ -147,20 +191,22 @@ class TableDirector {
           mood: ['sell','promotion','promoted'].includes(type) ? 'happy' : 'speaking', duration: 6500 }], ['ship_lost','shipwreck','seized'].includes(type) ? 9 : 2);
       }
     }
-    this.cursor = Math.max(this.cursor || 0, top);
+    this.eventNumber = null;
+    this.cursor = delivery ? delivery.through : Math.max(this.cursor || 0, top);
+    this.recovering = Boolean(delivery?.more);
+    if (delivery?.more) {
+      this.updateCatchUp();
+      return;
+    }
     if (p) {
       const outstanding = p.storm || p.battle || p.legend || p.robbery || p.jail?.jail || p.jail?.plea;
       if (p.storm) this.storm(p.storm, base, feed.voice || {});
-      if (!initial) for (const f of p.fights || []) this.battle(f, base, feed.voice || {}, true);
+      if (!delivery && !initial) for (const f of p.fights || []) this.battle(f, base, feed.voice || {}, true);
       if (!p.storm && p.battle) this.battle(p.battle, base, feed.voice || {});
       if (!p.storm && !p.battle && !p.legend && p.robbery) this.robbery(p.robbery,base,feed.voice || {});
       if (!outstanding && p.customs) this.customs(p.customs, base, feed.voice?.customs?.filter(Boolean) || [], '', feed.host?.['gm.return']);
       if (!p.storm && !p.battle && p.legend) {
-        const l = p.legend, root = 'legend:' + l.id + ':' + l.chapter_id + ':' + l.node + ':' + l.step;
-        let respondent = (l.beats || []).find(b => b.side === 'right')?.who;
-        const beats = (l.beats || []).map((b,i) => ({ ...base, kind: 'legend', who: b.who || l.teller, peer: b.side === 'right' ? l.teller : respondent,
-          side: b.side, report: l, beat: i, text: b.text, clips: feed.voice?.legend?.[i] ? [feed.voice.legend[i]] : [] }));
-        this.enqueue(root, beats, 8);
+        this.legend(p.legend, base, feed.voice || {});
       } else if (!outstanding && p.promotion) this.promotion(p.promotion,base,feed.voice || {});
       else if (!p.storm && !p.battle && (p.jail?.jail || p.jail?.plea)) {
         const j = p.jail.jail || p.jail.plea, beats = [];
@@ -186,35 +232,43 @@ class TableDirector {
     this.tick();
   }
   tick() {
-    if (this.paused || this.linger) return;
+    if (this.paused || this.hidden || this.linger || (this.recovering && !this.current)) return;
     if (this.current && this.until > 0) {
       if (this.canAdvance ? !this.canAdvance(this.current, this.until) : this.clock() < this.until) return;
     }
     if (!this.group?.scenes.length) {
-      this.queue = this.queue.filter(g => g.priority >= 6 || this.clock() - g.created < 45000);
+      this.queue = this.queue.filter(g => g.n != null || g.priority >= 6 || this.clock() - g.created < 45000);
       this.group = this.queue.shift() || null;
     }
     if (!this.group) {
       if (this.current) { this.current = null; this.until = 0; this.show(null); }
       return;
     }
+    this.updateCatchUp();
+    if (this.catchUp && this.group.scenes.some(s => !['departure','landfall','return'].includes(s.kind))) {
+      this.group.scenes = this.group.scenes.filter(s => !['departure','landfall','return'].includes(s.kind));
+    }
     this.current = this.group.scenes.shift();
+    this.current.fast = this.catchUp === 2;
+    if (this.current.fast) this.current.duration = Math.min(2800, this.current.duration);
     this.current.startedAt = this.clock();
     this.until = this.clock() + this.current.duration;
     this.show(this.current);
   }
   skip() { this.linger = false; this.until = 0; this.tick(); }
   board() { this.queue = []; this.group = null; this.current = null; this.until = 0; this.linger = false; this.show(null); }
-  pause() {
-    this.paused = !this.paused;
-    if (this.paused) this.pausedAt = this.clock();
-    else {
+  hold(field, value) {
+    const held = this.paused || this.hidden;
+    this[field] = value;
+    if (!held && (this.paused || this.hidden)) this.pausedAt = this.clock();
+    else if (held && !this.paused && !this.hidden) {
       const elapsed = this.clock() - this.pausedAt;
       this.until += elapsed;
       if (this.current) this.current.startedAt += elapsed;
       this.tick();
     }
-    return this.paused;
   }
+  pause() { this.hold('paused', !this.paused); return this.paused; }
+  visibility(hidden) { this.hold('hidden', hidden); }
 }
 if (typeof module !== "undefined") module.exports = TableDirector;

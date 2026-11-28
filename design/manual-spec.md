@@ -101,7 +101,8 @@ Exact behaviour of steps 3 and 8 is checked against the engine when the page is 
   picture the screen may show (clean and NSFW; Family-friendly screens get clean only).
 - Each scenario has a **stable id and rules version** (for M3: `market-m3`, version 1).
 - Each attempt fixes the seed **and the game id**. A seed alone is not enough: a new game gets a time-based id that feeds several rolls.
-- The preset is fixed, so an Admin change during an attempt does not affect it.
+- The rules are fixed. The cargo and its usual price come from the table when an attempt starts and stay with it,
+  so an Admin change reaches the next attempt, not the one in hand (Anthony, 27 November).
 - Only the lesson's listed moves are accepted; replay length is capped.
 - Stateless: the browser sends the moves, the server replays them on a fresh game with `on_event` unset and returns view and grade.
 - Practice runs in a **separate process**, because `engine.configure` changes settings shared by the whole process. The game server passes lesson requests to it and never loads a preset itself. If it is down, the lesson says practice is unavailable; the game is unaffected.
@@ -123,56 +124,51 @@ retry, completion.
 ### Objective
 Predict which part of a sale will be discounted, then sell a large lot without paying for it.
 
-### Preset (market-m3, version 1)
+### Preset (market-m3, version 1) and the cargo
 
 | Setting | Value |
 |---|---|
-| Cargo | Silk, base 3,520, depth 1,200 |
-| Aboard | 2,000 units, paid 3,000 each |
+| Cargo | Picked at random each attempt (never the last one) from cargo both ports trade and the preset knows |
+| Price | The table's usual price for that cargo, the same in both ports |
+| Aboard | 0.8 of what the two purses can pay between them, to two leading figures (silk: 2,000) |
+| Paid | 0.62 of the usual price, so selling it all in one port still shows a small profit |
 | Standing | 50 in both ports (4% margin) |
 | Price impact | 0.25 |
-| Purse | 0.75 × depth × usual price × port purse size; 35% paid past it |
+| Purse | 0.75 x depth x usual price x port purse size; 35% paid past it |
 | Seed / game id | 1860 / `practice-m3-v1` |
 | Not in play | Booms, shocks, bans, customs, storms, other Houses' sales |
 
-| Port | Role | Opening price | Port factor | Purse size | Purse this month |
-|---|---|---|---|---|---|
-| Singapore | First sale | 4,752 | 1.35 | 1.2 | 5,132,160 |
-| Calcutta | Second sale | 4,576 | 1.3 | 1.2 | 4,942,080 |
-
-Both purses start full. The Calcutta price is shown as known and does not move.
+Both purses start full. The second port's price is shown as known and does not move.
 
 ### Flow
-1. Scene in Singapore. The bar starts lined up at 2,000; purse tags are hidden.
-2. **Question:** "Sell all 2,000 here. Which part is paid at the reduced rate?" All of it / **only the silver past the purse** / only the units past 1,200.
+1. Scene in Singapore with the picked cargo. The bar starts with the whole lot lined up; purse tags are hidden.
+2. **Question:** "Sell all {the lot} here. Which part is paid at the reduced rate?" All of it / **only the silver past the purse** / only the units past the cargo's depth.
 3. Bar unlocks with the live total, average, purse tag and "Sell anyway / Keep it" box.
 4. Sell any amount, or none. **Sail** (one practice step) to Calcutta.
 5. Sell any amount. Result card.
 
 ### Numbers (calculated with the game's own sell code)
 
-| Plan (Singapore + Calcutta) | Paid | Lost to the purse | Profit | Grade |
-|---|---|---|---|---|
-| 1,100 + 900 | 8,191,853 | 0 | +2,191,853 | Good |
-| 1,000 + 1,000 | 8,182,907 | 0 | +2,182,907 | Good |
-| 1,255 + 745 | 8,184,785 | 0 | +2,184,785 | Good (edge) |
-| 1,300 + 700 | 8,069,783 | 108,159 (1.3%) | +2,069,783 | Risky |
-| 700 + 1,300 | 7,988,293 | 104,153 (1.3%) | +1,988,293 | Risky |
-| 1,500 + 500 | 7,538,663 | 582,460 (7.2%) | +1,538,663 | Disaster |
-| 2,000 in Singapore | 6,059,638 | 1,722,460 (22.1%) | +59,638 | Disaster |
-| 2,000 in Calcutta | 5,835,207 | 1,658,665 (22.1%) | −164,793 | Disaster |
+Silk at a usual price of 4,752 (`tests/practice_test.py`): 2,000 aboard, paid 2,946 each, each purse 5,132,160.
 
-- Any Singapore sale from **745 to 1,255** leaves a remainder that fits both purses.
-- The Singapore dump in detail: worth 7,782,098 at dealer prices; 5,132,160 paid in full; the other 2,649,938 paid at 35%.
-- Dumping all 2,000 in one port stays above the 60% line, so it costs **no standing** here (draft 1 said otherwise).
-- The teaching moment: the Singapore dump still shows a profit, while leaving about 2.1M behind.
+| First + second | Paid | Lost to the purses | Grade |
+|---|---|---|---|
+| 1,100 + 900 | 8,331,912 | 0 | Good |
+| 1,000 + 1,000 | 8,337,302 | 0 | Good |
+| 1,255 + 745 | 8,302,204 | 0 | Good |
+| 1,300 + 700 | 8,180,529 | 108,159 | Risky |
+| 1,500 + 500 | 7,619,158 | 582,460 | Disaster |
+| 2,000 + 0 | 6,059,638 | 1,722,460 | Disaster |
+
+Good needs 745 to 1,255 in the first port. The test checks every cargo offered: the split is Good, and one port is a
+Disaster that still shows a profit.
 
 ### Grades
 Share lost = silver lost to the purse ÷ what both sales were worth at dealer prices.
 
 | Grade | Rule |
 |---|---|
-| Good | All 2,000 sold, nothing paid at the reduced rate |
+| Good | The whole lot sold, nothing paid at the reduced rate |
 | Risky | Lost more than nothing, up to 5% |
 | Disaster | Lost more than 5% |
 | Safe, unfinished | Nothing lost, cargo still aboard. Explained, not counted as completion |
@@ -180,10 +176,13 @@ Share lost = silver lost to the purse ÷ what both sales were worth at dealer pr
 Losses count even when cargo is left aboard.
 
 ### Result card
-What each port paid; the full-price and reduced portions as a split bar; what went well; what
-went badly; the better move (revealed now). A footnote says that in a live game the purse is
-**shared by every House** for that cargo and port, is set for the month (selling into a boom does
-not shrink that month's limit), refills monthly, and that sailing takes a month with its own risks.
+
+- The lesson and its result on one row; a pass is celebrated and says what was learned.
+- Sale proceeds, profit and cargo sold on one row.
+- One card per port, port to port on one row, silver in K / M / B, the cargo picture large, unframed and flush right.
+  The paid / reduced / left-behind bar shows only for a port that ran past its purse.
+- What went well, what went badly and the better move washed in jade, oxblood and brass (Art Bible; no pale aqua).
+- **Start again** (red) and **Next Chapter** (green, tick) on one row.
 
 ### Completion
 The question answered correctly (retry allowed) and one Good attempt. Show me appears after two
@@ -193,7 +192,7 @@ non-Good attempts.
 
 | Moment | House | Family |
 |---|---|---|
-| open | "All that silk and such eager hands. Let's see where you put it, Captain." | "A hold full of silk, Captain. Let's see where you sell it." |
+| open | "All that cargo and such eager hands. Let's see where you put it, Captain." | "A full hold, Captain. Let's see where you sell it." |
 | good | "Neither port left exhausted. A captain who knows when to withdraw." | "Neither port ran dry. Nicely split." |
 | risky | "You pushed a little past what they had in the purse, darling. They noticed." | "A little past the dealers' purse. It cost you." |
 | bad | "You emptied the whole lot on my poor dealers. They ran out long before you did." | "The whole lot in one port. The dealers ran out of silver." |

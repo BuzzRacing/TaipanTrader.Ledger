@@ -29,6 +29,7 @@ function fitStage() {
 function onResize() {
   app.classList.add("is-resizing");               /* no easing while the window is being dragged */
   fitStage();
+  if (D && S) render(true);
   clearTimeout(resizeTimer);
   resizeTimer = setTimeout(() => app.classList.remove("is-resizing"), 250);
 }
@@ -327,10 +328,11 @@ const director = new TableDirector(next => {
   document.getElementById('hv-linger').setAttribute('aria-pressed', String(director.linger));
   render();
   speakScene();
-  if (next) sceneSound(next);
+  if (next && !director.hidden) sceneSound(next);
 });
 director.canAdvance = s => {
   const now = Date.now(), age = now - s.startedAt;
+  if (s.fast || s.quick) return age >= s.duration;
   const minimum = s.kind === 'voyage' ? s.travelDuration || 6500 : Math.max(3400,s.detailHold || 0);
   const reading = Math.max(minimum, Math.min(16000, 1600 + (s.presentationText || '').length * 40), s.duration);
   if (age >= 28000) return true;
@@ -526,7 +528,26 @@ function stageData() {
       + (receipt.cashAfter === null ? '' : fact('Silver aboard', money(receipt.cashAfter)));
     cargo = cargoPanel([[receipt.good,receipt.quantity]], receipt.buying ? 'Purchase recorded' : 'Sale recorded', receipt.delta);
   }
-  if (s) s.detailHold = s.kind==='milestone'?s.duration:s.kind==='battle-aftermath'?7500:s.kind==='battle-homeward'?5000:s.kind==='robbery'?7000:facts && (s.kind === 'departure' || receipt) ? 6500 : 0;
+  if (s?.kind === 'port-visit') {
+    title = 'Port ledger · ' + portName(s.port);
+    for (const [kind, label] of [['sell', 'Cargo sold'], ['buy', 'Cargo bought']]) {
+      const goods = Object.entries(r[kind] || {}).map(([good, qty]) => qty.toLocaleString() + ' ' + (D.goods[good]?.name || good));
+      if (goods.length) facts += fact(label, goods.join(' · '));
+    }
+    for (const [field, label] of [['cash', 'Silver aboard'], ['bank', 'Bank'], ['debt', 'Debt']]) {
+      const [before, after] = r[field] || [];
+      if (Number.isFinite(after) && (field === 'cash' || before !== after)) {
+        facts += fact(label, Number.isFinite(before) && before !== after ? money(before) + ' → ' + money(after) : money(after));
+      }
+    }
+    if (r.dues) facts += fact('Harbour dues', money(r.dues));
+    const work = [['ship','ship purchases'], ['repair','repairs'], ['guns','armaments'], ['gift','gifts']]
+      .filter(([key]) => r.counts?.[key]).map(([key, label]) => r.counts[key] + ' ' + label);
+    if (work.length) facts += fact('Ashore', work.join(' · '));
+    text = '';
+    clips = [];
+  }
+  if (s) s.detailHold = s.kind==='milestone'?s.duration:s.kind==='battle-aftermath'?7500:s.kind==='battle-homeward'?5000:s.kind==='robbery'?7000:0;
   const art = chooseArt(who, mood, s?.key || 'host:' + S.turn, s?.port, s);
   const peerArt = s?.peer ? chooseArt(s.peer, 'speaking', s.sequence + ':peer', s.port, s) : null;
   return { who, title, text, facts, cargo, passage, receipt, location, mood, clips, backdrop, full, art, peerArt, focus:p, state:s?.state || S };
@@ -540,7 +561,7 @@ function camera(port, from) {
     for(const [key,value] of Object.entries(chartViewport)) world.style[key]=value+'px';
   }
   const shot = TableMotion.shot(scene?.kind, currentCourse, p);
-  const progress = scene ? TableMotion.progress(Date.now()-scene.startedAt, Math.max(5000,(scene.travelDuration || scene.duration)-900), reduced()) : 0;
+  const progress = scene ? TableMotion.progress(Date.now()-scene.startedAt, Math.max(1,(scene.travelDuration || scene.duration)-400), reduced()) : 0;
   let {zoom,cx,cy} = TableMotion.camera(shot,currentCourse,progress,reduced());
   const activity=TableDetails.activity(scene), destination=D.ports[activity?.dest];
   if (activity?.kind==='commission' && p && destination) ({zoom,cx,cy}=TableMotion.frame(TableMotion.course([p,destination])));
@@ -549,6 +570,17 @@ function camera(port, from) {
   const y = Math.min(0, Math.max(600 - 600 * zoom, 300 - cy * zoom));
   app.classList.toggle('focus-right', TableMotion.focusRight(shot,currentCourse,reduced()));
   world.style.transform = `translate(${x / 10}%,${y / 6}%) scale(${zoom})`;
+  const ports = Object.entries(D.ports);
+  document.querySelectorAll('#hv-chart-base .port').forEach((group, i) => {
+    const entry = ports[i];
+    if (!entry) return;
+    const [key, anchor] = entry;
+    group.classList.toggle('shot-port', Boolean(scene && [scene.port, scene.from, scene.dest].includes(key)));
+    group.querySelectorAll('.label-bg,.label-leader,.port-name,.port-status,.ring,.dot').forEach(el => {
+      el.style.transformOrigin = anchor.x + 'px ' + anchor.y + 'px';
+      el.style.transform = 'scale(' + (1 / zoom) + ')';
+    });
+  });
 }
 
 function route() {
@@ -557,7 +589,7 @@ function route() {
   if (courseScene !== scene || courseData !== D) {
     courseScene = scene; courseData = D;
     currentCourse = TableMotion.plan(seaRoutes, D.ports, scene.from, scene.port);
-    if (currentCourse) scene.travelDuration = reduced() ? scene.duration : TableMotion.duration(currentCourse.length);
+    if (currentCourse) scene.travelDuration = scene.duration;
     if (!currentCourse && scene.kind === 'voyage') console.warn('Table has no sea route configured', scene.from, scene.port);
   }
   if (!a || !b || !currentCourse) return update('hv-route', '');
@@ -587,7 +619,7 @@ function animateRoute() {
   if (!['voyage','landfall'].includes(scene?.kind) || director.paused) return;
   const ship = document.querySelector('#hv-route .traveller');
   if (!currentCourse || !ship) return;
-  const progress = scene.kind === 'landfall' ? 1 : TableMotion.progress(Date.now() - scene.startedAt, Math.max(5000, (scene.travelDuration || scene.duration) - 900), reduced());
+  const progress = scene.kind === 'landfall' ? 1 : TableMotion.progress(Date.now() - scene.startedAt, Math.max(1, (scene.travelDuration || scene.duration) - 400), reduced());
   const point = TableMotion.sample(currentCourse, progress);
   ship.setAttribute('transform', `translate(${point.x} ${point.y}) rotate(${point.angle})`);
   ship.querySelector('.wake').style.opacity = reduced() ? 0 : Math.sin(progress * Math.PI);
@@ -646,6 +678,7 @@ function animateAftermath() {
 }
 
 function pirateScene() {
+  if (scene?.kind !== 'pirate-approach') return update('hv-encounter','');
   const encounter=TableDetails.pirates(scene), p=D.ports[scene?.port];
   if (!encounter || !p) return update('hv-encounter','');
   const x=Math.max(170,Math.min(830,p.x)),y=Math.max(125,Math.min(470,p.y+65));
@@ -808,8 +841,8 @@ function setBackdrop(url) {
   image.src = url;
 }
 
-function render() {
-  if (!D || !S || director.paused) return;
+function render(force = false) {
+  if (!D || !S || (director.paused && !force)) return;
   app.hidden=false;
   const view = stageData(), shown = { ...view.state };
   if (scene?.kind === 'voyage' && view.passage?.weather) shown.weather = view.passage.weather;
@@ -858,7 +891,7 @@ function render() {
 }
 
 function speakScene() {
-  if (!TV || director.paused) return;
+  if (!TV || director.paused || director.hidden || scene?.fast) return;
   const view = stageData();
   if (!scene && hostSpoken) return;
   if (!scene) hostSpoken = true;
@@ -866,12 +899,28 @@ function speakScene() {
   if (view.clips.length) Voice.say(view.clips.map(c => ({ ...c, tag: 'table:' + (scene?.key || TV.game_id), m: view.mood })), { group: 'table', front: true });
 }
 
-let polling = false, retry = 1500, closed = false;
+const cursorKey = 'sea-table-checkpoint';
+let checkpoint = null;
+try { checkpoint = JSON.parse(sessionStorage.getItem(cursorKey)); } catch {}
+function saveCheckpoint() {
+  if (!director.deliveryMode || director.cursor === null) return;
+  const next = { game: director.game, level: director.deliveryLevel, after: director.checkpoint() };
+  if (JSON.stringify(next) === JSON.stringify(checkpoint)) return;
+  checkpoint = next;
+  try { sessionStorage.setItem(cursorKey, JSON.stringify(next)); } catch {}
+}
+function deliveryStatus() {
+  document.getElementById('hv-connection').textContent = director.gap ? 'Some history unavailable · Current ledger below' :
+    director.catchUp ? 'Catching up…' : '';
+}
+let polling = false, retry = 1500, closed = false, pollTimer;
 async function poll() {
   if (polling || closed) return;
   polling = true;
   try {
-    const response = await fetch('/api/table', { cache: 'no-store' });
+    const resume = director.deliveryMode && director.cursor !== null ?
+      {game: director.game, level: director.deliveryLevel, after: director.cursor} : checkpoint;
+    const response = await fetch(resume ? '/api/table?' + new URLSearchParams(resume) : '/api/table', { cache: 'no-store' });
     if (!response.ok) throw new Error('Table feed HTTP ' + response.status);
     const feed = await response.json();
     if (!feed.ok || !feed.state) throw new Error('Table feed is missing its game snapshot');
@@ -888,19 +937,20 @@ async function poll() {
     }
     TV = feed; S = feed.state;
     director.ingest(feed);
+    saveCheckpoint();
     app.classList.toggle('is-paused', director.paused);
     const pause = document.getElementById('hv-pause');
     pause.setAttribute('aria-pressed', String(director.paused)); pause.textContent = director.paused ? 'Resume' : 'Pause';
     document.getElementById('hv-paused').hidden = !director.paused;
     render();
     if (!hostSpoken && !scene) speakScene();
-    document.getElementById('hv-connection').textContent = '';
-    retry = 1500;
+    deliveryStatus();
+    retry = feed.delivery?.more ? 0 : 1500;
   } catch (error) {
     console.warn('Harbor View could not refresh', error);
     document.getElementById('hv-connection').textContent = 'Reconnecting…'; retry = 4000;
     if (!D) document.getElementById('hv-loading').textContent = 'The table is reconnecting to the game…';
-  } finally { polling = false; if (!closed) setTimeout(poll, retry); }
+  } finally { polling = false; if (!closed) pollTimer = setTimeout(poll, retry); }
 }
 
 const soundDialog = document.getElementById('hv-sound-dialog');
@@ -917,7 +967,7 @@ document.getElementById('hv-controls').addEventListener('click', e => {
     if (paused) app.getAnimations({ subtree: true }).forEach(animation => {
       if (animation.effect?.getTiming().iterations !== Infinity) animation.finish();
     });
-    document.getElementById('hv-paused').hidden = !paused; Voice.lead(!paused); if (paused) Voice.drop('table'); else render();
+    document.getElementById('hv-paused').hidden = !paused; Voice.lead(!paused && !director.hidden); if (paused) Voice.drop('table'); else render();
   } else if (id === 'hv-skip') director.skip();
   else if (id === 'hv-board') director.board();
   else if (id === 'hv-linger') { director.linger = !director.linger; e.target.setAttribute('aria-pressed', String(director.linger)); }
@@ -929,7 +979,7 @@ soundDialog.addEventListener('input', e => { if (typeof SeaAudioPanel !== 'undef
 soundDialog.addEventListener('click', e => { if (typeof SeaAudioPanel !== 'undefined') SeaAudioPanel.click(e); });
 SeaAudio.onChange(() => { if (soundDialog.open) { previous.delete('hv-sound-panel'); drawSound(); } });
 Voice.onChange(item => {
-  if (!scene || director.paused) return;
+  if (!scene || director.paused || director.hidden) return;
   if (item?.tag === 'table:' + scene.key) scene.voiceStarted = true;
   else if (scene.voiceStarted && !scene.voiceEndedAt) scene.voiceEndedAt = Date.now();
 });
@@ -940,8 +990,22 @@ document.addEventListener('keydown', e => {
   if (e.key === 'ArrowRight') director.skip();
 });
 Faces.onChange = () => render();
-window.addEventListener('pagehide', () => { closed = true; Voice.stop(); });
-setInterval(() => { if (D && S) director.tick(); }, 200);
+function visibility() {
+  director.visibility(document.hidden);
+  Voice.lead(!document.hidden && !director.paused);
+  if (document.hidden) {
+    Voice.drop('table');
+    if (scene?.voiceStarted && !scene.voiceEndedAt) scene.voiceEndedAt = Date.now();
+  }
+  if (!document.hidden && !polling) {
+    clearTimeout(pollTimer);
+    poll();
+  }
+}
+document.addEventListener('visibilitychange', visibility);
+window.addEventListener('pagehide', () => { saveCheckpoint(); closed = true; clearTimeout(pollTimer); Voice.stop(); });
+window.addEventListener('pageshow', event => { if (event.persisted) { closed = false; visibility(); } });
+setInterval(() => { if (D && S) { director.tick(); saveCheckpoint(); } }, 200);
 if (document.fonts?.ready) document.fonts.ready.then(() => Chart.fit(document.getElementById('hv-chart-base')));
 async function startTable() {
   const [art, routes] = await Promise.allSettled(['/assets/table/art.json', '/assets/table/routes.json'].map(async url => {
@@ -955,6 +1019,7 @@ async function startTable() {
     if (routes.status === 'rejected') throw routes.reason;
     seaRoutes = TableMotion.validate(routes.value);
   } catch (error) { console.warn('Table sea routes could not load; voyage paths are unavailable', error); }
+  director.visibility(document.hidden);
   poll();
 }
 startTable();

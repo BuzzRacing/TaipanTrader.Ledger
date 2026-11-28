@@ -61,6 +61,16 @@ EN = {
     "man.tiers.note": "The cargo on the market changes as your house climbs. When you reach a new rank and are back at your home port, the old dealers close out the cargo that is leaving, aboard and in warehouses, and pay you the going price for it in silver, so nothing is lost. Commissions for that cargo are cancelled without a fee. Finer goods take its place. If a house goes bankrupt it starts again from the first row.",
     "man.tiers.start": "Before your first step up",
     "man.tiers.here": "you are here",
+    "man.card.title": "The cargo cards",
+    "man.card.note": "Tap a card to see it large. Low and high are as far as an ordinary price wanders from usual. A port's own prices sit above or below it.",
+    "man.card.usual": "Usual price",
+    "man.card.swing": "Monthly swing",
+    "man.card.low": "Low",
+    "man.card.high": "High",
+    "man.card.contraband": "Contraband",
+    "man.card.legal": "Lawful trade",
+    "man.card.wild": "Prone to wild runs",
+    "man.card.close": "Close",
 
     # ---- tabs, titles, kickers ----
     "man.cover.tab": "Start here", "man.cover.title": "How to win in one page", "man.cover.kicker": "From the First Mate",
@@ -160,6 +170,9 @@ EN = {
     "man.m3.live": "In a live game the purse is shared by every House for that cargo in that port. It is set for the month, so selling into a boom does not shrink it, and it fills again next month. Sailing takes that month, with its own risks.",
     "man.m3.complete": "Lesson complete.",
     "man.m3.not_complete": "To complete the lesson, make one Good attempt.",
+    "man.m3.try_title": "Not quite yet.",
+    "man.m3.passed": "You passed!",
+    "man.m3.learned": "You have the dealers' purse: split a big lot so that no port runs out of silver.",
     "man.m3.unavailable": "The practice room is not open just now. Your game is not affected.",
     "man.m3.retry": "Try again",
     "man.m3.refused": "That move is not part of this lesson. Start again.",
@@ -169,7 +182,7 @@ EN = {
     "man.m3.all": "Trade all", "man.m3.all_sell": "Sell {n}", "man.m3.all_none": "Nothing to trade",
     "man.m3.all_cargo": "Trade all cargo", "man.m3.all_cargo_one": "1 trade lined up",
     "man.m3.all_cargo_sell": "Sell everything aboard", "man.m3.cancel": "Cancel trade",
-    "man.m3.say.open": "All that silk and such eager hands. Let's see where you put it, Captain.",
+    "man.m3.say.open": "All that cargo and such eager hands. Let's see where you put it, Captain.",
     "man.m3.say.good": "Neither port left exhausted. A captain who knows when to withdraw.",
     "man.m3.say.risky": "You pushed a little past what they had in the purse, darling. They noticed.",
     "man.m3.say.bad": "You emptied the whole lot on my poor dealers. They ran out long before you did.",
@@ -210,7 +223,7 @@ EN = {
 
 # Family-friendly wording for every spoken line: the wit stays, the innuendo goes.
 FAMILY = {
-    "man.m3.say.open": "A hold full of silk, Captain. Let's see where you sell it.",
+    "man.m3.say.open": "A full hold, Captain. Let's see where you sell it.",
     "man.m3.say.good": "Neither port ran dry. Nicely split.",
     "man.m3.say.risky": "A little past the dealers' purse. It cost you.",
     "man.m3.say.bad": "The whole lot in one port. The dealers ran out of silver.",

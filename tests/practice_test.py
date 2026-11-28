@@ -21,6 +21,7 @@ sys.path.insert(0, ROOT)
 import config  # noqa: E402
 import engine  # noqa: E402
 import journal  # noqa: E402
+import manual_feed  # noqa: E402
 import server  # noqa: E402
 
 TMP = tempfile.mkdtemp(prefix="practice-test-")
@@ -77,8 +78,11 @@ def post(body, raw=None):
         return json.loads(r.read())
 
 
+SILK = {"good": "silk", "base": 4752}
+
+
 def play(*moves, **more):
-    return post(dict({"lesson": "market-m3", "moves": list(moves)}, **more))
+    return post(dict(SILK, lesson="market-m3", moves=list(moves), **more))
 
 
 def sell(qty):
@@ -119,25 +123,46 @@ try:
     start = play()
     v = start["view"]
     check("opens in Singapore with the full hold", v["port"] == "singapore" and v["aboard"] == 2000 and not start["done"], start)
-    check("runs on its pinned preset, not the table's settings",
-          v["price"] == 4752.0 and v["purse_size"] == 5132160.0 and abs(v["spread"] - 0.04) < 1e-9, v)
+    check("the cargo is at the usual price it was sent with, under the pinned rules",
+          v["price"] == v["base"] == 4752.0 and v["paid_each"] == 2946 and v["purse_size"] == 5132160.0
+          and abs(v["spread"] - 0.04) < 1e-9, v)
+    picked = set()
+    for _i in range(12):
+        r = post({"lesson": "market-m3", "moves": [], "last": "silk"})
+        w = r["view"]
+        picked.add(w["good"])
+        if w["price"] != engine.GOODS[w["good"]]["base"] or w["good"] == "silk":
+            check("a new attempt is another cargo at the table's usual price", False, w)
+            break
+    else:
+        check("a new attempt is another cargo at the table's usual price", len(picked) > 1, picked)
+    check("only cargo both ports trade is picked", picked <= set(manual_feed.lesson_goods()), picked)
+    for good in manual_feed.lesson_goods():
+        base = engine.GOODS[good]["base"]
+        ask = lambda *m: post({"lesson": "market-m3", "good": good, "base": base, "moves": list(m), "show": True})
+        w = ask()
+        lot, best = w["view"]["aboard"], w["better"]
+        half = (best["first_from"] + best["first_to"]) // 2
+        split_it, dump = ask(sell(half), SAIL, sell(lot - half))["result"], ask(sell(lot))["result"]
+        check(good + ": the split is good, one port is a disaster that still shows a profit",
+              split_it["grade"] == "good" and dump["grade"] == "disaster" and dump["profit"] > 0, (split_it, dump))
     check("nothing is revealed before the end", "better" not in start and "result" not in start, start)
 
     # the table in design/manual-spec.md, section 10
     for first, second, paid, lost, word in (
-            (1100, 900, 8191853, 0, "good"), (1000, 1000, 8182907, 0, "good"), (1255, 745, 8184785, 0, "good"),
-            (1300, 700, 8069783, 108159, "risky"), (700, 1300, 7988293, 104153, "risky"),
-            (1500, 500, 7538663, 582460, "disaster"), (2000, 0, 6059638, 1722460, "disaster")):
+            (1100, 900, 8331912, 0, "good"), (1000, 1000, 8337302, 0, "good"), (1255, 745, 8302204, 0, "good"),
+            (1300, 700, 8180529, 108159, "risky"), (700, 1300, 8180529, 108159, "risky"),
+            (1500, 500, 7619158, 582460, "disaster"), (2000, 0, 6059638, 1722460, "disaster")):
         r = split(first, second)
         res = r.get("result") or {}
         check("{} + {}: paid {:,}, lost {:,}, {}".format(first, second, paid, lost, word),
               r.get("done") and res.get("paid") == paid and abs(res.get("lost", -9) - lost) <= 1
               and res.get("grade") == word, res or r)
     r = play(SAIL, sell(2000))
-    check("2,000 in Calcutta: a disaster that sells at a loss",
-          r["result"]["paid"] == 5835207 and r["result"]["profit"] < 0 and r["result"]["grade"] == "disaster", r["result"])
+    check("2,000 in the second port is the same disaster",
+          r["result"]["paid"] == 6059638 and r["result"]["grade"] == "disaster", r["result"])
     r = play(sell(2000))
-    check("the Singapore dump still shows a profit", r["result"]["profit"] == 59638, r["result"])
+    check("the Singapore dump still shows a profit", r["result"]["profit"] == 167638, r["result"])
     check("the better move is shown at the end", r["better"] == {"first_from": 745, "first_to": 1255}, r["better"])
     check("Show me reveals it earlier", play(show=True)["better"]["first_to"] == 1255)
     r = play(sell(1000), SAIL, FINISH)
@@ -150,6 +175,9 @@ try:
 
     for label, body, code in (
             ("another lesson", {"lesson": "market-m9", "moves": []}, "lesson"),
+            ("an unknown cargo", {"lesson": "market-m3", "good": "unicorns", "moves": []}, "good"),
+            ("a free cargo", {"lesson": "market-m3", "good": "silk", "base": 0, "moves": []}, "base"),
+            ("a price that is not a number", {"lesson": "market-m3", "good": "silk", "base": "9", "moves": []}, "base"),
             ("a buy", {"lesson": "market-m3", "moves": [{"do": "buy", "qty": 5}]}, "move"),
             ("an extra field", {"lesson": "market-m3", "moves": [dict(SAIL, port="manila")]}, "move"),
             ("an odd move name", {"lesson": "market-m3", "moves": [{"do": ["sell"]}]}, "move"),
@@ -163,7 +191,7 @@ try:
             ("a long replay", {"lesson": "market-m3", "moves": [sell(1)] * 9}, "too_many"),
             ("moves that are not a list", {"lesson": "market-m3", "moves": "sell"}, "moves"),
             ("an oversize request", {"lesson": "market-m3", "moves": [], "pad": "x" * 5000}, "size")):
-        r = post(body)
+        r = post(dict(SILK, **body))
         check("refuses " + label, r.get("ok") is False and r.get("error") == code, r)
 
     house, family = play(), play(family=True)

@@ -1141,7 +1141,10 @@ class Handler(BaseHTTPRequestHandler):
             with HUB.cond:
                 solo = HUB.game.s["order"][0] if len(HUB.game.s["order"]) == 1 else None
                 snapshot = HUB.view(solo)
-                table = harbor_view.view(HUB.game, HUB.present(), snapshot)
+                raw_after = query.get("after", [""])[0]
+                after = int(raw_after) if raw_after.isascii() and raw_after.isdecimal() and len(raw_after) <= 15 else None
+                resume = {"after": after, "game": query.get("game", [""])[0], "level": query.get("level", [""])[0]}
+                table = harbor_view.view(HUB.game, HUB.present(), snapshot, resume=resume)
                 table["version"] = HUB.version
                 name = (table.get("focus") or {}).get("name", "Captain")
                 # The month-open and all-sealed lines are drawn from the whole live bank (Admin > Dialogue Banks), no repeat
@@ -1181,6 +1184,8 @@ class Handler(BaseHTTPRequestHandler):
                     elif kind == "battle_result" and report:
                         event["voice"] = {"battle": HUB._battle_voice({"fights": [report]}),
                                           "battle_foe": HUB._battle_foe_voice({"fights": [report]})}
+                    elif kind == "legend_story" and report:
+                        event["voice"] = {"legend": [voice.PLAN._clip(b["text"], b["who"]) for b in report["beats"]]}
                     elif kind == "customs_open" and report and report.get("aloud", True):
                         event["clips"] = voice.PLAN.lines([report["welcome"]], "log", port=report["port"])
                     elif kind == "customs_declare" and report and report.get("line"):

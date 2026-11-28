@@ -73,7 +73,7 @@ for src in re.findall(r'(?:src|href)="/([^"?]+)', html):
 
 # every css class the page's markup uses is defined in manual.css (mn-*)
 css = read("web", "manual.css")
-used = set(re.findall(r'mn-[a-z-]+', js)) - {"mn-say", "mn-vnote", "mn-another", "mn-hear", "mn-voice", "mn-art", "mn-left", "mn-right"}
+used = set(re.findall(r'mn-[a-z-]+', js)) - {"mn-say", "mn-vnote", "mn-another", "mn-hear", "mn-voice", "mn-cardclose", "mn-art", "mn-left", "mn-right"}
 check("every mn- class in manual.js is styled", all(("." + c) in css for c in used), [c for c in used if ("." + c) not in css])
 
 print("\n%d failed" % len(failed) if failed else "\nall passed")

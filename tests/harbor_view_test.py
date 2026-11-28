@@ -4,12 +4,14 @@ from pathlib import Path
 import sys
 import unittest
 from unittest.mock import patch
+from urllib.parse import urlencode
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import config
 import engine
 import harbor_view
 import journal
+import server
 
 
 class HarborViewTests(unittest.TestCase):
@@ -54,6 +56,65 @@ class HarborViewTests(unittest.TestCase):
             self.assertEqual([e["n"] for e in events], [1])
             self.assertEqual(events[0]["qty"], 20)
             self.assertEqual(harbor_view.story_events(self.game, "public"), [])
+
+    def test_delivery_pages_disk_history_and_projects_completed_visit(self):
+        gid = self.game.s["game_id"]
+        resume = {"game": gid, "level": "open", "after": 0}
+        rows = [dict(n=n, type="noise", cat="dice") for n in range(1, 702)]
+        rows[0].update(type="arrived", cat="voyage", pid="p1", port="hongkong", table_focus={"cash": 100})
+        rows[1].update(type="buy", cat="trade", pid="p1", port="hongkong", good="tea", qty=2)
+        rows[2].update(type="buy_lot", cat="trade", pid="p1", port="hongkong", good="tea", qty=3)
+        rows[3].update(type="buy", cat="rejected", pid="p1", port="hongkong", good="tea", qty=40)
+        rows[4].update(type="dues", cat="finance", pid="p1", port="hongkong", total=5)
+        rows[700].update(type="sailed", cat="voyage", pid="p1", origin="hongkong", table_focus={"cash": 42})
+        with patch.object(journal, "_cur", {"gid": gid, "n": 701}), patch.object(journal, "_recent", rows[-600:]), \
+             patch.object(journal, "_iter", side_effect=lambda *_: iter(rows)):
+            events, state = harbor_view.delivery(self.game, "open", {})
+            self.assertEqual((events, state["through"]), ([], 701))
+            recovered = []
+            while True:
+                events, state = harbor_view.delivery(self.game, "open", resume)
+                recovered.extend(events)
+                self.assertFalse(state["gap"])
+                resume["after"] = state["through"]
+                if not state["more"]:
+                    break
+            self.assertEqual([r["n"] for r in recovered], [1, 701])
+            visit = recovered[-1]["visit"]
+            self.assertEqual((visit["buy"], visit["dues"], visit["cash"]), ({"tea": 5}, 5, [100, 42]))
+            self.assertEqual(visit["start"], 1)
+            self.assertEqual(harbor_view.delivery(self.game, "public", resume)[0], [])
+            resume["after"] = 0
+            self.assertEqual(harbor_view.delivery(self.game, "open", {**resume, "game": "previous"})[0], [])
+            rows.pop(0)
+            self.assertTrue(harbor_view.delivery(self.game, "open", resume)[1]["gap"])
+
+    def test_table_endpoint_resumes_after_a_disconnect(self):
+        game = self.game
+        gid = game.s["game_id"]
+        hub = server.Hub(game, "http://127.0.0.1")
+        handler = server.Handler.__new__(server.Handler)
+        handler.headers = {}
+        handler._send = lambda code, body: (code, body)
+        recent = []
+        active = {"gid": gid, "n": 0}
+        with patch.object(server, "HUB", hub), patch.object(journal, "_cur", active), patch.object(journal, "_recent", recent):
+            handler.path = "/api/table"
+            code, first = handler._get()
+            self.assertEqual((code, first["delivery"]["through"], first["events"]), (200, 0, []))
+            recent.extend([
+                {"n": 1, "type": "buy", "cat": "trade", "pid": "p1", "turn": 0, "port": "hongkong",
+                 "good": "tea", "qty": 5},
+                {"n": 2, "type": "sailed", "cat": "voyage", "pid": "p1", "turn": 1, "origin": "hongkong",
+                 "dest": "singapore", "table_focus": {"cash": 6250}},
+            ])
+            active["n"] = 2
+            handler.path = "/api/table?" + urlencode(dict(game=gid, level="open", after=0))
+            code, recovered = handler._get()
+            self.assertEqual((code, recovered["delivery"]["through"]), (200, 2))
+            self.assertEqual(recovered["events"][0]["visit"]["buy"], {"tea": 5})
+            handler.path = "/api/table?" + urlencode(dict(game=gid, level="open", after=2))
+            self.assertEqual(handler._get()[1]["events"], [])
 
 
 if __name__ == "__main__":

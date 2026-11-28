@@ -234,7 +234,19 @@ def main():
                 <p>Disposable fixtures. Use Linger to hold the route after landfall; Pause freezes its movement.</p><iframe title="Sea route preview" name="stage" src="/table?scene=route&from=calcutta&to=hongkong"></iframe></html>''', "text/html; charset=utf-8")
             if path in ("/", "/table"):
                 html = (ROOT / "web/table.html").read_text(encoding="utf-8")
-                script = '<script>const realFetch=window.fetch.bind(window),previewClient=Math.random().toString(36).slice(2);window.fetch=(u,o)=>realFetch(u==="/api/table"?"/api/table?client="+previewClient+"&"+(location.search.slice(1)||"scene=host"):u,o);</script>'
+                script = '''<script>
+                const realFetch=window.fetch.bind(window);
+                const previewKey="tablePreviewClient:"+location.search;
+                const previewClient=sessionStorage[previewKey] ||= Math.random().toString(36).slice(2);
+                window.fetch=(u,o)=>{
+                    const url=new URL(u,location.href);
+                    if(url.pathname==="/api/table"){
+                        url.searchParams.set("client",previewClient);
+                        for(const [key,value] of new URLSearchParams(location.search)) url.searchParams.set(key,value);
+                    }
+                    return realFetch(url,o);
+                };
+                </script>'''
                 return self.send(html.replace('<script src="/table.js', script + '<script src="/table.js'), "text/html; charset=utf-8")
             if path == "/api/info":
                 return self.send(info)
@@ -242,6 +254,29 @@ def main():
                 query = parse_qs(parsed.query)
                 now = time.monotonic()
                 elapsed = now - clients.setdefault(query.get("client", [""])[0], now)
+                kind = query.get("scene", ["host"])[0]
+                if kind in ("delivery", "catch-up"):
+                    feed = copy.deepcopy(base)
+                    feed["game_id"] = "preview-" + kind
+                    feed["focus"]["customs"] = None
+                    feed["focus"]["jail"] = None
+                    latest = (2 if kind == "delivery" else 24) if elapsed >= 4 else 0
+                    raw = query.get("after", [""])[0]
+                    after = int(raw) if raw.isdecimal() and query.get("game", [""])[0] == feed["game_id"] else latest
+                    if kind == "delivery" and 7 <= elapsed < 16:
+                        self.send_error(503, "Preview disconnect")
+                        return
+                    through = min(latest, after + 4)
+                    feed["events"] = []
+                    for n in range(after + 1, through + 1):
+                        event = copy.deepcopy(journey_events[0 if n % 2 else 1])
+                        event["n"] = n
+                        if n % 2:
+                            event["visit"] = {"buy":{"tea":20}, "sell":{"silk":10}, "cash":[100000,84600],
+                                              "bank":[200000,200000], "debt":[0,0], "counts":{"repair":1}, "dues":300}
+                        feed["events"].append(event)
+                    feed["delivery"] = {"from":after, "through":through, "latest":latest, "more":through<latest, "gap":False}
+                    return self.send(feed)
                 return self.send(fixture(query.get("scene", ["host"])[0], elapsed, query.get("from",["hongkong"])[0], query.get("to",["singapore"])[0]))
             if path == "/api/captains":
                 return self.send({"ok": True, "captains": []})

@@ -1,8 +1,9 @@
 "use strict";
 
 /* THE CAPTAIN'S MANUAL (/Manual, 21 Nov 2026). A leather-bound book with one image tab per major part of the
-   game. Left page: the chapter's persona, a line from her bank, then how it works, how to win and what to
-   watch for. Right page: the practice bench, in the Captain's screen's own look (deck.css), where all of a
+   game. Left page: the chapter's persona large against the page's left edge, faded into the paper, a line from
+   her bank beside her face, then how it works, how to win and what to watch for; the Market chapter ends with a
+   trading card for every cargo. Right page: the practice bench, in the Captain's screen's own look (deck.css), where all of a
    chapter's practice happens with the persona large beside it (the Market's is the purse lesson, lesson.js; the
    others are filled in chapter by chapter).
 
@@ -23,7 +24,7 @@ const M = {
   token: store("seatrader_token") || "",
   info: null, cast: {}, book: null, chapter: "cover",
   voiceOn: store(KEY_VOICE) === "1", voiceReady: false,
-  bag: {}, said: "", saidKey: "", loading: 0,
+  bag: {}, said: "", saidKey: "", loading: 0, card: "",
 };
 const app = document.getElementById("app");
 const famQ = () => (screenFamily() ? "&family=1" : "");
@@ -92,10 +93,10 @@ const Tutor = (() => {
       now[cid].item = pick(cid, "");
       button.innerHTML = art(cid);
     },
-    /* A cargo's picture, as the Market row shows it. */
-    cargo(good) {
+    /* A cargo's picture: as the Market row shows it, or under another class where it is shown large. */
+    cargo(good, cls) {
       const plain = (((M.info || {}).data || {}).graphics || {}).goods || {};
-      return typeof Media !== "undefined" ? Media.html("cargo", good, "icon", "gicon", plain[good]) : "";
+      return typeof Media !== "undefined" ? Media.html("cargo", good, "icon", cls || "gicon", plain[good]) : "";
     },
   };
 })();
@@ -164,9 +165,9 @@ function tabHtml(c) {
 
 function leftPage(c) {
   const p = M.cast[c.who] || {};
-  let h = `<div class="mn-who" style="--who:${esc(p.color || "#c9a34e")}">
+  let h = `<div class="mn-who">
       <div class="mn-keeper">${face(c.who, "mn-art")}</div>
-      <div><div class="mn-kicker">${esc(t("man." + c.id + ".kicker"))}</div>
+      <div class="mn-intro"><div class="mn-kicker">${esc(t("man." + c.id + ".kicker"))}</div>
         <h2>${esc(t("man." + c.id + ".title"))}</h2>
         <div class="mn-name">${esc(p.name || "")}${p.title ? " · " + esc(p.title) : ""}</div>
         <p class="mn-say" id="mn-say"></p>
@@ -191,8 +192,52 @@ function leftPage(c) {
     h += `<h3>${esc(t("man.tiers.title"))}</h3><p class="mn-note">${esc(t("man.tiers.note"))}</p>
       <table class="mn-forbid mn-tiers"><tbody>${tb.map(r => `<tr${r.here ? ' class="mn-here"' : ""}><th>${esc(r.rank || t("man.tiers.start"))}${r.here ? ` <small>${esc(t("man.tiers.here"))}</small>` : ""}</th><td>${r.goods.map(esc).join(", ")}</td></tr>`).join("")}</tbody></table>`;
   }
+  if (c.id === "market" && (M.book.cargo || []).length) {
+    h += `<h3>${esc(t("man.card.title"))}</h3><p class="mn-note">${esc(t("man.card.note"))}</p>
+      <div class="mn-cards">${M.book.cargo.map(g => cardHtml(g, false)).join("")}</div>`;
+  }
   return h;
 }
+
+/* A cargo as an 1860 trading card. In the book it is a button; large, it is the card itself. */
+function cardHtml(g, large) {
+  const figure = (key, value) => `<span><small>${esc(t("man.card." + key))}</small><b>${value}</b></span>`;
+  const inside = `<span class="mn-card-art">${Tutor.cargo(g.id, "mn-card-pic")}${g.contraband ? `<em class="mn-stamp">${esc(t("man.card.contraband"))}</em>` : ""}</span>
+    <strong class="mn-card-name">${esc(g.name)}</strong>
+    <span class="mn-card-kind">${esc(t(g.contraband ? "man.card.contraband" : "man.card.legal"))}${large && g.wild ? " · " + esc(t("man.card.wild")) : ""}</span>
+    <span class="mn-card-figures">${figure("usual", shortMoney(g.base))}${figure("swing", "±" + g.swing + "%")}</span>
+    <span class="mn-card-figures mn-card-range">${figure("low", shortMoney(g.low))}${figure("high", shortMoney(g.high))}</span>`;
+  const cls = "mn-card" + (g.contraband ? " mn-banned" : "");
+  return large ? `<article class="${cls} mn-card-large">${inside}</article>`
+    : `<button type="button" class="${cls}" data-card="${esc(g.id)}">${inside}</button>`;
+}
+
+/* One card held up over the book. An empty id puts it back. */
+function showCard(id) {
+  const open = app.querySelector(".mn-cardveil");
+  if (open) open.remove();
+  const was = M.card;
+  const g = (M.book.cargo || []).find(x => x.id === id);
+  M.card = g ? id : "";
+  if (!g) {
+    const from = was && app.querySelector(`[data-card="${was}"]`);
+    if (from) from.focus({ preventScroll: true });
+    return;
+  }
+  app.querySelector(".mn").insertAdjacentHTML("beforeend", `<div class="mn-cardveil" role="dialog" aria-modal="true" aria-label="${esc(g.name)}">
+    <div class="mn-cardhold">${cardHtml(g, true)}<button type="button" class="mn-btn" id="mn-cardclose">${esc(t("man.card.close"))}</button></div></div>`);
+  document.getElementById("mn-cardclose").focus();
+}
+app.addEventListener("click", e => {
+  const card = e.target.closest("[data-card]");
+  if (card) showCard(card.dataset.card);
+  else if (e.target.closest("#mn-cardclose") || e.target.classList.contains("mn-cardveil")) showCard("");
+});
+window.addEventListener("keydown", e => {
+  if (!M.card) return;
+  if (e.key === "Escape") showCard("");
+  else if (e.key === "Tab") e.preventDefault();      // Close is the card's only control
+});
 
 function rightPage(c) {
   if (c.id === "market") return `<div class="mn-lesson" id="mn-lesson"></div>`;
@@ -213,6 +258,7 @@ function draw(turn, keep) {
     <div class="mn-body"><nav class="mn-tabs" aria-label="${esc(t("man.title"))}">${M.book.chapters.map(tabHtml).join("")}</nav>
       <div class="mn-book${c.id === "market" ? " has-lesson" : ""}"><section class="mn-page mn-left">${leftPage(c)}</section><section class="mn-page mn-right deck">${rightPage(c)}</section></div></div></div>`;
   wire(c);
+  if (M.card) showCard(c.id === "market" ? M.card : "");
   say(c, turn, keep);
   const lesson = document.getElementById("mn-lesson");
   M.mounted = lesson ? PurseLesson.mount(lesson, M.info) : null;

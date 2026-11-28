@@ -12,7 +12,7 @@ feature are missing from it: the Table can fall behind or silently skip events,
 and the map is hard to read once the camera moves. Fix those first, otherwise new
 harbour art sits in scenes that are skipped or covered.
 
-## New findings (not on the original list)
+## Original review findings
 
 ### A. Pacing: port activity is the first thing to be dropped
 
@@ -85,11 +85,48 @@ Fix:
 | 5. Twenty-year transformation | Keep, in this order: home-port estate art, commission seals, chapter cards. Defer influence accents and year transitions. Chapter cards must obey the catch-up rules. |
 | 8. Validation | Do not leave to the end. Add a repeatable screenshot run of every preview scene at the three sizes and use it after each batch. |
 
+## Delivery and pacing implementation
+
+- A new Table starts at the current journal head. A reconnect requests pages
+  using the game ID, visibility level and journal cursor. Recovery reads older
+  pages from the journal on disk and reports a gap when history is unavailable.
+  Keep the existing spectator visibility rules for both live and recovered data.
+- Track receipt separately from presentation. The same tab keeps its queue
+  across a connection failure. A reload resumes from the last completed journal
+  group in that tab. An interrupted group can replay in full.
+- The server summarizes a solo port visit at actual departure. The ledger
+  groups bought and sold cargo, recorded balances, repairs, purchases, armaments
+  and harbour dues. A visit can span several months if the Captain stays put.
+- Preserve the Legend segments the Captain actually reached, with stable
+  deduplication against the current scene. Historical chapters recorded before
+  this change may still lack playable dialogue.
+- Give ordinary beats five seconds, including voyage tracking. Keep the longer
+  reading time for major stories during normal playback. Estimate queued screen
+  time and drop transitional narration above 30 seconds, clearing below 15.
+  Above 90 seconds use short caption-led beats, clearing below 45. The Table
+  keeps each recorded major scene and visit and shows a catch-up indicator.
+- Pause presentation and speech while hidden, keep a manual pause in force and
+  request an immediate refresh on return.
+
+The automated checks cover the endpoint's reconnect flow, recovery beyond the
+recent journal window, missing history, a five-minute hidden interval and
+20, 120 and 240-month catch-up bursts. Interactive browser and audio checks
+now have browser coverage through the LAN preview for port-ledger rendering,
+disconnect status, reload recovery and catch-up indication. The preview now
+preserves cursor parameters and includes delivery and catch-up scenarios.
+Audio and the full scene-by-scene composition audit remain open before harbour
+art. Initial readability work counter-scales port labels, dims unrelated ports,
+hides weather plaques during scenes and clears pirate diagrams during dialogue.
+Paused resize now recomposes the camera.
+
 ## Revised order
 
-1. **Never miss it** — port-visit merging, catch-up tiers, clock fix, hidden tab,
-   Legend history.
-   Done when: the 20-month replay keeps lag bounded and loses no story or visit.
+1. **Reliable event delivery and port visits** — cursor recovery, port ledger,
+   Legend history, five-second pacing and catch-up. Before harbour art, verify
+   reconnect and reload, pagination beyond the recent window, clock skew,
+   hidden-tab/manual pause behavior and normal and condensed playback. Check
+   20, 120 and 240-month bursts for missing or duplicate visits and stories
+   and confirm that the queue drains after a burst.
 2. **Read it from the sofa** — label counter-scaling, event-shot dimming, pirate
    layer, composition audit.
    Done when: no label or portrait covers the active fleet or destination in any
@@ -106,7 +143,7 @@ Fix:
    pictures are chosen outside the Media Library), listening check, Chrome, and
    update the status in `table-spectator-development-plan.md`.
 
-## Preview theatre additions (build alongside step 1)
+## Preview theatre additions
 
 - A "long campaign" scene that feeds months at a chosen pace, with a lag readout.
 - Storm aftermath, protection, legend history and large-fleet scenes.

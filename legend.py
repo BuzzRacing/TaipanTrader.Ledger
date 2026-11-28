@@ -220,10 +220,12 @@ def _enter(g, p, L, name, fresh=False):
         for fx in node.get("fx") or ():
             _apply(g, p, L, fx)
         if node.get("choices"):
+            _record_table(g, p)
             return
         if node.get("end"):
             L["done"] = True
             _finish(g, p, L)
+            _record_table(g, p)
             return
         if node.get("goto"):
             name = node["goto"]
@@ -244,6 +246,14 @@ def _enter(g, p, L, name, fresh=False):
             p["name"], _chapter(L)["id"], name, target), p, tale=L["tale"], node=name, to=target,
             table=[[w, t] for w, t in table])
         name = target
+
+
+def _record_table(g, p):
+    if len(g.s["order"]) != 1 or g.on_event is None:
+        return
+    report = view(g, p)
+    report.pop("choices", None)
+    g._ev("legend", "legend_story", report["chapter"], p, port=report["port"], table_report=report)
 
 
 def _finish(g, p, L):

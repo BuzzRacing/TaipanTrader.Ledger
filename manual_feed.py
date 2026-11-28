@@ -11,17 +11,38 @@ Admin > Language & Text edits it and a Family-friendly screen gets the family wo
 """
 import json
 import os
+import random
 import urllib.request
 
 import config
 import engine
 import manual_text
+import practice as lessons
 import strings
 import voice
 
 
 PRACTICE_WAIT = 5            # seconds
+_dice = random.SystemRandom()          # never the game's own dice
 _direct = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
+def lesson_goods():
+    """The table's cargo that both lesson ports trade and the lesson's pinned rules know."""
+    with open(os.path.join(lessons.ROOT, "presets", lessons.M3["preset"]), encoding="utf-8") as f:
+        known = json.load(f)["settings"]["goods"]
+    return [g for g in engine.GOODS
+            if g in known and all(engine.sold_here(port, g) for port in lessons.M3["ports"])]
+
+
+def lesson_cargo(request):
+    """A new attempt (no cargo named) gets one both lesson ports trade, not the one just practised, at the
+    table's usual price for it."""
+    if request.get("good"):
+        return request
+    goods = lesson_goods()
+    good = _dice.choice([g for g in goods if g != request.get("last")] or goods)
+    return dict(request, good=good, base=engine.GOODS[good]["base"])
 
 
 def practice(request):
@@ -33,6 +54,7 @@ def practice(request):
     if not port:
         print("Manual practice is unavailable: no practice process has been started", flush=True)
         return {"ok": False, "unavailable": True, "error": "unavailable"}
+    request = lesson_cargo(request)
     ask = urllib.request.Request("http://127.0.0.1:{}/attempt".format(port),
                                  data=json.dumps(request).encode("utf-8"),
                                  headers={"Content-Type": "application/json"})
@@ -59,12 +81,25 @@ def view(game, token, family=False):
     me = game.s["players"].get(pid) or {} if pid else {}
     return {"ok": True, "seated": bool(pid), "name": me.get("name", ""), "firm": me.get("firm", ""),
             "chapters": manual_text.chapters(), "forbidden": forbidden_table(family),
-            "tiers": tiers_table(me, family)}
+            "tiers": tiers_table(me, family), "cargo": cargo_cards(family)}
 
 
 def goods_name(key, family=False):
     g = engine.GOODS[key]
     return (g.get("family_name") if family else None) or g["name"]
+
+
+def cargo_cards(family=False):
+    """One trading card per cargo, dearest first as on the Market: usual price, how far it moves in an ordinary
+    month, the lowest and highest an everyday price may reach, and whether it is contraband."""
+    swing = float(engine.R["market"].get("vol_mult", 1.0))
+    cards = []
+    for key, g in sorted(engine.GOODS.items(), key=lambda kv: -float(kv[1]["base"])):
+        low, high = engine.price_limits(key)
+        cards.append({"id": key, "name": goods_name(key, family), "base": g["base"],
+                      "swing": round(engine.vol_of(key) * swing * 100), "low": g["base"] * low,
+                      "high": g["base"] * high, "wild": engine.is_wild(key), "contraband": bool(g.get("contraband"))})
+    return cards
 
 
 def family_wording(key):

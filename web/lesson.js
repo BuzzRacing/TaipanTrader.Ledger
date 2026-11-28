@@ -2,6 +2,7 @@
 
 /* THE MANUAL'S PRACTICE LESSON: the dealers' purse (design/manual-spec.md section 10). It lives on the right-hand
    page of the Market chapter: manual.js hands it that space (PurseLesson.mount) and it draws only inside it.
+   - Each new attempt is a cargo picked by the server at the table's usual price for it.
    - The game itself is never touched. Each move is added to a list and the whole list is sent to
      /api/manual/practice, where the practice process replays it on a throwaway game. Start again empties it.
    - The sums and the bar are the game's own (market-trade.js), fed from the practice view through the same two
@@ -14,12 +15,19 @@
    - Lau Siu-wah teaches it in large pictures (Tutor, manual.js), a new one at each step. No voice or sound yet. */
 let S = null, D = null;
 
+/* Silver in few characters, for the result's port cards and the cargo cards: $5.1M, $12.4K. */
+function shortMoney(n) {
+  const v = Math.abs(Number(n) || 0);
+  const [by, unit] = v >= 999.95e6 ? [1e9, "B"] : v >= 999950 ? [1e6, "M"] : v >= 1e4 ? [1e3, "K"] : [1, ""];
+  return unit ? (n < 0 ? "-" : "") + CUR + (v / by).toFixed(1).replace(/\.0$/, "") + unit : money(n);
+}
+
 const PurseLesson = (() => {
   const KEY_TRIES = "seatrader_manual_m3_misses", KEY_DONE = "seatrader_manual_m3_done";
   const LESSON = "market-m3";
   const L = {
     host: null, info: null, reply: null, moves: [], lined: null, answered: false, wrong: false, asking: 0,
-    show: false, busy: false, error: "", counted: false, month: null, newMonth: false, firstPort: "", voyage: null, presentation: null,
+    cargo: null, last: "", show: false, busy: false, error: "", counted: false, month: null, newMonth: false, firstPort: "", voyage: null, presentation: null,
   };
   const T3 = (key, vars) => te("man.m3." + key, vars);
   const num = n => Math.round(n).toLocaleString("en-US");
@@ -29,6 +37,7 @@ const PurseLesson = (() => {
   const speaker = () => ((((L.info || {}).voice || {}).cast || {}).comprador || {}).name || "";
   const find = id => L.host && L.host.querySelector("#" + id);
   const label = key => esc(L.presentation.labels[key]);
+  const tickIcon = () => '<svg class="ls-sail-icon ls-tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13l5 5L20 6"/></svg>';
   const sailIcon = () => '<svg class="ls-sail-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v13M12 4c4 2 6 6 6.5 10H12M12 7c-2.5 1.5-4 4-4.5 7H12M4 17h16l-2 4H6l-2-4Z"/></svg>';
 
   /* Give the shared trade sums what they read. */
@@ -50,7 +59,8 @@ const PurseLesson = (() => {
     let r = null;
     try {
       const res = await fetch("/api/manual/practice", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ lesson: LESSON, moves, show: !!show, family: screenFamily() || tableFamily() }) });
+        body: JSON.stringify(Object.assign({ lesson: LESSON, moves, show: !!show, family: screenFamily() || tableFamily() },
+          L.cargo || { last: L.last })) });
       r = await res.json();
     } catch (e) { console.warn("Practice request failed", e); }
     L.busy = false;
@@ -62,6 +72,7 @@ const PurseLesson = (() => {
     L.error = "";
     L.reply = r;
     L.moves = moves;
+    L.cargo = { good: r.view.good, base: r.view.base };
     feed(r.view);
     if (r.done && !L.counted) {
       L.counted = true;
@@ -171,16 +182,38 @@ const PurseLesson = (() => {
       (${s.lost > 0 ? T3("sale_lost", { lost: money(s.lost) }) : T3("sale_full")})</li>`).join("")}</ul></section>`;
   }
 
-  /* One sale as a bar: silver paid in full, silver past the purse that was still paid, and what was left behind. */
-  function splitHtml(s) {
-    const full = s.worth - s.over, cut = Math.max(0, s.paid - full), pct = n => (100 * n / s.worth).toFixed(2) + "%";
-    const label = `${T3("paid_full")} ${money(full)}, ${T3("paid_cut")} ${money(cut)}, ${T3("paid_lost")} ${money(s.lost)}`;
-    const art=Media.choose("port",[s.port],"banner",{mode:"fixed",strict:true});
-    const picture=art?.t==='image' ? art.u : L.info.data.graphics?.ports?.[s.port];
-    return `<article class="ls-port-result">${picture?`<img class="ls-port-photo" src="${esc(picture)}" alt="">`:''}
-      <div class="ls-port-summary"><h3>${esc(s.port_name)}</h3><span class="ls-cargo-chip">${Tutor.cargo(view().good)}<b>${num(s.qty)} ${esc(view().good_name)}</b></span>
-      <strong>${money(s.paid)}</strong></div><div class="ls-split" role="img" aria-label="${label}"><i class="full" style="width:${pct(full)}"></i><i class="cut" style="width:${pct(cut)}"></i><i class="lost" style="width:${pct(s.lost)}"></i></div>
-      <p>${s.lost>0?T3("sale_lost",{lost:money(s.lost)}):T3("sale_full")}</p></article>`;
+  /* One port's sales: the cargo large and flush right, the silver paid, and, only when a sale ran past the purse,
+     a bar of what was paid in full, paid at the reduced rate and left behind. */
+  function portHtml(port, sales) {
+    const sum = k => sales.reduce((n, s) => n + s[k], 0);
+    const worth = sum("worth"), paid = sum("paid"), lost = sum("lost"), qty = sum("qty");
+    const full = worth - sum("over"), cut = Math.max(0, paid - full), pct = n => (100 * n / worth).toFixed(2) + "%";
+    const label = `${T3("paid_full")} ${money(full)}, ${T3("paid_cut")} ${money(cut)}, ${T3("paid_lost")} ${money(lost)}`;
+    const art = Media.choose("port", [port], "banner", { mode: "fixed", strict: true });
+    const picture = art?.t === "image" ? art.u : L.info.data.graphics?.ports?.[port];
+    return `<article class="ls-port-result${lost > 0 ? " lost" : ""}">${picture ? `<img class="ls-port-photo" src="${esc(picture)}" alt="">` : ""}
+      <span class="ls-port-cargo">${Tutor.cargo(view().good, "ls-cargo-art")}</span>
+      <h3>${esc(sales[0].port_name)}</h3><strong title="${money(paid)}">${shortMoney(paid)}</strong>
+      <span class="ls-port-qty">${num(qty)} ${esc(view().good_name)}</span>
+      ${lost > 0 ? `<div class="ls-split" role="img" aria-label="${label}"><i class="full" style="width:${pct(full)}"></i><i class="cut" style="width:${pct(cut)}"></i><i class="lost" style="width:${pct(lost)}"></i></div>
+      <p>${T3("sale_lost", { lost: shortMoney(lost) })}</p>` : ""}</article>`;
+  }
+
+  /* The ports in the order they were sold in, joined by an arrow. */
+  function portsHtml(sales) {
+    const ports = [...new Set(sales.map(s => s.port))];
+    return ports.map(port => portHtml(port, sales.filter(s => s.port === port)))
+      .join('<span class="ls-port-arrow" aria-hidden="true">→</span>');
+  }
+
+  /* The verdict across the top: a pass is celebrated. */
+  function verdictHtml(grade, complete) {
+    const confetti = complete ? `<span class="ls-confetti" aria-hidden="true">${Array.from({ length: 24 }, (_, i) =>
+      `<i style="--x:${(i * 41 + 7) % 100}%;--d:${(i % 8) * 0.11}s;--turn:${(i % 2 ? 1 : -1) * (200 + i * 17)}deg"></i>`).join("")}</span>` : "";
+    return `<header class="ls-verdict">${confetti}<span class="ls-verdict-mark" aria-hidden="true">${complete ? tickIcon() : "!"}</span>
+      <div><small>${T3("title")}</small><h2 id="ls-grade" tabindex="-1">${complete ? T3("complete") : T3("try_title")}</h2></div>
+      <p><small>${T3("result")}</small><b>${T3("grade." + grade)}</b></p>
+      ${complete ? `<div class="ls-learned"><b>${T3("passed")}</b> ${T3("learned")}</div>` : ""}</header>`;
   }
 
   function resultHtml() {
@@ -192,22 +225,20 @@ const PurseLesson = (() => {
       v.aboard ? T3("badly_aboard", { n: num(v.aboard) }) : ""].filter(Boolean);
     const line = { good: "good", risky: "risky", disaster: "bad", unfinished: "nudge" }[r.grade];
     const mood = { good: "happy", risky: "sly", disaster: "angry", unfinished: "sly" }[r.grade];
-    const complete=r.grade==='good' && L.answered;
-    return `<div class="ls-result ${r.grade}">${tutorHtml("result:" + r.grade,mood,line,'')}
-      <div class="ls-result-report"><header class="ls-result-heading"><small>${T3("title")}</small>
-      <h2 id="ls-grade" tabindex="-1">${complete?T3("complete"):T3("grade."+r.grade)}</h2>
-      <p>${T3("result")} · ${T3("grade."+r.grade)}</p></header>
+    const complete = r.grade === "good" && L.answered;
+    return `<div class="ls-result ${r.grade}">${tutorHtml("result:" + r.grade, mood, line, "")}
+      <div class="ls-result-report">${verdictHtml(r.grade, complete)}
       <div class="ls-result-stats" aria-label="${T3("total", { paid: money(r.paid), profit: money(r.profit) })}"><div><small>${label("proceeds")}</small><strong data-count="${r.paid}">${money(r.paid)}</strong></div>
-      <div class="${r.profit>=0?'positive':'negative'}"><small>${label("profit")}</small><strong data-count="${r.profit}">${money(r.profit)}</strong></div>
-      <div><small>${label("cargo_sold")}</small><strong>${num(sales.reduce((sum,s)=>sum+s.qty,0))}</strong><span>${Tutor.cargo(v.good)} ${esc(v.good_name)}</span></div></div>
-      <section class="ls-result-ports">${sales.map(splitHtml).join("")}</section>
-      <div class="ls-key"><span><i class="full"></i>${T3("paid_full")}</span><span><i class="cut"></i>${T3("paid_cut")}</span><span><i class="lost"></i>${T3("paid_lost")}</span></div>
-      <div class="ls-result-feedback"><section><h3>${T3("well")}</h3><p>${well}</p></section>
-      <section class="${badly.length?'negative':''}"><h3>${T3("badly")}</h3><p>${badly.join(' ') || T3("badly_good")}</p></section></div>
+      <div class="${r.profit >= 0 ? "positive" : "negative"}"><small>${label("profit")}</small><strong data-count="${r.profit}">${money(r.profit)}</strong></div>
+      <div class="ls-sold"><small>${label("cargo_sold")}</small><strong>${num(sales.reduce((sum, s) => sum + s.qty, 0))}</strong><span>${esc(v.good_name)}</span>${Tutor.cargo(v.good, "ls-cargo-art")}</div></div>
+      <section class="ls-result-ports">${portsHtml(sales)}</section>
+      ${sales.some(s => s.lost > 0) ? `<div class="ls-key"><span><i class="full"></i>${T3("paid_full")}</span><span><i class="cut"></i>${T3("paid_cut")}</span><span><i class="lost"></i>${T3("paid_lost")}</span></div>` : ""}
+      <div class="ls-result-feedback"><section class="well"><h3>${T3("well")}</h3><p>${well}</p></section>
+      <section class="badly"><h3>${T3("badly")}</h3><p>${badly.join(" ") || T3("badly_good")}</p></section></div>
       <section class="ls-result-takeaway"><h3>${T3("better")}</h3><p>${T3("better_text", { from: num(better.first_from), to: num(better.first_to), port: L.firstPort, next: v.next_port_name })}</p>
-      ${complete?'':`<p>${T3("not_complete")}</p>`}<p class="ls-real-game">${T3("live")}</p></section>
-      </div><footer class="ls-result-actions"><button type="button" id="ls-reset">${T3("reset")}</button>
-      <button type="button" id="ls-next">${label("next_chapter")} <span aria-hidden="true">→</span></button></footer></div>`;
+      ${complete ? "" : `<p>${T3("not_complete")}</p>`}<p class="ls-real-game">${T3("live")}</p></section>
+      <footer class="ls-result-actions"><button type="button" id="ls-reset">${T3("reset")}</button>
+      <button type="button" id="ls-next">${tickIcon()} ${label("next_chapter")}</button></footer></div></div>`;
   }
 
   /* The picture and words above the market, for wherever the attempt has got to. */
@@ -328,6 +359,8 @@ const PurseLesson = (() => {
     L.asking = 0;
     L.show = false;
     L.counted = false;
+    if (L.cargo) L.last = L.cargo.good;
+    L.cargo = null;                               // a new attempt: the server picks the next cargo
     if (await ask([], false)) {
       L.firstPort = view().port_name;
       L.lined = L.answered ? null : 0;            // the lesson opens with the whole hold lined up for sale
@@ -378,7 +411,7 @@ const PurseLesson = (() => {
       host.onkeydown=e=>{if(e.key==='Escape' && L.asking){L.asking=0;render('ls-bar');}};
       if (!L.presentation) {
         try {
-          const response=await fetch('/assets/manual/lesson.json?v=20261127results1');
+          const response=await fetch('/assets/manual/lesson.json?v=20261127cards');
           if(!response.ok) throw new Error('Lesson presentation HTTP '+response.status);
           const cfg=await response.json();
           if(!['next_chapter','proceeds','profit','cargo_sold'].every(key=>typeof cfg.labels?.[key]==='string') ||
