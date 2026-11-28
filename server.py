@@ -46,6 +46,7 @@ import coverage
 import captains
 import cast
 import certificate
+import chronicle
 import config
 import engine
 import finale
@@ -1153,6 +1154,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._stats_get(query)
         if path == "/api/finale":
             return self._finale_get()
+        if path == "/api/chronicle":
+            return self._finale_get(chronicle.book, "Voyage Chronicle")
         if path == "/api/certificate":
             return self._certificate_get(query)
         if path == "/fonts.css":
@@ -1515,9 +1518,10 @@ class Handler(BaseHTTPRequestHandler):
         return self._send(200, {"ok": True, "token": token})
 
     # ------------------------------------------------------------- stats --
-    def _finale_get(self):
-        """The finale's Ledger of the Voyage (finale.py): every house's story, worked out from the
-        journal up to the close. Only once the game has ended (or is in free play after the end)."""
+    def _finale_get(self, work=finale.book, what="finale's ledger"):
+        """The finale's Ledger of the Voyage (finale.py), or the Voyage Chronicle (chronicle.py): every
+        house's story, worked out from the journal up to the close. Only once the game has ended (or is
+        in free play after the end)."""
         with HUB.cond:
             g = HUB.game
             gid = g.s.get("game_id")
@@ -1525,9 +1529,9 @@ class Handler(BaseHTTPRequestHandler):
         if not over:
             return self._send(200, {"ok": False})
         try:
-            data = finale.book(gid)
+            data = work(gid)
         except Exception:
-            crash("Working out the finale's ledger failed", game=gid)
+            crash("Working out the {} failed".format(what), game=gid)
             data = None
         return self._send(200, data or {"ok": False})
 
@@ -1845,6 +1849,14 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, self._balance_status())
         if what.startswith("certificate/"):
             return self._certificate_admin(what[len("certificate/"):], query)
+        if what == "chronicle":                  # any finished game's Voyage Chronicle
+            gid = (query.get("game") or [""])[0]
+            try:
+                data = chronicle.book(gid)
+            except Exception:
+                crash("Working out the Voyage Chronicle failed", game=gid)
+                data = None
+            return self._send(200, data or {"ok": False, "error": "That game has no closing standings yet."})
         if what.startswith("journal/"):
             return self._journal_get(what[len("journal/"):], query)
         if what == "export":
