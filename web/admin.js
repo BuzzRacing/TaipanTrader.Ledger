@@ -28,7 +28,8 @@ const NAV = [
   ["Game", [["live", "Live Game"], ["captains", "Captains"], ["report", "Captain's Report"], ["certificate", "Certificate Studio"], ["theatre", "Scene Theatre"]]],
   ["Identity", [["brand", "Brand"], ["theme", "Look & Style"], ["graphics", "Graphics"], ["artbible", "Art Bible"], ["media", "Media Library"], ["coverage", "Content Coverage"], ["clips", "Voices"], ["language", "Language & Text"]]],
   ["Rules", [["ratings", "Ratings & Difficulty"], ["game", "Game Setup"], ["economy", "Economy"], ["goods", "Cargo"],
-             ["ports", "Ports"], ["ships", "Ships"], ["weather", "Weather & Seas"], ["danger", "Pirates & Customs"]]],
+             ["ports", "Ports"], ["ships", "Ships"], ["weather", "Weather & Seas"], ["danger", "Pirates & Customs"],
+             ["balance", "Balance Lab"]]],
   ["System", [["backup", "Backup & Access"]]],
 ];
 /* Voices is one nav entry with four tabs. Each tab is still its own section (clips, voices, dreport, cast). */
@@ -229,6 +230,7 @@ function go(id) {
   if (section === "certificate" && id !== "certificate") SeaTraderCertStudio.leave();
   if (section === "media" && id !== "media") SeaTraderMedia.leave();
   if (section === "graphics" && id !== "graphics") SeaTraderGraphics.leave();
+  if (section === "balance" && id !== "balance") SeaTraderBalanceLab.leave();
   if (id === "graphics") SeaTraderGraphics.enter();
   if (sectionFromHash() !== id) history.pushState(null, "", "#" + id);
   section = id;
@@ -543,6 +545,7 @@ function draw() {
   else if (section === "certificate") { main.innerHTML = SeaTraderCertStudio.render(); SeaTraderCertStudio.enter(); }
   else if (section === "theatre") { main.innerHTML = SeaTraderTheatre.render(); SeaTraderTheatre.enter(); }
   else if (section === "banks") { main.innerHTML = SeaTraderBanks.render(); SeaTraderBanks.enter(); }
+  else if (section === "balance") { main.innerHTML = SeaTraderBalanceLab.render(); SeaTraderBalanceLab.enter(); }
   else if (section === "language") main.innerHTML = languageSection();
   else if (section === "backup") main.innerHTML = backupSection();
   else { section = "live"; main.innerHTML = liveSection(); }

@@ -16,10 +16,12 @@ import tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import chronicle  # noqa: E402
+import chronicle_text  # noqa: E402
 import engine  # noqa: E402
 import finale  # noqa: E402
 import journal  # noqa: E402
 import stats  # noqa: E402
+import strings  # noqa: E402
 from certificate_test import play_some  # noqa: E402
 from stats_test import use_folder  # noqa: E402
 
@@ -108,6 +110,41 @@ def test_a_house_that_never_traded_leaves_chapters_out():
     assert chronicle._trade("p1", {"p1": h}, chronicle._Periods(0, 3)) is None
     assert chronicle._guns({"battles": []}) is None
     assert chronicle._purse(h, {"cargo": []}) is None
+
+
+def test_every_bank_of_lines_has_both_wordings():
+    import re
+    says = {k: v for k, v in chronicle_text.EN.items() if k.startswith("chron.say.")}
+    assert set(says) == set(chronicle_text.FAMILY)
+    names = lambda text: sorted(re.findall(r"\{(\w+)\}", text))
+    for key, text in says.items():
+        stem, n = key.rsplit(".", 1)
+        assert {stem + ".0", stem + ".1"} <= set(says) and n in "01", key      # the page picks between two
+        assert strings.EN[key] == text and strings.FAMILY[key] == chronicle_text.FAMILY[key], key
+        assert names(chronicle_text.FAMILY[key]) == names(text), key
+        assert not names(text) or stem == "chron.say.golden.any", key
+
+
+def test_the_picture_queue_paints_the_places_the_page_reads():
+    import re
+    root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+    sys.path.insert(0, os.path.join(root, "tools"))
+    import queue_chronicle_pictures as q
+    with open(os.path.join(root, "web", "chronicle.js"), encoding="utf-8") as f:
+        slots = f.read().split("const SLOTS = {", 1)[1].split("};", 1)[0]
+    page = {k: (who, tag) for k, who, tag in re.findall(r'(\w+): \["(\w+)", "([\w-]+)"\]', slots)}
+    assert page == {k: v[:2] for k, v in q.PLACES.items()}
+    import queue_voyage_end_pictures as v
+    with open(os.path.join(root, "web", "chronicle.js"), encoding="utf-8") as f:
+        sides = dict(re.findall(r'(\w+): "(left|right)"', f.read().split("const SIDES = {", 1)[1].split("};", 1)[0]))
+    assert set(v.SIDES) == set(v.SCENES) == set(q.PLACES)
+    assert v.SIDES == dict(sides, **{k: "right" for k in q.PLACES if k.startswith("beat_")})
+    for place in q.PLACES:
+        for tier in q.pp.ALL_TIERS:
+            job = q.job_for(place, tier, 1)
+            assert q.pp.ADULT in job["prompt"] and "(age " in job["prompt"]
+            assert (job["nsfw"] == "no") == (tier == "clean")
+            assert {"chronicle", q.PLACES[place][1]} <= set(job["tags"].split(", "))
 
 
 def test_periods_are_months_for_a_short_voyage_and_years_for_a_long_one():

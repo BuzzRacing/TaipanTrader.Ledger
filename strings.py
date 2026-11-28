@@ -2528,6 +2528,7 @@ FAMILY.update({
 # The Voyage Chronicle's wording (chronicle_text.py, 28 Nov 2026).
 import chronicle_text as _chronicle_text  # noqa: E402
 EN.update(_chronicle_text.EN)
+FAMILY.update(_chronicle_text.FAMILY)
 
 # The Voyage Certificate's wording and its women's lines (cert_text.py, 21 Nov 2026).
 import cert_text as _cert_text  # noqa: E402

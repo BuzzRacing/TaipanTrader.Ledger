@@ -17,6 +17,9 @@
     beat_night: ["narrator", "chronicle-beat-night"], beat_sale: ["comprador", "chronicle-beat-sale"],
     beat_peak: ["bookmaker", "chronicle-beat-crest"], beat_end: ["taxlady", "chronicle-beat-home"],
   };
+  /* The side of the page each chapter's woman stands on. Fixed, because her voyage-end pictures are painted facing
+     inward towards the words (tools/queue_voyage_end_pictures.py SIDES). The fortune moments stand on the right. */
+  const SIDES = { breath: "left", race: "right", golden: "left", night: "right", guns: "left", crown: "right", close: "left" };
   const CREAM = new Set(["breath", "race", "golden", "guns", "crown"]);
   const NIGHT_SCENE = { typhoon: "typhoon", storm: "storm", wreck: "wreck", seized: "seizure", robbed: "robbery", battle: "pirates", plundered: "pirates", sunk_cargo: "storm", ship_lost: "wreck" };
   const MEDAL = { golden_sale: "⚖︎", sea_wolf: "⚔︎", sharp_eye: "◉", far_sailed: "⚓︎", weathered: "☂︎", hard_luck: "☠︎" };
@@ -50,7 +53,12 @@
     const item = Media.choose("cargo", k, "icon", { mode: "fixed", strict: true });
     return item ? item.u : ((D.graphics || {}).goods || {})[k] || "";
   }
-  const tagged = slot => Media.tagged("persona", SLOTS[slot][0], SLOTS[slot][1]);
+  /* A slot's tagged pictures; once it has voyage-end ones, only those. */
+  function tagged(slot) {
+    const all = Media.tagged("persona", SLOTS[slot][0], SLOTS[slot][1]);
+    const end = all.filter(i => i.g.includes("voyage-end"));
+    return end.length ? end : all;
+  }
   /* A new pick from a slot's tagged pictures, never the one now showing. */
   function deal(slot, old) {
     const list = tagged(slot);
@@ -68,8 +76,31 @@
     return c ? `<figcaption>${esc(c.name)}<small>${esc(c.title)}</small></figcaption>` : "";
   }
 
+  /* ------------------------------------------------------------- what the women say -- */
+  const castName = cid => (((info.voice || {}).cast || {})[cid] || {}).name || "";
+  /* One line from the bank chron.say.<place>.<mood> (chronicle_text.py): the same one each time this house is
+     read. The mood must be earned by the figures, because the line says what happened. */
+  function line(bank) {
+    const keys = [0, 1].map(i => `chron.say.${bank}.${i}`);
+    let n = 0;
+    for (const c of book.game + H.id + bank) n = (n * 31 + c.charCodeAt(0)) >>> 0;
+    return keys[(n >>> 3) % keys.length];
+  }
+  const said = (bank, who, fields) => `<figure class="vc-said" data-rv><blockquote>“${te(line(bank), fields)}”</blockquote><figcaption>${esc(castName(who))}</figcaption></figure>`;
+  const MOOD = {
+    breath: () => H.breath.worth <= H.breath.start ? "thin" : H.climb.ranks.filter(r => r.reached).length * 2 >= H.climb.ranks.length ? "rich" : "up",
+    race: () => H.place === 1 ? "first" : H.place >= book.compare.length ? "last" : "mid",
+    night: () => H.night.recovered != null ? "back" : H.night.after != null && H.night.after < H.night.before ? "never" : "any",
+    guns: () => H.guns.won * 2 >= H.guns.count ? "good" : "rough",
+    crown: () => {
+      const paid = key => H.crown.costs.some(c => c.key === key && c.value > 0);
+      return H.crown.desk.caught || paid("seized") ? "caught" : H.crown.desk.visits || paid("customs") ? "clean" : "unseen";
+    },
+    close: () => book.compare.length < 2 ? "alone" : H.place === 1 ? "first" : "other",
+  };
+
   /* ------------------------------------------------------------- panels -- */
-  let side = 0, ports = [], portAt = 0;
+  let ports = [], portAt = 0;
   function nextPort() { return ports[portAt++ % ports.length]; }
   function bg(url, now) { return url ? `<div class="vc-bg"><div><img src="${esc(url)}" alt=""${now ? "" : ' loading="lazy"'}></div></div>` : ""; }
   /* One chapter: a persona panel when its slot has a tagged picture, else a port panel. */
@@ -78,7 +109,7 @@
     const head = `<p class="vc-kicker" data-rv>${te("chron.chapter", { n: o.n })}</p><h2 class="vc-h" data-rv>${title}</h2>`;
     const slot = SLOTS[id] && tagged(id).length ? id : null;
     if (slot) {
-      const where = side++ % 2 ? "vc-right" : "vc-left";
+      const where = "vc-" + SIDES[id];
       const night = id === "night" ? bg(o.scene) + '<div class="vc-flash"></div>' : "";
       return `<section class="vc-sec vc-soul ${where}${id === "night" ? " vc-night" : CREAM.has(id) ? " vc-cream" : ""}" id="vc-${id}" data-ch="${title}">${night}
         <figure class="vc-persona" data-slot="${slot}"><div></div>${caption(SLOTS[slot][0])}</figure>
@@ -97,12 +128,15 @@
   const legend = rows => `<ul class="dr-legend">${rows.map(([cls, name]) => `<li><i style="--k:var(--${cls})"></i>${esc(name)}</li>`).join("")}</ul>`;
   const counter = (n, money_) => `<b data-count="${Number(n) || 0}"${money_ ? ' data-fmt="money"' : ""}>${money_ ? esc(short(n)) : num(n)}</b>`;
 
+  /* The worth figures to rule across a chart: nothing first, and none close enough to write over another. */
+  const apart = (values, y) => values.reduce((kept, v) => kept.some(k => Math.abs(y(k) - y(v)) < 15) ? kept : kept.concat(v), []);
+
   /* Worth over time, which may dip below nothing. series: [{values, cls}]; marks: [{i, cls, tip}] on the first. */
   function worthChart(labels, series, marks, w) {
     const W = w || 620, Ht = 240, L = 62, R = 14, T = 12, B = 26;
     const all = series.flatMap(s => s.values), lo = Math.min(0, ...all), hi = Math.max(1, ...all);
     const x = i => L + (W - L - R) * (labels.length < 2 ? .5 : i / (labels.length - 1)), y = v => T + (Ht - T - B) * (1 - (v - lo) / (hi - lo));
-    const lines = [lo, lo + (hi - lo) / 3, lo + 2 * (hi - lo) / 3, hi].concat(lo < 0 ? [0] : []);
+    const lines = apart([0, hi, lo, lo + (hi - lo) / 3, lo + 2 * (hi - lo) / 3], y);
     const grid = lines.map(v => `<line class="${v ? "grid" : "axis"}" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text class="tick" x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${esc(short(v))}</text>`).join("");
     const every = Math.max(1, Math.ceil(labels.length / 5));
     const foot = labels.map((l, i) => i % every ? "" : `<text class="tick" x="${x(i)}" y="${Ht - 6}" text-anchor="${i ? "middle" : "start"}">${esc(l)}</text>`).join("");
@@ -120,7 +154,7 @@
       const dials = [b.win_rate != null && C.dial(b.win_rate, t("chron.win_rate"), num(b.trades)),
         b.score != null && C.dial(b.score / 100, t("chron.score"), t("chron.of", { n: b.score, total: 100 })),
         b.battles && C.dial(b.won / b.battles, t("chron.won_share"), t("chron.of", { n: b.won, total: b.battles }))].filter(Boolean);
-      return [te("chron.breath"), `<div class="vc-breath" data-rv>${["months", "voyages", "ports", "trades"].map(k => `<div>${counter(b[k])}<small>${te("chron." + k)}</small></div>`).join("")}</div>
+      return [te("chron.breath"), `${said("breath." + MOOD.breath(), "narrator")}<div class="vc-breath" data-rv>${["months", "voyages", "ports", "trades"].map(k => `<div>${counter(b[k])}<small>${te("chron." + k)}</small></div>`).join("")}</div>
         <div class="vc-turned" data-rv><span><small>${te("chron.start")}</small>${esc(short(b.start))}</span><span class="arrow">→</span><span class="to"><small>${te("chron.worth")}</small>${counter(b.worth, true)}</span></div>
         ${dials.length ? chart(() => `<div class="dr-dials">${dials.join("")}</div>`) : ""}`];
     },
@@ -128,7 +162,7 @@
       const r = book.race;
       if (!r || r.turns.length < 2) return null;
       const cls = i => CLS[i % CLS.length];
-      return [te("chron.race"), `<div class="vc-card" data-rv id="vc-racecard"><div class="vc-racebar"><button type="button" class="vc-btn" id="vc-play">${te("chron.play")}</button>
+      return [te("chron.race"), `${said("race." + MOOD.race(), "bookmaker")}<div class="vc-card" data-rv id="vc-racecard"><div class="vc-racebar"><button type="button" class="vc-btn" id="vc-play">${te("chron.play")}</button>
           <input type="range" id="vc-scrub" min="0" max="${r.turns.length - 1}" value="0" aria-label="${te("chron.month")}"><b id="vc-racedate"></b></div>
           <div class="vc-lanes" style="height:${r.houses.length * 54}px">${r.houses.map((h, i) => `<div class="vc-lane" data-tip="${esc(h.firm)}"><span class="face">${houseMark(h)}</span><span class="name">${esc(h.firm)}</span><span class="track"><i style="background:var(--${cls(i)})"></i></span><b></b></div>`).join("")}</div></div>
         ${card(te("chron.race_chart"), "", chart(w => worthChart(r.dates, r.houses.map((h, i) => ({ values: h.worth, cls: cls(i), name: h.firm })), [], w)) + legend(r.houses.map((h, i) => [cls(i), h.firm])))}`];
@@ -167,7 +201,7 @@
         + legend([["c3", t("chron.sold")]].concat(marks.length > 1 ? [["c2", t("chron.bought")]] : []))) : "";
       return [te("chron.golden"), `<div class="vc-cargo" data-rv>${art ? `<img src="${esc(art)}" alt="">` : "<span></span>"}<div class="vc-profit">
           <p class="line">${te("chron.golden_line", { qty: num(s.qty), good: good(s.good), port: port(s.port), date: s.date })}</p>${counter(s.profit, true)}<span>${sub}</span>
-          ${g.bought ? `<p>${te("chron.bought_in", { port: port(g.bought.port), date: g.bought.date, unit: money(g.bought.unit) })}</p>` : ""}</div></div>${prices}`];
+          ${g.bought ? `<p>${te("chron.bought_in", { port: port(g.bought.port), date: g.bought.date, unit: money(g.bought.unit) })}</p>` : ""}</div></div>${said("golden.any", "comprador", { good: good(s.good), port: port(s.port) })}${prices}`];
     },
     purse() {
       const paid = ((H.purse || {}).cargo || []).filter(c => c.profit > 0);
@@ -194,7 +228,7 @@
       const i = n.series.findIndex(r => r[0] === n.turn);
       return [te("chron.night"), `<p class="vc-date" data-rv>${esc(n.date)}</p><p class="vc-lede" data-rv>${te("chron.night." + n.kind)} ${n.port ? te("chron.night_port", { port: port(n.port) }) : ""} ${back}</p>
         <div class="vc-toll" data-rv>${tiles}</div>
-        ${n.series.length > 1 ? card(te("chron.fall"), te("chron.fall_sub"), chart(w => worthChart(n.series.map(r => r[1]), [{ values: n.series.map(r => r[2]), cls: "c2" }], i >= 0 ? [{ i, cls: "c2", tip: n.date }] : [], w))) : ""}`,
+        ${n.series.length > 1 ? card(te("chron.fall"), te("chron.fall_sub"), chart(w => worthChart(n.series.map(r => r[1]), [{ values: n.series.map(r => r[2]), cls: "c2" }], i >= 0 ? [{ i, cls: "c2", tip: n.date }] : [], w))) : ""}${said("night." + MOOD.night(), "lender")}`,
         { scene: (() => { const item = Media.choose("scene", NIGHT_SCENE[n.kind] || "storm", "event", { mode: "fixed" }); return item ? item.u : portArt(n.port || H.home || ports[0]); })() }];
     },
     climb() {
@@ -217,7 +251,7 @@
       const gunnery = g.accuracy != null ? card(te("chron.gunnery"), te("chron.sunk", { n: num(g.sunk) }), chart(() => `<div class="dr-dials">${C.dial(g.accuracy, t("chron.shots"), t("chron.booty") + " " + short(g.booty))}</div>`)) : "";
       const points = g.fights.map(f => ({ x: f.count || 0, y: f.booty || 0, r: 5 + 9 * Math.sqrt((f.sunk || 0) / Math.max(1, ...g.fights.map(x => x.sunk || 0))), cls: f.lord ? "c2" : "c1", tip: [t(f.lord ? "chron.war_fleet" : "chron.pirates") + " · " + f.date, t("chron.result." + f.result), t("chron.faced") + ": " + num(f.count), t("chron.prize") + ": " + short(f.booty), t("chron.sunk", { n: num(f.sunk) })] }));
       const scatter = card(te("chron.every_fight"), te("chron.every_fight_sub"), chart(w => silver(() => C.scatter(points, { x: t("chron.faced"), y: t("chron.prize"), h: 300, w, ymax: Math.max(1, ...points.map(p => p.y)) }))) + legend([["c1", t("chron.pirates")], ["c2", t("chron.war_fleet")]]));
-      return [te("chron.guns"), `${two(card(te("chron.battles", { n: num(g.count) }), te("chron.battles_sub"), chart(() => C.donut(slices, { unit: "" }))), gunnery)}${scatter}`];
+      return [te("chron.guns"), `${said("guns." + MOOD.guns(), "bosun")}${two(card(te("chron.battles", { n: num(g.count) }), te("chron.battles_sub"), chart(() => C.donut(slices, { unit: "" }))), gunnery)}${scatter}`];
     },
     trade() {
       const tr = H.trade;
@@ -246,6 +280,7 @@
       const sources = [{ label: t("chron.gain"), value: c.gain }].concat(c.income.map(s => ({ label: t("chron.income." + s.key), value: s.value }))).filter(s => s.value > 0);
       const bars = (rows, cls) => w => silver(() => C.bars(rows.map(r => ({ label: r.label, values: [r.value], note: short(r.value), tip: [short(r.value)] })), [{ name: "", cls }], { left: 150, row: 28, w }));
       return [te("chron.crown"), `<div class="vc-turned" data-rv><span class="to"><small>${te("chron.kept")}</small>${counter(c.kept, true)}</span></div>
+        ${said("crown." + MOOD.crown(), "customs")}
         ${water ? card(te("chron.water"), te("chron.water_sub"), chart(water))
           : sources.length ? card(te("chron.water"), te("chron.water_sub"), chart(bars(sources, "c4"))) : ""}
         ${costs.length ? card(te("chron.takers"), c.desk.visits ? te("chron.desk", { n: num(c.desk.visits), caught: num(c.desk.caught) }) : "", chart(bars(costs.map(s => ({ label: t("chron.cost." + s.key), value: s.value })), "c2"))) : ""}`];
@@ -292,7 +327,7 @@
     return `<section class="vc-sec vc-fortune" id="vc-fortune" data-ch="${te("chron.fortune")}" style="height:${100 + f.beats.length * 70}vh">${bg(portArt(p))}
       <div class="vc-stick"><div class="vc-col"><div><p class="vc-kicker">${te("chron.chapter", { n })} · ${te("chron.keep")}</p><h2 class="vc-h">${te("chron.fortune")}</h2></div>
         <div class="vc-card vc-plot"><div class="vc-now"><small></small><b></b></div><svg role="img" aria-label="${te("chron.fortune")}"></svg></div></div>
-        <div class="vc-beats"><div class="vc-faces"></div><div class="vc-shade"></div><div class="vc-txt"><time></time><h3></h3><p></p><cite></cite></div></div></div></section>`;
+        <div class="vc-beats"><div class="vc-faces"></div><div class="vc-shade"></div><div class="vc-txt"><time></time><h3></h3><p></p><blockquote></blockquote><cite></cite></div></div></div></section>`;
   }
   function startFortune() {
     const sec = $("#vc-fortune");
@@ -310,7 +345,7 @@
       W = Math.max(260, box.width); Ht = Math.max(180, box.height);
       svg.setAttribute("viewBox", `0 0 ${W} ${Ht}`);
       const path = curve.map(([turn, v], i) => (i ? "L" : "M") + X(turn).toFixed(1) + " " + Y(v).toFixed(1)).join("");
-      const marks = [lo, 0, lo + (hi - lo) / 2, hi].filter((v, i, a) => a.indexOf(v) === i);
+      const marks = apart([0, hi, lo, lo + (hi - lo) / 2], Y);
       svg.innerHTML = `<defs><clipPath id="vc-clip"><rect width="0" height="${Ht}"/></clipPath></defs>
         <g class="g">${marks.map(v => `<line class="${v ? "" : "zero"}" x1="8" x2="${W - 58}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${W - 53}" y="${Y(v) + 4}">${esc(short(v))}</text>`).join("")}</g>
         <g clip-path="url(#vc-clip)"><path class="ln" d="${path}"/></g>
@@ -335,8 +370,8 @@
         $(".vc-txt time", sec).textContent = b.date;
         $(".vc-txt h3", sec).textContent = words.title;
         $(".vc-txt p", sec).textContent = words.text;
-        const c = pics[i] && ((info.voice || {}).cast || {})[SLOTS["beat_" + b.kind][0]];
-        $(".vc-txt cite", sec).textContent = c ? c.name : "";
+        $(".vc-txt blockquote", sec).textContent = `“${t(line("beat." + b.kind))}”`;
+        $(".vc-txt cite", sec).textContent = castName(SLOTS["beat_" + b.kind][0]);
       }
     }
     const redeal = j => { if (pics[j]) { const on = pics[j].classList.contains("on"); pics[j] = deal("beat_" + beats[j].kind, pics[j]) || pics[j]; pics[j].classList.toggle("on", on); } };
@@ -356,7 +391,7 @@
   }
   function closing() {
     const list = book.houses, next = list[(list.indexOf(H) + 1) % list.length];
-    const body = `<h2 data-rv>${te("chron.closed")}</h2><div data-rv><div class="vc-seal">${esc((D.brand.title_a || "C").slice(0, 1) + (D.brand.title_b || "L").slice(0, 1))}</div></div>
+    const body = `<h2 data-rv>${te("chron.closed")}</h2>${said("close." + MOOD.close(), "taxlady")}<div data-rv><div class="vc-seal">${esc((D.brand.title_a || "C").slice(0, 1) + (D.brand.title_b || "L").slice(0, 1))}</div></div>
       <div class="vc-acts" data-rv>${next !== H ? `<button type="button" class="vc-btn" data-house="${esc(next.id)}">${te("chron.next_house", { firm: next.firm })}</button>` : ""}<a class="vc-btn" href="/">${te("chron.back")}</a></div>`;
     const has = tagged("close").length, p = nextPort();
     return `<section class="vc-sec vc-close${has ? " vc-soul vc-left" : ""}" id="vc-close" data-ch="${te("chron.closed")}">${bg(portArt(H.home || p))}
@@ -400,7 +435,7 @@
 
   function draw() {
     watchers.forEach(w => w.disconnect()); watchers = []; clearInterval(raceTimer); raceTimer = 0;
-    charts = []; side = 0; portAt = 0; tipEl.hidden = true;
+    charts = []; portAt = 0; tipEl.hidden = true;
     const mine = ((H.passages || {}).ports || []).map(p => p.port).filter(k => D.ports[k]);
     ports = mine.concat(Object.keys(D.ports).filter(k => !mine.includes(k)));
     const parts = [cover()];

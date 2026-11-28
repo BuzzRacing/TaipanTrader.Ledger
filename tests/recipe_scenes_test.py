@@ -59,7 +59,7 @@ class RecipeScenesTest(unittest.TestCase):
             for e in (nude, top, clean):
                 for text in e["variants"]["nsfw"] + e["variants"]["clean"]:
                     self.assertEqual(theme_guard.leaks(text), [], e["label"])
-        self.assertEqual(len(labels), 12 + 4 + 5 + 2)    # weather, desk tells, rotten cargo, pick button
+        self.assertEqual(len(labels), 12 + 4 + 5 + 2 + 13)    # weather, desk tells, rotten cargo, pick button, Chronicle
 
     def test_the_weather_prompts_match_the_two_weather_bats(self):
         import queue_weather_pictures as q
@@ -85,7 +85,8 @@ class RecipeScenesTest(unittest.TestCase):
             try:
                 with open(recipes.PATH, "w", encoding="utf-8") as f:
                     json.dump({"recipes": [{"id": "mine", "name": "Mine"}]}, f)
-                self.assertEqual([r["id"] for r in recipes.load()], ["mine", "exact_count", "rot_cargo_looks", "powder_pick_looks"])
+                self.assertEqual([r["id"] for r in recipes.load()], ["mine", "exact_count", "rot_cargo_looks",
+                                                                     "powder_pick_looks", "voyage_end_looks"])
                 self.assertTrue(recipes.load()[1]["exact"])
                 recipes.save([r for r in recipes.load() if r["id"] == "mine"])
                 self.assertEqual([r["id"] for r in recipes.load()], ["mine"])   # deleted stays deleted
@@ -94,7 +95,7 @@ class RecipeScenesTest(unittest.TestCase):
 
     def test_the_pick_button_recipe(self):
         prompts, _labels, _notes = recipe_scenes.all_prompts(settings())
-        mine = prompts["bosun"]
+        mine = {k: e for k, e in prompts["bosun"].items() if k.startswith("pick_")}
         self.assertEqual(sorted(mine), sorted(recipe_scenes.PICK_ROLES))
         for key, e in mine.items():
             self.assertEqual((e["aspect"], e["role"]), ("3:2", key.replace("pick_pose_", "pick_")))
@@ -103,6 +104,31 @@ class RecipeScenesTest(unittest.TestCase):
                 self.assertEqual(theme_guard.leaks(text), [], key)
         saved = recipes.clean_one({r["id"]: r for r in recipes.STARTERS}["powder_pick_looks"])
         self.assertEqual((saved["subjects"], saved["roles"]), (["bosun"], recipe_scenes.PICK_ROLES))
+
+    def test_the_voyage_end_recipe_paints_what_the_bat_paints(self):
+        import media
+        import queue_voyage_end_pictures as v
+        cfg = settings()
+        prompts = recipe_scenes.all_prompts(cfg)[0]
+        mine = {k: (who, e) for who, rows in prompts.items() for k, e in rows.items() if k.startswith("chron_")}
+        self.assertEqual(sorted(mine), sorted(recipe_scenes.CHRON_ROLES))
+        for key, (who, e) in mine.items():
+            place = key[len("chron_"):]
+            saved = cfg["characters"][who].get("portrait_prompt")
+            bat = {t: v.job_for(place, t, 1, saved) for t in ("sultry", "clean")}
+            self.assertEqual((e["nsfw"], e["clean"]), (bat["sultry"]["prompt"], bat["clean"]["prompt"]), key)
+            self.assertEqual(sorted(e["tags"] + ["clean"]), sorted(bat["clean"]["tags"].split(", ")), key)
+            self.assertEqual((e["role"], e["aspect"], e["need"]), ("portrait", "3:4", [v.TAG, v.base.PLACES[place][1]]))
+            to = "right" if v.SIDES[place] == "left" else "left"
+            for text in (e["nsfw"], e["clean"]):
+                self.assertIn("face the {} side".format(to), text, key)
+                self.assertIn("(age ", text)
+                self.assertIn(v.pp.ADULT, text)
+                self.assertNotRegex(text, r"(?i)\b(camera|viewer|gaze|eye contact|wink|you)\b")
+                self.assertEqual(theme_guard.leaks(text), [], key)
+            self.assertIsNone(media.NSFW_WORDS.search(e["clean"]), key)    # or the recipe holds it back
+        saved = recipes.clean_one({r["id"]: r for r in recipes.STARTERS}["voyage_end_looks"])
+        self.assertEqual(saved["roles"], recipe_scenes.CHRON_ROLES)
 
     def test_the_server_command_line_is_left_alone(self):
         saved = sys.argv

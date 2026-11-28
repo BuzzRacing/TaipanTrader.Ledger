@@ -56,6 +56,10 @@ STARTERS = [
     {"id": "powder_pick_looks", "name": "Powder's pick button: 3 clean + 3 NSFW each pose", "kind": "persona",
      "subjects": ["bosun"], "roles": recipe_scenes.PICK_ROLES, "by": "role", "mode": "pairs", "clean": 3, "nsfw": 3,
      "count": 1, "mood": "", "pose": True, "tag": "pick-button"},
+    # The Voyage Chronicle's own look (28 Nov 2026): what Queue_Voyage_End_Pictures.bat paints.
+    {"id": "voyage_end_looks", "name": "Voyage Chronicle: voyage's end, 1 clean + 1 NSFW each place", "kind": "persona",
+     "subjects": [], "roles": recipe_scenes.CHRON_ROLES, "by": "role", "mode": "pairs", "clean": 1, "nsfw": 1,
+     "count": 1, "mood": "", "pose": False, "tag": "voyage-end"},
     {"id": "starter_persona", "name": "Cast top-up: 2 clean + 2 NSFW each", "kind": "persona", "subjects": [],
      "roles": [], "by": "subject", "mode": "pairs", "clean": 2, "nsfw": 2, "count": 3, "mood": "", "pose": True,
      "tag": "cast-topup"},
@@ -63,7 +67,7 @@ STARTERS = [
 
 # Starters added after a game's recipes were first saved. load() appends each one once; a recipe the user deletes later
 # stays deleted (the file keeps a "seeded" list of the ones already offered).
-ADDED = ["exact_count", "rot_cargo_looks", "powder_pick_looks"]
+ADDED = ["exact_count", "rot_cargo_looks", "powder_pick_looks", "voyage_end_looks"]
 
 
 def _num(v, lo, hi, dflt):

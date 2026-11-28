@@ -20,6 +20,8 @@ web/media-admin.js reads that (scene_prompts) to count, preview and queue. media
 virtual_roles ({key: label}) and notes (anything skipped, for example an officer with no portrait prompt yet).
 
     tax_entry_sly, _hungry, _curious, _bored   the Port Authority officer's desk tells (3:4, role sly / idle)
+    chron_<place>                              the Voyage Chronicle's voyage's-end pictures, one per place (3:4,
+                                               role portrait; tools/queue_voyage_end_pictures.py)
     pick_pose_point, pick_pose_thumbs          Powder's pick button, pointing and thumbs up (3:2, roles pick_point /
                                                pick_thumbs; three prompts each for nsfw and clean)
     weather_nude_<kind>, weather_topless_<kind>, weather_clean_<kind>
@@ -47,6 +49,13 @@ WEATHER_CLEAN_ROLES = ["weather_clean_" + k for k in WEATHERS]
 WEATHER_ROLES = WEATHER_NUDE_ROLES + WEATHER_TOPLESS_ROLES + WEATHER_CLEAN_ROLES
 ROT_ROLES = ["rot_" + k for k in ("general", "marijuana", "rice", "tea", "spices")]
 PICK_ROLES = ["pick_pose_point", "pick_pose_thumbs"]
+CHRON_LABELS = {"breath": "Chronicle, in one breath", "race": "Chronicle, the race", "golden": "Chronicle, Golden Sale",
+                "night": "Chronicle, worst month", "guns": "Chronicle, sea battles",
+                "crown": "Chronicle, the Crown's share", "close": "Chronicle, books closed",
+                "beat_start": "Chronicle moment, first purse", "beat_debt_free": "Chronicle moment, debt cleared",
+                "beat_night": "Chronicle moment, worst month", "beat_sale": "Chronicle moment, golden sale",
+                "beat_peak": "Chronicle moment, the crest", "beat_end": "Chronicle moment, home"}
+CHRON_ROLES = ["chron_" + k for k in CHRON_LABELS]
 
 
 def _tools():
@@ -171,11 +180,31 @@ def pick_prompts(cfg, notes):
     return {q.WHO: found}
 
 
+def chronicle_prompts(cfg, notes):
+    """{persona: {virtual role: entry}} for the Voyage Chronicle's voyage's-end pictures: what
+    Queue_Voyage_End_Pictures.bat makes, from tools/queue_voyage_end_pictures.py."""
+    if TOOLS not in sys.path:
+        sys.path.append(TOOLS)
+    import queue_voyage_end_pictures as v
+    chars = cfg.get("characters") or {}
+    out = {}
+    for place, (who, tag, _scene) in v.base.PLACES.items():
+        if who not in chars:
+            notes.append("{} is not in the cast, so no Chronicle picture for {}.".format(who, place))
+            continue
+        saved = chars[who].get("portrait_prompt")
+        out.setdefault(who, {})["chron_" + place] = {
+            "nsfw": v.prompt_for(place, "sultry", saved), "clean": v.prompt_for(place, "clean", saved),
+            "aspect": "3:4", "role": "portrait", "need": [v.TAG, tag], "not": [], "tags": v.tags_for(place),
+            "label": CHRON_LABELS[place]}
+    return out
+
+
 def all_prompts(cfg):
     """(scene prompts, virtual role labels, notes) for Admin > Media Library."""
     notes, prompts = [], {}
     for part in (tax_entry_prompts(cfg, notes), weather_prompts(cfg, notes), rot_prompts(cfg, notes),
-                 pick_prompts(cfg, notes)):
+                 pick_prompts(cfg, notes), chronicle_prompts(cfg, notes)):
         for subject, entries in part.items():
             prompts.setdefault(subject, {}).update(entries)
     labels = {}

@@ -3,3 +3,7 @@
 .bl-bar { height: .6rem; border-radius: 1rem; background: var(--field); border: 1px solid var(--line); overflow: hidden; margin: .6rem 0; }
 .bl-bar-fill { height: 100%; background: var(--brass); transition: width .3s; }
 .bl-note { color: var(--muted); }
+.bl-outliers { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.bl-outliers h3 { margin: 0 0 .3rem; font-size: .95rem; }
+.bl-outliers ul { margin: 0; padding-left: 1.1rem; }
+@media (max-width: 720px) { .bl-outliers { grid-template-columns: 1fr; } }

@@ -1,7 +1,8 @@
 """Queue the pictures for the Mayor's Commission Notification (27 Nov 2026) on the live game (the Pi): each of the ten
 port mayors asking for the Captain's help. Per mayor: ONE clean picture and TWO flirtatious ones for adult screens.
 10 mayors x 3 = 30 pictures, one job each, filed into Media Library > Ports > (port) with the role "mayor_ask"
-("Mayor asking for help"), which only the Notification shows.
+("Mayor asking for help"), which only the Notification shows. Every one of the 30 also carries the Media Library
+tag "Mayor Help Please", so the set can be found as a single search in the gallery.
 
   clean     the earnest appeal    fully and modestly clothed, hands clasped over the sealed commission
   glamour 1 the appeal            leaning across her desk, sliding the commission toward the viewer, shoulders bare
@@ -65,12 +66,12 @@ def jobs(only="", port_only=""):
         base = {"kind": "port", "subject": port, "roles": ["mayor_ask"], "aspect": "3:4", "count": 1}
         if only != "nsfw":
             out.append((port, "clean", dict(base, prompt=prompt(port, CLEAN, True), nsfw="no",
-                                            tags="mayor-set commission-ask, clean")))
+                                            tags="mayor-set commission-ask, Mayor Help Please, clean")))
         if only != "clean":
             for i, (name, doing) in enumerate(GLAMOUR):
                 out.append((port, "glamour {} {}".format(i + 1, name), dict(
                     base, prompt=prompt(port, doing, False), nsfw="yes",
-                    tags="mayor-set commission-ask ask-glamour-{}".format(i + 1))))
+                    tags="mayor-set commission-ask ask-glamour-{}, Mayor Help Please".format(i + 1))))
     return out
 
 
