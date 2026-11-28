@@ -20,6 +20,7 @@ import legend_cast
 import legend_text
 import strings
 import robbery_text
+import spice_text
 import trade_text
 
 STAT_KEYS = ["cunning", "nerve", "charm", "greed"]
@@ -601,12 +602,20 @@ for _who, _keys in {
     "shipwright": ["m.ship_sold", "m.gun_mounted", "m.repaired", "e.unknown_ship", "e.no_shipyard",
                    "e.fleet_limit", "e.class_limit.escort", "e.class_limit.cargo", "e.class_locked.escort",
                    "e.class_locked.cargo", "e.last_trader", "e.ship_cost", "e.no_such_ship", "e.last_ship", "e.unload_first",
-                   "e.no_more_guns", "e.gun_cost", "e.nothing_to_repair"],
+                   "e.no_more_guns", "e.gun_cost", "e.nothing_to_repair",
+                   # Arming and selling (27 Nov 2026): these fell to the First Mate.
+                   "m.cannon_mounted", "m.cannons_filled", "m.gun_sold", "m.cannon_sold", "m.traded_down",
+                   "e.no_cannons", "e.no_cannon_room", "e.no_cannon_fill", "e.cannon_cost", "e.weapon_hold",
+                   "e.no_gun_to_sell", "e.no_cannon_to_sell", "e.trade_down_fleet", "e.trade_down_none",
+                   "e.trade_down_cargo", "e.class_locked.flagship", "e.flagship_have", "e.ship_name_taken",
+                   "m.laid_up", "m.recalled", "e.last_ship_lay", "e.last_trader_lay", "e.repair_yard"],
     "customs": ["l.seized", "n.ban", "n.ban_lifted", "n.caught"],
     # The Mayor and the Tax collector speak only when they catch a captain (owner's decision).
     # The Mayor's Parlour: she thanks a Warm or Delighted gift aloud (decision 3).
     "mayor": ["l.slip_caught", "m.gift.warm", "m.gift.delighted", "l.band_hostile", "l.band_favoured"]
              + ["m.gift.{}.{}".format(t, i) for t in ("warm", "delighted") for i in range(10)]
+             # The Mayor's Commission Notification (mayor_commission.py, 27 Nov 2026).
+             + [k for k in strings.EN if k.startswith("l.mayor_commission.")]
              # Her congratulations on a promotion (18 Nov 2026).
              + [k for k in strings.EN if k.startswith("m.promote.") or k.startswith("m.promote_top.")],
     # The Port Authority: every line is read by the officer of the port the house is in
@@ -651,6 +660,9 @@ LINE_DEFAULTS["m.years"] = "gamemaster"
 # The comprador's buy and sell banks (trade_text.py): all hers.
 for _k in trade_text.KEYS:
     LINE_DEFAULTS[_k] = "comprador"
+# What the crew hid from customs (jail_text.py): the bosun's, like l.hid_customs.
+for _k in jail_text.HIDDEN_KEYS:
+    LINE_DEFAULTS[_k] = "bosun"
 # Magpie's banks of robbery lines (robbery_text.py): hers, like l.robbed and l.wh_robbed.
 for _k in robbery_text.KEYS:
     LINE_DEFAULTS[_k] = "thieves"
@@ -671,6 +683,12 @@ OFFICER_KEYS = frozenset(LINE_DEFAULTS_KEYS for LINE_DEFAULTS_KEYS, _w in LINE_D
 for _k in ["l.registrar_home.{}".format(i) for i in range(15)] + ["l.registrar_tip.{}".format(i) for i in range(10)] \
         + ["l.registrar_hot.{}".format(i) for i in range(10)]:
     LINE_DEFAULTS[_k] = "taxlady"
+# The second helping (spice_text.py): each new line is read by whoever reads its bank.
+for _k, _stem in spice_text.STEMS.items():
+    _first = _stem + ".0"
+    LINE_DEFAULTS[_k] = LINE_DEFAULTS[_first]
+    OFFICER_KEYS = OFFICER_KEYS | {_k} if _first in OFFICER_KEYS else OFFICER_KEYS - {_k}
+    MAYOR_KEYS = MAYOR_KEYS | {_k} if _first in MAYOR_KEYS else MAYOR_KEYS - {_k}
 
 # Short spoken versions of lines with amounts in them. The screen still shows the
 # full wording; the voice says this instead, so a line sounds the same however
@@ -809,6 +827,8 @@ SAY.update(jail_text.SAY)
 SAY.update(trade_text.SAY)
 # Magpie's banked robbery lines, without the amounts (robbery_text.py).
 SAY.update(robbery_text.SAY)
+# The second helping of banked lines (spice_text.py).
+SAY.update(spice_text.SAY)
 # The same, for lines whose family-friendly wording differs.
 SAY_FAMILY = {
     "e.counter_cost": "My price is more than you're carrying, Captain. I don't do favours on credit.",
@@ -844,7 +864,9 @@ SAY_FAMILY = {
 # The house voice (house_voice.py): spoken versions of the rewritten lines. The spoken versions they
 # replace go with the old wording, now the family wording, so family-friendly voices keep their clips.
 SAY_FAMILY.update(trade_text.SAY_FAMILY)
+SAY_FAMILY.update(jail_text.SAY_FAMILY)
 SAY_FAMILY.update(robbery_text.SAY_FAMILY)
+SAY_FAMILY.update(spice_text.SAY_FAMILY)
 house_voice.apply_say(SAY, SAY_FAMILY)
 for _k, _v in house_voice.family_gift_say(strings.FAMILY).items():
     SAY_FAMILY.setdefault(_k, _v)

@@ -6,7 +6,8 @@ A LEGEND is a big story that breaks into the game. It takes over the Captain's s
 characters answering, asks the Captain to choose, and ends in a reckoning card. It costs NO game time: it opens
 on a landfall and is played inside that same month, so the Captain comes back to the month they left.
 
-  - Rare and big: about rules.legend.per_game of them start in a game (four to six), spaced out.
+  - Rare and big: only a few start in a game, spaced out. The most is set by the game's length (per_game):
+    under 10 years rules.legend.max_short, 10 years max_ten, 11 to 39 max_long, 40 and over max_epic.
   - Chapters: each Legend has 2 to 4. A chapter ends by scheduling the next one some months on; what the
     Captain chose is remembered as flags, and the next chapter opens on them.
   - Stakes scaled to wealth: every effect is sized from the house's STAKE, a share of its net worth
@@ -38,7 +39,8 @@ import legend_tales
 
 DEFAULTS = {
     "enabled": True,
-    "per_game": 5,            # about this many Legends begin in a game
+    # The most Legends that begin in a game, by its length: under 10 years, 10, 11 to 39, 40 and over.
+    "max_short": 2, "max_ten": 3, "max_long": 4, "max_epic": 5,
     "first_month": 6,         # none before this month
     "max_running": 2,         # Legends in progress at once
     "gap_min": 6, "gap_max": 14,   # months between chapters, in a 10-year game (scaled to the game's length)
@@ -96,6 +98,13 @@ def _scale(g):
     return max(0.25, min(4.0, _months(g) / 120.0))
 
 
+def per_game(g):
+    """The most Legends that may begin in a game of this length."""
+    years = int(g.s.get("years", 10))
+    band = "short" if years < 10 else "ten" if years == 10 else "long" if years < 40 else "epic"
+    return int(rules()["max_" + band])
+
+
 def stake(g, p):
     """The house's stake: what one 'full' Legend effect is worth to it."""
     r = rules()
@@ -140,16 +149,16 @@ def _maybe_begin(g, p, port, tales):
     if running >= int(r["max_running"]):
         return None
     if not eager:
-        per_game = int(r["per_game"])
-        left = per_game - int(st["started"])
+        most = per_game(g)
+        left = most - int(st["started"])
         months_left = _months(g) - turn
         if left <= 0 or turn < int(r["first_month"]) or months_left <= 0:
             return None
-        spacing = _months(g) / float(max(1, per_game) * 2)
+        spacing = _months(g) / float(max(1, most) * 2)
         if turn - int(st["last"]) < spacing:
             return None
         # A Legend only fits some landfalls (its port), so each fitting landfall is taken readily: the
-        # count is held down by per_game, the spacing and max_running, not by long odds.
+        # count is held down by per_game(), the spacing and max_running, not by long odds.
         chance = min(1.0, max(0.35, 6.0 * left / float(months_left)))
         if _dice(g, p, "begin").random() >= chance:
             return None

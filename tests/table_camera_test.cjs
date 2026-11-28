@@ -16,4 +16,11 @@ for(let i=0;i<=100;i++) {
 }
 assert.equal(motion.shot('host',null,null).level,'world');
 assert.equal(motion.shot('arrival',null,{x:20,y:30}).level,'port');
+assert.equal(motion.focusRight(motion.shot('arrival',null,{x:950,y:100}),null),true);
+assert.equal(motion.focusRight(motion.shot('arrival',null,{x:50,y:100}),null),false);
+assert.equal(motion.focusRight(motion.shot('host',null,null),null),false);
+assert.equal(motion.focusRight(shot,course),false);
+assert.equal(motion.focusRight(shot,course,true),false);
+const eastern=motion.course([{x:900,y:100},{x:950,y:450}]);
+assert.equal(motion.focusRight(motion.shot('voyage',eastern,{x:950,y:450}),eastern),true);
 console.log('Table camera tests passed');

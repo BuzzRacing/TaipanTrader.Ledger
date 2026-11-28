@@ -100,7 +100,8 @@ def check_reconciles():
                     assert row["warehouse"]["used"] == sum(row["warehouse"]["goods"].values()) <= row["warehouse"]["cap"]
                     for g, q in row["warehouse"]["goods"].items():
                         ashore[g] = ashore.get(g, 0) + q
-            assert at["ports"][engine.home_of(p)]["warehouse"]["goods"] == p["wh"]
+            home_wh = at["ports"][engine.home_of(p)]["warehouse"]
+            assert home_wh["goods"] == p["wh"] if engine.owns_home_wh(p) else home_wh is None and not p["wh"]
             assert {g: q for g, q in ashore.items() if q} == feed["trade"]["stored"], "warehouse stock, once"
             assert sum(row["shares"]["mine"] for row in at["ports"].values()) == at["shares"]["placed"]
             assert at["shares"]["earned"] == at["shares"]["placed"] + at["shares"]["free"] <= at["shares"]["cap"]

@@ -50,7 +50,11 @@ for key in sorted(k for k in manual_text.EN if k.startswith("man.m3.")):
     for name in re.findall(r"\{(\w+)\}", manual_text.EN[key]):
         call = re.search(r'T3\("%s", \{([^}]*)\}' % re.escape(short), js)
         check("%s gets {%s}" % (key, name), bool(call) and re.search(r"\b%s\b" % name, call.group(1)) is not None)
-check("the lesson is text only for now", not re.search(r"\b(Voice|SeaAudio|Media|Soundscape)\.", js))
+check("the lesson has no voice or sound yet", not re.search(r"\b(Voice|SeaAudio|Soundscape)\.", js))
+check("the lesson uses the game's own market bar and button",
+      all(c in js for c in ('class="mk-table"', 'class="mk-range"', "mk-go sell", "modal purse-ask",
+                             'class="mk-allslot"', "mk-allcargo", "mk-cancel", "mk-alltd", "mk-max")))
+check("the persona teaches from beside the words", 'Tutor.panel("comprador"' in js)
 check("the lesson uses the game's trade sums", "/market-trade.js" in html and "function quote" not in js)
 index = read("web", "index.html")
 check("the game loads the shared sums before the Captain's screen",

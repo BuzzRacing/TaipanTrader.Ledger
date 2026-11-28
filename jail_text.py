@@ -115,6 +115,12 @@ EN = {
     "freed.drunk": "The crew drank {lost} of the silver aboard while you were inside.",
     "freed.spoiled": "Spoiled in the hold: {goods}.",
     "freed.clean": "The ship and the hold came through untouched.",
+    "jail.hid_quote": "Your bosun has been bragging through my bars, Captain. {line}",     # the warden, aloud
+    "freed.seized": "Seized by customs: {goods}.",
+    "freed.search_fine": "Customs fined you {fine}.",
+    "jail.tile.seized": "Cargo seized",
+    "jail.tile.search_fine": "Customs fine",
+    "jail.tile.hid": "Hidden from Old Bill",
     "freed.standing": "Your standing in {port} has been eased: the town has had its satisfaction.",
     "freed.btn": "Walk free",
     "jail.fleet": "Your fleet waits at anchor in {port}. The bank is safe; silver aboard is not.",
@@ -169,6 +175,54 @@ SAY = {
     "m.jail_into": "In you go, Captain. Mind your head.",
     "m.jail_free": "Off you go, Captain. Try not to come back.",
 }
+
+# What the crew hid from customs (27 Nov 2026): the bosun's bank l.hid_customs.N, one per search, heard in the
+# log and on the release card. Screens carry {goods}; the voice says the same wink without it.
+_OLD_BILL = "Hid {goods} from Old Bill. "
+_CHAI_YAN = "Hid {goods} from the chāai-yàhn (差人). "
+_SAID_BILL = "We hid some from Old Bill, Captain. "
+_SAID_CHAI = "We hid some from the chāai-yàhn, Captain. "
+_HIDDEN = [  # (from Old Bill?, wink)
+    (True, "The lads in uniform never thought to look under the skirts."),
+    (False, "They searched hard, just never in the right place."),
+    (True, "I sat on it the whole search. Not one of them was brave enough to ask me to shift."),
+    (False, "It went down my bloomers. There's customs, and then there's certain death."),
+    (True, "He asked what was bulging in my bodice. I said talent, and he wrote it down."),
+    (False, "They poked every barrel but mine. A girl tries not to take it personally."),
+    (True, "Stuffed it in the cannon. Nobody sticks their head down my barrel twice."),
+    (False, "The cook buried it in the dumplings. Best stuffing this ship's had all year."),
+    (True, "I flashed him my sweetest smile. He lost his place, his pencil and very nearly his trousers."),
+    (False, "Tucked it in the bilge. They took one sniff and remembered a pressing appointment."),
+    (True, "The constable wanted a thorough search. I gave him a thorough distraction."),
+    (False, "It's in the hammocks. Anything that swings like that, they're too polite to grab."),
+    (True, "Old Bill had his truncheon out and still couldn't find a bloody thing. Poor lamb."),
+    (False, "We hid it behind the powder. One mention of a bang and they all pulled out."),
+    (True, "I told them the chest was private. Both of mine, as it happens."),
+    (False, "The parrot's sitting on it. He bites, he swears, and he learned both from me."),
+    (True, "Down the stocking it went. Very roomy stockings. Don't ask how I know."),
+    (False, "Under the captain's bunk. They took one look at the state of those sheets and fled."),
+    (True, "Hid it where the sun don't shine. The anchor locker, you filthy-minded sod."),
+    (False, "Two officers, one lantern, and neither knew where to put it. Typical."),
+    (True, "He frisked me twice. I charged him for the second one."),
+    (False, "Slipped it past them nice and slow. Smuggling's like anything else, all in the hips."),
+]
+_HIDDEN_CLEAN = [  # (from Old Bill?, line)
+    (True, "Old Bill looked high and low, but never in the pickle barrel. Kind of a big dill."),
+    (False, "We dressed it up as laundry. The case is officially folded."),
+    (True, "The ship's cat sat on it. Old Bill has no paw-er over her."),
+    (False, "It's under the fish. They said something smelled fishy, and they were exactly right."),
+    (True, "We hid it in the crow's nest. The search went right over their heads."),
+]
+HIDDEN_KEYS, SAY_FAMILY, _HIDDEN_SAY = [], {}, {}
+for _i, (_bill, _wink) in enumerate(_HIDDEN):
+    _k = "l.hid_customs.{}".format(_i)
+    _cbill, _cline = _HIDDEN_CLEAN[_i % len(_HIDDEN_CLEAN)]
+    HIDDEN_KEYS.append(_k)
+    EN[_k] = (_OLD_BILL if _bill else _CHAI_YAN) + _wink
+    FAMILY[_k] = (_OLD_BILL if _cbill else _CHAI_YAN) + _cline
+    _HIDDEN_SAY[_k] = (_SAID_BILL if _bill else _SAID_CHAI) + _wink
+    SAY_FAMILY[_k] = (_SAID_BILL if _cbill else _SAID_CHAI) + _cline
+SAY.update(_HIDDEN_SAY)
 
 LOG_KEYS = [k for k in EN if k.startswith(("l.jail_", "l.plea_"))]
 WARDEN_KEYS = LOG_KEYS + ["m.plea_paid", "m.plea_jail", "e.plea_first", "e.jailed", "m.jail_into", "m.jail_free"]

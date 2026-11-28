@@ -80,7 +80,7 @@ const DashTabs = (() => {
     "cc.at.ban": "Ban", "cc.at.banned": "Banned here", "cc.at.patron": "Patron: {firm}", "cc.at.left": "{n} unsold", "cc.at.held": "{n} of {total} held",
     "cc.at.mine": "{n} of {total}", "cc.at.homefree": "No tax in your home port.", "cc.at.taxwas": "Down from {pct}.", "cc.at.taxfull": "The full rate.",
     "cc.at.sharecut": "Your shares take {pct} off.", "cc.at.holiday": "Tax holiday: {n} months left.",
-    "cc.at.homestore": "Home warehouse, no rent", "cc.at.rent": "Rent {rent} a month", "cc.at.store": "{used} of {cap}",
+    "cc.at.homestore": "Home warehouse", "cc.at.rent": "Rent {rent} a month", "cc.at.store": "{used} of {cap}",
     "cc.at.nostore": "A warehouse can be had here; you have none.", "cc.at.nowarehouse": "No warehouse in this port.",
     "cc.at.offer": "On offer", "cc.at.due": "due {date}", "cc.at.here": "Fleet here", "cc.at.home": "Home port",
     "cc.at.svc.bank": "Bank", "cc.at.svc.lender": "Moneylender", "cc.at.svc.warehouse": "Warehouse", "cc.at.svc.shipyard": "Shipyard",

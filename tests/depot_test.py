@@ -92,7 +92,7 @@ def test_sell_back_for_half():
     game.act(pid, {"type": "depot", "op": "open"})                       # and it can be opened again
     assert game.view(pid)["me"]["wh_cap"] == f["depot_cap"]
     p["port"] = "hongkong"
-    assert refused(game, pid, {"type": "depot", "op": "sell"})          # the home warehouse is not for sale
+    assert refused(game, pid, {"type": "depot", "op": "sell"})          # no home warehouse bought yet
 
 
 def test_rent_curve():
@@ -123,6 +123,7 @@ def test_rent_is_charged_monthly_and_empty_pays_half():
 def test_home_rent_starts_after_the_free_year():
     game, pid, p = fresh(port="hongkong")
     f = R["fleet"]
+    game.act(pid, {"type": "depot", "op": "open"})
     p["wh"]["tea"] = 5
     level = (f["warehouse_cap"] - f["depot_cap"]) // f["depot_expand_cap"]
     game.s["turn"] = f["rent_home_free"] - 1
@@ -152,10 +153,40 @@ def test_unpaid_rent_goes_on_the_debt_and_selling_back_stops_it():
     assert p["debt"] == debt
 
 
-def test_home_needs_no_rent():
+def test_home_warehouse_is_bought_and_sold():
     game, pid, p = fresh(port="hongkong")
+    f = R["fleet"]
+    game.s["turn"] = f["rent_home_free"]
+    view = game.view(pid)["me"]
+    assert view["wh_here"] == "closed" and not view["wh_home_owned"] and view["wh_cap"] == 0
+    assert view["depot_rules"]["open"] == f["home_open_cost"] and view["depot_rules"]["cap"] == f["warehouse_cap"]
+    assert game.warehouse_rents(p) == []                                # none bought, none charged
+    p["cargo"]["tea"] = 5
+    assert refused(game, pid, {"type": "warehouse", "op": "store", "good": "tea", "qty": 5})
+    assert refused(game, pid, {"type": "depot", "op": "sell"})
+    p["cash"] = f["home_open_cost"] - 1
     assert refused(game, pid, {"type": "depot", "op": "open"})
-    assert game.view(pid)["me"]["wh_here"] == "home"
+    p["cash"] = 50000.0
+    game.act(pid, {"type": "depot", "op": "open"})
+    assert p["cash"] == 50000 - f["home_open_cost"] and "hongkong" not in p["depots"]
+    assert refused(game, pid, {"type": "depot", "op": "open"})
+    assert refused(game, pid, {"type": "depot", "op": "expand"})
+    view = game.view(pid)["me"]
+    assert view["wh_here"] == "home" and view["wh_cap"] == f["warehouse_cap"] and game.warehouse_rents(p)
+    game.act(pid, {"type": "warehouse", "op": "store", "good": "tea", "qty": 5})
+    assert refused(game, pid, {"type": "depot", "op": "sell"})          # stock must come out first
+    game.act(pid, {"type": "warehouse", "op": "take", "good": "tea", "qty": 5})
+    cash = p["cash"]
+    game.act(pid, {"type": "depot", "op": "sell"})
+    assert p["cash"] == cash + f["home_open_cost"] // 2 and game.warehouse_rents(p) == []
+    assert game.view(pid)["me"]["wh_here"] == "closed"
+
+
+def test_an_old_save_keeps_its_home_warehouse():
+    game, pid, p = fresh(port="hongkong")
+    del p["home_wh"]
+    p["wh"]["tea"] = 5
+    assert game.view(pid)["me"]["wh_here"] == "home" and engine.owns_home_wh(p)
 
 
 def test_worth_counts_away_stock():

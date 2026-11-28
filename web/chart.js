@@ -51,7 +51,7 @@ const Chart = (() => {
 
   /* opts: data (static), players, weather, crackdown, here (port key), dest (port key),
            clickable (bool), mine (player id), focusRoute (bool: frame a selected route on narrow screens),
-           hideWeather (bool), hideRose (bool) */
+           hideWeather (bool), hideRose (bool), jobs ({port key: label}: the Mayor's commissions ending there) */
   function svg(o) {
     const D = o.data, out = [];
     let viewBox = "0 0 1000 600", focused = false;
@@ -200,6 +200,13 @@ const Chart = (() => {
           k === o.dest ? `<text class="port-status" x="${textX}" y="${p.y + (intel ? 26 : 14)}" text-anchor="${anchor}">${te("chart.destination")}</text>` : '') +
         `</g>`);
     }
+    // the Mayor's commissions: a seal over each port a job ends in
+    for (const k in (o.jobs || {})) {
+      const p = D.ports[k];
+      if (!p) continue;
+      out.push(`<g class="mayor-seal" transform="translate(${p.x - 24} ${p.y + 18})"><title>${esc(o.jobs[k])}</title>` +
+        '<circle r="13"/><text y="5" text-anchor="middle">M</text></g>');
+    }
     // house flags
     const at = {};
     for (const pl of (o.players || [])) (at[pl.port] = at[pl.port] || []).push(pl);
@@ -276,5 +283,5 @@ const Chart = (() => {
     }
   });
 
-  return { svg, distance, fit };
+  return { svg, distance, fit, land: LAND, px };
 })();

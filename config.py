@@ -190,7 +190,7 @@ DEFAULTS = {
                   "cannon_cost": 7.5, "cannon_power": 2, "cannon_slots": 2,
                   # Weapons take cargo space (19 Nov 2026): units of a ship's hold each gun / cannon takes.
                   "gun_hold": 5, "cannon_hold": 10,
-                  "warehouse_cap": 10000, "depot_open_cost": 10000, "depot_cap": 1000,
+                  "warehouse_cap": 10000, "home_open_cost": 10000, "depot_open_cost": 10000, "depot_cap": 1000,
                   "depot_expand_cost": 100000, "depot_expand_cap": 1000,
                   # Monthly warehouse rent (owner's decisions, 21 Nov 2026; engine.depot_rent / Game.warehouse_rents).
                   # An away warehouse pays rent_base; each enlargement adds rent_step more than the one before
@@ -226,7 +226,7 @@ DEFAULTS = {
                    # never runs past its own size. Selling into a boom or a shortage uses it up: a sale of
                    # boom_eat_depths x the cargo's depth ends it, a smaller one shrinks it in proportion.
                    "stack_booms": False, "boom_eat_depths": 3.0},
-        "contraband": {"seize_chance": 0.03, "seize_banned": 0.55, "seize_rep_relief": 0.003,
+        "contraband": {"seize_chance": 0.15, "seize_banned": 0.85, "seize_rep_relief": 0.002,
                        "fine_per_unit": 300, "rep_penalty": 15},
         "weather": {"forecast_accuracy": 0.8, "storm_chance": [0.0, 0.02, 0.10, 0.30],
                     "storm_dmg_min": 5, "storm_dmg_max": 20, "typhoon_dmg_min": 20,
@@ -250,10 +250,11 @@ DEFAULTS = {
                   "w_price": 0.5, "w_yard": 0.35, "w_standing": 0.15, "ban_penalty": 0.25,
                   "patch_max": 0.5, "limp_home": True, "after_attack": 0.5},
         # Legends (legend.py, 20 Nov 2026; project doc "SeaTrader Legends Library"). Big stories that break
-        # into the game on a landfall and take no game time: rare (per_game of them begin), told in chapters
+        # into the game on a landfall and take no game time: rare (at most max_short / max_ten / max_long /
+        # max_epic begin, by game length: under 10 years, 10, 11 to 39, 40 and over), told in chapters
         # gap_min..gap_max months apart (for a 10-year game; scaled to the game's length), every effect sized
         # from a stake of stake_share of the house's net worth. enabled off = a game with no Legends.
-        "legend": {"enabled": True, "per_game": 5, "first_month": 6, "max_running": 2, "gap_min": 6, "gap_max": 14,
+        "legend": {"enabled": True, "max_short": 2, "max_ten": 3, "max_long": 4, "max_epic": 5, "first_month": 6, "max_running": 2, "gap_min": 6, "gap_max": 14,
                    "stake_share": 0.06, "stake_min": 2000, "swing": 0.25, "teller": "tale", "eager": False,
                    "tale_palace": True,
                    "tale_jonah": True, "tale_bond": True, "tale_hunger": True, "tale_robe": True,
@@ -454,14 +455,17 @@ DEFAULTS = {
         # short contract at a time. Kinds: deliveries, supply runs to a port short of a cargo, and
         # standing goals. Paid in silver and home standing; a missed one is only a missed chance.
         "contracts": {"enabled": True, "short_min": 3, "short_max": 5, "supply_months": 3, "offer_months": 3,
-                      "hold_share_short": 0.35, "hold_share_year": 1.0, "min_qty": 10,
+                      "hold_share_short": 0.35, "hold_share_year": 0.6, "min_qty": 10,
                       "fee_share": 0.25, "fee_share_year": 0.35, "supply_mult": 1.5, "shortage_at": 1.35,
                       "standing_short": 10, "standing_year": 25, "standing_fee": 0.0015,
                       "rep_short": 3, "rep_year": 8, "fee_wealth": True,
                       # Game 6 review (22 Nov 2026): jobs grow with net worth, and a yearly goal also carries a perk.
                       "job_scale": True, "job_ref": 5_000_000, "job_exp": 0.5, "job_max": 10.0,
-                      "job_cap_short": 1.0, "job_cap_year": 3.0, "job_one_hold": True, "fee_cap_share": 0.5,
-                      "perks": True, "perk_tax_months": 6, "perk_protect_months": 6, "perk_share": True},
+                      "job_cap_short": 0.35, "job_cap_year": 0.6, "job_one_hold": True, "fee_cap_share": 1.0,
+                      "perks": True, "perk_tax_months": 6, "perk_protect_months": 6, "perk_share": True,
+                      "perk_short_months": 3,
+                      # Mayor's Commission Notification (27 Nov 2026, mayor_commission.py): an excellent offer gets one screen.
+                      "notify": True, "notify_worth": 0.08, "notify_gap": 6},
         # Under the Counter (counter.py, 20 Nov 2026): the port's tax lady sells a tip. Her price is a share
         # of the tip's worth, from fee_min at the lowest rank to fee_max at the top.
         # Hidden for now (20 Nov 2026): Anthony isn't ready for it, so the tab is off until the next phase.
@@ -528,7 +532,7 @@ DEFAULTS = {
                      # Losses (decision 7), each times the band's penalty roll.
                      "seized": 20, "dues_short": 3, "collect_home": 3, "collect_away": 1,
                      "bankrupt_home": 30, "bankrupt_away": 10, "beaten": 3, "dump": 2, "dump_below": 0.6,
-                     "contract_missed": 2,
+                     "contract_missed": 0,
                      # Gains (decision 8), each times the band's reward roll. Pay More is declaring
                      # pay_more_at or more of the true worth; each honest desk in a row after the first adds
                      # honest_run, up to honest_run_max.
@@ -844,7 +848,7 @@ SECTIONS = [
                "port they start in.", options_from="ports"),
              F("rules.start.where", "Where players start", "select", "Random gives each player a different port, "
                "drawn afresh every game (ports are shared only when there are more players than ports). The port "
-               "a player starts in is their home port: their bank, lender, warehouse and protection are there.",
+               "a player starts in is their home port: their bank, lender and protection are there, and a warehouse for sale.",
                options=[["random", "A random port each, different every game"], ["home", "Everyone in the home port"]]),
              F("rules.captains.typed", "Players may join without a saved Captain", "bool", "Off: everyone picks a "
                "Captain from Admin > Captains (and types the PIN), or one of the two guest Captains. On: the join "
@@ -1104,6 +1108,8 @@ SECTIONS = [
                "Each cannon mounted takes this much of her hold. A ship's hold never drops below 0.", min=0, max=10000),
              _pct("rules.fleet.ship_resale", "Ship resale value (sound hull)"),
              F("rules.fleet.warehouse_cap", "Warehouse space (units)", "int", min=0, max=10**8),
+             F("rules.fleet.home_open_cost", "Home warehouse: price to buy", "int",
+               "A house starts without one. It can sell it back, empty, for half this price.", min=0, max=10**9),
              F("rules.fleet.depot_open_cost", "Away warehouse: price to open", "int", min=0, max=10**9),
              F("rules.fleet.depot_cap", "Away warehouse: space when opened (units)", "int", min=0, max=10**8),
              F("rules.fleet.depot_expand_cost", "Away warehouse: price to enlarge", "int", min=0, max=10**9),
@@ -1300,7 +1306,13 @@ SECTIONS = [
                "One of: a tax holiday, the pirate lord's protection, or a free port share (while the house can hold one)."),
              F("rules.contracts.perk_tax_months", "Tax holiday: months with no Port Authority tax", "int", "0 leaves it out of the draw.", min=0, max=60),
              F("rules.contracts.perk_protect_months", "Pirate protection: months", "int", "0 leaves it out of the draw.", min=0, max=60),
-             F("rules.contracts.perk_share", "A free port share can be the perk", "bool")]},
+             F("rules.contracts.perk_share", "A free port share can be the perk", "bool"),
+             F("rules.contracts.fee_cap_share", "A cargo job never pays more than (x the cargo's normal value)", "num", "0 = no limit.", min=0, max=10, step=0.05),
+             F("rules.contracts.perk_short_months", "A short contract's perk: months of tax holiday or protection", "int", "0: short contracts carry no perk.", min=0, max=60),
+             F("rules.contracts.notify", "Mayor's Commission Notification: show it for an excellent offer", "bool",
+               "One screen of its own, when the house is at home and the month has no other story."),
+             _pct("rules.contracts.notify_worth", "Notification: an offer is excellent when the fee is at least this share of net worth (a free port share always counts)", hi=5.0),
+             F("rules.contracts.notify_gap", "Months between Mayor's Commission Notifications, at least", "int", min=1, max=120)]},
          {"title": "The Mayor's Parlour (a gift for standing)", "fields": [
              F("rules.gift.enabled", "Players can call on the Mayor with a gift", "bool",
                "Off: the Call on the Mayor row is hidden on the Port tab."),
@@ -1714,8 +1726,12 @@ SECTIONS = [
          {"title": "Legends in this game", "fields": [
              F("rules.legend.enabled", "Legends are told", "bool", "Off: a game with no Legends at all. A chapter "
                "already on a Captain's screen can still be finished."),
-             F("rules.legend.per_game", "About how many begin in a game", "int", "Rare and big: four to six suits a "
-               "10-year game. Each one that begins runs for several chapters.", min=0, max=50),
+             F("rules.legend.max_short", "Most that begin: games under 10 years", "int", "Rare and big: each one "
+               "that begins runs for several chapters. A short game or an unlucky route may see fewer.",
+               min=0, max=50),
+             F("rules.legend.max_ten", "Most that begin: 10-year games", "int", min=0, max=50),
+             F("rules.legend.max_long", "Most that begin: games of 11 to 39 years", "int", min=0, max=50),
+             F("rules.legend.max_epic", "Most that begin: games of 40 years or more", "int", min=0, max=50),
              F("rules.legend.first_month", "None before month", "int", min=0, max=600),
              F("rules.legend.max_running", "Legends in progress at once, at most", "int", min=1, max=10),
              F("rules.legend.gap_min", "Months between chapters: least", "int", "For a 10-year game; longer and "

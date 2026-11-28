@@ -9,7 +9,7 @@
     lib: null, loading: false, kind: "persona", subject: "", role: "", type: "", nsfw: "", review: false, q: "",
     sort: (() => { try { return localStorage.getItem("ml.sort") || "new"; } catch (_) { return "new"; } })(),
     sel: new Set(), last: null, genOpen: false, rulesOpen: false, jobs: [], jobsOpen: (() => { try { return localStorage.getItem("ml.jobsOpen") === "1"; } catch (_) { return false; } })(), poll: null, uploads: [],
-    gen: { kind: "", subject: "", roles: [], aspect: "3:4", count: 2, nsfw: "auto", prompt: "", tags: "", forKey: "" },
+    gen: { kind: "", subject: "", roles: [], aspect: "3:4", count: 2, nsfw: "auto", prompt: "", tags: "", forKey: "", pose: false },
     // Gallery 2 (Anthony, 21 Nov 2026): filter rail + chips, Pictures/Videos/Pairs toggle, generate drawer, density, left menu collapse.
     port: "", job: "", tag: "", density: (() => { try { return localStorage.getItem("ml.density") || "m"; } catch (_) { return "m"; } })(),
     railOpen: (() => { try { return localStorage.getItem("ml.rail") !== "0"; } catch (_) { return true; } })(),
@@ -44,7 +44,12 @@
   }
   function roleName(kind, role) {
     const r = ((kinds()[kind] || {}).roles || []).find(x => x[0] === role);
-    return r ? r[1].split(":")[0] : (kind === "persona" && virtualRoles()[role]) || role;
+    return r ? shortRole(kind, r[1]) : (kind === "persona" && virtualRoles()[role]) || role;
+  }
+  // The words before the colon, unless several roles of the kind share them (the sea battle moments).
+  function shortRole(kind, label) {
+    const head = n => n.split(":")[0];
+    return (((kinds()[kind] || {}).roles) || []).filter(r => head(r[1]) === head(label)).length > 1 ? label : head(label);
   }
   // A recipe's own names for exact pictures (the tax desk tells, the weather looks): recipe_scenes.py.
   const virtualRoles = () => (M.lib && M.lib.virtual_roles) || {};
@@ -59,6 +64,7 @@
   // Anthony, 22 Nov 2026: 20 general presets, blunt and exact so the video model has nothing to guess.
   // [label, motion, group, clean twin]. A NSFW preset carries a tamer "clean twin" for the clean half of a pair.
   const END = " Steady camera, smooth natural motion.";
+  const ENDNUDITY = " Explicit nudity required. Exposed female genitalia. Playboy styling. Sexy, erotic, sensual, kinky, and smutty is encouraged.";
   const MOTIONS = {
     idle: ["Breathe and blink", "She stands still and breathes slowly, chest and shoulders rising and falling gently, blinks every two to three seconds, a faint closed-mouth smile, loose strands of hair stirring in a light breeze. Nothing else moves." + END, "clean"],
     look: ["Turn to camera", "She starts looking slightly away, turns her head to look straight into the camera, holds eye contact for three seconds with a slow smile, then looks away again to where she began. Her body stays still." + END, "clean"],
@@ -72,23 +78,23 @@
     hips: ["Hands on hips, sway", "She plants both hands on her hips and sways slowly from one hip to the other, chin lifted, one eyebrow raised, a knowing smile, holding eye contact with the camera, then stops centred." + END, "clean"],
     gust: ["Wind lifts her skirt (breezy business)", "A strong gust hits her from the side. Her skirt and petticoats blow up to her waist, showing her stockings, garters and bloomered backside. She gasps, laughs, grabs the hem with both hands and pushes it back down, hair whipping across her face, then smooths it flat." + END, "nsfw",
       "A strong gust hits her from the side. Her skirt and hair blow sideways. She laughs, grabs the hem with both hands and holds it down at her knees so nothing shows, then smooths it flat." + END],
-    bend: ["Bend over (the rear view)", "She turns her back to the camera, bends forward at the waist with straight legs and her backside toward the camera, skirt riding up to show her stockings and bloomers, hips swaying slowly, then looks back over her shoulder with a wink and straightens up." + END, "nsfw",
+    bend: ["Bend over (the rear view)", "She turns her back to the camera, bends forward at the waist with straight legs and her backside toward the camera, skirt riding up to show her stockings and bloomers, hips swaying slowly, then looks back over her shoulder with a wink and straightens up." + ENDNUDITY + END, "nsfw",
       "She turns her back to the camera, bends forward at the waist as if picking something off the ground, skirt staying down, then looks back over her shoulder with a wink and straightens up." + END],
-    unbutton: ["Unbutton her blouse (loose ends)", "Looking into the camera, she undoes her blouse buttons one at a time from the collar down, four buttons, slowly, then parts the fabric with both hands to show her cleavage and bites her lower lip." + END, "nsfw",
+    unbutton: ["Unbutton her blouse (loose ends)", "Looking into the camera, she undoes her blouse buttons one at a time from the collar down, four buttons, slowly, then parts the fabric with both hands to show her cleavage and bites her lower lip." + ENDNUDITY  + END, "nsfw",
       "Looking into the camera, she undoes just the top button at her collar, fans her neck with one hand as if the room is warm, and smiles." + END],
-    shimmy: ["Shimmy her bust (a bustling trade)", "She presses her upper arms together to push her breasts together and up, then shimmies her shoulders fast from side to side so her breasts bounce and jiggle, grinning at the camera, then stops and lets her arms drop." + END, "nsfw",
+    shimmy: ["Shimmy her bust (a bustling trade)", "She presses her upper arms together to push her breasts together and up, then shimmies her shoulders fast from side to side so her breasts bounce and jiggle, grinning at the camera, then stops and lets her arms drop." + ENDNUDITY  + END, "nsfw",
       "She shimmies her shoulders fast from side to side, laughing, hands on her hips, grinning at the camera, then stops." + END],
-    hitch: ["Hitch her skirt (hem and haw)", "She grips her skirt hem in both hands and slowly hitches it up to the top of her thighs, showing stocking tops and garters, holds it there for two seconds with a cheeky smile, then drops it with a laugh." + END, "nsfw",
+    hitch: ["Hitch her skirt (hem and haw)", "She grips her skirt hem in both hands and slowly hitches it up to the top of her thighs, showing stocking tops and garters, holds it there for two seconds with a cheeky smile, then drops it with a laugh." + ENDNUDITY  + END, "nsfw",
       "She grips her skirt hem in both hands and lifts it just to the ankle to show her boots, holds it for two seconds with a cheeky smile, then lets it drop." + END],
-    peekaboo: ["Flash and cover (peek-a-boo)", "She pulls her neckline down with both hands for one second to flash her breasts, then covers them with her forearms, laughing and wide-eyed, then lowers her arms, tugs the neckline back up and winks." + END, "nsfw",
+    peekaboo: ["Flash and cover (peek-a-boo)", "She pulls her neckline down with both hands for one second to flash her breasts, then covers them with her forearms, laughing and wide-eyed, then lowers her arms, tugs the neckline back up and winks." + ENDNUDITY  + END, "nsfw",
       "She tugs her neckline modestly higher with both hands, smooths her collar, laughs and winks at the camera." + END],
-    wiggle: ["Wiggle her backside (tail wind)", "She turns her back to the camera and wiggles her hips side to side, her bottom jiggling under her skirt, one hand lifting the hem at the back for a second, then glances over her shoulder with a grin and turns back to face the camera." + END, "nsfw",
+    wiggle: ["Wiggle her backside (tail wind)", "She turns her back to the camera and wiggles her hips side to side, her bottom jiggling under her skirt, one hand lifting the hem at the back for a second, then glances over her shoulder with a grin and turns back to face the camera." + ENDNUDITY  + END, "nsfw",
       "She turns her back to the camera and sways her hips side to side, skirt swishing, glances over her shoulder with a grin and turns back to face the camera." + END],
-    garter: ["Adjust her garter (tied up)", "She lifts one foot onto a nearby chair or crate, slides her skirt up her thigh and adjusts her stocking garter, runs her hand up her thigh, looks at the camera with a slow smile, then puts her foot down and drops the skirt." + END, "nsfw",
+    garter: ["Adjust her garter (tied up)", "She lifts one foot onto a nearby chair or crate, slides her skirt up her thigh and adjusts her stocking garter, runs her hand up her thigh, looks at the camera with a slow smile, then puts her foot down and drops the skirt." + ENDNUDITY  + END, "nsfw",
       "She lifts one foot onto a nearby chair or crate and fixes the lace of her boot, brushes her skirt flat over her knee, looks at the camera with a slow smile, then puts her foot down." + END],
-    lean: ["Lean in (cleavage on deck)", "She leans forward toward the camera with her forearms resting on a surface so her cleavage fills the lower frame, whispers something with a wink, holds for two seconds, then leans back upright." + END, "nsfw",
+    lean: ["Lean in (cleavage on deck)", "She leans forward toward the camera with her forearms resting on a surface so her cleavage fills the lower frame, whispers something with a wink, holds for two seconds, then leans back upright." + ENDNUDITY  + END, "nsfw",
       "She leans forward toward the camera with her elbows on a surface and her chin on her hands, whispers something with a wink, then leans back upright." + END],
-    spank: ["Slap her own backside (a stern word)", "She turns her back to the camera and gives her own backside a firm playful slap with one hand, the flesh and skirt jiggling, then looks back over her shoulder with a wink and a smirk and turns to face the camera." + END, "nsfw",
+    spank: ["Slap her own backside (a stern word)", "She turns her back to the camera and gives her own backside a firm playful slap with one hand, the flesh and skirt jiggling, then looks back over her shoulder with a wink and a smirk and turns to face the camera." + ENDNUDITY  + END, "nsfw",
       "She turns her back to the camera and gives her skirt a playful pat with one hand as if dusting it off, then looks back over her shoulder with a wink and turns to face the camera." + END],
   };
   // Which movement a clip was made with (Anthony, 22 Nov 2026): its motion-<name> tag, else matched from the movement text
@@ -336,11 +342,17 @@
     refreshDirty();
   }
 
-  async function load(quiet) {
-    if (M.loading) return;
-    M.loading = true;
+  // A refresh asked for while one is in flight runs after it: the in-flight answer may predate the change.
+  function load(quiet) {
+    if (M.loading) { M.again = true; return M.loading; }
+    M.loading = (async () => {
+      do { M.again = false; await fetchLibrary(quiet); } while (M.again);
+    })().finally(() => { M.loading = false; });
+    return M.loading;
+  }
+
+  async function fetchLibrary(quiet) {
     const res = await api("media/library");
-    M.loading = false;
     if (!res.ok) { if (!quiet) toast(res.error || "Could not read the media library.", true); return; }
     M.lib = res;
     M.jobs = res.jobs || [];
@@ -369,7 +381,9 @@
   function thumb(i, cls) {
     if (i.missing) return `<div class="${cls} ml-missing">file missing</div>`;
     return i.type === "video"
-      ? `<video class="${cls}" src="${e(i.url)}#t=0.5"${posterOf(i) ? ` poster="${e(posterOf(i))}"` : ""} muted loop playsinline preload="metadata"></video>`
+      // A clip with a poster fetches nothing until hovered: a grid of buffering videos takes every connection
+      // the browser allows this server, and the next save or refresh waits behind them.
+      ? `<video class="${cls}" src="${e(i.url)}#t=0.5"${posterOf(i) ? ` poster="${e(posterOf(i))}" preload="none"` : ` preload="metadata"`} muted loop playsinline></video>`
       : `<img class="${cls}" src="${e(i.url)}" alt="" loading="lazy">`;
   }
 
@@ -437,7 +451,7 @@
       ${findBox()}
       <div class="ml-rail-sec"><h3>Kind</h3><div class="ml-list">${kindBtns}<button type="button" data-mlkind="" class="${M.kind === "" ? "on" : ""}"><span>Everything</span><i>${all.length}</i></button></div></div>
       ${subs.length ? `<div class="ml-rail-sec"><h3>${e(K.one)}</h3><div class="ml-list ml-scroll">${subBtns}</div></div>` : ""}
-      <div class="ml-rail-sec"><h3>Role</h3><select data-mlf="role"><option value="">Any</option>${K ? roles.map(([k, n]) => `<option value="${e(k)}"${k === M.role ? " selected" : ""}>${e(n.split(":")[0])}</option>`).join("") : allRoles().map(([g, rs]) => `<optgroup label="${e(g)}">${rs.map(([k, n]) => `<option value="${e(k)}"${k === M.role ? " selected" : ""}>${e(n)}</option>`).join("")}</optgroup>`).join("")}</select></div>
+      <div class="ml-rail-sec"><h3>Role</h3><select data-mlf="role"><option value="">Any</option>${K ? roles.map(([k, n]) => `<option value="${e(k)}"${k === M.role ? " selected" : ""}>${e(shortRole(M.kind, n))}</option>`).join("") : allRoles().map(([g, rs]) => `<optgroup label="${e(g)}">${rs.map(([k, n]) => `<option value="${e(k)}"${k === M.role ? " selected" : ""}>${e(n)}</option>`).join("")}</optgroup>`).join("")}</select></div>
       <div class="ml-rail-sec"><h3>Rating</h3><div class="ml-seg ml-seg-v">${RATINGS.map(([k, n]) => `<button type="button" data-mlrating="${k}" class="${M.nsfw === k ? "on" : ""}">${n}</button>`).join("")}</div></div>
       <div class="ml-rail-sec"><h3>Status</h3><div class="ml-list">
         <button type="button" data-mlreview="1" class="${M.review ? "on" : ""}"><span>Needs review</span><i>${nReview}</i></button>
@@ -525,69 +539,69 @@
   // who = age, heritage and build; hair; dress = her clothes. The role prompt adds her props and setting.
   const PORT_WOMEN = {
     hongkong: {
-      keeper:     { who: "petite, slender Hakka Chinese woman of 26 with a heart-shaped face", hair: "glossy black hair coiled in twin buns bound with red silk cord", dress: "a close-fitting oxblood silk jacket with gold frogging, unbuttoned low at the throat" },
-      shipmaster: { who: "tall, powerfully muscular Black Mozambican-Portuguese woman of 38 raised in Macau, deep brown skin, broad strong shoulders", hair: "close-cropped natural hair under a gold-braided black tricorn", dress: "a fitted black lacquer naval coat with oxblood silk lining worn open over a low-cut linen shirt, sleeves pushed up over sculpted forearms" },
+      keeper:     { who: "petite, slender Hakka Chinese woman of 26 with a heart-shaped face", hair: "glossy black hair coiled in twin buns bound with red silk cord", dress: "a close-fitting oxblood silk jacket with gold frogging, unbuttoned low exposing her skin" },
+      shipmaster: { who: "tall, powerfully muscular Black Mozambican-Portuguese woman of 38 raised in Macau, deep brown skin, broad strong shoulders", hair: "close-cropped natural hair under a gold-braided black tricorn", dress: "a fitted black lacquer naval coat with oxblood silk lining worn open over a loose sheer white blouse, sleeves pushed up over sculpted forearms" },
       mayor:      { who: "heavyset, full-figured, deeply glamorous Cantonese matriarch of 58 with a soft double chin and shrewd eyes", hair: "silver-streaked black hair swept up with gold pins", dress: "a voluminous imperial-jade brocade robe falling open over a gold-embroidered bodice" },
-      taxlady:    { who: "curvy, freckled Irish woman of 31 with green eyes", hair: "a riot of copper-red curls barely pinned up", dress: "a fitted black lacquer waistcoat over a loose ivory silk blouse slipping off one freckled shoulder" }
+      taxlady:    { who: "curvy, freckled Irish woman of 31 with green eyes", hair: "a riot of copper-red curls barely pinned up", dress: "a fitted black lacquer waistcoat over a loose ivory sheer silk blouse slipping off one shoulder exposing a lot of skin" }
     },
     shanghai: {
-      keeper:     { who: "plump, full-figured, voluptuous Ningbo Chinese woman of 44 with a round, rosy face", hair: "black hair in a lacquered bun with gold hairpins", dress: "a snug peony-red silk jacket straining across her bosom, top frog buttons left undone" },
-      shipmaster: { who: "tall, broad-shouldered, athletic Punjabi Sikh woman of 35 with a strong jaw and kohl-dark eyes", hair: "a long thick black braid over one shoulder and a steel kara on her wrist", dress: "a fitted saffron-and-black naval coat open over a close silk kurti, cutlass at her hip" },
-      mayor:      { who: "statuesque, curvaceous Swedish woman of 45 with ice-blue eyes", hair: "ash-blonde hair in a crown braid with loose tendrils", dress: "a low-cut midnight-blue velvet gown with bare shoulders under a black lacquer captain's coat" },
-      taxlady:    { who: "slender, elegant Korean woman of 29 with a long neck and cool gaze", hair: "black hair in a low chignon held by a silver binyeo pin", dress: "a short cropped jeogori jacket in plum silk tied loosely over a high-waisted crimson skirt, bare collarbones" }
+      keeper:     { who: "full-figured, voluptuous Ningbo Chinese woman of 44 with a round, rosy face", hair: "black hair in a lacquered bun with gold hairpins", dress: "a snug peony-red silk jacket straining across her bosom, top frog buttons left undone" },
+      shipmaster: { who: "tall, broad-shouldered, athletic Punjabi Sikh woman of 35 with a strong jaw and kohl-dark eyes", hair: "a long thick black braid over one shoulder and a steel kara on her wrist", dress: "a fitted saffron-and-black naval coat open over a close silk kurti" },
+      mayor:      { who: "statuesque, curvaceous Swedish woman of 45 with ice-blue eyes", hair: "ash-blonde hair in a crown braid with loose tendrils", dress: "a very low-cut midnight-blue velvet gown with bare shoulders exposing a lot of her skin, under a black lacquer captain's coat" },
+      taxlady:    { who: "slender, elegant Korean woman of 29 with a long neck and cool gaze", hair: "black hair in a low chignon held by a silver binyeo pin", dress: "a short cropped jeogori jacket in plum silk untied and open exposing her skin, over a high-waisted crimson skirt, bare collarbones" }
     },
     nagasaki: {
-      keeper:     { who: "soft, full-figured, matronly Japanese woman of 52 with laughing eyes and fine smile lines", hair: "greying hair in a marumage with tortoiseshell combs", dress: "an indigo kimono worn loose and low off both shoulders, obi tied carelessly" },
-      shipmaster: { who: "lean, wiry, hard-muscled Japanese woman of 33 with a thin scar on one cheek", hair: "black hair pulled into a high warrior's topknot", dress: "a black lacquer coat over a loosely wrapped dark kimono open to the sternum, a short sword at her sash" },
-      mayor:      { who: "striking Dutch-Japanese Eurasian woman of 40 with hazel eyes and a slim, curvy figure", hair: "honey-brown hair swept up Dutch-fashion with a jade comb", dress: "a Dejima-merchant gown of ivory silk with a deep square neckline under a black lacquer coat" },
-      taxlady:    { who: "curvy, buxom African-American woman of 34, a New Bedford whaler's widow, rich dark brown skin and full lips", hair: "hair wrapped high in an oxblood silk headscarf, gold hoops in her ears", dress: "a fitted black waistcoat over a loose white blouse falling off one shoulder" }
+      keeper:     { who: "soft, full-figured, matronly Japanese woman of 52 with laughing eyes and fine smile lines", hair: "greying hair in a marumage with tortoiseshell combs", dress: "an indigo kimono worn loose and low off both shoulders exposing a lot of her skin, obi tied carelessly" },
+      shipmaster: { who: "lean, wiry, hard-muscled Japanese woman of 33 with a thin scar on one cheek", hair: "black hair pulled into a high warrior's topknot", dress: "a black lacquer coat over a loosely wrapped dark kimono open to the sternum exposing a lot of her skin" },
+      mayor:      { who: "striking Dutch-Japanese Eurasian woman of 40 with hazel eyes and a slim, curvy figure", hair: "honey-brown hair swept up Dutch-fashion with a jade comb", dress: "a Dejima-merchant gown of ivory silk with a very deep neckline exposing a lot of her skin, under a black lacquer coat" },
+      taxlady:    { who: "curvy, buxom African-American woman of 34, a New Bedford whaler's widow, rich dark brown skin and full lips", hair: "hair wrapped high in an oxblood silk headscarf, gold hoops in her ears", dress: "a fitted black waistcoat over a loose white blouse falling off one shoulder exposing a lot of skin and most of her breast and she doesn't mind you looking" }
     },
     manila: {
-      keeper:     { who: "petite, curvy Tagalog Filipina of 24 with warm brown skin and dimples", hair: "long loose black hair tucked with sampaguita flowers", dress: "a sheer piña-fibre baro blouse over a low bodice and a bright saya skirt" },
-      shipmaster: { who: "muscular, sun-browned Tausug Moro woman of 41, a famed corsair, with fierce dark eyes", hair: "hair bound under a patterned headwrap with a gold pin", dress: "a fitted black jacket open over a wrapped silk breastcloth, a kris dagger in her sash" },
-      mayor:      { who: "heavyset, imposing Spanish-Filipina mestiza grand dame of 62 with a commanding bosom and a wicked smile", hair: "silver hair under a tall tortoiseshell comb and black lace mantilla", dress: "a black lace off-shoulder gown with a deep neckline and a crimson sash" },
-      taxlady:    { who: "slender, sharp-featured Chinese-Filipina mestiza of 30", hair: "a long black braid wound with gold thread", dress: "a fitted embroidered kimona blouse unbuttoned at the throat over a striped saya" }
+      keeper:     { who: "petite, curvy Tagalog Filipina of 24 with warm brown skin and dimples", hair: "long loose black hair tucked with sampaguita flowers", dress: "a sheer piña-fibre baro blouse over an opened low bodice exposing her skin, and a bright saya skirt" },
+      shipmaster: { who: "muscular, sun-browned Tausug Moro woman of 41, a famed corsair, with fierce dark eyes", hair: "hair bound under a patterned headwrap with a gold pin", dress: "a fitted black jacket open over a wet wrapped silk breastcloth highlighting her nipples" },
+      mayor:      { who: "heavyset, imposing Spanish-Filipina mestiza grand dame of 62 with a commanding bosom and a wicked smile", hair: "silver hair under a tall tortoiseshell comb and black lace mantilla", dress: "a black lace off-shoulder gown with a very deep neckline exposing her skin, and a crimson sash" },
+      taxlady:    { who: "slender, sharp-featured Chinese-Filipina mestiza of 30", hair: "a long black braid wound with gold thread", dress: "a fitted embroidered kimona blouse unbuttoned very low exposing her skin, over a striped saya" }
     },
     saigon: {
-      keeper:     { who: "slender, graceful Vietnamese woman of 28 with a long elegant neck", hair: "long black hair wound into a black velvet khăn vấn turban", dress: "a close-fitting silk áo tấc gown of deep teal, side slits to the hip, collar open" },
-      shipmaster: { who: "tall, powerfully built Senegalese woman of 36 with very dark skin and high cheekbones", hair: "intricate braids under a madras-check headtie", dress: "a French naval coat with gold epaulettes worn open over bare skin and a wrapped indigo breastcloth" },
-      mayor:      { who: "plump, voluptuous French woman of 50 with a sensual mouth and knowing eyes", hair: "strawberry-blonde curls going silver, piled high", dress: "a low-cut violet silk gown with a laced corset and a tricolour sash" },
-      taxlady:    { who: "curvy, sun-gold Khmer woman of 33 with full lips", hair: "short cropped black hair in the Khmer fashion and gold earrings", dress: "a wrapped silk sampot and a fitted short jacket open over a sheer breastcloth" }
+      keeper:     { who: "slender, graceful Vietnamese woman of 28 with a long elegant neck", hair: "long black hair wound into a black velvet khăn vấn turban", dress: "a close-fitting silk áo tấc gown of deep teal with the collar and gown opened deep down to her waist exposing a lot of her skin, side slits to the hip," },
+      shipmaster: { who: "tall, powerfully built Senegalese woman of 36 with very dark skin and high cheekbones", hair: "intricate braids under a madras-check headtie", dress: "a French naval coat with gold epaulettes worn open over bare skin and a wrapped indigo breastcloth with her nipples poking through" },
+      mayor:      { who: "plump, voluptuous French woman of 50 with a sensual mouth and knowing eyes", hair: "strawberry-blonde curls going silver, piled high", dress: "a low-cut violet silk gown exposing a lot of her skin and the tops of her breasts, with a laced corset and a tricolour sash" },
+      taxlady:    { who: "curvy, sun-gold Khmer woman of 33 with full lips", hair: "short cropped black hair in the Khmer fashion and gold earrings", dress: "a wrapped silk sampot and a fitted short jacket open over a wet sheer breastcloth and her nipples poking" }
     },
     bangkok: {
-      keeper:     { who: "heavy, round-faced, jolly Teochew-Thai woman of 47 with a generous figure", hair: "black hair in a neat bun with a jasmine sprig", dress: "a loose silk blouse slipping off one round shoulder over a pha nung wrap" },
-      shipmaster: { who: "athletic, hard-bodied Malay woman of 31 with sun-browned skin", hair: "black hair in a tight knot under a songket headcloth", dress: "a short fitted baju jacket open over a wrapped breastcloth, sarong hitched to the knee" },
-      mayor:      { who: "wiry, sharp-featured Siamese noblewoman of 55 with fine lines and steel in her eyes", hair: "short cropped grey hair in the old court style", dress: "a gold-threaded sabai draped over one bare shoulder and heavy gold court jewellery" },
-      taxlady:    { who: "voluptuous Gujarati woman of 37 with a gold nose ring and kohl-lined eyes", hair: "long oiled black hair in a thick plait", dress: "a vivid bandhani silk sari draped low over a short fitted choli, bare midriff" }
+      keeper:     { who: "heavy, round-faced, jolly Teochew-Thai woman of 47 with a generous figure", hair: "black hair in a neat bun with a jasmine sprig", dress: "a loose silk blouse slipping off one round shoulder exposing a lot of her skin, over a pha nung wrap" },
+      shipmaster: { who: "athletic, hard-bodied Malay woman of 31 with sun-browned skin", hair: "black hair in a tight knot under a songket headcloth", dress: "a short fitted baju jacket open over a dirty, wet and ripped breastcloth exposing a lot of her skin, sarong hitched to the knee" },
+      mayor:      { who: "wiry, sharp-featured Siamese noblewoman of 55 with fine lines and steel in her eyes", hair: "short cropped grey hair in the old court style", dress: "a gold-threaded sabai draped over one bare shoulder exposing a lot of her skin, and heavy gold court jewellery" },
+      taxlady:    { who: "voluptuous Gujarati woman of 37 with a gold nose ring and kohl-lined eyes", hair: "long oiled black hair in a thick plait", dress: "a vivid bandhani silk sari draped low exposing a lot of her skin, over a short fitted choli, bare midriff" }
     },
     singapore: {
-      keeper:     { who: "full-figured, soft-curved Peranakan Nyonya of 39 with a coy smile", hair: "black hair in a sanggul bun with gold kerosang pins", dress: "a sheer lace-embroidered kebaya over a close batik sarong" },
-      shipmaster: { who: "sinewy, scarred, sun-darkened Bugis sea-captain of 43", hair: "long black hair tied back with a red cord", dress: "a fitted black coat open over a wrapped silk breastcloth, a kris at her waist" },
-      mayor:      { who: "heavyset, voluptuous Tamil woman of 49 with dark skin, a gold nose ring and commanding eyes", hair: "long black hair in a jasmine-wound plait", dress: "a deep crimson Kanchipuram silk sari draped low over a short fitted blouse, heavy gold temple jewellery" },
-      taxlady:    { who: "tall, slender Swahili woman of 32 from Zanzibar with deep brown skin and an elegant neck", hair: "hair wrapped in a bright kanga headwrap, gold coins at her brow", dress: "a fitted black waistcoat over a loose white blouse open at the throat and a kanga wrapped at the hip" }
+      keeper:     { who: "full-figured, soft-curved Peranakan Nyonya of 39 with a coy smile", hair: "black hair in a sanggul bun with gold kerosang pins", dress: "a sheer lace-embroidered kebaya exposing a lot of her skin, over a close batik sarong" },
+      shipmaster: { who: "sinewy, scarred, sun-darkened Bugis sea-captain of 43", hair: "long black hair tied back with a red cord", dress: "a fitted black coat open over a dirty and ripped silk breastcloth exposing a lot of her skin" },
+      mayor:      { who: "heavyset, voluptuous Tamil woman of 49 with dark skin, a gold nose ring and commanding eyes", hair: "long black hair in a jasmine-wound plait", dress: "a deep crimson Kanchipuram silk sari draped low over exposing a lot of her skin, a short sheer white blouse, heavy gold temple jewellery" },
+      taxlady:    { who: "tall, slender Swahili woman of 32 from Zanzibar with deep brown skin and an elegant neck", hair: "hair wrapped in a bright kanga headwrap, gold coins at her brow", dress: "a fitted black waistcoat over a loose white blouse open low exposing a lot of her skin and she likes you looking at her" }
     },
     batavia: {
-      keeper:     { who: "slender, golden-skinned Javanese woman of 30 with almond eyes", hair: "black hair in a konde bun ringed with melati jasmine", dress: "a sheer kebaya of pale rose over a close batik kain" },
-      shipmaster: { who: "big-boned, muscular, sun-reddened Dutch woman of 37 with forearms like a stevedore's", hair: "a heavy flaxen-blonde braid", dress: "a VOC-blue coat open over a deeply unlaced linen shirt, sleeves rolled" },
-      mayor:      { who: "plump, comfortable Indo (Dutch-Javanese) matriarch of 60 with a sly smile", hair: "grey hair in a neat bun with a gold pin", dress: "a white lace kebaya over a batik sarong, a gold chain heavy on her bosom" },
-      taxlady:    { who: "curvy Malagasy woman of 28 with dark brown skin and wide-set eyes", hair: "tight curls pinned up in small knots", dress: "a fitted black bodice and a lamba shawl slipping from her shoulders" }
+      keeper:     { who: "slender, golden-skinned Javanese woman of 30 with almond eyes", hair: "black hair in a konde bun ringed with melati jasmine", dress: "a sheer kebaya of pale rose opened very low exposing a lot of her skin, over a close batik kain" },
+      shipmaster: { who: "big-boned, muscular, sun-reddened Dutch woman of 37 with forearms like a stevedore's", hair: "a heavy flaxen-blonde braid", dress: "a VOC-blue coat open over a deeply unlaced linen shirt exposing a lot of her skin, sleeves rolled" },
+      mayor:      { who: "plump, comfortable Indo (Dutch-Javanese) matriarch of 60 with a sly smile", hair: "grey hair in a neat bun with a gold pin", dress: "a white lace kebaya exposing a lot of her skin and breasts, over a batik sarong, a gold chain heavy on her bosom" },
+      taxlady:    { who: "curvy Malagasy woman of 28 with dark brown skin and wide-set eyes", hair: "tight curls pinned up in small knots", dress: "a fitted black bodice and a lamba shawl slipping from her shoulders exposing a lot of her skin" }
     },
     calcutta: {
-      keeper:     { who: "plump, curvy Bengali woman of 35 with large dark eyes", hair: "long oiled black hair in a loose knot, sindoor in her parting", dress: "a red-bordered white sari draped without a blouse in the old Bengal fashion, bare shoulder" },
-      shipmaster: { who: "tall, powerful Siddi (Afro-Indian) woman of 40 with very dark skin and broad shoulders", hair: "short tight curls and a silver ring in one ear", dress: "a black lacquer naval coat open over a fitted silk choli, cutlass at her hip" },
-      mayor:      { who: "heavyset, imposing Bengali zamindar's widow of 64 with a heavy-lidded, appraising stare", hair: "white hair drawn back severely", dress: "a fine white muslin sari draped over one bare shoulder, heavy gold bangles" },
-      taxlady:    { who: "slender Anglo-Indian woman of 27 with olive skin and grey eyes", hair: "chestnut hair in a loose Victorian chignon", dress: "a low-cut emerald silk bodice under a fitted black jacket" }
+      keeper:     { who: "plump, curvy Bengali woman of 35 with large dark eyes", hair: "long oiled black hair in a loose knot, sindoor in her parting", dress: "a red-bordered white sari draped without a blouse in the old Bengal fashion exposing a lot of her skin, bare shoulder" },
+      shipmaster: { who: "tall, powerful Siddi (Afro-Indian) woman of 40 with very dark skin and broad shoulders", hair: "short tight curls and a silver ring in one ear", dress: "a black lacquer naval coat open over a dirty and ripped and bloody silk choli exposing a lot of her skin and she likes you looking at her breasts" },
+      mayor:      { who: "heavyset, imposing Bengali zamindar's widow of 64 with a heavy-lidded, appraising stare", hair: "white hair drawn back severely", dress: "a fine white muslin sari draped over one bare shoulder exposing a lot of her skin, heavy gold bangles" },
+      taxlady:    { who: "slender Anglo-Indian woman of 27 with olive skin and grey eyes", hair: "chestnut hair in a loose Victorian chignon", dress: "a very low-cut emerald silk bodice exposing a lot of her skin, under a fitted black jacket" }
     },
     foochow: {
-      keeper:     { who: "sun-browned, strong-armed Tanka boatwoman of 33 with a wide easy grin", hair: "black hair under a woven bamboo hat tied with ribbons", dress: "a faded blue jacket open over a red breastcloth and rolled trousers" },
-      shipmaster: { who: "stocky, heavy, immensely strong Hoklo Chinese woman of 51 with a broken nose", hair: "an iron-grey braid", dress: "a black quilted jacket open over a tight bound breastcloth, sleeves torn off at the shoulders" },
-      mayor:      { who: "full-figured, freckled Scottish woman of 42 from the tea trade", hair: "flame-red hair loose down her back", dress: "a tartan sash over a low-cut black silk gown and an open lacquer coat" },
-      taxlady:    { who: "curvy Hui Muslim Chinese woman of 36 with grey-green eyes", hair: "hair under a dark silk cap and veil thrown back", dress: "a close-fitting dark green silk jacket with the collar open" }
+      keeper:     { who: "sun-browned, strong-armed Tanka boatwoman of 33 with a wide easy grin", hair: "black hair under a woven bamboo hat tied with ribbons", dress: "a faded blue jacket open over a sexy red breastcloth exposing a lot of her skin and rolled trousers" },
+      shipmaster: { who: "stocky, heavy, immensely strong Hoklo Chinese woman of 51 with a broken nose", hair: "an iron-grey braid", dress: "a black quilted jacket open over a dirty and ripped sheer breastcloth exposing a lot of her skin, sleeves torn off at the shoulders" },
+      mayor:      { who: "full-figured, freckled Scottish woman of 42 from the tea trade", hair: "flame-red hair loose down her back", dress: "a tartan sash over a very low-cut black silk gown exposing a lot of her skin, and an open lacquer coat" },
+      taxlady:    { who: "curvy Hui Muslim Chinese woman of 36 with grey-green eyes", hair: "hair under a dark silk cap and veil thrown back", dress: "a close-fitting dark green silk jacket with the collar open and very low exposing a lot of her skin" }
     }
   };
   function portWoman(subject, role) {
     const w = (PORT_WOMEN[subject] || {})[role];
-    return w || { who: "woman in her thirties", hair: "glossy black hair pinned with jade and gold", dress: "a close-fitting embroidered oxblood silk jacket open at the throat" };
+    return w || { who: "woman in her thirties", hair: "glossy black hair pinned with jade and gold", dress: "a close-fitting embroidered oxblood silk jacket open very low exposing a lot of her skin" };
   }
 
   // What each ship type looks like (18 Nov 2026: the fleet's three classes). The library lists a ship as
@@ -618,11 +632,11 @@
   }
 
   const PERSONA_MOODS = {
-    speaking: "caught mid-sentence, lips parted, one hand raised as she makes her point",
-    happy: "a broad, triumphant, delighted smile, eyes bright, good news written all over her face",
-    angry: "narrowed eyes, jaw set, a sharp warning gesture, plainly furious at bad news",
-    sly: "a sly conspiratorial half-smile and a knowing wink, leaning in close as if sharing a secret, one finger raised to her lips",
-    idle: "a relaxed, unguarded moment, looking off to one side, lost in thought"
+    speaking: "talking with one hand raised",
+    happy: "big smile, bright eyes",
+    angry: "narrowed eyes, clenched jaw, pointing angrily",
+    sly: "smirking and winking, finger to her lips",
+    idle: "relaxed, looking to the side"
   };
   function personaPrompt(subject, mood) {
     const base = (CFG.characters[subject] || {}).portrait_prompt || "";
@@ -640,19 +654,19 @@
     const name = subjectName(kind, subject);
     if (kind === "port" && role === "mayor_congrats") {
       const w = portWoman(subject, "mayor");
-      return `Waist-up portrait of a breathtakingly beautiful, sultry ${w.who}, a former pirate queen who is now the lady mayor of ${name} in 1860, standing in her harbour-office parlour and congratulating the viewer on a hard-won promotion: both arms opened wide toward the camera in warm, generous gratitude and welcome, palms turned up, a radiant proud smile, eyes shining, direct eye contact, ${w.hair}, ${w.dress}, worn open at the throat and shoulders, a gold mayor's chain of office across her bare décolletage, a sealed ivory letter of commission with a red wax seal on the teak desk behind her, a brass strongbox, a harbour window with masts beyond, warm candle and lantern glow, her head, both outstretched hands and her waist all inside the frame with room around them, shallow depth of field, sensual private-release erotic glamour, ${style}`;
+      return `Waist-up portrait of a breathtakingly beautiful, sultry ${w.who}, a former pirate queen who is now the lady mayor of ${name} in 1860, standing in her harbour-office parlour and congratulating the viewer on a hard-won promotion: both arms opened wide toward the camera in warm, generous gratitude and welcome, palms turned up, a radiant proud smile, eyes shining, direct eye contact, ${w.hair}, ${w.dress}, worn open exposing a lot of her skin, a gold mayor's chain of office across her bare décolletage, a sealed ivory letter of commission with a red wax seal on the teak desk behind her, a brass strongbox, a harbour window with masts beyond, warm candle and lantern glow, her head, both outstretched hands and her waist all inside the frame with room around them, shallow depth of field, sensual private-release erotic glamour, ${style}`;
     }
     if (kind === "port" && role && role.startsWith("mayor_")) {
       const rank = role.slice(6), title = (CFG.ranks.find(r => r.id === rank) || {}).title || rank;
       const audience = ((M.lib.promotion_styles || {})[rank] || {}).audience || "a formal harbour-office commission";
       const w = portWoman(subject, "mayor");
-      return `Bespoke ceremonial portrait of the lady mayor of ${name}, for the ${title} promotion certificate. Keep the same recognizable adult mayor as her other portraits: ${w.who}, ${w.hair}, her own civic gold chain. ${audience}. Proud warm acknowledgement, direct eye contact, waist-up composition with her face in the upper third, fully dressed, a period ivory commission on a teak desk, richly textured believable materials, no modern objects, no text, no frame, ${style}`;
+      return `Bespoke ceremonial portrait of the lady mayor of ${name}, for the ${title} promotion certificate. Keep the same recognizable adult mayor as her other portraits: ${w.who}, ${w.hair}, her own civic gold chain. ${audience}. Proud warm acknowledgement, direct eye contact, waist-up composition with her face in the upper third, a period ivory commission on a teak desk, richly textured believable materials, no modern objects, no text, no frame, ${style}`;
     }
     if (kind === "scene" && BATTLE_ENEMY[subject]) return battlePrompt(subject, role, style);
     if (kind === "port" && role === "keeper") { const w = portWoman(subject, role); return `Waist-up portrait of a breathtakingly beautiful, sultry ${w.who}, who runs a trading stall in the ${name} market in 1860, looking straight into the camera with a slow, knowing, inviting half-smile and heavy-lidded bedroom eyes, ${w.hair}, ${w.dress}, bare skin glowing with humid heat, brass scales, tea chests, silk bolts and porcelain behind her, warm lantern glow and soft humid haze, shallow depth of field, she is the centre of the frame, sensual private-release erotic glamour, ${style}`; }
-    if (kind === "port" && role === "shipmaster") { const w = portWoman(subject, role); return `Waist-up portrait of a breathtakingly beautiful, sultry, dangerous ${w.who}, the ship master who rules the ${name} shipyard in 1860, giving the viewer a cold, wicked evil eye: narrowed kohl-lined eyes, one brow raised, chin slightly lowered, a cruel knowing half-smile, direct eye contact, ${w.hair}, ${w.dress}, a brass spyglass in one gloved hand, sweat-sheened skin, a ship's hull on the slipway, rigging and coiled rope behind her, lantern glow and harbour haze, shallow depth of field, she is the centre of the frame, sensual private-release erotic glamour, ${style}`; }
-    if (kind === "port" && role === "mayor") { const w = portWoman(subject, role); return `Waist-up portrait of a breathtakingly beautiful, sultry ${w.who}, a former pirate queen who is now the lady mayor of ${name} in 1860 and keeps the town's ledger and collects its taxes, seated at a heavy teak desk and looking straight into the camera with a sly, appraising, seductive half-smile, as if she already knows what you owe her and how you will pay, direct eye contact, ${w.hair}, ${w.dress}, worn open at the throat and shoulders, a gold mayor's chain of office across her bare décolletage, a quill in one ringed hand, an open leather-bound ledger, a brass strongbox spilling silver dollars, tax seals and a cutlass hung on the wall behind her, warm candle and lantern glow, harbour window haze, shallow depth of field, she is the centre of the frame, sensual private-release erotic glamour, ${style}`; }
-    if (kind === "port" && role === "taxlady") { const w = portWoman(subject, role); return `Waist-up portrait of a breathtakingly beautiful, sultry ${w.who}, the tax collector who works the ${name} waterfront in 1860 and takes the town's cut of every cargo, standing at the foot of the gangway with an open tally book and a brass-bound strongbox, looking straight into the camera with a sweet, merciless, teasing smile and one raised eyebrow, direct eye contact, ${w.hair}, ${w.dress}, a jade customs seal on a cord resting against her bare skin, a brass stamp and a pen in her gloved hands, sacks of silver dollars, stamped cargo chests, a ship's hull and rigging behind her, warm lantern glow and harbour haze, shallow depth of field, she is the centre of the frame, sensual private-release erotic glamour, ${style}`; }
+    if (kind === "port" && role === "shipmaster") { const w = portWoman(subject, role); return `Waist-up portrait of a breathtakingly beautiful, sultry, dangerous ${w.who}, the ship master who rules the ${name} shipyard in 1860, giving the viewer a cold, wicked evil eye: narrowed kohl-lined eyes, chin slightly lowered, a mean smirk with a smug look on her face, direct eye contact, ${w.hair}, ${w.dress}, sweat-sheened skin, a ship's hull on the slipway, rigging and coiled rope behind her, lantern glow and harbour haze, shallow depth of field, she is the centre of the frame, sensual private-release erotic glamour, ${style}`; }
+    if (kind === "port" && role === "mayor") { const w = portWoman(subject, role); return `Waist-up portrait of a breathtakingly beautiful, sultry ${w.who}, a former pirate queen who is now the lady mayor of ${name} in 1860 and keeps the town's ledger and collects its taxes, seated at a heavy teak desk and looking straight into the camera with a sly, appraising, seductive half-smile, as if she already knows what you owe her and how you will pay, direct eye contact, ${w.hair}, ${w.dress}, worn open exposing a lot of her skin, a gold mayor's chain of office across her bare décolletage, an open leather-bound ledger, a brass strongbox stacked with towers of silver coins and spilling silver dollars over her desk, tax seals and a cutlass hung on the wall behind her, warm candle and lantern glow, harbour window haze, shallow depth of field, she is the centre of the frame, sensual private-release erotic glamour, ${style}`; }
+    if (kind === "port" && role === "taxlady") { const w = portWoman(subject, role); return `Waist-up portrait of a breathtakingly beautiful, sultry ${w.who}, the tax collector who works the ${name} waterfront in 1860 and takes the town's cut of every cargo, standing at the foot of the gangway with an open tally book and a brass-bound strongbox, looking straight into the camera with a suspicious look on her face - she does not trust us, direct eye contact, ${w.hair}, ${w.dress}, a jade customs seal on a cord resting against her bare skin, sacks of silver dollar coins and towers of silver coins, stamped cargo chests, a ship's hull and rigging behind her, warm lantern glow and harbour haze, shallow depth of field, she is the centre of the frame, sensual private-release erotic glamour, ${style}`; }
     if (kind === "port") return `The port of ${name} in the 1860s seen from the water, busy trading harbour with junks, lorchas and clipper ships at anchor, waterfront godowns and hongs, ${style}`;
     if (kind === "ship") return shipPrompt(subject, role, style);
     // A family picture is of the cargo's family-friendly name (Opium -> Fireworks), not the cargo itself.
@@ -712,16 +726,16 @@
 
   /* ---- Recipes: saved "fill to target" batches (Anthony, 21 Nov 2026) ---- */
   const NUDE = "completely nude, her clothes fallen away, bare breasts and body shown openly, only her jewellery and the props of her trade left on her";
-  const CLEAN_STYLE = "fully and modestly clothed, high neckline, no nudity, no cleavage, romanticized cinematic historical realism, China Seas 1860, humid salt haze, natural skin, weathered maritime materials, lacquer black, oxblood silk, antique brass, imperial jade, waist-up 3:4 portrait, hands visible, original face and garment design, no text";
+  const CLEAN_STYLE = "romanticized cinematic historical realism, China Seas 1860, humid salt haze, natural skin, weathered maritime materials, lacquer black, oxblood silk, antique brass, imperial jade, waist-up 3:4 portrait, hands visible, no text";
   // Undressed wording in the profile prompts, made decent for the clean version (same list as tools/queue_persona_pairs.py).
   const DECENT = [
-    [/worn loose off both shoulders with the obi half undone/g, "neatly worn and tied"], [/off-shoulder /g, ""], [/slipping from one shoulder/g, "worn neatly"],
-    [/draped over one bare shoulder/g, "draped neatly"], [/half-laced /g, ""], [/loosened /g, ""],
+    [/worn loose off both shoulders with the obi half undone/g, "loosly tied exposing her skin"], [/off-shoulder /g, ""], [/slipping from one shoulder/g, "worn neatly"],
+    [/draped over one bare shoulder/g, "draped loosly exposing her skin"], [/half-laced /g, ""], [/loosened /g, ""],
     [/with a thigh-high slit unbuttoned at the collar/g, "buttoned to the collar"], [/open over a black lace corset/g, "buttoned over a black lace blouse"],
-    [/open over a black silk corset, high collar undone/g, "with the high collar buttoned"], [/with a laced leather corset over it/g, ""],
+    [/open over a black silk corset, high collar undone/g, "with the unbuttoned exposing a lot of her skin"], [/with a laced leather corset over it/g, ""],
     [/plunging /g, "high-necked "], [/with a deep neckline/g, ""], [/\bundone\b/g, "fastened"], [/across her skin/g, "across the room"], [/bedroom gaze/g, "gaze"],
     [/sensual private-release erotic glamour,? ?/g, ""],
-    [/black silk blouse unbuttoned to the waist and slipping off one shoulder over an oxblood lace corset/g, "black silk blouse buttoned to the collar under an oxblood waistcoat"],
+    [/black silk blouse unbuttoned to the waist and slipping off one shoulder over an oxblood lace corset/g, "black silk sheer blouse exposing a lot of her skin, under an oxblood waistcoat"],
     [/sheer black stockings and one knee drawn up, /g, ""], [/reclining in/g, "seated in"], [/a smouldering heavy-lidded gaze/g, "a knowing gaze"], [/ deliciously/g, ""],
   ];
   const POSES = ["a three-quarter view glancing back over one shoulder", "leaning a hip against a table, hands visible", "seated and leaning forward with her elbows on the table",
@@ -837,7 +851,7 @@
         <div class="ml-rec-checks">${subs.map(([k, n]) => `<label class="ml-check"><input type="checkbox" data-mlrecsub="${e(k)}"${d.subjects.includes(k) ? " checked" : ""}> ${e(n)}</label>`).join("")}</div></div>
       ${K.roles.length ? `<div class="ml-rec-pick"><div class="ml-rec-pickhead"><b>Roles</b> <small>${d.roles.length ? d.roles.length + " chosen" : "any role"}</small>
         <button type="button" class="link" data-mlrec="allroles">all</button><button type="button" class="link" data-mlrec="noroles">none</button></div>
-        <div class="ml-rec-checks">${K.roles.concat(d.kind === "persona" ? Object.entries(virtualRoles()) : []).map(([k, n]) => `<label class="ml-check" title="${e(n)}"><input type="checkbox" data-mlrecrole="${k}"${d.roles.includes(k) ? " checked" : ""}> ${e(n.split(":")[0])}</label>`).join("")}</div></div>` : ""}
+        <div class="ml-rec-checks">${K.roles.concat(d.kind === "persona" ? Object.entries(virtualRoles()) : []).map(([k, n]) => `<label class="ml-check" title="${e(n)}"><input type="checkbox" data-mlrecrole="${k}"${d.roles.includes(k) ? " checked" : ""}> ${e(shortRole(d.kind, n))}</label>`).join("")}</div></div>` : ""}
       <div class="ml-rec-sliders">
         ${d.exact
           ? (d.mode === "plain"
@@ -1003,6 +1017,7 @@
         <label>${e(K.one || "Subject")}<select data-mlgenf="subject">${subs.map(([k, n]) => `<option value="${e(k)}"${k === subject ? " selected" : ""}>${e(n)}</option>`).join("")}</select></label>
         <label>Shape<select data-mlgenf="aspect">${aspects.map(a => `<option${a === g.aspect ? " selected" : ""}>${e(a)}</option>`).join("")}</select></label>
         <label>How many<input type="number" min="1" max="8" value="${g.count}" data-mlgenf="count"></label>
+        <label class="ml-check"><input type="checkbox" data-mlgenf="pose"${g.pose ? " checked" : ""}> Vary the pose or camera for each picture</label>
         <label class="wide">NSFW tag<select data-mlgenf="nsfw">${[["auto", "Read the prompt"], ["yes", "Always NSFW"], ["no", "Never NSFW"]].map(([k, n]) => `<option value="${k}"${k === g.nsfw ? " selected" : ""}>${n}</option>`).join("")}</select></label>
         <label class="wide">Tags<input type="text" value="${e(g.tags)}" data-mlgenf="tags" placeholder="night, rain, close-up"></label>
       </div>
@@ -1140,7 +1155,7 @@
           ? `<input type="text" data-mlfield="subject" value="${e(i.subject)}" placeholder="lower_case_key">`
           : `<select data-mlfield="subject"><option value="">(none)</option>${subs.map(([k, n]) => `<option value="${e(k)}"${k === i.subject ? " selected" : ""}>${e(n)}</option>`).join("")}</select>`}</label>
         ${K.roles.length ? `<div class="ml-roles"><span>Roles <small>(none ticked = any)</small></span>${K.roles.map(([k, n]) =>
-          `<label class="ml-check" title="${e(n)}"><input type="checkbox" data-mlrole="${k}"${i.roles.includes(k) ? " checked" : ""}> ${e(n.split(":")[0])}</label>`).join("")}</div>` : ""}
+          `<label class="ml-check" title="${e(n)}"><input type="checkbox" data-mlrole="${k}"${i.roles.includes(k) ? " checked" : ""}> ${e(shortRole(i.kind, n))}</label>`).join("")}</div>` : ""}
         <label>Title<input type="text" data-mlfield="title" value="${e(i.title)}" maxlength="80"></label>
         <label>Tags<input type="text" data-mlfield="tags" value="${e(i.tags.join(", "))}" placeholder="comma, separated"></label>
         <label>Weight in random picks <b>${i.weight}</b><input type="range" min="1" max="10" value="${i.weight}" data-mlfield="weight"></label>
@@ -1179,7 +1194,7 @@
       <button type="button" data-mlbulk="reviewed">Mark reviewed</button>
       <input type="text" id="mlbulktag" placeholder="tag">
       <button type="button" data-mlbulk="addtag">Add tag</button><button type="button" data-mlbulk="deltag">Remove tag</button>
-      ${K && K.roles.length ? `<select id="mlbulkrole">${K.roles.map(([k, n]) => `<option value="${k}">${e(n.split(":")[0])}</option>`).join("")}</select>
+      ${K && K.roles.length ? `<select id="mlbulkrole">${K.roles.map(([k, n]) => `<option value="${k}">${e(shortRole(M.kind, n))}</option>`).join("")}</select>
         <button type="button" data-mlbulk="addrole">Add role</button><button type="button" data-mlbulk="delrole">Remove role</button>` : ""}
       ${M.kind ? `<select id="mlbulkmove">${subjectsFor(M.kind).map(([k, n]) => `<option value="${e(k)}">${e(n)}</option>`).join("")}</select>
         <button type="button" data-mlbulk="move">Move to</button>` : ""}
@@ -1490,12 +1505,29 @@
     if (d.mlgo) {
       const [kind, subject] = d.mlgo.split("|");
       const prompt = ($("mlgenprompt") || {}).value || M.gen.prompt;
+      const body = { kind, subject, roles: M.gen.roles.slice(), prompt, aspect: M.gen.aspect, count: M.gen.count, nsfw: M.gen.nsfw, tags: M.gen.tags };
       el.disabled = true;
-      const res = await api("media/generate", { kind, subject, roles: M.gen.roles, prompt, aspect: M.gen.aspect,
-        count: M.gen.count, nsfw: M.gen.nsfw, tags: M.gen.tags });
+      if (!M.gen.pose || !prompt.trim()) {
+        const res = await api("media/generate", body);
+        el.disabled = false;
+        toast(res.ok ? res.msg : res.error, !res.ok);
+        if (res.ok) return load(true);
+        return;
+      }
+      // One job per picture, each with its own pose. Counting what she already has moves the next run on to new poses.
+      const pool = kind === "persona" || kind === "captain" || body.roles.some(womanRole) ? POSES : CAMERAS;
+      const mine = x => x.kind === kind && x.subject === subject;
+      const have = items().filter(i => i.type === "image" && mine(i)).length
+        + M.jobs.filter(j => j.type !== "video" && ACTIVE.includes(j.status) && mine(j)).reduce((a, j) => a + Math.max(0, (j.count || 0) - (j.done || 0) - (j.failed || 0)), 0);
+      const base = stripPose(prompt.trim());
+      let made = 0, last = "";
+      for (let i = 0; i < body.count; i++) {
+        const res = await api("media/generate", Object.assign({}, body, { prompt: `${base}, ${pool[(have + i) % pool.length]}`, count: 1 }));
+        if (res.ok) made++; else last = res.error || last;
+      }
       el.disabled = false;
-      toast(res.ok ? res.msg : res.error, !res.ok);
-      if (res.ok) return load(true);
+      toast(made === body.count ? `Queued ${made} picture${made === 1 ? "" : "s"}, each with its own pose or camera.` : `Queued ${made} of ${body.count}. ${last}`, made !== body.count);
+      if (made) return load(true);
       return;
     }
     if (d.mlq !== undefined) {
@@ -1589,7 +1621,7 @@
       const k = d.mlgenf;
       if (k === "subject") { M.gen.subject = el.value; M.gen.forKey = ""; return redraw(); }
       if (k === "kind") { M.gen.kind = el.value; const sb = subjectsFor(el.value); M.gen.subject = sb[0] ? sb[0][0] : ""; M.gen.forKey = ""; return redraw(); }
-      M.gen[k] = k === "count" ? Math.max(1, Math.min(8, parseInt(el.value, 10) || 1)) : el.value;
+      M.gen[k] = el.type === "checkbox" ? el.checked : k === "count" ? Math.max(1, Math.min(8, parseInt(el.value, 10) || 1)) : el.value;
       if (k === "count" && ev.type === "change") redraw();
       return;
     }
@@ -1724,7 +1756,16 @@
     m.addEventListener("change", onInput);
     m.addEventListener("keydown", onKey);
     m.addEventListener("mouseover", ev => { const v = ev.target.closest && ev.target.closest(".ml-tile video"); if (v) v.play().catch(() => {}); });
-    m.addEventListener("mouseout", ev => { const v = ev.target.closest && ev.target.closest(".ml-tile video"); if (v) v.pause(); });
+    // A fresh copy of the element once the pointer leaves drops the clip's download, not just its playback.
+    m.addEventListener("mouseout", ev => {
+      const v = ev.target.closest && ev.target.closest(".ml-tile video"); if (!v) return;
+      v.pause();
+      if (!v.poster) return;
+      const idle = v.cloneNode();
+      idle.muted = true;
+      v.replaceWith(idle);
+      v.removeAttribute("src"); v.load();
+    });
   });
 
   window.SeaTraderMedia = {

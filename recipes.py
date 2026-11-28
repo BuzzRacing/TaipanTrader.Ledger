@@ -55,6 +55,10 @@ STARTERS = [
      "tag": "cast-topup"},
 ]
 
+# Starters added after a game's recipes were first saved. load() appends each one once; a recipe the user deletes later
+# stays deleted (the file keeps a "seeded" list of the ones already offered).
+ADDED = ["exact_count"]
+
 
 def _num(v, lo, hi, dflt):
     try:
@@ -93,12 +97,28 @@ def clean_one(r):
     }
 
 
+def _write(recipes, seeded):
+    os.makedirs(os.path.dirname(PATH), exist_ok=True)
+    tmp = PATH + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump({"recipes": recipes, "seeded": sorted(set(seeded))}, f, indent=1, ensure_ascii=False)
+    os.replace(tmp, PATH)
+
+
 def load():
     with LOCK:
         try:
             with open(PATH, encoding="utf-8") as f:
                 data = json.load(f)
             out = [c for c in (clean_one(r) for r in data.get("recipes", [])) if c]
+            seeded = [x for x in data.get("seeded", []) if isinstance(x, str)]
+            if any(x not in seeded for x in ADDED):
+                have = {r["id"] for r in out}
+                out += [clean_one(s) for s in STARTERS if s["id"] in ADDED and s["id"] not in seeded and s["id"] not in have]
+                try:
+                    _write(out, seeded + ADDED)
+                except OSError as ex:
+                    print("recipes: could not save the new starter recipes:", ex)
             return out
         except (OSError, ValueError, AttributeError):
             return [clean_one(r) for r in STARTERS]
@@ -112,9 +132,10 @@ def save(recipes):
             seen.add(c["id"])
             out.append(c)
     with LOCK:
-        os.makedirs(os.path.dirname(PATH), exist_ok=True)
-        tmp = PATH + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump({"recipes": out}, f, indent=1, ensure_ascii=False)
-        os.replace(tmp, PATH)
+        try:
+            with open(PATH, encoding="utf-8") as f:
+                seeded = [x for x in json.load(f).get("seeded", []) if isinstance(x, str)]
+        except (OSError, ValueError, AttributeError):
+            seeded = []
+        _write(out, seeded + ADDED)
     return out

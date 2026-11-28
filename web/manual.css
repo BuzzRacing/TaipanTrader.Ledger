@@ -40,18 +40,16 @@ body.manual #app { height: 100%; }
 .mn-tab.on em { color: var(--oxblood); }
 .mn-tab.soon { opacity: .7; }
 
-.mn-book { min-height: 0; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: minmax(0, 1fr); position: relative; color: var(--ink);
+.mn-book { min-height: 0; display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); grid-template-rows: minmax(0, 1fr); position: relative; color: var(--ink);
   border: 3px solid #3a2416; border-radius: .4rem; box-shadow: 0 0 0 1px #8a6a38, 0 18px 50px #000c;
-  background: linear-gradient(90deg, #d9bf92, var(--linen) 8%, var(--linen) 44%, #c9a77a 50%, var(--linen) 56%, var(--linen) 92%, #d9bf92); }
-.mn-book::after { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; background: repeating-linear-gradient(180deg, #6b452d 0 6px, transparent 6px 12px); opacity: .5; pointer-events: none; }
+  background: linear-gradient(90deg, #d9bf92, var(--linen) 7%, var(--linen) 35%, #c9a77a 40%, var(--linen)); }
 .mn-page { min-height: 0; overflow-y: auto; padding: 1rem 1.3rem 1.2rem 1.6rem; position: relative; scrollbar-width: thin;
   background: repeating-linear-gradient(180deg, transparent 0 1.55rem, var(--rule-blue) 1.55rem calc(1.55rem + 1px)); }
-.mn-page + .mn-page { padding-left: 1.6rem; }
 .mn-turning .mn-page { animation: mn-turn .45s ease both; }
 @keyframes mn-turn { from { opacity: 0; transform: translateX(.6rem); } to { opacity: 1; transform: none; } }
 
 /* ---- left page: the persona, her line, the lessons ---- */
-.mn-who { display: grid; grid-template-columns: clamp(6.5rem, 12vw, 9.5rem) minmax(0, 1fr); gap: .9rem; align-items: start; margin-bottom: .6rem; }
+.mn-who { display: grid; grid-template-columns: clamp(7rem, 40%, 15rem) minmax(0, 1fr); gap: .9rem; align-items: start; margin-bottom: .6rem; }
 .mn-keeper { aspect-ratio: 3 / 4; border-radius: .35rem; overflow: hidden; background: #15100c;
   box-shadow: 0 0 0 2px var(--who, #c9a34e), 0 0 0 5px #3a2416, 0 10px 26px #000a; display: grid; place-items: center; }
 .mn-keeper img, .mn-keeper video { width: 100%; height: 100%; object-fit: cover; object-position: 50% 14%; display: block; }
@@ -75,13 +73,12 @@ body.manual #app { height: 100%; }
 .mn-tip b { color: var(--jade); } .mn-warn b { color: var(--oxblood); }
 .mn-soon { margin: 1rem 0; padding: .8rem 1rem; border: 1px dashed #a8772c; border-radius: .5rem; font: italic 1rem/1.4 var(--sans); color: var(--sepia); }
 
-/* ---- right page: the practice bench ---- */
-.mn-bench { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: .6rem; }
-.mn-bench.mn-lesson { height: auto; display: block; }
-.mn-bench.mn-lesson h2 { margin-bottom: .6rem; }
-.mn-bench h2 { margin: 0; font: 400 clamp(1.15rem, 2vw, 1.5rem)/1.1 var(--serif); }
-.mn-bench-frame { min-height: 0; border-radius: .5rem; border: 2px dashed #a8772c88; display: grid; place-items: center; padding: 1rem; text-align: center;
-  background: linear-gradient(#2a1b1410, #2a1b142a); font: italic 1rem/1.45 var(--sans); color: var(--sepia); }
+/* ---- right page: the practice bench. It wears the Captain's screen (deck.css .deck and .mk-*), so the book's
+   own ink and the .deck frame are undone here and the game's colours come back. ---- */
+.mn .mn-page.mn-right.deck { display: block; height: auto; padding: .5rem; background: var(--deck-night); color: var(--deck-ivory);
+  --ink: var(--deck-ivory); --sepia: var(--muted); --oxblood: var(--blood-hi); --jade: var(--jade-hi); }
+
+.mn-lesson { min-width: 0; }
 
 /* ---- the gate and the errors ---- */
 .mn-gate { min-height: 100%; display: grid; place-items: center; padding: 1.5rem; }
@@ -96,14 +93,12 @@ body.manual #app { height: 100%; }
   .mn-tab { grid-template-columns: 2.2rem auto; border-right: 1px solid #6b452d; border-radius: .6rem .6rem 0 0; transform: none; flex: none; }
   .mn-tab .mn-face { width: 2.2rem; height: 2.2rem; }
   .mn-book { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1.2fr) minmax(0, 1fr); }
-  .mn-book::after { display: none; }
 }
 /* A page with a lesson on it. Stacked pages are too short to practise in, so on a narrow screen the whole book
    scrolls as one and each page takes the height it needs. */
 @media (max-width: 900px) {
   .mn-book.has-lesson { display: block; overflow-y: auto; }
   .mn-book.has-lesson .mn-page { overflow: visible; }
-  .mn-book.has-lesson .mn-bench { height: auto; display: block; }
 }
 @media (prefers-reduced-motion: reduce) { .mn-turning .mn-page { animation: none; } .mn-tab { transition: none; } }
 

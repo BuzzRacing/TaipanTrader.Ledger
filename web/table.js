@@ -547,8 +547,7 @@ function camera(port, from) {
   app.dataset.shot = shot.level;
   const x = Math.min(0, Math.max(1000 - 1000 * zoom, 500 - cx * zoom));
   const y = Math.min(0, Math.max(600 - 600 * zoom, 300 - cy * zoom));
-  const target = scene?.kind === 'voyage' && currentCourse ? TableMotion.sample(currentCourse,progress) : p;
-  app.classList.toggle('focus-right', Boolean(target && x+target.x*zoom>620));
+  app.classList.toggle('focus-right', TableMotion.focusRight(shot,currentCourse,reduced()));
   world.style.transform = `translate(${x / 10}%,${y / 6}%) scale(${zoom})`;
 }
 

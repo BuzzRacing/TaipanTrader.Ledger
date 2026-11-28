@@ -1,7 +1,7 @@
 """The Legend and Folklore Library: the Legends themselves, as data (legend.py plays them).
 
 Owner's decisions (20 Nov 2026; project doc "SeaTrader Legends Library"): each story is a LEGEND; it takes over
-the screen when it triggers and costs no game time; four to six a game, all big; each in 2 to 4 CHAPTERS, with
+the screen when it triggers and costs no game time; a few a game (by its length, see legend.per_game), all big; each in 2 to 4 CHAPTERS, with
 the choice in one chapter deciding what comes back months later; stakes scaled to wealth; told by one of three
 storytellers, with the Legend's own characters answering on the right.
 

@@ -175,9 +175,10 @@ def test_remove_blanks_never_renumbers_and_restore_brings_it_back():
 
 def test_last_line_and_single_lines_cannot_be_removed():
     with Overlay():
-        for i in (0, 1):
+        last = len(engine_bank("m.borrowed.easy")) - 1
+        for i in range(last):
             assert banks.handle("retire", {"key": "m.borrowed.easy.%d" % i}, CFG)["ok"]
-        r = banks.handle("retire", {"key": "m.borrowed.easy.2"}, CFG)
+        r = banks.handle("retire", {"key": "m.borrowed.easy.%d" % last}, CFG)
         assert not r["ok"] and "at least one" in r["error"]
         r = banks.handle("retire", {"key": "dash.whisper.ban.speech"}, CFG)
         assert not r["ok"]
@@ -392,11 +393,11 @@ def test_generator_queue_and_approve():
         assert "Madam Wu" in body["messages"][1]["content"] and "more pirates" in body["messages"][1]["content"]
         assert "HOUSE STYLE" in body["messages"][0]["content"]
         q = banks.view(CFG)["generator"]["queue"]
-        assert len(q) == 2 and not strings.EN.get("m.borrowed.easy.3")           # nothing live until approved
+        assert len(q) == 2 and not strings.EN.get("m.borrowed.easy.6")           # nothing live until approved
         before = banks.live_keys("m.borrowed.easy")
         assert banks.handle("gen_edit", {"id": q[0]["id"], "spicy": q[0]["spicy"] + " Truly."}, CFG)["ok"]
         r = banks.handle("gen_approve", {"id": q[0]["id"]}, CFG)
-        assert r["ok"] and r["key"] == "m.borrowed.easy.3", r
+        assert r["ok"] and r["key"] == "m.borrowed.easy.6", r
         assert strings.EN[r["key"]].endswith("Truly.") and len(banks.live_keys("m.borrowed.easy")) == len(before) + 1
         assert len(banks.view(CFG)["generator"]["queue"]) == 1
         assert banks.handle("gen_discard", {"id": q[1]["id"]}, CFG)["ok"]
@@ -469,7 +470,7 @@ def test_overlay_survives_reload_and_leaves_no_trace_when_removed():
         os.remove(banks.OVERLAY_FILE)
         banks.apply()
         assert (strings.EN, strings.FAMILY, cast.SAY) == o.before
-        assert "m.borrowed.easy.3" not in strings.EN and "m.borrowed.easy.3" not in cast.LINE_DEFAULTS
+        assert "m.borrowed.easy.6" not in strings.EN and "m.borrowed.easy.6" not in cast.LINE_DEFAULTS
 
 
 def test_backups_are_kept():

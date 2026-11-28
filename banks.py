@@ -40,6 +40,7 @@ import cast
 import config
 import manual_text
 import strings
+import usage
 
 SURFACES = [("game", "Game screens"), ("dashboard", "Dashboard"), ("table", "Table"), ("manual", "Manual")]
 
@@ -459,7 +460,7 @@ def _line(key, n, spicy, clean, spoken, seen, entry=None, shipped=None):
     return line
 
 
-def view(cfg, lang=None):
+def view(cfg, lang=None, stats=False):
     """The catalogue: {"ok", "surfaces", "voice_now", "owners", "banks", "summary"}. `cfg` is the live
     configuration (it names the characters and who reads each line); `lang` is the English language file
     ({"strings": {...}, "family": {...}}) so Language & Text edits show here."""
@@ -496,6 +497,8 @@ def view(cfg, lang=None):
     for b in banks:
         b.update(voice_fields(b["id"], b["surface"], b["kind"], overlay_voice))
 
+    counting_since = _add_usage(banks, cfg) if stats else None
+
     owners = {}
     for b in banks:
         o = owners.setdefault(b["owner"], {
@@ -517,13 +520,29 @@ def view(cfg, lang=None):
         t["lines"] += b["active"]
         t["twins"] += b["twins"]
         t["issues"] += b["issues"]
-    return {"ok": True, "surfaces": [{"id": s, "name": n, **by_surface[s]} for s, n in SURFACES],
+    return {"ok": True, "usage": counting_since, "surfaces": [{"id": s, "name": n, **by_surface[s]} for s, n in SURFACES],
             "voice_now": VOICE_NOW, "owners": order, "banks": banks, "generator": _generator_state(),
             "summary": {"banks": len(banks), "lines": sum(b["active"] for b in banks),
                         "twins": sum(b["twins"] for b in banks), "issues": sum(b["issues"] for b in banks),
                         "edited": sum(1 for x in overlay.values() if not x.get("added") and not x.get("retired")),
                         "added": sum(1 for x in overlay.values() if x.get("added") and not x.get("retired")),
                         "retired": sum(1 for x in overlay.values() if x.get("retired"))}}
+
+
+def _add_usage(banks, cfg):
+    """Puts each line's statistics (usage.py) and paid recordings on it as "use". Returns when counting began,
+    or None when nothing is being counted."""
+    if not usage.active():
+        return None
+    import voice
+    said = (cfg.get("voice") or {}).get("say") or {}
+    forms = [(x["key"], t) for b in banks if b["kind"] == "spoken" for x in b["lines"] if not x["retired"]
+             for t in (x["spicy"], x["clean"], x["say"], x["say_clean"], said.get(x["key"], ""))]
+    recorded = usage.recordings(os.path.join(voice.CACHE_DIR, voice.INDEX_NAME), forms, voice.speech_text)
+    for b in banks:
+        for x in b["lines"]:
+            x["use"] = dict(usage.report(x["key"]), rec=recorded.get(x["key"]))
+    return usage.since()
 
 
 def _generator_state():
@@ -637,6 +656,10 @@ def handle(op, body, cfg):
         if op not in banks_gen.OPS:
             return {"ok": False, "error": "Unknown change."}
         return banks_gen.handle(op, body, cfg)
+    if op == "mark":                             # your note on a line (usage.py): the wording is untouched
+        apply()
+        error = usage.mark(str(body.get("key") or ""), str(body.get("mark") or ""), body.get("note"))
+        return {"ok": False, "error": error} if error else {"ok": True, "key": body.get("key")}
     try:
         with _LOCK:
             apply()

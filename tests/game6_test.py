@@ -364,7 +364,8 @@ def test_a_rich_house_is_offered_bigger_jobs():
     g2, p2 = _mayor(worth=200_000_000)
     big = _offers(g2, p2, "short", "delivery")
     assert small and big
-    assert max(o["qty"] for o in big) > max(o["qty"] for o in small)
+    # 27 Nov 2026: a short job is a fixed slice of the hold, so a rich house is paid more rather than asked for more.
+    assert max(o["qty"] for o in big) == max(o["qty"] for o in small)
     assert max(o["fee"] for o in big) > max(o["fee"] for o in small)
 
 
@@ -392,13 +393,13 @@ def test_job_scale_follows_the_game_length():
     assert g.job_grow(p, 0.05, 10.0) > long_game                              # a short game's ref is halved
 
 
-def test_only_yearly_goals_carry_a_perk():
+def test_short_jobs_carry_a_smaller_perk():
     g, p = _mayor(worth=1_000_000)
     year = _offers(g, p, "year", "delivery")
     short = _offers(g, p, "short", "delivery")
     assert year and all(o.get("perk") in ("tax_holiday", "protection", "share") for o in year)
     assert {o["perk"] for o in year} == {"tax_holiday", "protection", "share"}
-    assert short and all("perk" not in o for o in short)
+    assert short and all(o.get("perk") in ("tax_holiday", "protection") and o["perk_months"] == 3 for o in short)
 
 
 def test_perks_can_be_switched_off_or_narrowed():

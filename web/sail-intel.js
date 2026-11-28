@@ -65,7 +65,7 @@ const SailIntel = (() => {
     const intel = metrics(), focus = dest || S.me.port, waiting = !rows || key !== signature();
     const status = error ? "Port history unavailable · live shares, standing and route risk are still shown." : waiting ? "Loading this game’s port record…" : "All signals live · select any port to refocus";
     return `<div class="si-stage">
-      ${Chart.svg({ data: D, players: S.players, weather: S.weather, crackdown: S.crackdown, here: S.me.port, dest, clickable: !S.me.ready, mine: S.me.id, intel, intelRoutes: true, focusPort: focus, focusScale: zoom, hideRose: true })}
+      ${Chart.svg({ data: D, players: S.players, weather: S.weather, crackdown: S.crackdown, here: S.me.port, dest, clickable: !S.me.ready, mine: S.me.id, intel, intelRoutes: true, focusPort: focus, focusScale: zoom, hideRose: true, jobs: Object.fromEntries(Object.keys(D.ports).filter(k => mayorJobs(k).length).map(k => [k, mayorJobs(k).map(jobMark).join(" · ")])) })}
       <div class="si-map-head"><small>THE CAPTAIN'S CHART</small><h3>${esc(D.ports[focus].name)} orbit</h3><p>${esc(status)}</p></div>
       ${focus === S.me.port ? summary(focus, intel) : ""}${legend()}</div>`;
   }

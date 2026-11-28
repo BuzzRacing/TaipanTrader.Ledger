@@ -36,6 +36,7 @@ from collections import OrderedDict
 
 import cast
 import house_voice
+import usage
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 CACHE_DIR = os.path.join(ROOT, "cache", "voice")
@@ -698,6 +699,7 @@ class Planner:
         throughout gets the clean clip as u.
         voice: another cast member whose voice (and speed, and delivery) reads it, while the screens still
         show cid (a port's own Mayor speaking as "the Mayor")."""
+        asked = str(text or "")              # before the player's name goes in: what usage.py recognises
         text = addressed(text)               # "Captain" becomes the player's name, for players who have one
         ch = self.cfg["characters"].get(cast.played_by(self.cfg, cid))   # a Brand role speaks as whoever is cast
         own = self.cfg["characters"].get(voice) if voice else None
@@ -716,11 +718,15 @@ class Planner:
         if ((self.cfg.get("content") or {}).get("rating") == "family"):
             text = clean
         by = voice or cid            # the Clips page files a recording under whoever's voice it is
-        out = {"c": cid, "u": "/voice/{}.mp3".format(register(_params(text, ch, vcfg), by, key or ""))}
+        said = register(_params(text, ch, vcfg), by, key or "")
+        usage.clip(said, key, asked)
+        out = {"c": cid, "u": "/voice/{}.mp3".format(said)}
         if voice:
             out["v"] = voice         # whose voice it is, when not c's own: the stage shows her
         if clean != text:
-            out["f"] = "/voice/{}.mp3".format(register(_params(clean, ch, vcfg), by, key or ""))
+            twin = register(_params(clean, ch, vcfg), by, key or "")
+            usage.clip(twin, key, asked)
+            out["f"] = "/voice/{}.mp3".format(twin)
         return out
 
     def _who(self, key, port, officer=None):

@@ -95,7 +95,10 @@ Exact behaviour of steps 3 and 8 is checked against the engine when the page is 
 ## 8. Practice rules
 
 - Never touches the live save, market, journal, ranks, balances or the live game's random sequence.
-- Wears a **PRACTICE** band, a different frame and a watermark on result cards.
+- Looks **exactly like the game** (cards, market row, drag bar, Sell button, purse box): no PRACTICE band, frame
+  or watermark (Anthony, 27 November).
+- Compact. The persona is shown **large**, flush right and faded to the left, her name in white at the bottom, at each step: a new picture each time and on a tap, from every library
+  picture the screen may show (clean and NSFW; Family-friendly screens get clean only).
 - Each scenario has a **stable id and rules version** (for M3: `market-m3`, version 1).
 - Each attempt fixes the seed **and the game id**. A seed alone is not enough: a new game gets a time-based id that feeds several rolls.
 - The preset is fixed, so an Admin change during an attempt does not affect it.
@@ -202,7 +205,7 @@ Spoken lines carry no numbers, in digits or words.
 Only the quote, slider and confirm behaviour. The full `web/market.js` split is decided after the playtest.
 
 ### First test
-Text feedback only. Check on a phone and with a keyboard. Voice, art and sound follow once it teaches well.
+Text feedback and persona pictures. Check on a phone and with a keyboard. Voice and sound follow once it teaches well.
 
 ## 11. Rest of the Market (after the playtest)
 

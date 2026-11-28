@@ -42,6 +42,7 @@ def new_game(seed=1, cash=5000):
     g.resolve("all_ready", {"p1"})
     p["promotions"] = []
     p.pop("robbery", None)
+    p.pop("mayor_commission", None)          # nor the Mayor's Commission Notification (mayor_commission.py), which also takes the month
     p["cash"] = cash
     return g, p
 

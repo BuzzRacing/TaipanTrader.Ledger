@@ -104,6 +104,13 @@ const TableMotion = {
     const destination=course.points[course.points.length-1];
     return {cx:mix(tracking.cx,destination.x,leave),cy:mix(tracking.cy,destination.y,leave),zoom:mix(tracking.zoom,1.55,leave)};
   },
+  focusRight(shot, course, reduced = false) {
+    // Compose a sailing shot at its midpoint so captions never swap sides in flight.
+    const frame=this.camera(shot,course,.5,reduced);
+    const target=shot.level==='voyage' && course ? this.sample(course,.5) : shot.focus;
+    const offset=Math.min(0,Math.max(1000-1000*frame.zoom,500-frame.cx*frame.zoom));
+    return offset+target.x*frame.zoom>620;
+  },
   progress(elapsed, duration, reduced = false) {
     if (reduced) return 1;
     const t = Math.max(0, Math.min(1, elapsed / Math.max(1, duration)));

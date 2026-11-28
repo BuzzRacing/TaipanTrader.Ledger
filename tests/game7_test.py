@@ -116,7 +116,7 @@ def test_a_commission_fits_one_hold_for_a_fair_fee():
                 continue
             seen += 1
             assert offer["qty"] <= max(hold, engine.R["contracts"]["min_qty"]), offer
-            assert offer["fee"] <= 0.5 * offer["qty"] * engine.normal_price(offer["good"]) + 100, offer
+            assert offer["fee"] <= engine.R["contracts"]["fee_cap_share"] * offer["qty"] * engine.normal_price(offer["good"]) + 100, offer
     assert seen > 10
 
 

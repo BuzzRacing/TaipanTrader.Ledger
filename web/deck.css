@@ -1855,6 +1855,18 @@ body.player button.mk-cancel b { font: 700 .72rem/1.05 var(--special); letter-sp
 body.player button.mk-cancel:disabled { background: transparent; box-shadow: none; border-style: dashed; border-color: var(--edge); color: var(--brass-hi); opacity: .55; }
 body.player button.mk-allcargo.lined { color: #fff6e3; border-color: var(--brass-hi);
   background: linear-gradient(180deg, color-mix(in srgb, var(--deck-brass) 55%, #000 10%), color-mix(in srgb, var(--deck-brass) 30%, #000)); }
+/* Max profit (27 Nov 2026): brass, so it reads apart from Trade all. */
+body.player button.mk-max.buy:not(:disabled), body.player button.mk-max.sell:not(:disabled), body.player button.mk-maxall:not(:disabled) { color: #2a1c04; border-color: #ffe3a0;
+  background: linear-gradient(180deg, #f6d886, var(--deck-brass) 60%, color-mix(in srgb, var(--deck-brass) 70%, #000)); }
+body.player button.mk-maxall { margin-right: .35rem; }
+/* Max is a narrow one-word button beside Trade all. In a tighter pane the "Best known" line wraps to make room. */
+.mk-alls { display: flex; gap: .25rem; }
+body.player .mk-alls button.mk-max { width: auto; min-width: 2.7rem; padding: .18rem .3rem; }
+@container pane (max-width: 1000px) {
+  .mk-table .mk-name .mk-best { white-space: normal; max-width: 10rem; }
+  .mk-table .mk-range { min-width: 5.8rem; }
+  .mk-table .mk-act { width: 11.2rem; }
+  body.player .mk-alls button.mk-all:not(.mk-max) { width: 5.3rem; } }
 @container pane (max-width: 620px) {
   body.player button.mk-all { width: 4.8rem; }
   body.player button.mk-all b { font-size: .62rem; }
@@ -2211,8 +2223,21 @@ body.player button.helm-act.coin:hover:not(:disabled) { border-color: #fff; filt
 .mk-act em.mk-pl.back { flex-direction: column; gap: .12rem; padding: 0 .5rem; font-size: .98rem; line-height: 1; }
 .mk-act em.mk-pl.back small { font: 800 .56rem/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; opacity: .8; }
 .mk-act em.mk-pl.back.ok { color: #3b2a0c; background: #f3e7c9; box-shadow: inset 0 0 0 1.5px var(--brass-hi); }
-.mk-act em.mk-pl.back.amber { color: #4a2f00; background: #ffe2a3; box-shadow: inset 0 0 0 1.5px #e0a21f; }
-.mk-act em.mk-pl.back.red { color: #6e0f04; background: #ffe1d8; box-shadow: inset 0 0 0 1.5px var(--blood-hi); }
+/* Danger steps (27 Nov 2026): calm cream, then hot orange, then solid red with white type that throbs. The
+   bar, its thumb and the Buy button's edge take the same colour (tr.heat-amber, tr.heat-red). */
+.mk-act em.mk-pl.back.amber { color: #1f0d00; background: #ff8c00; box-shadow: inset 0 0 0 2px #ffc46b; }
+.mk-act em.mk-pl.back.red { color: #fff; background: #d3140a; box-shadow: inset 0 0 0 2px #ff9a8f; animation: mk-danger 1.1s ease-in-out infinite; }
+.mk-act em.mk-pl.back.amber small, .mk-act em.mk-pl.back.red small { opacity: 1; }
+.mk-act em.mk-pl.back.amber small::before, .mk-act em.mk-pl.back.red small::before { content: "\26A0\FE0E  "; }
+.mk-table tr.heat-amber { --bar-buy: #ff8c00; --heat-edge: #ff8c00; }
+.mk-table tr.heat-red { --bar-buy: #e8190c; --heat-edge: #ff2a1a; }
+.mk-table tbody tr.heat-amber { background: color-mix(in srgb, #ff8c00 18%, transparent); }
+.mk-table tbody tr.heat-red { background: color-mix(in srgb, #e8190c 28%, transparent); }
+.mk-table tr[class*="heat-"] .mk-range::-webkit-slider-thumb { box-shadow: 0 0 0 4px var(--heat-edge), 0 0 14px 4px var(--heat-edge); }
+.mk-table tr[class*="heat-"] .mk-range::-moz-range-thumb { box-shadow: 0 0 0 4px var(--heat-edge), 0 0 14px 4px var(--heat-edge); }
+body.player .mk-table tr[class*="heat-"] button.mk-go.buy { border: 2px solid var(--heat-edge); }
+@keyframes mk-danger { 50% { filter: brightness(1.35); box-shadow: inset 0 0 0 2px #fff, 0 0 12px 2px #ff2a1a; } }
+@media (prefers-reduced-motion: reduce) { .mk-act em.mk-pl.back.red { animation: none; } }
 @container pane (max-width: 620px) {
   .mk-act em.mk-pl.back { font-size: .86rem; padding: 0 .35rem; } }
 .dl-row.back b { color: var(--brass-hi); }
@@ -2235,3 +2260,12 @@ body.player button.helm-act.coin:hover:not(:disabled) { border-color: #fff; filt
 .pt-remit-rows { margin-top: .4rem; font-size: .82rem; }
 .pt-remit-rows tr.warn td { color: var(--vermilion, #a6342a); }
 .pt-remit-rows small { margin-left: .3rem; opacity: .85; }
+/* The Mayor's commissions (27 Nov 2026): the buy estimate, and the markers on the Chart and Market tabs. */
+.pt-commission .pt-commission-buy { color: var(--deck-ivory); }
+.mk-mayor { border-left: 3px solid var(--deck-brass); }
+.mk-mayor.here { color: var(--brass-hi); border-left-width: 6px; }
+.mk-mayor-tag { color: var(--brass-hi); border-color: var(--deck-brass); }
+.dest-mayor { position: absolute; left: .4rem; bottom: 2.6rem; z-index: 1; max-width: calc(100% - .8rem); padding: .2rem .55rem;
+  border: 1px solid var(--deck-brass); border-radius: 999px; background: #15100ce6; color: var(--brass-hi); font: 600 .74rem/1.3 var(--sans); }
+.mayor-seal circle { fill: #7a2418; stroke: #f0d68a; stroke-width: 2; }
+.mayor-seal text { fill: #f0d68a; font: 700 14px serif; }

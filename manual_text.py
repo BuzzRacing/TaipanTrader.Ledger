@@ -42,6 +42,7 @@ EN = {
     "man.voice_muted": "Voices are muted on this device. Turn them back on with the speaker button.",
     "man.another": "Another line",
     "man.hear": "Hear it",
+    "man.picture": "Show another picture",
     "man.level.easy": "Easy",
     "man.level.medium": "Medium",
     "man.level.hard": "Hard",
@@ -112,8 +113,6 @@ EN = {
 
     # ---- the purse lesson (web/lesson.js). Page text may hold {placeholders}; the say.* lines may not ----
     "man.m3.entry": "Practice: the dealers' purse",
-    "man.m3.practice": "Practice",
-    "man.m3.practice_note": "Nothing here touches your game, your silver or your standing.",
     "man.m3.title": "The dealers' purse",
     "man.m3.goal": "Predict which part of a sale will be discounted, then sell a large lot without paying for it.",
     "man.m3.scene": "You have {qty} {good} aboard, bought at {paid} each. You are in {port}, and {next} is your next call. A port's dealers have only so much silver a month for each cargo.",
@@ -166,6 +165,10 @@ EN = {
     "man.m3.refused": "That move is not part of this lesson. Start again.",
     "man.m3.new_month": "A new month has begun at your table.",
     "man.m3.to_game": "Back to the game",
+    # the Market's own button words (the Captain's screen keeps these only as its fallbacks, player.js)
+    "man.m3.all": "Trade all", "man.m3.all_sell": "Sell {n}", "man.m3.all_none": "Nothing to trade",
+    "man.m3.all_cargo": "Trade all cargo", "man.m3.all_cargo_one": "1 trade lined up",
+    "man.m3.all_cargo_sell": "Sell everything aboard", "man.m3.cancel": "Cancel trade",
     "man.m3.say.open": "All that silk and such eager hands. Let's see where you put it, Captain.",
     "man.m3.say.good": "Neither port left exhausted. A captain who knows when to withdraw.",
     "man.m3.say.risky": "You pushed a little past what they had in the purse, darling. They noticed.",

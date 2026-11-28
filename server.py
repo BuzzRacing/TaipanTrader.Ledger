@@ -48,6 +48,7 @@ import finale
 import fonts
 import dashboard_feed
 import dashboard_brief
+import dialogue_report
 import harbor_view
 import imagegen
 import journal
@@ -59,6 +60,7 @@ import picture_use
 import recipes
 import stats
 import strings
+import usage
 import voice
 import voicefloor
 import voiceclips
@@ -440,6 +442,16 @@ class Hub:
         out = {"caught": pick(caught.get(j.get("charge"), ())) if j.get("fresh") else None,
                "warden": pick(["l.jail_" + c for c in engine.jail.CHARGES]) if j else None,
                "free": pick(["l.jail_release"]) if jv.get("freed") and not j else None}
+        # The release card reads what the crew hid; the arrest month's log is gone by then, so the line is kept.
+        said = ((jv.get("freed") or {}).get("search") or {}).get("line") if not j else None
+        if said:                                    # the warden reads it (owner's decision), quoting the bosun
+            clip = None
+            if plan.ready():
+                key, fields = plan.matcher.match(said)
+                gaol = jv["freed"]["port"]
+                clip = plan._clip(engine.tx("jail.hid_quote", line=plan.spoken(key, fields, said)),
+                                  plan._who("l.jail_release", gaol), "l.jail_release")
+            out["hid"] = {"text": said, "clip": clip}
         return out if any(out.values()) else {"caught": None, "warden": None, "free": None}
 
     def _robbery_story(self, me):
@@ -462,6 +474,16 @@ class Hub:
                 clip = plan.line(text, "log", port) if plan.ready() else None
                 return {"text": text, "clip": clip}
         return {"text": "", "clip": None}
+
+    def _mayor_commission_story(self, me):
+        """The Mayor's line on the Commission Notification (web/mayor-commission.js), read in the home Mayor's voice. {text, clip}
+        (clip is None with voices off); None when no call is on screen."""
+        mc = me.get("mayor_commission")
+        if not mc:
+            return None
+        plan = voice.PLAN
+        clip = plan.line(mc["say"], "log", mc.get("port")) if plan.ready() else None
+        return {"text": mc["say"], "clip": clip}
 
     STORM_VOICE_ORDER = ("open", "cargo", "guns", "hull", "land", "close")
 
@@ -499,6 +521,7 @@ class Hub:
             cid = "narrator"
             if text.startswith("Powder: "):
                 text, cid = text[8:], "bosun"
+            usage.shown(key, text)
             clip = plan._clip(text, cid)
             if not clip:
                 continue
@@ -508,6 +531,8 @@ class Hub:
                 if ftext.startswith("Powder: "):
                     ftext = ftext[8:]
                 fclip = plan._clip(ftext, cid)
+                if fclip:
+                    usage.clip(fclip["u"].rsplit("/", 1)[1][:-4], key)
                 if fclip and fclip.get("u") != clip.get("u"):
                     clip["f"] = fclip["u"]
             out[name] = clip
@@ -573,6 +598,9 @@ class Hub:
         v["cfg"] = self.cfg_version
         # Who reads each line aloud, with a link to the audio (made only when a screen asks for it).
         me = v.get("me") or {}
+        if me.get("id"):
+            seat = self.game.s["players"].get(me["id"]) or {}
+            usage.seen_by(list(me.get("log") or []) + list(v.get("news") or []), seat.get("name"), seat.get("port"))
         # The Captain's Log as shown: the sea battle folded into one report, the standing moves into
         # one line, and only the top couple of lines read aloud (voice.Planner.captains_log).
         if me.get("log") is not None:
@@ -591,6 +619,9 @@ class Hub:
         rstory = self._robbery_story(me)           # the Robbery Story (web/robbery.js): Magpie's line for this robbery
         if rstory:
             v["voice"]["robbery"] = rstory
+        mstory = self._mayor_commission_story(me)        # the Mayor's Commission Notification (web/mayor-commission.js)
+        if mstory:
+            v["voice"]["mayor_commission"] = mstory
         # The storm story (web/storm.js): one clip per line of the report while its card is open.
         if (me.get("storm") or {}).get("card"):
             sv = self._storm_voice(me["storm"])
@@ -1127,10 +1158,11 @@ class Handler(BaseHTTPRequestHandler):
                     return {"text": text, "clip": voice.PLAN._clip(text, cid, key) if voice.PLAN.ready() else None}
 
                 here = (table.get("focus") or {}).get("port")
-                table["host"] = {k: table_line(k, here) for k in keys}
-                for alias, real in picked.items():
-                    if real:
-                        table["host"][alias] = table_line(real, here)
+                with usage.paused():        # lines held ready for the host: counted only when one is heard
+                    table["host"] = {k: table_line(k, here) for k in keys}
+                    for alias, real in picked.items():
+                        if real:
+                            table["host"][alias] = table_line(real, here)
                 for event in table["events"]:
                     kind, report = event["type"], event.get("report")
                     if kind == "sailed":
@@ -1196,6 +1228,7 @@ class Handler(BaseHTTPRequestHandler):
         url = urlparse(self.path)
         path = url.path
         at_port = at_desk = None     # where the acting house is and who is at its desk: a refusal is read by her too
+        actor = None
         try:
             if path.startswith("/api/admin/"):
                 return self._admin_post(path[len("/api/admin/"):], parse_qs(url.query))
@@ -1207,6 +1240,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, dict(voicefloor.FLOOR.ask(self._addr(), body.get("id"),
                                                                  body.get("op"), once, role=body.get("role", ""),
                                                                  channels=body.get("channels") or []), ok=True))
+            if path == "/api/voice/heard":      # a screen has started playing a line (usage.py)
+                usage.heard("{} {}".format(self._addr(), body.get("id")), body.get("clip"))
+                return self._send(200, {"ok": True})
             if path == "/api/join":
                 if body.get("captain"):
                     return self._join_captain(body)
@@ -1226,7 +1262,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/certificate":
                 return self._certificate_post(body)
             if path == "/api/act":
-                with HUB.cond:
+                with HUB.cond, usage.acting():
                     voice.set_address(None)
                     pid = HUB.game.pid_for_token(body.get("token"))
                     if pid is None:
@@ -1238,6 +1274,7 @@ class Handler(BaseHTTPRequestHandler):
                     # Noted before the action (it may clear the desk): the port, and the officer at the desk there.
                     seat = HUB.game.s["players"].get(pid) or {}
                     voice.set_address(HUB._address_for(pid))   # the reply is spoken to whoever acted
+                    actor = seat.get("name")
                     at_port = seat.get("port")
                     desk = seat.get("customs") or {}
                     at_desk = desk.get("officer") if desk.get("port") == at_port else None
@@ -1256,6 +1293,7 @@ class Handler(BaseHTTPRequestHandler):
                     else:
                         msg = HUB.game.act(pid, body, present)
                         HUB.changed()
+                    usage.seen_by([msg], actor, at_port)
                     said = voice.PLAN.msg(msg, port=HUB.game.s["players"].get(pid, {}).get("port") or at_port,
                                           officer=at_desk)
                 return self._send(200, {"ok": True, "msg": msg, "voice": said})
@@ -1269,6 +1307,7 @@ class Handler(BaseHTTPRequestHandler):
                 threading.Thread(target=self.server.shutdown, daemon=True).start()
                 return
         except GameError as e:
+            usage.seen_by([str(e)], actor, at_port)
             with HUB.cond:
                 said = voice.PLAN.msg(str(e), port=at_port, officer=at_desk)
             return self._send(200, {"ok": False, "error": str(e), "voice": said})
@@ -1652,9 +1691,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"ok": True, "voices": voice.list_voices(force=bool(query.get("force")))})
             except voice.VoiceError as e:
                 return self._send(200, {"ok": False, "error": str(e)})
+        if what == "dialogue-report":                 # Voices > Dialogue Results (dialogue_report.py)
+            return self._send(200, dialogue_report.build(engine.CFG, config.load_lang("en")))
         if what == "banks":
             # Dialogue Banks (banks.py): the read-only catalogue of every bank of lines, by persona or story.
-            return self._send(200, banks.view(engine.CFG, config.load_lang("en")))
+            return self._send(200, banks.view(engine.CFG, config.load_lang("en"), stats=True))
         if what == "voice/library":
             return self._send(200, dict(voicelib.public(), ok=True))
         if what == "voice/clips":
@@ -1774,7 +1815,7 @@ class Handler(BaseHTTPRequestHandler):
         if what.startswith("banks/"):
             # Dialogue Banks (banks.py, banks_gen.py): edit, add, remove, restore, reset, set Spoken, generate. Live at once.
             res = banks.handle(what[len("banks/"):], body, engine.CFG)
-            if res.get("ok"):
+            if res.get("ok") and what != "banks/mark":       # a mark or note changes nothing in the game
                 with HUB.cond:
                     HUB.reload_settings()
                 journal.log("INFO", "admin", "Dialogue bank: {} {}".format(what[len("banks/"):], res.get("key", "")), **self._via())
@@ -2483,6 +2524,7 @@ def main():
         print("Started a new game.")
 
     HUB = Hub(game, join_url)
+    usage.start(lambda: (HUB.game.s.get("game_id", ""), engine.date_label(HUB.game.s["turn"])), journal.log)
     journal.open_game(game, reason, *settings_now(), kind=kind)
     backfill_market(game)
     stats.HOUSE_NAMES = captains.firm_names         # the records show each House's name now
@@ -2522,6 +2564,7 @@ def main():
     with HUB.cond:
         HUB.save()
         journal.note("system", "server_stop", "The server stopped; the game was saved")
+    usage.stop()
     journal.log("INFO", "server", "Server stopped; game saved", uptime=int(time.time() - STARTED))
     print("Game saved. Goodbye.")
 

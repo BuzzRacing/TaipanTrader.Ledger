@@ -32,8 +32,10 @@ import honour
 import jail
 import rot
 import robbery
+import mayor_commission
 import legend
 import storm
+import usage
 import trade_text
 
 # Filled in by configure(). Kept as module tables so tests and tools can read them.
@@ -77,6 +79,7 @@ def tx(key, **kw):
         out = tpl.format_map(values)
     except (ValueError, IndexError, KeyError, AttributeError, TypeError):
         out = tpl
+    usage.shown(key, out)                       # Dialogue Banks statistics (usage.py)
     if key.startswith("n."):                    # remember which headline this wording came from (news heat)
         if len(_NEWS_KEYS) > 600:
             _NEWS_KEYS.clear()
@@ -100,15 +103,15 @@ NEWS_FADE = [1.0, 0.55, 0.22]                   # this month, next month, the mo
 
 
 def home_of(p):
-    """A house's own home port: where it started, and where its bank, lender, warehouse and
-    protection are. Houses from saves made before homes were personal use the game's home port."""
+    """A house's own home port: where it started, and where its bank, lender and
+    protection are, and where it may buy its home warehouse. Houses from saves made before homes were personal use the game's home port."""
     h = p.get("home")
     return h if h in PORTS else HOME
 
 
 def port_has(p, port, what):
     """Is there a bank ("bank"), a warehouse ("warehouse"), a shipyard ("shipyard") or a moneylender's office
-    ("lender") for this house in port? Its own home port always has all four; other ports only where Admin >
+    ("lender") for this house in port? Its own home port always offers all four; other ports only where Admin >
     Ports ticks the box. An away lender's office only takes repayments (see _remit)."""
     return port in PORTS and (port == home_of(p) or bool(PORTS[port].get(what)))
 
@@ -138,6 +141,24 @@ def depot_refund(level):
     """What a port pays to take an away warehouse back: half of what opening and enlarging it costs."""
     f = R["fleet"]
     return (int(f.get("depot_open_cost", 10000)) + int(level) * int(f.get("depot_expand_cost", 100000))) // 2
+
+
+def owns_home_wh(p):
+    """Whether the house has bought its home warehouse. Houses from saves made when it came free keep it."""
+    return bool(p.get("home_wh", True))
+
+
+def home_wh_refund():
+    """What the home port pays to take its warehouse back: half the price of buying it."""
+    return int(R["fleet"].get("home_open_cost", 10000)) // 2
+
+
+def home_wh_rent():
+    """Full monthly rent of the home warehouse: rent_home_share of the rate for an away warehouse of its size."""
+    f = R["fleet"]
+    per = max(1, int(f.get("depot_expand_cap", 1000)))
+    level = max(0, (int(f.get("warehouse_cap", 10000)) - int(f.get("depot_cap", 1000))) // per)
+    return depot_rent(level) * float(f.get("rent_home_share", 0.5))
 
 
 def stored(p, g=None):
@@ -620,6 +641,13 @@ class Game:
         rents = self.warehouse_rents(p)
         away = {k: {"goods": dict(d.get("goods", {})), "cap": depot_cap(d.get("level", 0))}
                 for k, d in depots_of(p).items()}
+        at_home = port == home_of(p)
+        if at_home:
+            cost, cap = int(f.get("home_open_cost", 10000)), int(f.get("warehouse_cap", 10000))
+            back = home_wh_refund() if store else 0
+        else:
+            cost, cap = int(f.get("depot_open_cost", 10000)), depot_cap(0)
+            back = depot_refund(store["depot"].get("level", 0)) if store else 0
         return {"wh": dict(store["goods"]) if store else {}, "wh_cap": store["cap"] if store else 0,
                 "wh_here": "home" if store and store["home"] else "open" if store else "closed" if offered else "none",
                 "bank_here": port_has(p, port, "bank"),
@@ -628,17 +656,19 @@ class Game:
                             "empty": any(r["port"] == port and r["empty"] for r in rents),
                             "home_free": max(0, int(f.get("rent_home_free", 12)) - self.s["turn"]),
                             "by_port": {r["port"]: {"rent": r["rent"], "empty": r["empty"]} for r in rents},
+                            "home_rent": int(round(home_wh_rent())),
                             "more": (depot_rent(store["depot"].get("level", 0) + 1) - depot_rent(store["depot"].get("level", 0)))
                             if store and not store["home"] else 0},
-                "wh_home": dict(p["wh"]), "wh_away": away, "stored": {g: stored(p, g) for g in GOODS if stored(p, g)},
-                "depot_rules": {"open": int(f.get("depot_open_cost", 10000)), "cap": depot_cap(0),
+                "wh_home": dict(p["wh"]), "wh_home_owned": owns_home_wh(p), "wh_away": away,
+                "stored": {g: stored(p, g) for g in GOODS if stored(p, g)},
+                "depot_rules": {"open": cost, "cap": cap,
                                 "expand": int(f.get("depot_expand_cost", 100000)), "add": int(f.get("depot_expand_cap", 1000)),
-                                "sell": depot_refund(store["depot"].get("level", 0)) if store and not store["home"] else 0}}
+                                "sell": back}}
 
     def warehouse_rents(self, p):
         """Rent due at this month's end, one entry per warehouse: {"port", "rent", "empty", "home"}. The home
-        warehouse is rent-free until month rent_home_free and pays rent_home_share of the rate for its size;
-        an empty warehouse pays rent_empty_share of its rent."""
+        warehouse, if the house has bought it, is rent-free until month rent_home_free and pays rent_home_share
+        of the rate for its size; an empty warehouse pays rent_empty_share of its rent."""
         f = R["fleet"]
         out = []
         empty_share = float(f.get("rent_empty_share", 0.5))
@@ -647,11 +677,9 @@ class Game:
         stores = [(home, p["wh"], True)] + [(k, d.get("goods") or {}, False) for k, d in sorted(depots_of(p).items())]
         for port, goods, is_home in stores:
             if is_home:
-                if self.s["turn"] < free:
+                if self.s["turn"] < free or not owns_home_wh(p):
                     continue
-                per = max(1, int(f.get("depot_expand_cap", 1000)))
-                level = max(0, (int(f.get("warehouse_cap", 10000)) - int(f.get("depot_cap", 1000))) // per)
-                rent = depot_rent(level) * float(f.get("rent_home_share", 0.5))
+                rent = home_wh_rent()
             else:
                 d = depots_of(p).get(port) or {}
                 rent = depot_rent(d.get("level", 0))
@@ -959,6 +987,7 @@ class Game:
             p["fame"] = max(0.0, float(p.get("fame", 0) or 0))
             p["tier"] = max(0, min(tier_count(), int(p.get("tier", 0) or 0)))   # Cargo Tiers: older saves start at 0
             p["home"] = home_of(p)
+            p["home_wh"] = owns_home_wh(p)
             if p["port"] not in PORTS:
                 p["port"] = p["home"]
             if p.get("dest") not in PORTS:
@@ -1012,7 +1041,7 @@ class Game:
                 cs = cannon_slots()
                 sh["cannons"] = max(0, min(int(sh.get("cannons", 0)), spec["slots"] // cs)) if spec.get("cannons") else 0
                 sh["guns"] = max(0, min(sh["guns"], spec["slots"] - cs * sh["cannons"]))
-            over = self.used(p) - self.capacity(p)
+            over = self.used(p) - self.capacity(p) if p["home_wh"] else 0     # no warehouse: it stays aboard
             for g in sorted(p["cargo"], key=lambda k: GOODS[k]["base"]):
                 if over <= 0:
                     break
@@ -1071,7 +1100,7 @@ class Game:
         p = {"id": pid, "name": name, "firm": firm, "token": secrets.token_urlsafe(16),
              "color": color, "port": port,
              "cash": cash, "bank": 0.0, "debt": float(st["debt"]),
-             "cargo": {}, "wh": {}, "depots": {},
+             "cargo": {}, "wh": {}, "home_wh": False, "depots": {},
              "ships": [self._new_ship(st["ship"], guns=min(st["guns"], SHIPS[st["ship"]]["slots"]))],
              "rep": {port: float(st["rep"]) for port in PORTS},
              "protect": 0, "ready": False, "dest": None, "orders": "fight",
@@ -1528,7 +1557,7 @@ class Game:
     def _pay_warehouse_rent(self, p):
         """Month end: rent for every warehouse the house keeps. Silver, then the bank, then the debt."""
         free = int(R["fleet"].get("rent_home_free", 12))
-        if free and self.s["turn"] == free:
+        if free and self.s["turn"] == free and owns_home_wh(p):
             p["log"].append(tx("l.wh_rent_begins", port=PORTS[home_of(p)]["name"]))
         rents = self.warehouse_rents(p)
         total = sum(r["rent"] for r in rents)
@@ -1950,6 +1979,7 @@ class Game:
         seized["cargo"] = {g: q - hid.get(g, 0) for g, q in seized["cargo"].items() if q - hid.get(g, 0) > 0}
         p["cash"], p["bank"], p["debt"] = stake + hid_cash, 0.0, 0.0
         p["cargo"], p["wh"] = {}, {}
+        p["home_wh"] = False
         for d in (p.get("depots") or {}).values():
             if isinstance(d, dict):
                 d["goods"] = {}
@@ -3725,6 +3755,7 @@ class Game:
         c, m, d = R["customs"], R["market"], R["dues"]
         mg = p.get("mayor_greet") if isinstance(p.get("mayor_greet"), dict) else {}
         greet = mg.get("key") if mg.get("port") == port and str(TEXT.get(mg.get("key") or "", "")).strip() else "port.mayor.greet"
+        usage.shown(greet, str(TEXT.get(greet, "")))          # the screen words it itself
         return {"enabled": bool(g["enabled"]), "given": given, "thanks": last if given and last and last.get("port") == port else None,
                 "greet": greet,
                 "appetite": round(appetite, 2), "cap": float(g["cap"]), "soft_from": float(g["soft_from"]),
@@ -3969,6 +4000,10 @@ class Game:
             raise GameError(tx("e.not_running"))
         if kind == "plea":
             return jail.act_plea(self, p, a)
+        if kind == "mayor_commission_ack":
+            if a.get("op") != "later":
+                jail.check_act(self, p, "contract")
+            return mayor_commission.act_ack(self, p, a)       # the Notification answered (no game time)
         if kind == "counter":
             jail.check_act(self, p, kind)
             if self._customs_pending(p):
@@ -4135,6 +4170,7 @@ class Game:
         basis[g] = (basis.get(g, 0.0) * held + cost) / float(held + q)
         rot.add(p, g, q)
         p["cargo"][g] = p["cargo"].get(g, 0) + q
+        self._bought_for_job(p, g, q)
         p["lot"]["qty"] -= q
         if p["lot"]["qty"] <= 0:
             p.pop("lot", None)
@@ -4199,6 +4235,7 @@ class Game:
         p["cargo"][g] = p["cargo"].get(g, 0) + q
         self._push(p["port"], g, end)
         self._trade_rep(p, cost, g, q, mid=self._detail["price"][0])
+        self._bought_for_job(p, g, q)
         return tx(self._trade_say(p, "m.bought", good=g, qty=q), qty=q, good=GOODS[g]["name"], cost=money(cost))
 
     def _act_sell(self, p, a):
@@ -4278,9 +4315,11 @@ class Game:
 
     def _store_here(self, p):
         """This port's warehouse for the house as {"goods", "cap", "home"}, or None when it has none
-        open here (home always has one; elsewhere it must be ticked in Admin and opened)."""
+        here (at home it must be bought; elsewhere it must be ticked in Admin and opened)."""
         port = p["port"]
         if port == home_of(p):
+            if not owns_home_wh(p):
+                return None
             return {"goods": p["wh"], "cap": int(R["fleet"]["warehouse_cap"]), "home": True}
         if not port_has(p, port, "warehouse"):
             return None
@@ -4292,11 +4331,12 @@ class Game:
 
     def _act_depot(self, p, a):
         """Open a warehouse in this port (op "open"), enlarge it (op "expand") or sell it back to the
-        port for half of what it cost (op "sell", empty warehouses only). Home's is free."""
+        port for half of what it cost (op "sell", empty warehouses only). Home's is bought and sold the same
+        way, at its own price and size, and cannot be enlarged."""
         port, f = p["port"], R["fleet"]
         name = PORTS[port]["name"]
         if port == home_of(p):
-            raise GameError(tx("e.depot_home"))
+            return self._act_home_wh(p, a.get("op"))
         if not port_has(p, port, "warehouse"):
             raise GameError(tx("e.no_warehouse_port", port=name))
         deps = depots_of(p)
@@ -4332,6 +4372,32 @@ class Game:
         deps[port] = {"goods": {}, "level": 0}
         self._book(p, "depot", -cost)
         return tx("m.depot_opened", port=name, cap="{:,}".format(depot_cap(0)), cost=money(cost))
+
+    def _act_home_wh(self, p, op):
+        """Buy the home warehouse (op "open") or sell it back, empty, for half the price (op "sell")."""
+        port = p["port"]
+        name = PORTS[port]["name"]
+        if op == "expand":
+            raise GameError(tx("e.home_wh_expand"))
+        if op == "sell":
+            if not owns_home_wh(p):
+                raise GameError(tx("e.depot_not_open", port=name))
+            if sum(p["wh"].values()) > 0:
+                raise GameError(tx("e.depot_not_empty", port=name))
+            gain = home_wh_refund()
+            p["home_wh"] = False
+            p["cash"] += gain
+            self._book(p, "depot", gain)
+            return tx("m.depot_sold", port=name, gain=money(gain))
+        if owns_home_wh(p):
+            raise GameError(tx("e.depot_open_already", port=name))
+        cost = int(R["fleet"].get("home_open_cost", 10000))
+        if cost > p["cash"]:
+            raise GameError(tx("e.cost", cost=money(cost), cash=money(p["cash"])))
+        p["cash"] -= cost
+        p["home_wh"] = True
+        self._book(p, "depot", -cost)
+        return tx("m.depot_opened", port=name, cap="{:,}".format(int(R["fleet"]["warehouse_cap"])), cost=money(cost))
 
     # ------------------------------------------- port shares and the great house (late game) --
     # Shares: s["shares"][port] = {pid: count}, one pool per port shared by every house. A house's
@@ -4768,12 +4834,15 @@ class Game:
         grow = max(1.0, min(float(c.get("job_max", 10.0)), (max(0.0, self.worth(p)) / ref) ** float(c.get("job_exp", 0.5))))
         return max(1.0, min(grow, max(base_share, float(cap_share)) / base_share))
 
-    def _offer_perk(self, p, rng):
-        """The extra reward a yearly goal carries besides silver and standing: a tax holiday, the pirate lord's
-        protection, or a free port share (only while the house can still hold one)."""
+    def _offer_perk(self, p, rng, year=True):
+        """The extra reward a job carries besides silver and standing. A yearly goal: a tax holiday, the pirate
+        lord's protection, or a free port share (only while the house can still hold one). A short contract: a
+        few months of tax holiday or protection (rules.contracts.perk_short_months)."""
         c = R["contracts"]
         if not c.get("perks", True):
             return None
+        if not year:
+            return rng.choice(["tax_holiday", "protection"]) if int(c.get("perk_short_months", 0)) > 0 else None
         pool = []
         if int(c.get("perk_tax_months", 0)) > 0:
             pool.append("tax_holiday")
@@ -4783,16 +4852,16 @@ class Game:
             pool.append("share")
         return rng.choice(pool) if pool else None
 
-    def _grant_perk(self, p, perk):
+    def _grant_perk(self, p, perk, own_months=None):
         c = R["contracts"]
         if perk == "share" and self.award_shares(p, 1, "yearly goal", log="l.share_goal"):
             return
         if perk == "protection":
-            months = int(c.get("perk_protect_months", 0))
+            months = int(own_months or c.get("perk_protect_months", 0))
             p["protect"] = max(int(p["protect"]), months)
             p["log"].append(tx("l.goal_protect", months=p["protect"]))
             return
-        months = int(c.get("perk_tax_months", 6)) if perk in ("tax_holiday", "share") else 0
+        months = int(own_months or c.get("perk_tax_months", 6)) if perk in ("tax_holiday", "share") else 0
         if months > 0:                                   # a share that could not be held becomes a tax holiday
             p["tax_holiday"] = max(self.tax_holiday(p), months)
             p["log"].append(tx("l.goal_tax_holiday", months=p["tax_holiday"]))
@@ -4865,11 +4934,22 @@ class Game:
             if cap > 0:
                 offer["fee"] = min(offer["fee"], int(round(cap * offer["qty"] * normal_price(offer["good"]), -2)))
         offer["fee"] = max(100, int(offer.get("fee", 0)))
-        if year:
-            perk = self._offer_perk(p, rng)
-            if perk:
-                offer["perk"] = perk
+        last = self._last_month()
+        if last is not None and offer["due"] > last:
+            offer["due"] = last                          # nothing is due after the game has ended
+            if last <= turn:
+                return None                              # and no month left to sail there: no offer
+        perk = self._offer_perk(p, rng, year)
+        if perk:
+            offer["perk"] = perk
+            if not year:
+                offer["perk_months"] = int(R["contracts"]["perk_short_months"])
         return offer
+
+    def _last_month(self):
+        """The last month anything can be done in, or None while the game has no end (free play)."""
+        years = int(self.s.get("years") or 0)
+        return None if self.s.get("free_play") or not years else years * 12 - 1
 
     def _contracts_month(self, p):
         """Month end: missed contracts lapse, met ones pay, and the Mayor makes her offers."""
@@ -4920,10 +5000,20 @@ class Game:
         return tx("contract." + k["kind"], qty="{:,}".format(k["qty"]), good=GOODS[k["good"]]["name"] if k.get("good") in GOODS else "",
                   port=port)
 
+    def _bought_for_job(self, p, good, qty):
+        """Cargo bought in a job's own port is local stock: selling it back there delivers nothing (it would
+        be free silver now that the fee can match the cargo's value)."""
+        for k in p.get("contracts") or []:
+            if k["kind"] in ("delivery", "supply") and k["port"] == p["port"] and k["good"] == good:
+                k["local"] = int(k.get("local", 0)) + int(qty)
+
     def _delivered(self, p, good, qty):
         for k in p.get("contracts") or []:
             if k["kind"] in ("delivery", "supply") and k["port"] == p["port"] and k["good"] == good:
-                k["got"] = min(int(k["qty"]), int(k.get("got", 0)) + int(qty))
+                local = min(int(k.get("local", 0)), int(qty))
+                if local:
+                    k["local"] = int(k["local"]) - local
+                k["got"] = min(int(k["qty"]), int(k.get("got", 0)) + int(qty) - local)
 
     def _met_already(self, p, offer):
         """A standing offer whose target the house has reached before taking it: there is nothing left to
@@ -4944,7 +5034,7 @@ class Game:
             self._book(p, "contracts", int(k["fee"]))
             self._gain_rep(p, home, float(k.get("rep", 0.0)))
             if k.get("perk"):
-                self._grant_perk(p, k["perk"])
+                self._grant_perk(p, k["perk"], k.get("perk_months"))
             p["log"].append(tx("l.contract_done", what=self._contract_text(k), fee=money(k["fee"]),
                                rep=int(round(float(k.get("rep", 0.0)))), home=PORTS[home]["name"]))
             p.setdefault("contract_tally", {}).setdefault("done", 0)
@@ -4986,17 +5076,52 @@ class Game:
         c = R["contracts"]
 
         def perk(k):
-            months = c.get("perk_tax_months" if k.get("perk") == "tax_holiday" else "perk_protect_months", 0)
+            months = k.get("perk_months") or c.get("perk_tax_months" if k.get("perk") == "tax_holiday" else "perk_protect_months", 0)
             return tx("contract.perk." + k["perk"], months=int(months)) if k.get("perk") else ""
 
         def one(k):
             return dict(k, text=self._contract_text(k), perk_text=perk(k), due_date=date_label(int(k["due"])),
                         months=max(0, int(k["due"]) - self.s["turn"] + 1),
-                        now=int(round(p["rep"].get(k["port"], 0))) if k["kind"] == "standing" else int(k.get("got", 0)))
+                        now=int(round(p["rep"].get(k["port"], 0))) if k["kind"] == "standing" else int(k.get("got", 0)),
+                        buy=self._job_buy(p, k))
         offers = p.get("offers") or {}
         return {"active": [one(k) for k in p.get("contracts") or []],
                 "offers": {slot: one(o) for slot, o in offers.items() if o and not self._met_already(p, o)},
                 "home": p["port"] == home_of(p), "tally": p.get("contract_tally") or {}}
+
+    def _job_buy(self, p, k):
+        """What it takes to fill a cargo job: how much is already aboard, how much is still to buy, and the
+        cheapest other port the house has a price for (its own memory and the Registrar's tips, never prices it
+        has not seen). With no price on file, the cargo's usual price and no port. None for a standing goal."""
+        if k.get("kind") not in ("delivery", "supply") or k.get("good") not in GOODS:
+            return None
+        good, left = k["good"], max(0, int(k["qty"]) - int(k.get("got", 0)))
+        have = min(left, int(p["cargo"].get(good, 0)))
+        out = {"have": have, "need": left - have, "port": None, "cost": 0, "age": None}
+        if not out["need"]:
+            return out
+        best = None
+        for port in PORTS:
+            if port == k["port"] or not sold_here(port, good) or good in self.banned(port):
+                continue
+            seen = []
+            if port == p["port"]:
+                seen.append((self.s["turn"], self.s["prices"][port].get(good)))
+            known = (p.get("known") or {}).get(port) or {}
+            seen.append((known.get("turn"), (known.get("prices") or {}).get(good)))
+            tip = ((p.get("tips") or {}).get(port) or {}).get(good) or {}
+            seen.append((tip.get("turn"), tip.get("price")))
+            seen = [(t, x) for t, x in seen if t is not None and x]
+            if not seen:
+                continue
+            turn, price = max(seen, key=lambda s: s[0])
+            if best is None or price < best[0]:
+                best = (float(price), port, int(self.s["turn"]) - int(turn))
+        price, port, age = best if best else (normal_price(good), None, None)
+        rise = R["market"]["impact"] * out["need"] / GOODS[good]["depth"]
+        margin = self.spread(p, port or p["port"])
+        out.update(port=port, age=age, cost=int(math.ceil(out["need"] * price * (1 + rise / 2) * (1 + margin))))
+        return out
 
     def _home_only(self, p, what):
         if p["port"] != home_of(p):
@@ -5850,6 +5975,7 @@ class Game:
             self._check_tier(p)
             robbery.settle(self, p)         # the Robbery Story, only if nothing else has this month's story (robbery.py)
             self._contracts_month(p)
+            mayor_commission.settle(self, p)      # the Mayor's Commission Notification: an excellent offer, its own screen, in a month with no other story
         for n in news:
             self._ev("news", "news", "News: " + n, turn=s["turn"] - 1)
         s["news"] = ["{}: {}".format(label, n) for n in news] + s["news"]
@@ -6178,8 +6304,8 @@ class Game:
                     ships=copy.deepcopy(p["ships"]),
                     welcome=tx(p["mayor_greet"]["key"], port=PORTS[dest]["name"]))
                 risky = self.at_risk(dest)
-                jail_seized = False
-                held = sum(p["cargo"].get(g, 0) for g in risky)
+                jail_seized, search = False, None      # search: what the release card reports
+                held =sum(p["cargo"].get(g, 0) for g in risky)
                 if held:
                     banned = dest in self.s["crackdown"]
                     chance = (cb["seize_banned"] - cb["seize_rep_relief"] * p["rep"][dest]) if banned else cb["seize_chance"]
@@ -6190,8 +6316,10 @@ class Game:
                         taken = {g: p["cargo"][g] - hid.get(g, 0) for g in risky
                                  if p["cargo"].get(g, 0) - hid.get(g, 0) > 0}
                         found = sum(taken.values())
+                        search = {"port": dest, "taken": taken, "hid": hid, "fine": 0, "plea": False}
                         if found:
                             fine = int(min(p["cash"], found * cb["fine_per_unit"]))
+                            search["fine"] = fine
                             self._book(p, "seized", -self._cost_of(p, taken))
                             self._book(p, "fines", -fine)
                             for g, q in taken.items():
@@ -6201,6 +6329,7 @@ class Game:
                             what = names_of(list(taken))
                             if jail.offer_plea(self, p, fine, "contraband", dest, "fines"):
                                 self._book(p, "fines", fine)       # charged when the plea is answered
+                                p["plea"]["search"] = search
                             else:
                                 p["cash"] -= fine
                             if self.standing_on():
@@ -6215,11 +6344,15 @@ class Game:
                                 who, PORTS[dest]["name"], found, what, money(fine), cb["rep_penalty"]), p, qty=found, fine=fine,
                                 port=dest, goods=taken, hid=hid)
                         if hid:
-                            log.append(tx("l.hid_customs", goods=self._goods_text(hid)))
+                            search["line"] = tx(self._draw(p, "l.hid_customs") or "l.hid_customs",
+                                                goods=self._goods_text(hid))
+                            log.append(search["line"])
                 # The jail: contraband may cost the captain a month too; rock-bottom standing or a Hostile
                 # port may mean arrest on the wharf. A jailed captain's declaration is filed honestly.
                 if not (jail_seized and jail.on_seized(self, p, news, dest)):
                     jail.on_arrival(self, p, news, dest)
+                if search and jail.jailed(p):
+                    p["jail"]["search"] = search
                 self._open_customs(p)
                 if jail.jailed(p):
                     self._settle_customs(p)
@@ -7724,6 +7857,7 @@ class Game:
                 "jail": jail.view(self, p),
                 "storm": storm.view(self, p),
                 "robbery": robbery.view(self, p),     # the Robbery Story on screen (robbery.py), or None
+                "mayor_commission": mayor_commission.view(self, p),   # the Mayor's Commission Notification, or None
                 "legend": legend.view(self, p), "legends": legend.book(self, p),   # the Legend on screen; those met
                 "honour": honour.view(self, p),      # the story of a share just earned (honour.py), or None
                 "counter": counter.view(self, p),    # Under the Counter: the tax lady's paid tips

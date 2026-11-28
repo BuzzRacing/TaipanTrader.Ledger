@@ -167,7 +167,7 @@ const Voice = (() => {
     if (mixed) SeaAudio.duck("voice", true);
     const p = player.play();
     if (p && p.then) {
-      p.then(() => { blocked = false; }).catch(() => {
+      p.then(() => { blocked = false; if (!item.replay) heard(item); }).catch(() => {
         // The browser wants a tap first. Keep the line, give the turn back, and try again after a tap.
         if (cur && cur.n === n) {
           release(n);
@@ -179,6 +179,12 @@ const Voice = (() => {
         }
       });
     }
+  }
+
+  // Tells the server a line is really playing, for Admin > Dialogue Banks (a saved clip never asks the server for its audio).
+  function heard(item) {
+    fetch("/api/voice/heard", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: SID, clip: clipId(item.u) }) }).catch(() => {});
   }
 
   // A tiny silent sound, played on the first tap so tablets let this page play the voices later.
@@ -234,7 +240,7 @@ const Voice = (() => {
   // The Sound tab's Test: the last line this screen heard, again. It is already cached, so no new paid line.
   function test() {
     if (!lastHeard || !enabled || isMuted()) return false;
-    queue.unshift(Object.assign({}, lastHeard));
+    queue.unshift(Object.assign({}, lastHeard, { replay: true }));
     pump();
     return true;
   }

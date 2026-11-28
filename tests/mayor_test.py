@@ -149,10 +149,11 @@ def test_her_lines_are_banked_and_never_repeat_too_soon():
         game, _, p = fresh()
         assert p["mayor_greet"]["key"].startswith("port.mayor.greet.")   # drawn when the game started
         p["decks"] = {}
-        assert game._bank(prefix) == list(range(10)), prefix
-        drawn = [game._draw(p, prefix) for _ in range(30)]
+        size = 20 if prefix in ("m.gift.warm", "m.gift.delighted") else 10    # spice_text.py doubled these two
+        assert game._bank(prefix) == list(range(size)), prefix
+        drawn = [game._draw(p, prefix) for _ in range(3 * size)]
         for n in range(3):
-            assert sorted(drawn[n * 10:(n + 1) * 10]) == ["{}.{}".format(prefix, i) for i in range(10)], drawn
+            assert sorted(drawn[n * size:(n + 1) * size]) == sorted("{}.{}".format(prefix, i) for i in range(size)), drawn
         assert all(a != b for a, b in zip(drawn, drawn[1:])), drawn
     # Her mood follows standing.
     game, _, p = fresh(rep=20.0)

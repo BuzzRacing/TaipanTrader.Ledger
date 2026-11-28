@@ -58,6 +58,8 @@ def other_story(g, p):
     e = E()
     if p.get("robbery"):
         return "an earlier robbery still on screen"
+    if p.get("mayor_commission"):
+        return "the Mayor's Commission Notification"
     if p.get("fights") or p.get("battle") is not None:
         return "a sea battle"
     if e.jail.jailed(p) or e.jail.pending(p) or p.get("jail_freed"):

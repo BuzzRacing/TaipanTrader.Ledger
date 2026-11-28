@@ -27,6 +27,7 @@ import copy
 
 import engine
 import storm
+import usage
 
 STORM_RISK_CAP = 1.4        # engine.Game._voyage_step: a storm's distance factor is capped here (pirates use it uncapped)
 FIGHTS_KEEP = 12            # the newest sea fights sent with the fleet
@@ -164,7 +165,7 @@ def atlas(game, p, me):
         pat = game.patron_of(k)
         effects = game.band_effects(p, k)
         store = None
-        if k == home:
+        if k == home and me.get("wh_home_owned"):
             store = {"goods": dict(me.get("wh_home") or {}), "cap": int(R["fleet"].get("warehouse_cap", 10000)), "home": True}
         elif k in away:
             store = {"goods": dict(away[k]["goods"]), "cap": int(away[k]["cap"]), "home": False}
@@ -174,7 +175,7 @@ def atlas(game, p, me):
             store["empty"] = bool((rents.get(k) or {}).get("empty", store["used"] <= 0))
         ports[k] = {
             "here": k == p["port"], "home": k == home,
-            # what this house can use there (its home port keeps a bank and a warehouse for it)
+            # what this house can use there (its home port always offers it a bank and a warehouse)
             "services": {x: bool(engine.port_has(p, k, x)) for x in ("bank", "lender", "warehouse", "shipyard")},
             "rep": _int(p["rep"].get(k, 50)), "band": game.band_here(p, k),
             "effects": {x: effects[x] for x in ("audit", "margin", "yard", "match", "tax_cut", "avoid")},
@@ -330,8 +331,9 @@ def private(game, pid):
     Built from a copy of the game taken once, here. Some of the engine's own lookups tidy the state as they read
     it (an empty share book for a port nobody has bought into, the Patron of a port worked out on first asking).
     On a copy that tidying cannot reach the game in play, and every section is cut from the same moment."""
-    shadow = engine.Game(state=copy.deepcopy(game.s), seed=0)
-    p = shadow.s["players"][pid]
-    me = shadow.view(pid)["me"]
-    return {"atlas": atlas(shadow, p, me), "routes": routes(shadow, p), "trade": trade(shadow, p, me),
-            "fleet": fleet(shadow, p, me), "treasury": treasury(shadow, p, me), "career": career(shadow, p, me)}
+    with usage.paused():                        # a copy of the game: nothing here is a line delivered in play
+        shadow = engine.Game(state=copy.deepcopy(game.s), seed=0)
+        p = shadow.s["players"][pid]
+        me = shadow.view(pid)["me"]
+        return {"atlas": atlas(shadow, p, me), "routes": routes(shadow, p), "trade": trade(shadow, p, me),
+                "fleet": fleet(shadow, p, me), "treasury": treasury(shadow, p, me), "career": career(shadow, p, me)}

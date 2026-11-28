@@ -81,9 +81,12 @@ const Jail = (() => {
     plea:   ["sly", "speaking", "angry", "idle", "happy"]
   };
   const shuffle = a => { const r = a.slice(); for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; };
-  const hasRole = (i, r) => (i.r || []).includes(r);
+  /* "hungry" is a tag, not a library role (as at the Port Authority's desk). */
+  const hasRole = (i, r) => r === "hungry" ? (i.g || []).includes(r) : (i.r || []).includes(r);
   function faceDeck(cid, port, kind, shift, avoidId) {
-    const roles = MOODS[kind] || MOODS.month, n = roles.length;
+    // no jailer is ever happy (owner's decision, 27 Nov 2026): a warden looks hungry in that place
+    const moods = MOODS[kind] || MOODS.month;
+    const roles = cid.startsWith("warden_") ? moods.map(m => m === "happy" ? "hungry" : m) : moods, n = roles.length;
     const order = roles.map((_, k) => roles[(k + (shift || 0)) % n]);
     const all = Media.items("persona", cid, "", true);
     const lists = order.map(m => shuffle(all.filter(i => hasRole(i, m))));
@@ -218,6 +221,11 @@ const Jail = (() => {
   function costsHtml(f) {
     const port = portName(f.port), s = f.months === 1 ? "" : "s";
     const lines = [];
+    const sc = f.search, taken = goodsCount(sc && sc.taken), hidden = goodsCount(sc && sc.hid);
+    const searchFine = sc && !sc.plea ? sc.fine : 0;      // a plea's fine has its own line below
+    if (taken) lines.push(te("freed.seized", { goods: esc(goodsText(sc.taken)) }));
+    if (searchFine) lines.push(te("freed.search_fine", { fine: money(searchFine) }));
+    if (hidden && sc.line) lines.push(esc(sc.line));
     if (f.fine) lines.push(te("freed.fine", { fine: money(f.fine), paid: money(f.paid || 0) }));
     if (f.drunk) lines.push(te("freed.drunk", { lost: money(f.drunk) }));
     if (f.spoiled && Object.keys(f.spoiled).length) lines.push(te("freed.spoiled", { goods: esc(goodsText(f.spoiled)) }));
@@ -227,7 +235,10 @@ const Jail = (() => {
       + tile(tl("jail.tile.drunk", "Silver lost aboard"), f.drunk ? "−" + money(f.drunk) : money(0), f.drunk ? "dn" : "up")
       + tile(tl("jail.tile.spoiled", "Cargo spoiled"), spoiled ? spoiled.toLocaleString("en-US") : "0", spoiled ? "dn" : "up")
       + (f.fine ? tile(tl("jail.tile.paid", "Paid instead"), "−" + money(f.paid || 0), "dn")
-        : tile(tl("jail.tile.standing", "Standing"), tl("jail.tile.eased", "Eased"), "up"));
+        : tile(tl("jail.tile.standing", "Standing"), tl("jail.tile.eased", "Eased"), "up"))
+      + (taken || hidden ? tile(tl("jail.tile.seized", "Cargo seized"), taken.toLocaleString("en-US"), taken ? "dn" : "up")
+        + tile(tl("jail.tile.hid", "Hidden from Old Bill"), hidden.toLocaleString("en-US"), "up") : "")
+      + (searchFine ? tile(tl("jail.tile.search_fine", "Customs fine"), "−" + money(searchFine), "dn") : "");
     return `${wardenFigure(f.warden, "costs", "costs")}
         <section class="sf-card jl-card o-freed" role="dialog" aria-modal="true" aria-labelledby="jl-title">
           <header><p class="eyebrow">${te("freed.eyebrow", { port })}</p>
@@ -330,7 +341,8 @@ const Jail = (() => {
     return [
       { kind: "door", who: f.warden, port: f.port, bg: cellUrl(f.port), eyebrow: te("freed.eyebrow", { port: name }),
         title: te("freed.title"), cap: bankLine("jail.free", key, { port: name }), say: sayOf("free"), ticks: null },
-      { kind: "costs", who: f.warden, port: f.port, bg: cellUrl(f.port), freed: f, button: "jail_free", last: true }
+      { kind: "costs", who: f.warden, port: f.port, bg: cellUrl(f.port), freed: f, button: "jail_free", last: true,
+        say: sayOf("hid") }
     ];
   }
 
@@ -366,6 +378,8 @@ const Jail = (() => {
     drawBeat(b);
     sfx(me, b);
     if (b.last) {
+      if (b.kind === "costs" && b.say && b.say.clip && typeof Voice !== "undefined")      // what the crew saved, aloud
+        Voice.say([Object.assign({ tag: "jail:" + me.key + ":" + me.i, text: b.say.text }, b.say.clip)], { group: "jail", front: true });
       told.add("C|" + me.key);
       try { sessionStorage.setItem(TOLD_KEY, JSON.stringify(Array.from(told).slice(-40))); } catch (e) { /* memory only */ }
       clearTimeout(armTimer);

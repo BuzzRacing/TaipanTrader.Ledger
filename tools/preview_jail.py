@@ -19,7 +19,7 @@ def build_preview(cfg):
                          "cast": cast.public_cast(cfg), "media": media.public(cfg)}, ensure_ascii=True).replace("</", "<\\/")
     html = '''<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
     <title>Jail layout preview</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/deck.css">
-    <link rel="stylesheet" href="/jail.css"><link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/fonts.css">
+    <link rel="stylesheet" href="/battle.css"><link rel="stylesheet" href="/jail.css"><link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/fonts.css">
     </head><body class="player"><div id="app"></div><script src="/common.js"></script><script src="/media.js"></script>
     <script>const fixture=FIXTURE;T=fixture.strings;Media.setup(fixture.media);
     const D={ports:fixture.ports},VS={cast:fixture.cast};
@@ -28,7 +28,7 @@ def build_preview(cfg):
     const jail={port,warden:'warden_'+port,months:3,served:0,left:3,fresh:true,charge:'contraband'};
     const mode=new URLSearchParams(location.search).get('stage')||'arrest';
     if(mode==='plea')S.me.jail.plea={...jail,id:'preview',amount:12000,opts:[{months:0,pay:12000,share:1},{months:1,pay:6000,share:.5},{months:3,pay:3000,share:.25}]};
-    else if(mode==='release')S.me.jail.freed={...jail,turn:2};
+    else if(mode==='release')S.me.jail.freed={...jail,months:1,turn:2,drunk:13456,search:{taken:{gold:49},hid:{gold:31},fine:14700,plea:false,line:fixture.strings['l.hid_customs.4'].replace('{goods}','31 gold')}};
     else S.me.jail.jail={...jail,fresh:mode==='arrest',served:mode==='month'?1:0,left:mode==='month'?2:3};
     async function act(type,data){
       if(type==='plea'){delete S.me.jail.plea;S.me.jail.jail={...jail,months:data.months||1};}

@@ -1,7 +1,9 @@
 """The tax-desk and weather recipes (24 Nov 2026): recipe_scenes.py paints what the .bat files painted."""
 import json
+import os
 from pathlib import Path
 import sys
+import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -75,6 +77,20 @@ class RecipeScenesTest(unittest.TestCase):
         self.assertEqual(by["weather_clean_looks"]["clean"], 5)
         for rid in ("tax_desk_faces", "weather_nude_looks", "weather_topless_looks", "weather_clean_looks"):
             self.assertEqual(recipes.clean_one(by[rid])["roles"], by[rid]["roles"], rid)   # the roles survive saving
+
+    def test_a_new_starter_reaches_a_saved_list_once(self):
+        old = recipes.PATH
+        with tempfile.TemporaryDirectory() as d:
+            recipes.PATH = os.path.join(d, "media_recipes.json")
+            try:
+                with open(recipes.PATH, "w", encoding="utf-8") as f:
+                    json.dump({"recipes": [{"id": "mine", "name": "Mine"}]}, f)
+                self.assertEqual([r["id"] for r in recipes.load()], ["mine", "exact_count"])
+                self.assertTrue(recipes.load()[1]["exact"])
+                recipes.save([r for r in recipes.load() if r["id"] != "exact_count"])
+                self.assertEqual([r["id"] for r in recipes.load()], ["mine"])   # deleted stays deleted
+            finally:
+                recipes.PATH = old
 
     def test_the_server_command_line_is_left_alone(self):
         saved = sys.argv

@@ -280,9 +280,9 @@
    "windfall_max_turns": 2
   },
   "contraband": {
-   "seize_chance": 0.02,
-   "seize_banned": 0.45,
-   "seize_rep_relief": 0.003,
+   "seize_chance": 0.15,
+   "seize_banned": 0.85,
+   "seize_rep_relief": 0.002,
    "fine_per_unit": 300,
    "rep_penalty": 15.0
   },

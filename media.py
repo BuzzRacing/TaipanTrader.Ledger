@@ -87,6 +87,7 @@ KINDS = {
                        ["shipmaster", "Ship master: the woman who runs the fleet, on the stage while the Fleet tab is open"],
                        ["mayor", "Mayor: the town's lady mayor who sees the ships off, on the stage and the tab while Set sail is open"],
                        ["mayor_congrats", "Mayor congratulations: arms open in gratitude, on every promotion certificate in this port (a new one each time; a rank's own Mayor picture still comes first)"],
+                       ["mayor_ask", "Mayor asking for help: shown on the Mayor's Commission Notification only"],
                        *[["mayor_" + rank["id"], "Mayor {}: portrait for this rank's promotion certificate".format(rank["title"])]
                          for rank in config.defaults()["ranks"] if rank["id"] != "debtor"],
                        ["jail_cell", "Jail cell: this port's gaol, behind the warden on the jail screen (one is enough)"],

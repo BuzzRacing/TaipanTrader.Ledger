@@ -49,5 +49,9 @@ captains/
 .agent-locks/
 .claude/settings.local.json
 
+# How often each line has played on this machine (Admin > Dialogue Banks)
+config/banks/usage.json
+config/banks/usage_history.jsonl
+
 # Reports written by the Pi scripts (Pi_Check, Move_To_Pi, Deploy_To_Pi, Pi_SeaTrade_Name)
 pi/*_report.txt

@@ -2,8 +2,9 @@
 
 /* THE CAPTAIN'S MANUAL (/Manual, 21 Nov 2026). A leather-bound book with one image tab per major part of the
    game. Left page: the chapter's persona, a line from her bank, then how it works, how to win and what to
-   watch for. Right page: the practice bench, where all of a chapter's practice happens (the Market's is the
-   purse lesson, lesson.js; the others are filled in chapter by chapter).
+   watch for. Right page: the practice bench, in the Captain's screen's own look (deck.css), where all of a
+   chapter's practice happens with the persona large beside it (the Market's is the purse lesson, lesson.js; the
+   others are filled in chapter by chapter).
 
    - Anyone can open it. A captain with a seat (the token the game screen keeps) also gets their name, their
      own row in the rank table, and the personas' voices (manual_feed).
@@ -44,6 +45,65 @@ function face(cid, cls) {
   if (!html && typeof Media !== "undefined") html = Media.fallback(c, cls);
   return html || `<i>${esc(monogram(c.name))}</i>`;
 }
+
+/* THE TUTOR'S PICTURES: a persona flush right on the right-hand page, fading into the words on the left, her
+   name in white at the bottom (as in the Captain's log), from every picture and clip she has in the Media
+   Library that this screen may show (a Family-friendly screen is sent no NSFW ones). A new step, or a tap on
+   the picture, brings another; none repeats until all have been shown. The library's own rule holds: when she
+   has clips, only clips are picked (media.js). */
+const Tutor = (() => {
+  const shown = {}, now = {};      // cast key -> ids already shown / {step, item}
+  const library = cid => {
+    const all = (typeof Media !== "undefined") ? Media.items("persona", cid, "", true) : [];
+    const clips = all.filter(i => i.t === "video");
+    return clips.length ? clips : all;
+  };
+  function pick(cid, mood) {
+    const all = library(cid);
+    if (!all.length) return null;
+    const last = now[cid] && now[cid].item && now[cid].item.id;
+    let left = all.filter(i => !(shown[cid] || []).includes(i.id));
+    if (!left.length) { shown[cid] = []; left = all.filter(i => all.length < 2 || i.id !== last); }
+    const fitting = left.filter(i => i.r.includes(mood));
+    const item = Media.pickFace(fitting.length ? fitting : left, cid);
+    shown[cid] = (shown[cid] || []).concat(item.id);
+    return item;
+  }
+  function art(cid) {
+    const item = now[cid].item;
+    if (item) return Media.faceMarkup(item, "tu-art");
+    const c = M.cast[cid] || {};
+    return (typeof Media !== "undefined" && Media.fallback(c, "tu-art")) || `<i>${esc(monogram(c.name))}</i>`;
+  }
+  return {
+    /* The card: words (escaped markup) on the left, her picture behind and to the right. */
+    panel(cid, step, mood, words) {
+      const had = now[cid];
+      if (!had || had.step !== step || !had.item || !library(cid).some(i => i.id === had.item.id)) now[cid] = { step, item: pick(cid, mood) };
+      const c = M.cast[cid] || {};
+      return `<section class="card tu">
+        <button type="button" class="tu-pic" data-picture="${esc(cid)}" aria-label="${te("man.picture")}">${art(cid)}</button>
+        <div class="tu-words">${words}</div>
+        <p class="tu-name"><b>${esc(c.name || "")}</b>${c.title ? `<span>${esc(c.title)}</span>` : ""}</p></section>`;
+    },
+    another(button) {
+      const cid = button.dataset.picture;
+      if (!now[cid]) return;
+      now[cid].item = pick(cid, "");
+      button.innerHTML = art(cid);
+    },
+    /* A cargo's picture, as the Market row shows it. */
+    cargo(good) {
+      const plain = (((M.info || {}).data || {}).graphics || {}).goods || {};
+      return typeof Media !== "undefined" ? Media.html("cargo", good, "icon", "gicon", plain[good]) : "";
+    },
+  };
+})();
+app.addEventListener("click", e => { const b = e.target.closest("[data-picture]"); if (b) Tutor.another(b); });
+app.addEventListener("lesson-next", () => {
+  const chapters=M.book.chapters, index=chapters.findIndex(c=>c.id===M.chapter);
+  if(index>=0 && chapters[index+1]) open(chapters[index+1].id);
+});
 
 /* The next line of a bank: shuffled, and none repeats until all have been heard. */
 function pick(ch, moment) {
@@ -135,11 +195,11 @@ function leftPage(c) {
 }
 
 function rightPage(c) {
-  if (c.id === "market") return `<div class="mn-bench mn-lesson"><h2>${esc(t("man.m3.title"))}</h2><div id="mn-lesson"></div></div>`;
+  if (c.id === "market") return `<div class="mn-lesson" id="mn-lesson"></div>`;
   const title = t("man." + c.id + ".bench_title");
   const known = title !== "man." + c.id + ".bench_title";
-  return `<div class="mn-bench"><h2>${esc(known ? title : t("man.bench"))}</h2>
-    <div class="mn-bench-frame"><p>${esc(c.ready ? t("man.bench_soon") : t("man.chapter_soon"))}</p></div></div>`;
+  return `<div class="ls">${Tutor.panel(c.who, c.id, "portrait",
+    `<h2>${esc(known ? title : t("man.bench"))}</h2><p>${esc(c.ready ? t("man.bench_soon") : t("man.chapter_soon"))}</p>`)}</div>`;
 }
 
 function draw(turn, keep) {
@@ -151,7 +211,7 @@ function draw(turn, keep) {
         <button type="button" class="mn-btn" id="mn-voice" aria-pressed="${M.voiceOn ? "true" : "false"}" title="${esc(t("man.voice_hint"))}">${M.voiceOn ? "🔊 " + esc(t("man.voice_on")) : "🔇 " + esc(t("man.voice_off"))}</button>
         <a class="mn-btn" href="/">${esc(t("man.back"))}</a></div></header>
     <div class="mn-body"><nav class="mn-tabs" aria-label="${esc(t("man.title"))}">${M.book.chapters.map(tabHtml).join("")}</nav>
-      <div class="mn-book${c.id === "market" ? " has-lesson" : ""}"><section class="mn-page mn-left">${leftPage(c)}</section><section class="mn-page mn-right">${rightPage(c)}</section></div></div></div>`;
+      <div class="mn-book${c.id === "market" ? " has-lesson" : ""}"><section class="mn-page mn-left">${leftPage(c)}</section><section class="mn-page mn-right deck">${rightPage(c)}</section></div></div></div>`;
   wire(c);
   say(c, turn, keep);
   const lesson = document.getElementById("mn-lesson");

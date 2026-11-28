@@ -12,6 +12,7 @@ import jail_text as _jail_text
 import promo_text as _promo_text
 import remit_text as _remit_text
 import robbery_text as _robbery_text
+import mayor_commission_text as _mayor_commission_text
 import rot_text as _rot_text
 import legend_text as _legend_text
 import storm_text as _storm_text
@@ -71,7 +72,7 @@ EN = {
     "e.no_bank_here": "There is no bank counter in {port}. Your account is reached in {home} and the ports with a bank.",
     "e.no_warehouse_here": "You have no warehouse in {port}.",
     "e.no_warehouse_port": "No warehouses are let to traders in {port}.",
-    "e.depot_home": "Your home warehouse is yours already, free.",
+    "e.home_wh_expand": "Your home warehouse is already as large as it gets.",
     "e.depot_not_open": "Open a warehouse in {port} first.",
     "e.depot_open_already": "You already keep a warehouse in {port}.",
     "e.nothing_to_sell": "No {good} here to sell.",
@@ -583,6 +584,14 @@ EN = {
     "market.all_buy_even_tip": "Buy {n} {good} for {total}: as many as pay their way. Past that, the next unit would cost more here than it fetches in {port} (about {sale} a unit).",
     "market.all_no_profit": "No profit known",
     "market.all_no_profit_tip": "No port you know pays enough for {good} to cover buying it here. Drag the bar to buy anyway.",
+    "market.max": "Max",
+    "market.max_tip_buy": "Line up buying {n} {good}: the quantity with the most expected profit, about {gain}, selling in {port}. Nothing is traded until you press Buy or Trade all cargo.",
+    "market.max_tip_sell": "Line up selling {n} {good}: the units that fetch more here than they should elsewhere, never below what you paid. Nothing is traded until you press Sell or Trade all cargo.",
+    "market.max_tip_hold": "Keep your {good}: selling here would not beat what you paid, or what a port you know should pay.",
+    "market.max_all_tip": "Line up every bar for the most expected profit with your silver and hold: sales first, then the best purchases. Nothing is traded until you press Trade all cargo.",
+    "market.max_none": "No profitable trade known here.",
+    "market.max_done": "Max profit lined up: about {gain} expected on the purchases. Check the bars, then press Trade all cargo.",
+    "market.max_done_sell": "Max profit lined up. Check the bars, then press Trade all cargo.",
     "pulse.title": "Market pulse",
     "pulse.aria": "{good} in {port}: {price} now, over the last {n} months",
     "pulse.roam": "Tap a cargo row to hold it here",
@@ -843,7 +852,16 @@ EN = {
     "l.tax_holiday_over": "Your tax holiday is over. The Port Authority is waiting.",
     "contract.reward": "Pays {fee} and +{rep} standing in {home}",
     "contract.offered": "On offer",
-    "port.month.offer": "The Mayor asks",
+    "contract.buy.aboard": "Cargo for it is already aboard.",
+    "contract.buy.port": "Buy {n} in {port}: about {cost}.",
+    "contract.buy.usual": "{n} still to buy: about {cost} at the usual price.",
+    "contract.buy.have": "{n} already aboard.",
+    "contract.buy.seen": "{when}.",
+    "contract.mark.chart": "Mayor: {n} {good}",
+    "contract.mark.standing": "Mayor: standing {now}/{target}",
+    "contract.mark.market": "For the Mayor: sell {n} more {good} in {port} by the end of {date}.",
+    "contract.mark.here": "For the Mayor: sell {n} more {good} here by the end of {date}.",
+    "contract.mark.tag": "Mayor",
     "contract.accept": "Take it",
     "contract.decline": "Not now",
     "contract.none": "Nothing on offer just now. The Mayor will have work for you next month.",
@@ -2390,6 +2408,9 @@ FAMILY.update(_remit_text.FAMILY)
 # The Robbery Story's captions and labels (robbery_text.py, 22 Nov 2026).
 EN.update(_robbery_text.EN)
 FAMILY.update(_robbery_text.FAMILY)
+# The Mayor's Commission Notification (mayor_commission_text.py, 27 Nov 2026).
+EN.update(_mayor_commission_text.EN)
+FAMILY.update(_mayor_commission_text.FAMILY)
 # Perishable cargo that rots (rot_text.py).
 EN.update(_rot_text.EN)
 FAMILY.update(_rot_text.FAMILY)
@@ -2438,6 +2459,17 @@ FAMILY.update(_gm_text.FAMILY)
 import manual_text as _manual_text  # noqa: E402
 EN.update(_manual_text.EN)
 FAMILY.update(_manual_text.FAMILY)
+
+# The home warehouse is bought and sold (27 Nov 2026).
+EN.update({
+    "e.home_wh_expand": "Your home warehouse is as big as they come, Captain. Any bigger and I'd blush.",
+    "wh.buy": "Buy for {cost}",
+    "wh.offer_home_title": "Warehouse for sale",
+    "wh.sell_home_tip": "Half the buying price. The port takes it back once it is empty.",
+})
+FAMILY.update({
+    "e.home_wh_expand": "Your home warehouse is already as large as it gets.",
+})
 
 # Selling an away warehouse back to the port for half of what it cost (21 Nov 2026).
 EN.update({
@@ -2567,6 +2599,11 @@ FAMILY.update({
     "dash.whisper.spread.speech.2": "There's a gap between {origin} and {port} for {good}, Captain. Wide enough to slip through, if you've the nerve and the arithmetic.",
 })
 
+# The second helping of banked lines (spice_text.py, 27 Nov 2026).
+import spice_text as _spice_text  # noqa: E402
+EN.update(_spice_text.EN)
+FAMILY.update(_spice_text.FAMILY)
+
 # The house voice (19 Nov 2026): every spoken line in Madam Shek Yu-lan's style (house_voice.py). The
 # wording it replaces becomes the family-friendly wording. Keep this after every other EN/FAMILY update.
 import house_voice as _house_voice  # noqa: E402
@@ -2582,7 +2619,7 @@ GROUPS = [
     ["l", "Captain's log"], ["n", "News"], ["m", "Confirmations"], ["e", "Rule messages"],
     ["w", "Small words"], ["wx", "Weather"], ["mon", "Months"], ["ui", "Loading and connection"],
     ["st", "Tally Book (statistics)"], ["opt", "Options popup"],
-    ["jail", "Jail"], ["plea", "Jail: the plea deal"], ["promo", "Promotion Story"], ["rob", "Robbery Story"], ["storm", "Storms and damage"], ["legend", "Legends"], ["counter", "Under the Counter"], ["acct", "Accounting Ledger"], ["band", "Standing bands"], ["lot", "Private lots"],
+    ["jail", "Jail"], ["plea", "Jail: the plea deal"], ["promo", "Promotion Story"], ["rob", "Robbery Story"], ["mcn", "Mayor's Commission Notification"], ["storm", "Storms and damage"], ["legend", "Legends"], ["counter", "Under the Counter"], ["acct", "Accounting Ledger"], ["band", "Standing bands"], ["lot", "Private lots"],
 ]
 
 GROUPS.append(["gm", "Game Master (the Table)"])

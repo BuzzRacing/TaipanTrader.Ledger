@@ -26,8 +26,8 @@ const NAV = [
   ["System", [["backup", "Backup & Access"]]],
 ];
 const NAV_MARKS = ["I", "II", "III", "IV"];
-/* Voices is one nav entry with three tabs. Each tab is still its own section (clips, voices, cast). */
-const VOICE_TABS = [["clips", "Clips"], ["voices", "Voice Library"], ["cast", "Cast & Voices"]];
+/* Voices is one nav entry with four tabs. Each tab is still its own section (clips, voices, dreport, cast). */
+const VOICE_TABS = [["clips", "Clips"], ["voices", "Voice Library"], ["dreport", "Dialogue Results"], ["cast", "Cast & Voices"]];
 const navOn = id => id === section || (id === "clips" && VOICE_TABS.some(([t]) => t === section)) || (id === "language" && section === "banks");
 /* Language & Text has two tabs: the wording table and the Dialogue Banks (web/banks-admin.js). */
 const LANG_TABS = [["language", "Wording"], ["banks", "Dialogue Banks"]];
@@ -190,6 +190,7 @@ function go(id) {
   if (section === "cast" && id !== "cast") SeaTraderCast.leave();
   if (section === "voices" && id !== "voices") SeaTraderVoices.leave();
   if (section === "clips" && id !== "clips") SeaTraderClips.leave();
+  if (section === "dreport" && id !== "dreport") SeaTraderDialogue.leave();
   if (VOICE_TABS.some(([t]) => t === id)) openNavGroups.add("Identity");
   if (section === "banks" && id !== "banks") SeaTraderBanks.leave();
   if (id === "banks") openNavGroups.add("Identity");
@@ -471,6 +472,7 @@ function draw() {
   else if (section === "cast") main.innerHTML = SeaTraderCast.render();
   else if (section === "clips") { main.innerHTML = SeaTraderClips.render(); SeaTraderClips.enter(); }
   else if (section === "voices") { main.innerHTML = SeaTraderVoices.render(); SeaTraderVoices.enter(); }
+  else if (section === "dreport") { main.innerHTML = SeaTraderDialogue.render(); SeaTraderDialogue.enter(); }
   else if (section === "captains") { main.innerHTML = SeaTraderCaptains.render(); SeaTraderCaptains.enter(); }
   else if (section === "media") { main.innerHTML = SeaTraderMedia.render(); SeaTraderMedia.enter(); }
   else if (section === "report") { main.innerHTML = SeaTraderReport.render(); SeaTraderReport.enter(); }
