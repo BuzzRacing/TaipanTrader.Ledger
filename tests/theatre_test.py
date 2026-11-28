@@ -1,0 +1,212 @@
+"""Scene Theatre (theatre.py, Admin > Scene Theatre): every storm, jail story, promotion and Legend plays to its
+end on a throwaway game, voiced and listed as the stage shows it, and the live game and the dialogue counts are left
+exactly as they were.
+
+Run from the project folder:  python -m pytest tests/theatre_test.py
+"""
+import copy
+import json
+import os
+import sys
+
+import pytest
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import config  # noqa: E402
+import engine  # noqa: E402
+import jail  # noqa: E402
+import legend_tales  # noqa: E402
+import server  # noqa: E402
+import strings  # noqa: E402
+import theatre  # noqa: E402
+import usage  # noqa: E402
+import voice  # noqa: E402
+
+HUB = server.Hub.__new__(server.Hub)        # only its story voices are used: no live game, no threads
+
+
+@pytest.fixture(autouse=True)
+def table(monkeypatch, tmp_path):
+    cfg = config.defaults()
+    engine.configure(cfg, strings.resolve(cfg))
+    voice.PLAN.configure(cfg, engine.TEXT)
+    monkeypatch.setattr(voice.PLAN, "ready", lambda: True)
+    monkeypatch.setattr(usage, "FILE", str(tmp_path / "usage.json"))
+    usage.start(saver=False)
+    yield cfg
+    usage.stop()
+    engine.configure()
+
+
+def scene(spec):
+    with usage.paused():
+        sid = theatre.play(spec)
+        return sid, HUB.theatre_scene(sid, False)
+
+
+def tap(sid, action):
+    with usage.paused():
+        theatre.act(sid, action)
+        return HUB.theatre_scene(sid, False)
+
+
+def finish_jail(sid, res, pay=3):
+    for _ in range(20):
+        jv = res["state"]["me"]["jail"]
+        if jv["plea"]:
+            res = tap(sid, {"type": "plea", "months": pay})
+        elif jv["jail"]:
+            res = tap(sid, {"type": "jail_serve"})
+        elif jv["freed"]:
+            assert res["state"]["voice"]["jail"]["free"]["clip"]
+            res = tap(sid, {"type": "jail_free"})
+        else:
+            return res
+    raise AssertionError("the jail story never ended")
+
+
+@pytest.mark.parametrize("charge", jail.CHARGES)
+@pytest.mark.parametrize("stage", [s for s, _name in theatre.STAGES])
+def test_every_jail_story_plays_to_the_end(charge, stage):
+    sid, res = scene({"kind": "jail", "port": "shanghai", "charge": charge, "stage": stage, "months": 2})
+    jv = res["state"]["me"]["jail"]
+    if stage == "plea":
+        assert jv["plea"]["charge"] in theatre.PLEA_CHARGES
+    elif stage == "release":
+        assert jv["freed"]["months"] == 2 and not jv["jail"]
+    else:
+        assert jv["jail"]["port"] == "shanghai"
+        if stage == "arrest" and not charge.startswith("plea_"):
+            said = res["state"]["voice"]["jail"]
+            assert said["caught"] and said["caught"]["clip"], "nobody speaks the arrest for " + charge
+            assert said["warden"]["clip"]["c"] == "warden_shanghai"
+        if stage == "month":
+            assert jv["jail"]["served"] == 1
+    finish_jail(sid, res)
+
+
+def test_every_port_has_its_warden():
+    for port in engine.PORTS:
+        _sid, res = scene({"kind": "jail", "port": port, "charge": "slip", "stage": "arrest"})
+        assert res["state"]["me"]["jail"]["jail"]["warden"] == "warden_" + port
+
+
+def test_paying_the_plea_ends_the_scene():
+    sid, res = scene({"kind": "jail", "stage": "plea", "charge": "contraband"})
+    assert finish_jail(sid, res, pay=0)["state"]["me"]["jail"]["jail"] is None
+
+
+def chapters():
+    return [(tid, i) for tid, tale in legend_tales.TALES.items() for i in range(len(tale["chapters"]))]
+
+
+@pytest.mark.parametrize("pick", [0, -1])
+@pytest.mark.parametrize("tid,chapter", chapters())
+def test_every_legend_chapter_plays_to_the_end(tid, chapter, pick):
+    sid, res = scene({"kind": "legend", "tale": tid, "chapter": chapter, "teller": "teller_tavern"})
+    assert res["state"]["me"]["legend"]["teller"] == "teller_tavern"
+    seen = 0
+    for _ in range(60):
+        me = res["state"]["me"]
+        L = me.get("legend")
+        if L:
+            assert L["beats"] or L["choices"] or L["done"]
+            assert len(res["state"]["voice"]["legend"]) == len(L["beats"])
+            action = {"done": True} if L["done"] else {"choice": L["choices"][pick]["key"]}
+            res = tap(sid, dict(action, type="legend"))
+        elif me.get("honour"):
+            res = tap(sid, {"type": "legend", "share_done": me["honour"]["id"]})
+        elif res["next_chapter"] and seen < 5:
+            seen += 1
+            res = tap(sid, {"type": "next_chapter"})
+        else:
+            return
+    raise AssertionError("the Legend never ended")
+
+
+def test_an_earlier_choice_changes_the_chapter():
+    cat = theatre.catalog()
+    found = [(t, i, f) for t in cat["legend"]["tales"] for i, ch in enumerate(t["chapters"]) for f in ch["flags"]]
+    assert found
+    for tale, i, flag in found:
+        scene({"kind": "legend", "tale": tale["id"], "chapter": i, "flag": flag})
+
+
+@pytest.mark.parametrize("fleet", theatre.FLEETS)
+@pytest.mark.parametrize("band", [b for b, _name in theatre.BANDS])
+def test_every_storm_plays_and_is_voiced(band, fleet):
+    sid, res = scene({"kind": "storm", "band": band, "ship": "lorcha", "fleet": fleet})
+    st = res["state"]["me"]["storm"]
+    assert st["band"] == band and len(st["ships"]) == fleet and st["card"] == (band != "rough")
+    listed = {row["key"]: row for row in res["lines"]}
+    shown = st["lines"].values() if st["card"] else [st["lines"]["open"]]
+    assert [row["key"] for row in res["lines"]] == [st["lines"][n] for n in theatre.STORM_ORDER if st["lines"].get(n) in shown]
+    assert all("{" not in row["text"] for row in res["lines"])
+    if st["card"]:
+        assert set(res["state"]["voice"]["storm"]) == set(st["lines"])
+        assert listed[st["lines"]["open"]]["clip"]
+    assert tap(sid, {"type": "storm_ack"})["state"]["me"]["storm"] is None
+
+
+@pytest.mark.parametrize("ship", ["junk", "lorcha"])
+@pytest.mark.parametrize("band", ["rough", "heavy"])
+def test_a_storm_lands_where_it_was_asked_to(band, ship):
+    _sid, res = scene({"kind": "storm", "band": band, "ship": ship, "port": "hongkong"})
+    assert res["state"]["me"]["storm"]["landing"]["port"] == "hongkong" == res["state"]["me"]["port"]
+
+
+@pytest.mark.parametrize("rank", [r["id"] for r in config.defaults()["ranks"][1:]])
+def test_every_promotion_plays_to_the_card_and_is_accepted(rank):
+    sid, res = scene({"kind": "promotion", "rank": rank, "port": "nagasaki"})
+    promo = res["state"]["me"]["promotion"]
+    assert promo["rank_id"] == rank and promo["port"] == "nagasaki"
+    assert promo["achievements"]["voyages"] == theatre.SAMPLE_VOYAGES
+    assert res["state"]["voice"]["promotion"][0]
+    said = [row for row in res["lines"] if row["key"].startswith("m.promote")]
+    assert said and said[0]["clip"] and said[0]["who"] == "mayor"
+    assert not tap(sid, {"type": "promotion_ack", "id": promo["id"]})["state"]["me"]["promotion"]
+
+
+def test_the_line_list_names_every_line_of_a_legend():
+    _sid, res = scene({"kind": "legend", "tale": "palace"})
+    L = res["state"]["me"]["legend"]
+    assert len(res["lines"]) == len(L["beats"]) + len(L["choices"])
+    assert all(row["key"].startswith("legend.palace.") and engine.TEXT[row["key"]] for row in res["lines"])
+    assert all(row["clip"] and row["name"] for row in res["lines"][:len(L["beats"])])
+
+
+def test_the_line_list_names_the_jail_lines():
+    _sid, res = scene({"kind": "jail", "charge": "slip", "stage": "arrest"})
+    assert {"l.slip_caught", "l.jail_slip"} <= {row["key"] for row in res["lines"]}
+
+
+@pytest.mark.parametrize("spec", [{"kind": "mutiny"}, {"kind": "jail", "port": "atlantis"},
+                                  {"kind": "storm", "band": "drizzle"}, {"kind": "storm", "ship": "ark"},
+                                  {"kind": "storm", "port": "atlantis"}, {"kind": "promotion", "rank": "debtor"},
+                                  {"kind": "jail", "charge": "loitering"}, {"kind": "legend", "tale": "none"},
+                                  {"kind": "legend", "tale": "palace", "chapter": 9},
+                                  {"kind": "legend", "tale": "palace", "chapter": -1}])
+def test_a_scene_that_does_not_exist_is_refused(spec):
+    with pytest.raises(theatre.TheatreError):
+        theatre.play(spec)
+
+
+def test_the_live_game_and_the_counts_are_untouched(table):
+    live = engine.Game(seed=5)
+    live.join("Ann", "")
+    live.act("p1", {"type": "start"}, present=live.s["order"])
+    events = []
+    live.on_event = events.append
+    usage.flush(everything=True)
+    state, dice, settings = copy.deepcopy(live.s), live.rng.getstate(), json.dumps(engine.CFG, sort_keys=True)
+    counted = json.dumps(usage._data, sort_keys=True)
+    sid, res = scene({"kind": "jail", "stage": "arrest", "charge": "bankrupt"})
+    finish_jail(sid, res)
+    sid, res = scene({"kind": "legend", "tale": "palace"})
+    tap(sid, {"type": "legend", "choice": res["state"]["me"]["legend"]["choices"][0]["key"]})
+    sid, res = scene({"kind": "storm", "band": "savage"})
+    tap(sid, {"type": "storm_ack"})
+    scene({"kind": "promotion", "rank": "taipan"})
+    assert live.s == state and live.rng.getstate() == dice and not events
+    assert json.dumps(engine.CFG, sort_keys=True) == settings
+    assert json.dumps(usage._data, sort_keys=True) == counted and not usage._pending

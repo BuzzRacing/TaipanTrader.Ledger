@@ -179,3 +179,50 @@ Heist, take one, in {port}: I tripped on a crate. Take two: about {pct}% of the 
 I squeezed through a tiny window in {port}, with some difficulty about the hips, and out went {pct}% or so: {goods}. | I squeezed through a tiny window in {port}, and out went {pct}% or so: {goods}.
 Thank you for the lovely night in your {port} warehouse. I took about {pct}% of the stock, {goods}, and I never wrote. | Thank you for the lovely evening in your {port} warehouse. I took about {pct}% of the stock: {goods}.
 """
+
+# Moira Haig, Chief Cashier (28 Nov 2026): twenty for each side of her counter.
+DEPOSITED = """
+Ooh, in it goes. Gently, now. No, don't be gentle, I'm a professional. | In it goes, Captain. Gently, now. I'm a professional.
+I counted it twice, Captain, and the second time was purely for pleasure. | I counted it twice, Captain, and the second time was just for fun.
+Such a fat purse! I gasped, my spectacles fogged, and a junior clerk had to be sent home. | Such a fat purse! My spectacles fogged right up.
+Into my deepest drawer it goes. Nobody rummages in there but me. And the cat. | Into my deepest drawer it goes. Only I have the key. And the cat.
+A deposit! I did a wee jig. You'll find no record of it, and no stockings were harmed. | A deposit! I did a wee jig. You'll find no record of it.
+Your silver is snuggled between my other silver. They're getting on shockingly well. | Your silver is snuggled in with my other silver. They're getting on famously.
+Aye, that's the stuff. Slide it across slowly. I like to hear it clink. | Aye, that's the stuff. Slide it across. I do love a good clink.
+I'll lie awake guarding this. In my nightgown. With a blunderbuss. Do knock first. | I'll sit up all night guarding this, with a blunderbuss and a pot of tea.
+Every coin kissed, counted and tucked in. I read the large ones a bedtime story. | Every coin counted and tucked in. The large ones get a bedtime story.
+Leave it with me and watch it swell. Interest, Captain. I'm talking about interest. | Leave it with me and watch it grow. Interest does wonders.
+Hello, handsome! Not you, the silver. Well. Now that I look up, you as well. | Hello, lovely! Not you, the silver. Well, you as well.
+Such a generous deposit. I may have to loosen my bun. | Such a generous deposit. I may have to let my hair down.
+I bit one to test it, then another, then I forgot why I was biting. Lovely. | I bit one to test it, then remembered I'd had no lunch.
+My vault is warm, dry and very exclusive. You're among the few I let fill it. | My vault is warm, dry and very exclusive. Welcome to the club.
+Put it there. No, there. A wee bit to the left. Perfect, Captain, you're a natural. | Put it there. A wee bit to the left. Perfect, Captain, you're a natural.
+I've named every coin. This one's Hamish. Hamish and I will be spending the evening together. | I've named every coin. This one's Hamish. Hamish and I are having supper.
+More! Ahem. I mean, thank you, your transaction is complete. More. | More! Ahem. Thank you, your transaction is complete. More, please.
+You do know how to fill a cashier's afternoon. I'm positively glowing. | You do know how to brighten a cashier's afternoon. I'm positively glowing.
+Whoopee, silver! I'm going to roll in it. Strictly for auditing purposes. | Whoopee, silver! I'm going to stack it into a castle, for auditing purposes.
+Safe as houses, snug as a corset, and twice as hard to get into. | Safe as houses, snug as a mitten, and very hard to get into.
+"""
+
+WITHDREW = """
+Out it comes! Slowly, or you'll upset the others. | Out it comes! Slowly, or you'll upset the others.
+Withdrawing already? And me just getting comfortable. | Leaving already? And me just getting comfortable.
+I'll hand it over, but I'm holding on one second longer than is proper. | I'll hand it over, but I'm holding on one second longer than is needed.
+There you are, warm from my keeping. Don't ask where I keep it. | There you are, still warm. I keep it next to the teapot.
+Take it, you brute. Take it and spend it on someone who counts it worse than I do. | Take it, then, and spend it on someone who counts it worse than I do.
+Hamish! Not Hamish! Oh, go on, but write to me, Hamish. | Not Hamish! Oh, go on, but write home, Hamish.
+Pulling out so soon? My ledger and I had such plans. | Off so soon? My ledger and I had such plans.
+Here's your silver, counted into your palm, coin by lingering coin. | Here's your silver, counted into your palm, coin by careful coin.
+Off to spend it in some tavern? Bring me back a story, and perhaps your trousers. | Off to spend it in some tavern? Bring me back a story, and your hat.
+I've undone three locks, two bolts and one button to fetch this. The button was optional. | I've undone three locks and two bolts to fetch this. And my shoelace, by accident.
+Yours on demand, Captain. I do enjoy being demanded. | Yours on demand, Captain. I do enjoy a firm request.
+Ta-ta, shiny darlings! Be brave! Come home fat! | Ta-ta, shiny darlings! Be brave! Come home plumper!
+A withdrawal. I'll be brave. I'll fan myself with the receipt. | A withdrawal. I'll be brave, and fan myself with the receipt.
+Careful, it's frisky. It's been cooped up with me and picked up ideas. | Careful, it's frisky. It's been cooped up far too long.
+My drawers feel so empty now. The cash drawers, Captain. Chiefly. | My cash drawers feel so empty now.
+Spend it wisely. Or spend it wildly and come tell me everything. | Spend it wisely. Or spend it wildly and tell me everything.
+You grabbed that with real passion. I've gone quite pink behind the grille. | You grabbed that with real passion. You quite startled me behind the grille.
+One last squeeze of the bag. There. Now we've both had closure. | One last hug for the bag. There. Now we can both move on.
+Surprise! It's your own money. I wrapped it with a ribbon from somewhere personal. | Surprise! It's your own money. I tied it up with a pretty ribbon.
+Go on, enjoy yourself. My counter's always open, and after closing, so is my window. | Go on, enjoy yourself. My counter is always glad to see you back.
+"""

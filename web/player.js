@@ -136,10 +136,13 @@ const btn = (label, action, data, cls, disabled) =>
 
 /* A big buy in the amber or red tints its whole market row (bar, thumb and button), not just the chip. */
 function rowHeat(g, tr) {
-  if (tr.side !== "buy" || !bigBuy(g, tr.qty)) return "";
-  const heat = backHeat(quote(g, tr.qty, "buy"), sellBackOf(g, tr.qty));
-  return heat === "ok" ? "" : " heat-" + heat;
+  if (tr.side !== "buy") return "";
+  const rank = Math.max(buyBackRank(g, tr.qty), rotRank(rotOf(g, tr.qty)));
+  return rank > 1 ? " heat-" + HEATS[rank] : "";
 }
+const HEATS = ["", "ok", "amber", "red"];
+function buyBackRank(g, qty) { return bigBuy(g, qty) ? HEATS.indexOf(backHeat(quote(g, qty, "buy"), sellBackOf(g, qty))) : 0; }
+function rotRank(f) { return !f || !f.level ? 0 : f.level; }
 /* The chip beside a big Buy button: the price it would sell back for, with the whole story in its tooltip. */
 function sellBackChip(g, qty) {
   if (!bigBuy(g, qty)) return "";
@@ -152,16 +155,18 @@ function sellBackChip(g, qty) {
 function sellPast(good, qty) {
   return !(D.market && D.market.purse_confirm === false) && pursePast(good, qty);
 }
-function needsAsk(x) { return x.side === "buy" ? buyPast(x.g, x.qty) : x.side === "sell" && sellPast(x.g, x.qty); }
+function needsAsk(x) { return x.side === "buy" ? buyPast(x.g, x.qty) || rotPast(x.g, x.qty) : x.side === "sell" && sellPast(x.g, x.qty); }
 function askPurse(list, run) {
   if (!list.some(needsAsk)) return false;
   ui.purseAsk = { list, run, turn: S.turn };
   render();
+  rotSpeak();
   return true;
 }
 function purseAskHtml() {
   const a = ui.purseAsk;
   if (!a) return "";
+  if (S.me && !S.me.ready && a.turn === S.turn && a.list.some(x => x.side === "buy" && rotPast(x.g, x.qty))) return rotAskHtml(a);
   const past = S.me && !S.me.ready && a.turn === S.turn ? a.list.filter(needsAsk) : [];
   if (!past.length) { ui.purseAsk = null; return ""; }         // a new month, or the purse is no longer short
   const over = D.market.purse_over != null ? Math.round(D.market.purse_over * 100) : 0, more = a.list.length - past.length;
@@ -513,8 +518,6 @@ var T_FALLBACK = Object.assign(typeof T_FALLBACK !== "undefined" ? T_FALLBACK : 
     "bank.rest": "Bank {amount}", "bank.rest_note": "{cash} ashore: about a {odds}% chance thieves take {lo}–{hi}% of it in {port} this month. Banked silver is safe, and still pays pirates at sea.",
     "port.todo.bank_rest": "Heavy purse: {cash} ashore, about {odds}% chance of losing {lo}–{hi}% to thieves in {port}.",
     "dealer.move": "Price move", "dealer.move_sub": "the market shifting under your trade",
-    "market.best": "Best known: {port} ≈ +{pct}% · {when}", "market.best_now": "seen this month", "market.best_ago": "{n} mo ago",
-    "market.best_tip": "{good} should fetch about {price} a unit in {port} when you land, after the dealer's cut there. Buying one here costs {cost}. {when}; old prices drift back toward normal, and this allows for that. Harbour dues and the Port Authority's tax are not counted.",
     "ledger.here": "you are here", "ledger.blank": "No prices yet. Visit to fill this page.",
     "ledger.key_lo": "cheapest seen", "ledger.key_hi": "dearest seen",
     "ledger.tip_lo": "Cheapest {cargo} you have seen", "ledger.tip_hi": "Dearest {cargo} you have seen",
@@ -1112,8 +1115,11 @@ function tradeButton(g, tr) {
   const total = quote(g, tr.qty, tr.side), pl = tr.side === "sell" ? profitOf(g, tr.qty, total) : null;
   const tip = pl === null ? "" : ` title="${te(pl >= 0 ? "market.pl_tip_up" : "market.pl_tip_down", { profit: money(Math.abs(pl)), paid: money(paidFor(g)) })}"`;
   // A sale shows its profit or loss here; a big buy shows what it would sell back for (sellBackChip).
-  const plTag = pl === null ? (tr.side === "buy" ? sellBackChip(g, tr.qty) : "") : `<em class="mk-pl ${pl >= 0 ? "up" : "down"}"${tip}>${te(pl >= 0 ? "market.pl_up" : "market.pl_down", { profit: money(Math.abs(pl)) })}</em>`;
-  return `<div class="mk-act${plTag ? " has-pl" : ""}"><button type="button" class="mk-go ${tr.side}" data-act="trade" data-good="${g}"${tip}>
+  const rf = tr.side === "buy" ? rotOf(g, tr.qty) : null;
+  const rotted = rf && (rf.net !== null || rf.level) && buyBackRank(g, tr.qty) <= rotRank(rf);
+  const plTag = pl === null ? (rotted ? rotChip(g, tr.qty, rf) : tr.side === "buy" ? sellBackChip(g, tr.qty) : "") : `<em class="mk-pl ${pl >= 0 ? "up" : "down"}"${tip}>${te(pl >= 0 ? "market.pl_up" : "market.pl_down", { profit: money(Math.abs(pl)) })}</em>`;
+  const mould = rf && rf.level ? ` rb" style="--r:${rotDepth(rf).toFixed(3)}` : "";
+  return `<div class="mk-act${plTag ? " has-pl" : ""}"><button type="button" class="mk-go ${tr.side}${mould}" data-act="trade" data-good="${g}"${tip}>${mould ? ROT_BLOOM : ""}
     <b>${te(tr.side === "buy" ? "btn.buy" : "btn.sell")} ${tr.qty.toLocaleString()}</b>
     <small>${money(total)}</small>${costTag(g, tr.qty, tr.side)}</button><span class="mk-pl-slot">${plTag}</span></div>`;
 }
@@ -1332,58 +1338,163 @@ function paidHtml(g) {
 var T_FALLBACK = Object.assign(typeof T_FALLBACK !== "undefined" ? T_FALLBACK : {}, {
   "rot.age": "{n} mo aboard", "rot.warn": "{n} mo aboard: rots at month end",
   "rot.tip": "{good} is perishable. This lot has been aboard {n} months on average. It is safe for {grace} months; after that a share of it rots every month. Selling it, or leaving it ashore in a warehouse, stops the clock.",
+  "rot.tag": "Perishable",
+  "rot.flag": "{n} rot",
+  "rot.chip_net": "Net",
+  "rot.chip_rot": "Rot {pct}%",
+  "rot.chip_tip": "Pay {cost}. About {lost} of these {qty} units rot before they can be sold in {port} (between {lo} and {hi}). The rest should fetch {sale}, over about {months} months.",
+  "rot.chip_tip_noport": "About {lost} of these {qty} units would rot before the dealers could take them all. No other port's price is known yet, so there is no net figure.",
+  "rot.pop_eyebrow": "Before you buy",
+  "rot.pop_title": "A good part of this will rot",
+  "rot.pop_title_loss": "This lot will not pay",
+  "rot.pop_pay": "You pay",
+  "rot.pop_rot": "Likely to rot",
+  "rot.pop_rot_n": "{n} units · {pct}%",
+  "rot.pop_sale": "The rest should fetch",
+  "rot.pop_net": "Net return",
+  "rot.pop_unknown": "no price known",
+  "rot.pop_safe": "{n} is the most that stays calm.",
+  "rot.pop_none": "Even a small lot would run warm: what you already carry cannot all be sold in time.",
+  "rot.pop_keep": "Buy {n} instead",
+  "rot.pop_cancel": "Keep it",
+  "rot.pop_yes": "Buy anyway",
+  "rot.pop_units": "{n} units",
+  "rot.sail_store": "Land your {good} here: the rot clock stops",
   "rot.tip_warn": "{good} is perishable and has been aboard {n} months on average. The month-end will rot a share of it (it is safe for {grace} months). Sell it, or land it in a warehouse."
 });
+/* Three dots under the price (28 Nov 2026): they fill as the lot ages and all turn red once the next
+   month-end will rot a share of it. */
 function rotHtml(g) {
   const r = S.me.rot, age = r && r.on && r.age ? r.age[g] : undefined;
   if (age === undefined || !(S.me.cargo[g] > 0)) return "";
-  const warn = age + 1 > r.grace, n = age.toFixed(1);
-  return `<span class="mk-paid ${warn ? "down" : ""}" title="${te(warn ? "rot.tip_warn" : "rot.tip", { good: esc(D.goods[g].name), n, grace: r.grace })}">${te(warn ? "rot.warn" : "rot.age", { n })}</span>`;
+  const due = age + 1 > r.grace, n = age.toFixed(1);
+  const used = due ? 3 : Math.min(2, Math.floor(age * 3 / Math.max(1, r.grace) + 1e-9));
+  const tip = te(due ? "rot.tip_warn" : "rot.tip", { good: D.goods[g].name, n, grace: r.grace });
+  return `<span class="mk-pips${due ? " due" : ""}" role="img" title="${tip}" aria-label="${tip}">${[0, 1, 2].map(i => `<i${i < used ? ' class="used"' : ""}></i>`).join("")}</span>`;
+}
+
+/* THE ROT PREVIEW (28 Nov 2026): what a lined-up buy of a perishable is likely to lose before it can all be
+   sold, and the likely net return. The extra lot is measured against what is already aboard: the same two
+   forecasts with and without it. Sold at the best port the house has a price for, as fast as its dealers'
+   silver allows; with no price known, as fast as the dealers here, and there is no net figure. Null when the
+   cargo keeps, the preview is off, or nothing is being bought. */
+function rotOf(g, qty) {
+  const me = S.me, r = me && me.rot, info = r && r.on && r.preview && r.goods ? r.goods[g] : null;
+  if (!info || !(qty > 0)) return null;
+  const known = bestSaleElsewhere(g), port = known && info.dealers[known.k] ? known.k : null;
+  const depth = D.goods[g].depth, net = port ? known.net : me.prices[g], silver = info.dealers[port || me.port];
+  if (!(net > 0) || !(silver > 0)) return null;
+  const rate = rotRate(silver, net, depth, D.impact);
+  const have = me.cargo[g] || 0, age = (r.age || {})[g] || 0;
+  const run = (buy, share) => rotForecast(have, age, buy, rate, r.grace, share);
+  const mid = (r.min + r.max) / 2, all = run(qty, mid), kept = run(0, mid);
+  const extra = share => Math.round(Math.max(0, Math.min(qty, run(qty, share).lost - run(0, share).lost)));
+  const lost = extra(mid), share = lost / qty;
+  const takings = f => f.sold.reduce((n, u) => n + rotSale(u, net, depth, D.impact), 0);
+  const cost = quote(g, qty, "buy"), sale = port ? Math.floor(takings(all) - takings(kept)) : null;
+  const gain = sale === null ? null : sale - cost;
+  return { qty, lost, share, lo: extra(r.min), hi: extra(r.max), port, cost, sale, net: gain, months: all.sold.length,
+    level: rotLevel(share, gain, r.warn_at, r.hot_at) };
+}
+/* How rotten to paint a button or a bar, 0 to 1: full a little past the red line. */
+function rotDepth(f) { return Math.min(1, f.share / (S.me.rot.hot_at + .02)); }
+const ROT_BLOOM = '<span class="rb-fx" aria-hidden="true"><i></i><i></i><i></i><i></i></span>';
+const signedShort = n => (n > 0 ? "+" : "") + moneyShort(n);
+function rotTipOf(g, f) {
+  const n = v => v.toLocaleString();
+  return f.port
+    ? te("rot.chip_tip", { cost: money(f.cost), lost: n(f.lost), qty: n(f.qty), port: portName(f.port), lo: n(f.lo), hi: n(f.hi), sale: money(f.sale), months: f.months })
+    : te("rot.chip_tip_noport", { lost: n(f.lost), qty: n(f.qty) });
+}
+function rotChip(g, qty, f) {
+  const pct = Math.round(f.share * 100), warm = f.level > 1;
+  const label = warm || f.net === null ? te("rot.chip_rot", { pct }) : te("rot.chip_net");
+  const value = f.net === null ? f.lost.toLocaleString() : signedShort(f.net);
+  return `<em class="mk-pl back ${HEATS[Math.max(1, f.level)]}" title="${rotTipOf(g, f)}"><small>${label}</small><b>${value}</b></em>`;
+}
+/* The Perishable tag under the cargo's name: its colour follows the lined-up buy, else the lot aboard. */
+function rotTagLevel(g, tr) {
+  const r = S.me.rot, f = tr.side === "buy" ? rotOf(g, tr.qty) : null;
+  if (f) return f.level;
+  const age = (r.age || {})[g];
+  if (age === undefined || !(S.me.cargo[g] > 0)) return 0;
+  return age + 1 > r.grace ? 3 : age + 2 > r.grace ? 2 : age > 0 ? 1 : 0;
+}
+function rotTag(g, tr) {
+  const r = S.me.rot;
+  if (!r || !r.on || !r.goods || !r.goods[g]) return "";
+  return `<span class="mk-rot t${rotTagLevel(g, tr)}">${te("rot.tag")}</span>`;
+}
+/* The flag over the mouldy end of the bar. */
+function rotFlag(g, tr) {
+  const f = tr.side === "buy" ? rotOf(g, tr.qty) : null;
+  if (!f || f.share < .04 || !tr.max) return "";
+  const x = ((tr.at - tr.qty * f.share / 2) / tr.max).toFixed(4);
+  return `<span class="mk-rotflag" style="left:calc(.675rem + (100% - 1.35rem) * ${x})">${te("rot.flag", { n: f.lost.toLocaleString() })}</span>`;
+}
+function tradeBarStyle(g, tr) {
+  const f = tr.side === "buy" ? rotOf(g, tr.qty) : null;
+  return barStyle(f && f.level ? Object.assign({ rot: f.share }, tr) : tr);
+}
+const rotting = (g, tr) => { const f = tr.side === "buy" ? rotOf(g, tr.qty) : null; return !!(f && f.level); };
+
+/* THE ROT WARNING (28 Nov 2026): a red perishable buy asks first, with the First Mate's picture beside the
+   sums. Her pictures are filed under role "rot" and tagged rot-<cargo>, else rot-general (Media Library,
+   recipe "Rotten cargo"). */
+function rotPast(g, qty) {
+  const r = S.me && S.me.rot;
+  if (!r || !r.confirm) return false;
+  const f = rotOf(g, qty);
+  return !!(f && f.level === 3);
+}
+/* The biggest buy of this cargo that stays under the orange line. */
+function rotSafe(g, most) {
+  let lo = 0, hi = most;
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2), f = rotOf(g, mid);
+    if (!f || f.level < 2) lo = mid; else hi = mid - 1;
+  }
+  return lo;
+}
+function rotPicture(good) {
+  const all = typeof Media !== "undefined" && Media.items ? Media.items("persona", "narrator", "rot", true, "rot") : [];
+  const tagged = t => all.filter(i => (i.g || []).some(x => String(x).toLowerCase() === t));
+  const mine = S.me.rot.goods[good].product;
+  const list = (mine && tagged("rot-" + mine).length ? tagged("rot-" + mine) : tagged("rot-general").length ? tagged("rot-general") : all);
+  return list.length ? Media.pickFace(list, "narrator", { profile: true }) : null;
+}
+function rotSpeak() {
+  const a = ui.purseAsk, x = a && a.list.find(i => i.side === "buy" && rotPast(i.g, i.qty));
+  const plan = x && S.voice && S.voice.rot && S.voice.rot[x.g];
+  if (plan) Voice.say([Object.assign({ text: S.me.rot.goods[x.g].line, tag: "rot:" + S.turn + ":" + x.g }, plan)], { group: "msg", replace: "msg", front: true });
+}
+function rotAskHtml(a) {
+  const x = a.list.find(i => i.side === "buy" && rotPast(i.g, i.qty)), g = x.g, f = rotOf(g, x.qty);
+  if (a.rotGood !== g) { a.rotGood = g; a.rotPic = rotPicture(g); }
+  const art = a.rotPic ? Media.faceMarkup(a.rotPic, "rot-img") : Media.html("persona", "narrator", "angry", "rot-img", "", {});
+  const safe = rotSafe(g, x.qty), line = S.me.rot.goods[g].line, more = a.list.length - 1;
+  const row = (k, v, cls) => `<dt class="${cls || ""}">${te(k)}</dt><dd class="${cls || ""}">${v}</dd>`;
+  const unknown = te("rot.pop_unknown");
+  const back = buyPast(g, x.qty) ? row("dealer.back", money(sellBackOf(g, x.qty))) : "";
+  return `<div class="veil pg-veil"><section class="modal rot-pop" role="alertdialog" aria-labelledby="rot-title">
+    <div class="rot-art">${art}</div>
+    <div class="rot-body"><p class="eyebrow">${te("rot.pop_eyebrow")} · ${esc(D.goods[g].name)}</p>
+      <h2 id="rot-title">${te(f.share >= S.me.rot.hot_at ? "rot.pop_title" : "rot.pop_title_loss")}</h2>
+      ${line ? `<p class="rot-line">“${esc(line)}”</p>` : ""}
+      <dl title="${rotTipOf(g, f)}">${row("rot.pop_pay", money(f.cost))}
+        ${row("rot.pop_rot", te("rot.pop_rot_n", { n: f.lost.toLocaleString(), pct: Math.round(f.share * 100) }), "rot")}
+        ${row("rot.pop_sale", f.sale === null ? unknown : money(f.sale))}${back}
+        ${row("rot.pop_net", f.net === null ? unknown : signedShort(f.net), "net " + (f.net > 0 ? "up" : "down"))}</dl>
+      <p class="muted">${safe > 0 ? te("rot.pop_safe", { n: safe.toLocaleString() }) : te("rot.pop_none")}${more > 0 ? " " + te("market.confirm_more", { n: more }) : ""}</p>
+      <footer>${safe > 0 ? btn(te("rot.pop_keep", { n: safe.toLocaleString() }), "rot_safe", `data-good="${g}" data-qty="${safe}"`, "primary") : ""}
+        <button type="button" class="mk-go buy rb" style="--r:1" data-act="purse_yes">${ROT_BLOOM}<b>${te("rot.pop_yes")}</b><small>${te("rot.pop_units", { n: x.qty.toLocaleString() })}</small></button>
+        ${btn(te("rot.pop_cancel"), "purse_no", "", "ghost")}</footer>
+    </div></section></div>`;
 }
 
 /* "12 aboard", or "12 → 40 aboard" while a trade is lined up. */
 function haveHtml(tr) {
   return (tr.side ? `<s>${tr.have.toLocaleString()}</s> → ` : "") + th("market.aboard", { n: `<b class="mk-at">${tr.at.toLocaleString()}</b>` });
-}
-
-/* Best known port for one cargo (moved here from the Ledger tab, 19 Nov 2026). The same sums as
-   bestPrice() on the Set sail cards, turned round to go cargo by cargo: the last price the house saw in
-   each other port (or a newer Registrar tip) is pulled back toward that port's normal price once for
-   every month since it was seen plus one for the voyage (rules.market.reversion), then the dealer's cut
-   there at your standing is taken off. Compared with buying one here now. Ports where the cargo is
-   banned are skipped. Harbour dues and the Port Authority's tax are not counted. Null when no port
-   is known to pay more. */
-function bestPortFor(g) {
-  const me = S.me;
-  if (!Number.isFinite(me.prices[g])) return null;
-  const cost = quote(g, 1, "buy");
-  if (!(cost > 0)) return null;
-  const mk = D.market || { reversion: .3, spread_base: .04, spread_swing: .03 };
-  let best = null;
-  Object.keys(D.ports).forEach(k => {
-    if (k === me.port || (S.bans?.[k] || []).includes(g)) return;
-    const known = me.known[k], tp = ((me.tips || {})[k] || {})[g];
-    let price = known?.prices?.[g], turn = known ? known.turn : null;
-    if (tp && Number.isFinite(tp.price) && (turn == null || tp.turn >= turn)) { price = tp.price; turn = tp.turn; }
-    if (!Number.isFinite(price)) return;
-    const mods = D.ports[k].mods || {}, normal = (D.goods[g].base || 0) * (mods[g] == null ? 1 : mods[g]);
-    if (!(normal > 0)) return;
-    const age = Math.max(0, S.turn - turn);
-    const expect = normal * (1 + (price / normal - 1) * Math.pow(1 - mk.reversion, age + 1));
-    const rep = me.rep?.[k] ?? 50;
-    const net = expect * (1 - Math.max(0, mk.spread_base - mk.spread_swing * (rep - 50) / 50));
-    const gain = net / cost - 1;
-    if (!best || gain > best.gain) best = { k, gain, age, net, cost };
-  });
-  return best && Math.round(best.gain * 100) >= 1 ? best : null;
-}
-
-function bestHtml(g) {
-  const b = bestPortFor(g);
-  if (!b) return "";
-  const when = b.age === 0 ? t("market.best_now") : t("market.best_ago", { n: b.age });
-  const tip = te("market.best_tip", { good: D.goods[g].name, port: portName(b.k), price: money(Math.round(b.net)), cost: money(b.cost), when: bookSeen(b.age) });
-  return `<small class="mk-best${b.age >= 4 ? " old" : ""}" title="${tip}">${te("market.best", { port: esc(portName(b.k)), pct: Math.round(b.gain * 100), when: esc(when) })}</small>`;
 }
 
 function marketRow(g) {
@@ -1397,10 +1508,10 @@ function marketRow(g) {
   const jobTag = mayorJobs(me.port).some(j => j.good === g) ? ` <span class="tag mk-mayor-tag">${te("contract.mark.tag")}</span>` : "";
   return `<tr data-good="${g}" class="${tr.side}${rowHeat(g, tr)}${held}"${hot ? ' data-hot="1"' : ""}>
     <td class="mk-ico" data-act="pulse_pin" data-good="${g}" title="${tip}">${Media.html("cargo", g, "icon", "gicon", D.graphics.goods[g])}</td>
-    <td class="mk-name" data-act="pulse_pin" data-good="${g}" title="${tip}"><b>${esc(good.name)}</b>${tag}${jobTag}${hotTag}${hot ? "" : bestHtml(g)}</td>
+    <td class="mk-name" data-act="pulse_pin" data-good="${g}" title="${tip}"><b>${esc(good.name)}</b>${tag}${jobTag}${hotTag}${rotTag(g, tr)}</td>
     <td class="n mk-num"><b class="mk-price">${money(me.prices[g])}</b><span class="mk-have">${haveHtml(tr)}</span>${tr.sealed ? `<small class="mk-sealed">${te("market.sealed", { n: tr.sealed.toLocaleString() })}</small>` : ""}${paidHtml(g)}${rotHtml(g)}</td>
-    <td class="mk-bar"><input type="range" class="mk-range" id="in_t_${g}" data-k="t_${g}" data-good="${g}" min="0" max="${tr.max}" step="1"
-      value="${tr.at}" style="${barStyle(tr)}" ${tr.max && !me.ready ? "" : "disabled"} aria-label="${esc(good.name)}"${tr.sealed ? ` title="${te("market.sealed_block", { n: tr.sealed.toLocaleString(), good: good.name, port: portName(me.port) })}"` : ""}></td>
+    <td class="mk-bar"><div class="mk-barwrap"><input type="range" class="mk-range${rotting(g, tr) ? " rotting" : ""}" id="in_t_${g}" data-k="t_${g}" data-good="${g}" min="0" max="${tr.max}" step="1"
+      value="${tr.at}" style="${tradeBarStyle(g, tr)}" ${tr.max && !me.ready ? "" : "disabled"} aria-label="${esc(good.name)}"${tr.sealed ? ` title="${te("market.sealed_block", { n: tr.sealed.toLocaleString(), good: good.name, port: portName(me.port) })}"` : ""}><span class="mk-flagslot">${rotFlag(g, tr)}</span></div></td>
     <td class="mk-do">${tradeButton(g, tr)}</td>
     <td class="mk-alltd"><div class="mk-alls">${tradeAllButton(g)}${maxButton(g)}</div></td></tr>`;
 }
@@ -1450,7 +1561,11 @@ function dragRow(g) {
   const row = app.querySelector('.mk-table tr[data-good="' + g + '"]');
   if (!row) return;
   const tr = tradeOf(g), range = row.querySelector(".mk-range");
-  range.setAttribute("style", barStyle(tr));
+  range.setAttribute("style", tradeBarStyle(g, tr));
+  range.classList.toggle("rotting", rotting(g, tr));
+  row.querySelector(".mk-flagslot").innerHTML = rotFlag(g, tr);
+  const tag = row.querySelector(".mk-rot");
+  if (tag) tag.className = "mk-rot t" + rotTagLevel(g, tr);
   row.className = tr.side + rowHeat(g, tr);
   row.querySelector(".mk-have").innerHTML = haveHtml(tr);
   row.querySelector(".mk-do").innerHTML = tradeButton(g, tr);
@@ -3109,10 +3224,15 @@ function chartTab() {
       (p.warehouse || isHome) && te("sail.facility.warehouse"),
     ].filter(Boolean);
     const label = [esc(p.name), ...(isHome ? [te("sail.home_port")] : []), rankLabel, ...facilities].join(", ");
+    // A lot that is nearly due can be landed in a warehouse there, which stops its clock.
+    const ageing = me.rot && me.rot.on && (p.warehouse || isHome)
+      ? Object.keys(me.rot.age || {}).filter(g => (me.cargo || {})[g] > 0 && me.rot.age[g] + 2 > me.rot.grace) : [];
+    const store = ageing.length ? `<span class="dest-rot">${te("rot.sail_store", { good: ageing.map(g => D.goods[g].name).join(", ") })}</span>` : "";
     return `<button type="button" class="dest sail-card ${dest === k ? "on" : ""}${isHome ? " home" : ""}" data-act="dest" data-port="${k}"
       style="--risk-hue:${Math.round(118 * (1 - heat))};--risk-level:${Math.round(score * 100)}%" aria-label="${label}">
       <span class="dest-art">${Media.html("port", k, "banner", "dest-img", D.graphics.ports[k], { slot: "sail:" + k, mode: "fixed" })}
         ${S.crackdown.includes(k) ? `<span class="dest-ban tag bad">${te("tag.ban")}</span>` : ""}
+        ${store}
         ${mayorJobs(k).length ? `<span class="dest-mayor">${mayorJobs(k).map(j => esc(jobMark(j))).join(" · ")}</span>` : ""}
         ${isHome ? `<span class="dest-home">\u2693 ${te("sail.home_port")}</span>` : ""}
         <span class="dest-title"><b>${esc(p.name)}</b><span class="dest-pct">${Math.round(score * 100)}%</span></span></span>
@@ -3336,7 +3456,7 @@ function helmChecks(dest) {
 }
 
 /* ---------------------------------------------------------- price ages -- */
-/* How long ago a remembered price was seen (Set sail's "Best" and the Market's best-known line).
+/* How long ago a remembered price was seen (Set sail's "Best").
    The Ledger tab (the Price Book) that used to share it was removed on 19 Nov 2026. */
 function bookSeen(age) {
   if (age === null) return t("ledger.unknown");
@@ -3504,6 +3624,19 @@ app.addEventListener("click", async e => {
       return;
     }
     case "purse_no": ui.purseAsk = null; return render();
+    case "rot_safe": {
+      // "Buy N instead": the same order with this cargo cut to the biggest lot that stays under the orange line.
+      const a = ui.purseAsk;
+      ui.purseAsk = null;
+      if (!a || a.turn !== S.turn || S.me.ready) return render();
+      const list = a.list.map(x => x.side === "buy" && x.g === d.good ? { g: x.g, side: x.side, qty: +d.qty } : x);
+      ui.vals["t_" + d.good] = String((S.me.cargo[d.good] || 0) + +d.qty);
+      if (askPurse(list, a.run)) return;
+      if (a.run) return runTrades(list);
+      const x = list[0];
+      if (await act(x.side, { good: x.g, qty: x.qty })) delete ui.vals["t_" + x.g];
+      return render();
+    }
     case "service_transfer": {
       const tr = serviceTransfer(d.service, d.good);
       if (!tr.qty || S.me.ready) return;

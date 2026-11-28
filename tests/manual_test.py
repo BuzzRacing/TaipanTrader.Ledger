@@ -35,8 +35,8 @@ check("every spoken line exists", all(k in EN for k in spoken), [k for k in spok
 check("every spoken line has a family version", all(k in FAMILY for k in spoken), [k for k in spoken if k not in FAMILY])
 check("family versions only exist for real lines", all(k in EN for k in FAMILY), [k for k in FAMILY if k not in EN])
 # lesson page text is filled with live numbers; persona lines (spoken, or to be) never are
-lessons = ("man.m2.", "man.m3.", "man.a1.", "man.mo.", "man.st.", "man.sb.", "man.fy.", "man.tp.", "man.lt.", "man.lg.", "man.ty.", "man.vc.", "man.fw.")
-persona = [k for k in EN if k in manual_text.SPEAKER or k.startswith(tuple(p + "say." for p in lessons))]
+lessons = ("man.m2.", "man.m3.", "man.a1.", "man.mo.", "man.st.", "man.sb.", "man.fy.", "man.tp.", "man.lt.", "man.lg.", "man.ty.", "man.vc.", "man.fw.", "man.hw.")
+persona = [k for k in EN if k in manual_text.SPEAKER or k == "man.hw.say" or k.startswith(tuple(p + "say." for p in lessons))]
 check("no placeholders except in lesson page text",
       not [k for k, v in list(EN.items()) + list(FAMILY.items()) if ("{" in v or "}" in v)
            and (k in persona or not k.startswith(lessons))])

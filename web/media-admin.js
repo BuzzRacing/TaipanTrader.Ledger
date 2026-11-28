@@ -16,7 +16,7 @@
     navMin: (() => { try { return localStorage.getItem("ml.navmin") !== "0"; } catch (_) { return true; } })(),
     ab: { find: "", alts: "", view: "", expect: 0 }, motion: "",
     dsize: (() => { try { return localStorage.getItem("ml.dsize") || "wide"; } catch (_) { return "wide"; } })(),
-    drawer: { open: false, mode: "gen", src: "" }, pickQ: "", jobsPop: false, cov: false,
+    drawer: { open: false, mode: "gen", src: "" }, pickQ: "", jobsPop: false, jobsFailed: false, cov: false,
     rec: { open: false, draft: null, busy: false, prog: "" }, recipes: [],
     rulesDraft: null, timers: {},
     // Videos (Anthony, 20 Nov 2026): the Make video panel and the side-by-side Compare of a clean + NSFW pair.
@@ -286,11 +286,11 @@
   const roleHit = (i, r) => i.roles.some(x => x === r || x.startsWith(r + "_")) || i.tags.some(t => String(t).toLowerCase() === r);
   // Wallpapers, weather pictures and storm pictures belong to a woman's scenery, not to her port. With a Port or Job
   // chosen and no Role picked, they stay out of the way; pick the Role (Wallpaper, Weather, Storm) to see them.
-  const SCENERY = ["wallpaper", "weather", "storm", "tax_good", "tax_bad"];
+  const SCENERY = ["wallpaper", "weather", "storm", "tax_good", "tax_bad", "rot", "pick_point", "pick_thumbs"];
   // A persona's scene roles with prompts of their own (the tax ladies' wide result pictures, tax_results.py).
   const scenePrompt = (kind, subject, role) => (kind === "persona" && role && (((M.lib || {}).scene_prompts || {})[subject] || {})[role]) || null;
   const isScenery = i => i.kind === "persona" && ((i.roles.length && i.roles.every(r => SCENERY.includes(r)))
-    || i.tags.some(t => /^(weather|master-shot|wallpaper)/i.test(String(t))));
+    || i.tags.some(t => /^(weather|master-shot|wallpaper|pick-button|rot(-|$))/i.test(String(t))));
   // Only a Port on its own hides scenery: a whole port's cast has hundreds of wallpapers and weather pictures. Once
   // a Job is chosen it is one woman's pictures, so all of hers show (Game Master, Mayor of Hong Kong...).
   const hideScenery = i => !!M.port && !M.job && !M.role && isScenery(i);
@@ -359,7 +359,21 @@
     M.queue = res.queue || M.queue;
     if (res.recipes) M.recipes = res.recipes;
     [...M.sel].forEach(id => { if (!byId(id)) M.sel.delete(id); });
+    // /admin?item=<id>#media (the Most-used pictures page links here): open straight on that item.
+    const want = byId(new URLSearchParams(location.search).get("item"));
+    if (want) {
+      M.kind = want.kind; M.subject = ""; M.role = ""; M.port = ""; M.job = ""; M.type = ""; M.nsfw = ""; M.review = false; M.tag = ""; M.motion = ""; M.q = ""; M.cov = false;
+      M.sel = new Set([want.id]); M.last = want.id;
+      history.replaceState(null, "", location.pathname + location.hash);
+    }
     if (!M.rulesDraft) M.rulesDraft = { rules: clone(res.rules), options: clone(res.options) };
+    if (want) {
+      redraw();
+      const tileEl = document.querySelector(`.ml-tile[data-mlitem="${want.id}"]`);
+      if (tileEl) tileEl.scrollIntoView({ block: "center" });
+      watchJobs();
+      return;
+    }
     // A background refresh must not steal focus while you type in the drawer or search box.
     const ae = document.activeElement;
     if (quiet && ae && ae.closest && ae.closest(".ml-drawer, .ml-top") && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) { watchJobs(); return; }
@@ -783,6 +797,15 @@
       && (sp ? specHit(sp, i.roles, i.tags) : recRoleOk(r, t, i.roles)));
   }
   const ACTIVE = ["waiting", "running", "cancelling"];
+  // The server's own test (media.py) for a prompt that reads as NSFW. Clean pictures are filed as family-friendly
+  // with nobody reading the prompt first, so such a prompt is never queued as one.
+  const rudeWords = () => M.lib && M.lib.nsfw_words ? new RegExp(M.lib.nsfw_words, "i") : null;
+  function cleanHeld(r, t) {
+    const rude = rudeWords();
+    if (!rude) return false;
+    const pr = recPrompts(r, t), own = r.pose && pr.variants && pr.variants.clean;
+    return (own && own.length ? own : [pr.cleanP || ""]).some(p => rude.test(p));
+  }
   function recPlan(r) {
     return recTargets(r).map(t => {
       const have = recPics(r, t).filter(i => i.enabled);
@@ -795,9 +818,11 @@
       if (r.exact) { needC = r.mode === "plain" ? 0 : Math.max(0, r.clean); needN = Math.max(0, r.mode === "plain" ? r.count : r.nsfw); }   // exact: no gap-finding, just the numbers asked for
       else if (r.mode === "plain") { needC = 0; needN = Math.max(0, r.count - have.length - pendC - pendN); }
       else { needC = Math.max(0, r.clean - haveC - pendC); needN = Math.max(0, r.nsfw - haveN - pendN); }
+      let held = 0;
+      if (needC && cleanHeld(r, t)) { held = needC; needC = 0; }
       const K = kinds()[r.kind] || {};
       const label = subjectName(r.kind, t.s) + (t.role ? " · " + roleName(r.kind, t.role) : "");
-      return { t, label, haveC, haveN, pendC, pendN, needC, needN, plain: r.mode === "plain" };
+      return { t, label, haveC, haveN, pendC, pendN, needC, needN, held, plain: r.mode === "plain" };
     });
   }
   // The prompts for one target: personas use their own cast prompt (pair rule), everything else copies its own pictures.
@@ -871,11 +896,13 @@
       <div class="row"><button type="button" class="primary" data-mlrec="save">${saved ? "Save" : "Save recipe"}</button>
         <button type="button" data-mlrec="dup">Save as copy</button>${saved ? `<button type="button" class="danger" data-mlrec="del">Delete</button>` : ""}</div>`;
       const rows = plan.filter(p => p.needC || p.needN || p.pendC || p.pendN).slice(0, 80);
+      const held = plan.filter(p => p.held), heldN = held.reduce((a, p) => a + p.held, 0);
       const first = plan.filter(p => p.needC || p.needN).slice(0, 4).map(p => { const pr = recPrompts(d, p.t);
         return `<details class="ml-rec-pr"><summary>${e(p.label)}</summary>${p.plain ? `<p class="mono">${e(pr.plainP)}</p>` : `${p.needN ? `<p class="mono"><b>NSFW:</b> ${e(pr.nsfwP)}</p>` : ""}${p.needC ? `<p class="mono"><b>Clean:</b> ${e(pr.cleanP)}</p>` : ""}`}</details>`; }).join("");
       prev = `<h3>Preview <small>${plan.length} target${plan.length === 1 ? "" : "s"} · ${total ? (d.exact ? `<b>${total}</b> picture${total === 1 ? "" : "s"} to make (${needC} clean, ${needN} ${d.mode === "plain" ? "plain" : "NSFW"})` : `<b>${total}</b> picture${total === 1 ? "" : "s"} short (${needC} clean, ${needN} ${d.mode === "plain" ? "plain" : "NSFW"})`) : (d.exact ? "set a number above 0" : "nothing short")}</small></h3>
+        ${heldN ? `<p class="help ml-short"><b>${heldN} clean picture${heldN === 1 ? "" : "s"} held back:</b> the prompt still reads as NSFW. Reword it by hand for ${held.slice(0, 12).map(p => e(p.label)).join(", ")}${held.length > 12 ? ` and ${held.length - 12} more` : ""}.</p>` : ""}
         ${rows.length ? `<div class="ml-covwrap ml-rec-table"><table class="ml-covtable"><thead><tr><th></th><th>Have</th><th>Waiting</th><th>${d.exact ? "Will queue" : "Short"}</th></tr></thead><tbody>${rows.map(p => `<tr><th>${e(p.label)}</th>
-          <td>${p.plain ? p.haveC + p.haveN : `${p.haveC} clean · ${p.haveN} NSFW`}</td><td>${p.pendC + p.pendN || "–"}</td><td class="${p.needC || p.needN ? "ml-short" : ""}">${p.plain ? p.needN : `${p.needC} clean · ${p.needN} NSFW`}</td></tr>`).join("")}</tbody></table></div>` : `<p class="help">Everything is at or above target (counting pictures waiting on the farm).</p>`}
+          <td>${p.plain ? p.haveC + p.haveN : `${p.haveC} clean · ${p.haveN} NSFW`}</td><td>${p.pendC + p.pendN || "–"}</td><td class="${p.needC || p.needN ? "ml-short" : ""}">${p.plain ? p.needN : `${p.needC} clean · ${p.needN} NSFW`}</td></tr>`).join("")}</tbody></table></div>` : heldN ? "" : `<p class="help">Everything is at or above target (counting pictures waiting on the farm).</p>`}
         ${first ? `<p class="help">Prompts for the first few:</p>${first}` : ""}
         ${d.kind === "persona" && ((M.lib || {}).scene_notes || []).length ? `<p class="help">Left out: ${((M.lib || {}).scene_notes || []).map(e).join(" ")}</p>` : ""}
         <div class="row"><button type="button" class="primary" data-mlrec="run"${total && !R.busy ? "" : " disabled"}>${R.busy ? e(R.prog || "Queueing…") : `Queue ${total} picture${total === 1 ? "" : "s"}`}</button>
@@ -894,9 +921,18 @@
     const d = M.rec.draft, R = M.rec;
     await load(true);                     // fresh counts, including anything the farm has finished or queued since
     const plan = recPlan(d), total = plan.reduce((a, p) => a + p.needC + p.needN, 0);
-    if (!total) { toast(d.exact ? "Set a number above 0 first." : "Nothing is short."); return drawRec(); }
+    if (!total) { toast(plan.some(p => p.held) ? "Only clean pictures are wanted, and their prompts still read as NSFW." : d.exact ? "Set a number above 0 first." : "Nothing is short."); return drawRec(); }
     if (total > 60 && !confirm(`This queues ${total} pictures on the farm. Go ahead?`)) return;
-    R.busy = true; let made = 0, failed = 0, last = "";
+    R.busy = true;
+    const { made, failed, last } = await recQueue(d, plan, text => { R.prog = text; drawRec(); });
+    R.busy = false; R.prog = "";
+    toast(failed ? `Queued ${made}; ${failed} were refused (${last}).` : `Queued ${made} picture${made === 1 ? "" : "s"}. They file themselves as they finish.`, !!failed);
+    return load(true);
+  }
+  // Queue everything a plan says is short, then note on a saved recipe when it ran.
+  async function recQueue(d, plan, progress) {
+    const total = plan.reduce((a, p) => a + p.needC + p.needN, 0);
+    let made = 0, failed = 0, last = "";
     const tag = d.tag || slug(d.name) || "recipe";
     for (const p of plan) {
       if (!p.needC && !p.needN) continue;
@@ -913,17 +949,15 @@
           : Array.from({ length: Math.ceil(n / 8) }, (_, i) => [Math.min(8, n - i * 8), base]);      // the farm takes at most 8 in one job
         for (const [count, prompt] of jobs) {
           const tags = pr.tags ? pr.tags.concat(nsfw === "no" ? ["clean"] : []).join(", ") : [tag, extra].filter(Boolean).join(", ");
-          const res = await api("media/generate", { kind: d.kind, subject: p.t.s, roles, prompt, aspect: pr.aspect, count: Math.min(8, count), nsfw, tags });
+          const res = await api("media/generate", { kind: d.kind, subject: p.t.s, roles, prompt, aspect: pr.aspect, count: Math.min(8, count), nsfw, tags, require_clean: nsfw === "no" });
           if (res.ok) made += count; else { failed += count; last = res.error || last; }
-          R.prog = `Queued ${made} of ${total}…`; drawRec();
+          progress(`Queued ${made} of ${total}…`);
         }
       }
     }
-    R.busy = false; R.prog = "";
     { const n = new Date(), p2 = x => String(x).padStart(2, "0"); d.last_run = `${n.getFullYear()}-${p2(n.getMonth() + 1)}-${p2(n.getDate())} ${p2(n.getHours())}:${p2(n.getMinutes())}`; } d.last_made = made;
     if (M.recipes.some(x => x.id === d.id)) await recStore(M.recipes.map(x => x.id === d.id ? Object.assign({}, d) : x));
-    toast(failed ? `Queued ${made}; ${failed} were refused (${last}).` : `Queued ${made} picture${made === 1 ? "" : "s"}. They file themselves as they finish.`, !!failed);
-    return load(true);
+    return { made, failed, last };
   }
   function recClick(el) {
     const d = el.dataset, R = M.rec, dr = R.draft;
@@ -1051,7 +1085,7 @@
   }
 
   function jobsPill() {
-    if (!M.jobs.length) return "";
+    if (!M.jobs.length && !M.jobsPop) return "";
     const active = M.jobs.filter(j => LIVE.includes(j.status)), q = M.queue || {};
     const label = active.length ? `⏳ Farm: ${active.length} job${active.length === 1 ? "" : "s"}${q.total_eta_s ? " · " + eta(q.total_eta_s) : ""}` : "Farm idle";
     return `<div class="ml-jobspill"><button type="button" data-mljobspop="1" class="${active.length ? "busy" : ""}">${label}</button>
@@ -1082,7 +1116,8 @@
     const top = `<div class="ml-qtop"><b>Render queue</b>${live ? `<button type="button" class="danger" data-mlq="cancel_all|">Stop all</button>` : ""}
       <span>Pictures run first, so they never wait behind a clip; the queue survives a restart.</span></div>`;
     const lanes = laneBlock("picture", "Pictures") + laneBlock("video", "Videos") || '<p class="help">Nothing waiting.</p>';
-    const shown = M.jobsOpen ? finishedRows.slice(0, 10) : [];
+    // Needs Attention opens the queue on the failed jobs, however far down the finished list they are.
+    const shown = M.jobsFailed ? finishedRows.filter(j => !j.handled && (j.status === "failed" || (j.status === "done" && j.failed))) : M.jobsOpen ? finishedRows.slice(0, 10) : [];
     const toggle = finishedRows.length ? `<div class="ml-lane-h"><button type="button" class="link ml-jobs-toggle" data-mljobs="1">${M.jobsOpen ? "hide finished" : `show ${finishedRows.length} finished`}</button>${M.jobsOpen ? `<button type="button" class="link" data-mlq="clear|">clear</button>` : ""}</div>` : "";
     const done = shown.length ? `<ul class="ml-jobs">${shown.map(j => `<li class="${e(j.status)}"><b>${e(subjectName(j.kind, j.subject))}</b> <span>${j.type === "video" ? "▶ " : ""}${j.done}/${j.count}${j.failed ? `, ${j.failed} failed` : ""} · ${e(j.status)}</span>${j.error ? `<small>${e(j.error)}</small>` : ""}</li>`).join("")}</ul>` : "";
     return top + lanes + toggle + done;
@@ -1364,7 +1399,7 @@
     }
     if (d.mlpickopen) { M.pickOpen = !M.pickOpen; return redraw(); }
     if (d.mluse) { const it = byId(d.mluse); if (it) { M.pickOpen = false; M.pickQ = ""; openGen(it); redraw(); } return; }
-    if (d.mljobspop) { M.jobsPop = !M.jobsPop; return redraw(); }
+    if (d.mljobspop) { M.jobsPop = !M.jobsPop; M.jobsFailed = false; return redraw(); }
     if (d.mlreview) { M.review = !M.review; M.sel.clear(); return redraw(); }
     if (d.mlreviewall) { M.review = true; M.kind = ""; M.subject = ""; M.role = ""; M.sel.clear(); return redraw(); }
     if (d.mlkind !== undefined) { M.kind = d.mlkind; M.subject = ""; M.role = ""; M.tag = ""; M.sel.clear(); return redraw(); }
@@ -1494,7 +1529,7 @@
       return load(true);
     }
 
-    if (d.mljobs) { M.jobsOpen = !M.jobsOpen; try { localStorage.setItem("ml.jobsOpen", M.jobsOpen ? "1" : "0"); } catch (_) {} return redraw(); }
+    if (d.mljobs) { M.jobsOpen = !M.jobsOpen; M.jobsFailed = false; try { localStorage.setItem("ml.jobsOpen", M.jobsOpen ? "1" : "0"); } catch (_) {} return redraw(); }
     if (d.mlrules) { M.rulesOpen = !M.rulesOpen; return redraw(); }
     if (d.mlscan) {
       const res = await api("media/scan", {});
@@ -1768,8 +1803,103 @@
     });
   });
 
+  /* Needs Attention. gaps(): how far each gap-filling recipe is from its target (exact-count recipes have no
+     target). fill(): queue one recipe's shortfall. twins() and queueTwins(): the clean pictures that can be made
+     without rewording anything by hand. show(): open the library on one thing, with every other filter cleared. */
+  async function refresh() {
+    const res = await api("media/library");
+    if (!res.ok) throw new Error(res.error || "Could not read the media library.");
+    M.lib = res; M.jobs = res.jobs || []; M.queue = res.queue || M.queue;
+    if (res.recipes) M.recipes = res.recipes;
+    if (!M.rulesDraft) M.rulesDraft = { rules: clone(res.rules), options: clone(res.options) };
+  }
+  async function gaps() {
+    await refresh();
+    return M.recipes.filter(r => !r.exact).map(r => {
+      const plan = recPlan(r), short = plan.filter(p => p.needC + p.needN + p.held > 0);
+      return { id: r.id, name: r.name, short: plan.reduce((n, p) => n + p.needC + p.needN, 0),
+        held: plan.reduce((n, p) => n + p.held, 0), targets: short.map(p => p.label) };
+    });
+  }
+  async function fill(id, progress) {
+    await refresh();                        // fresh counts, so nothing already queued is asked for twice
+    const r = M.recipes.find(x => x.id === id);
+    if (!r) throw new Error("That recipe is no longer saved.");
+    const d = clone(r);
+    return recQueue(d, recPlan(d), progress);
+  }
+  // A subject with only NSFW pictures can have a twin made unasked only from her cast portrait prompt, made decent
+  // by the same rule the recipes use. Anything else needs its prompt reworded by hand (Coverage & gaps).
+  function twins() {
+    const groups = {};
+    items().filter(i => i.type === "image" && !i.missing && i.subject).forEach(i => { const k = i.kind + ":" + i.subject; (groups[k] = groups[k] || []).push(i); });
+    const out = { ready: [], waiting: 0, byHand: 0 };
+    // The server refuses a prompt that still reads as NSFW, so those are not offered. Same word list (media.py).
+    const rude = rudeWords();
+    Object.values(groups).filter(g => g.some(i => i.nsfw) && !g.some(isClean)).forEach(g => {
+      const { kind, subject } = g[0];
+      if (M.jobs.some(j => j.type !== "video" && ACTIVE.includes(j.status) && j.kind === kind && j.subject === subject && j.nsfw === "no")) { out.waiting++; return; }
+      const base = kind === "persona" && (CFG.characters[subject] || {}).portrait_prompt;
+      const src = g.slice().sort(byAdded)[0], mood = src.roles.map(r => PERSONA_MOODS[r]).find(Boolean) || "";
+      const prompt = base ? cleanText(base, mood) : "";
+      if (!prompt || !rude || rude.test(prompt)) { out.byHand++; return; }
+      out.ready.push({ label: subjectName(kind, subject), body: { kind, subject, roles: src.roles.slice(), prompt,
+        aspect: "3:4", count: 1, nsfw: "no", tags: "clean-twin, clean", require_clean: true } });
+    });
+    return out;
+  }
+  async function queueTwins(progress) {
+    await refresh();
+    const { ready } = twins();
+    let made = 0, failed = 0, last = "";
+    for (const t of ready) {
+      const res = await api("media/generate", t.body);
+      if (res.ok) made++; else { failed++; last = `${t.label}: ${res.error}`; }
+      progress(`Queued ${made} of ${ready.length}…`);
+    }
+    return { made, failed, last };
+  }
+  // Two more pictures for each overworked slot (attention.py), in the same rating as the busy one, with the
+  // recipes' own prompts. A clean prompt that still reads as NSFW is left for rewording by hand.
+  function fresh(slots) {
+    const rude = rudeWords();
+    const out = { ready: [], byHand: 0 };
+    slots.forEach(s => {
+      const d = { id: "fresh", name: "Fresh faces", kind: s.kind, subjects: [s.subject], roles: [s.role], by: "role", mode: "pairs",
+        exact: true, clean: s.nsfw ? 0 : 2, nsfw: s.nsfw ? 2 : 0, count: 0, mood: "", pose: true, tag: "fresh-faces" };
+      const plan = recPlan(d), pr = plan.length ? recPrompts(d, plan[0].t) : null;
+      if (!pr || !(s.nsfw ? pr.nsfwP : pr.cleanP && rude && !rude.test(pr.cleanP))) { out.byHand++; return; }
+      out.ready.push({ label: plan[0].label, d, pictures: 2 });
+    });
+    return out;
+  }
+  async function paintFresh(slots, progress) {
+    await refresh();
+    const { ready } = fresh(slots);
+    let made = 0, failed = 0, last = "";
+    for (const f of ready) {
+      const done = made;
+      const res = await recQueue(f.d, recPlan(f.d), () => progress(`Queueing ${f.label}…`));
+      made = done + res.made; failed += res.failed; last = res.last || last;
+    }
+    return { made, failed, last };
+  }
+  function show(want) {
+    Object.assign(M, { kind: "", subject: "", role: "", port: "", job: "", type: "", nsfw: "", review: false, tag: "", motion: "", q: "", cov: false, jobsPop: false, jobsFailed: false });
+    M.sel.clear(); M.drawer.open = false; M.vid.open = false; M.rec.open = false;
+    if (want.review) M.review = true;
+    if (want.coverage) M.cov = true;
+    if (want.jobs) { M.jobsPop = true; M.jobsFailed = !!want.failed; }
+    if (want.recipe) {
+      const r = M.recipes.find(x => x.id === want.recipe);
+      if (r) { M.kind = r.kind; M.rec = { open: true, draft: clone(r), busy: false, prog: "" }; }
+    }
+    const it = want.item && byId(want.item);
+    if (it) { M.kind = it.kind; M.sel.add(it.id); M.last = it.id; }
+  }
+
   window.SeaTraderMedia = {
-    render, recPlan, recPrompts, _state: M,   // recPlan and recPrompts are read by tests/tax_weather_recipe_test.cjs
+    render, recPlan, recPrompts, gaps, fill, twins, queueTwins, fresh, paintFresh, show, _state: M,   // recPlan and recPrompts are read by tests/tax_weather_recipe_test.cjs
     enter() { if (M.lib) load(true); },
     leave() { document.body.classList.remove("ml-active", "ml-navmin"); if (M.poll) { clearInterval(M.poll); M.poll = null; } },
   };

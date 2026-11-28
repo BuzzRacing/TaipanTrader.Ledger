@@ -83,3 +83,13 @@ eq([exp[0].needC, exp[0].needN], [0, 25], "exact plain: count pictures each");
 const ex0 = media.recPlan({ kind: "persona", subjects: ["crier"], roles: ["weather_nude_calm"], by: "role", mode: "pairs", clean: 0, nsfw: 0, count: 1, mood: "", pose: true, exact: true });
 eq([ex0[0].needC, ex0[0].needN], [0, 0], "exact with 0 makes nothing");
 console.log("exact-count recipe: queues the numbers asked for");
+
+// A clean prompt that reads as NSFW is held back, never counted as something to queue.
+M.lib.nsfw_words = "\\b(topless)\\b";
+WET.weather_clean_calm.variants.clean = ["C1", "completely topless on the quay"];
+const held = media.recPlan({ kind: "persona", subjects: ["crier"], roles: ["weather_clean_calm"], by: "role", mode: "pairs", clean: 3, nsfw: 0, count: 1, mood: "", pose: true });
+eq([held[0].needC, held[0].held, held[0].needN], [0, 2, 0], "held back");
+WET.weather_clean_calm.variants.clean = ["C1", "C2"];
+const ok = media.recPlan({ kind: "persona", subjects: ["crier"], roles: ["weather_clean_calm"], by: "role", mode: "pairs", clean: 3, nsfw: 0, count: 1, mood: "", pose: true });
+eq([ok[0].needC, ok[0].held], [2, 0], "a decent prompt is queued as before");
+console.log("recipes: a clean prompt that reads as NSFW is held back");

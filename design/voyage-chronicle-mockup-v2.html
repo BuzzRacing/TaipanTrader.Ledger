@@ -1,0 +1,610 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voyage Chronicle: mock-up 2</title>
+<link rel="stylesheet" href="../web/dialogue-report.css">
+<style>
+/* MOCK-UP 2 (28 Nov 2026). Invented figures for one house; pictures are family-safe ones from the Media Library.
+   Fonts and colours are the live Admin > Look & Style settings (crimson.ledger/theme.css). Charts are the game's own
+   (web/dialogue-charts.js, web/chart.js). Panels alternate: a persona panel, then a port panel. */
+@font-face { font-family: "Alegreya"; font-weight: 400 700; font-display: swap; src: url(../web/fonts/alegreya-latin-77f23cbd.woff2) format("woff2"); }
+@font-face { font-family: "Alegreya"; font-style: italic; font-weight: 400 700; font-display: swap; src: url(../web/fonts/alegreya-latin-e08163a9.woff2) format("woff2"); }
+@font-face { font-family: "Alegreya SC"; font-weight: 400; font-display: swap; src: url(../web/fonts/alegreya-sc-latin-9bb9d76d.woff2) format("woff2"); }
+@font-face { font-family: "Alegreya SC"; font-weight: 700; font-display: swap; src: url(../web/fonts/alegreya-sc-latin-0c5ccfbb.woff2) format("woff2"); }
+@font-face { font-family: "Uncial Antiqua"; font-display: swap; src: url(../web/fonts/uncial-antiqua-latin-e93ce65c.woff2) format("woff2"); }
+:root {
+  --deck-night: #15100c; --deck-lacquer: #2a1b14; --deck-oxblood: #7b2428; --deck-brass: #c9a34e;
+  --deck-jade: #2f6b5a; --deck-ivory: #f1e3c5; --deck-storm: #385467; --deck-leather: #6b452d;
+  --title: "Uncial Antiqua", "Palatino Linotype", Palatino, Georgia, serif;
+  --serif: "Alegreya", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --sans: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+  --special: "Alegreya SC", "Palatino Linotype", Palatino, Georgia, serif;
+  --brass-hi: color-mix(in srgb, var(--deck-brass) 70%, #fff3cf);
+  --edge: color-mix(in srgb, var(--deck-brass) 32%, transparent);
+  --cream: #efe2c2;
+  /* what the report's chart styles read */
+  --ink: var(--deck-ivory); --muted: #b7a588; --brass: var(--deck-brass); --line: var(--edge); --panel: #221812; --panel-2: #2c1f16; --bg: var(--deck-night);
+  --c0: #6d5a45; --c1: #3987e5; --c2: #d95926; --c3: #199e70; --c4: #c98500; --c5: #8c7456;
+  --h1: #7a4a10; --h2: #a8701a; --h3: #d19a2e; --h4: #f2cf7a; --up: #0ca30c; --down: #d03b3b; --grid: #3d2e20; --surface: #1d140e;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--deck-night); color: var(--deck-ivory); font: 17px/1.5 var(--sans); overflow-x: hidden; }
+img { display: block; max-width: 100%; }
+h1, h2, h3 { font-family: var(--serif); margin: 0; font-weight: 700; }
+p { margin: 0; }
+.wrap { width: min(1280px, 100% - 4rem); margin-inline: auto; position: relative; z-index: 2; }
+.kicker { font: 700 1rem var(--special); letter-spacing: .14em; color: var(--deck-brass); }
+.h { font-size: clamp(2rem, 4.2vw, 3.4rem); line-height: 1.08; display: flex; align-items: center; gap: 1rem; }
+.h::after { content: ""; flex: 1; height: 2px; background: linear-gradient(90deg, var(--deck-brass), transparent); }
+.lede { font: 1.25rem var(--serif); color: var(--muted); max-width: 52ch; margin-top: .7rem; }
+section { position: relative; min-height: 100vh; padding: 6.5rem 0 5rem; overflow: clip; }
+[data-rv] { opacity: 0; transform: translateY(34px); transition: opacity .9s ease, transform .9s cubic-bezier(.2,.7,.2,1); transition-delay: calc(var(--i, 0) * 90ms); }
+[data-rv="left"] { transform: translateX(-60px); } [data-rv="right"] { transform: translateX(60px); } [data-rv="zoom"] { transform: scale(.92); }
+[data-rv].in { opacity: 1; transform: none; }
+.enter { animation: enter 1.1s cubic-bezier(.2,.7,.2,1) calc(var(--i, 0) * 180ms + .3s) both; } @keyframes enter { from { opacity: 0; translate: 0 40px; } }
+
+.bar { position: fixed; inset: 0 0 auto 0; z-index: 50; display: flex; align-items: center; gap: 1rem; padding: .55rem 1.1rem; background: linear-gradient(180deg, rgba(21,16,12,.9), rgba(21,16,12,0)); pointer-events: none; }
+.bar > * { pointer-events: auto; } .bar b { font: 1.1rem var(--title); color: var(--brass-hi); text-shadow: 0 1px 6px #000; }
+.bar .mock { font: 700 .8rem var(--special); letter-spacing: .1em; color: var(--deck-night); background: var(--deck-brass); padding: .15rem .6rem; border-radius: 99px; }
+button.btn, .bar button { font: 600 .95rem var(--sans); color: var(--deck-ivory); background: var(--deck-lacquer); border: 1px solid var(--edge); border-radius: 8px; padding: .5rem 1rem; cursor: pointer; min-height: 44px; }
+.bar button { margin-left: auto; } .bar button[aria-pressed="true"], button.btn:hover, .bar button:hover { background: var(--deck-brass); color: var(--deck-night); }
+.progress { position: fixed; top: 0; left: 0; height: 3px; width: 100%; z-index: 60; background: linear-gradient(90deg, var(--deck-oxblood), var(--deck-brass)); transform-origin: 0 50%; transform: scaleX(0); }
+.rail { position: fixed; right: 12px; top: 50%; translate: 0 -50%; z-index: 40; display: grid; gap: 11px; }
+.rail a { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--deck-brass); background: rgba(21,16,12,.7); position: relative; transition: .3s; }
+.rail a.on { background: var(--deck-brass); scale: 1.35; }
+.rail a span { position: absolute; right: 22px; top: 50%; translate: 0 -50%; white-space: nowrap; font: .85rem var(--special); background: var(--deck-lacquer); color: var(--deck-ivory); border: 1px solid var(--edge); padding: .15rem .55rem; border-radius: 6px; opacity: 0; pointer-events: none; transition: .2s; }
+.rail a:hover span, .rail a:focus-visible span { opacity: 1; }
+.artnote { display: none; position: absolute; z-index: 9; left: 12px; top: 66px; max-width: min(330px, 80%); font: .85rem/1.35 var(--sans); color: var(--deck-night); background: var(--brass-hi); border-radius: 6px; padding: .45rem .65rem; box-shadow: 0 6px 20px rgba(0,0,0,.5); text-align: left; text-shadow: none; }
+.artnote code { font-weight: 700; background: rgba(0,0,0,.12); padding: 0 .25rem; border-radius: 3px; }
+.persona { cursor: pointer; }
+.artnote b { font: 700 .75rem var(--special); letter-spacing: .1em; display: block; }
+body.notes .artnote { display: block; } body.notes [data-art] { outline: 3px dashed var(--brass-hi); outline-offset: -3px; }
+
+/* ===== persona panels: large, flush to one side, blended; no frame, no tilt ===== */
+.persona { position: absolute; top: 0; bottom: 0; width: 44%; margin: 0; z-index: 1; }
+.persona > div { position: sticky; top: 0; height: 100vh; max-height: 100%; overflow: hidden; }
+.persona :is(img, video) { width: 100%; height: 100%; object-fit: cover; object-position: 50% 8%; scale: 1.14; transition: scale 2.4s cubic-bezier(.2,.7,.3,1); }
+.soul.seen .persona :is(img, video) { scale: 1; }
+.right .persona { right: 0; } .left .persona { left: 0; }
+.right .persona :is(img, video) { mask-image: linear-gradient(90deg, transparent, #000 44%); } .left .persona :is(img, video) { mask-image: linear-gradient(270deg, transparent, #000 44%); }
+.persona figcaption { position: absolute; bottom: 1.3rem; color: #fff; text-shadow: 0 2px 10px #000, 0 0 24px #000; font: 700 1.6rem var(--serif); }
+.persona figcaption small { display: block; font: 1rem var(--special); }
+.right .persona figcaption { right: 2.6rem; text-align: right; } .left .persona figcaption { left: 1.6rem; }
+.soul .copy { width: 60%; } .left .copy { margin-left: auto; }
+.cream { background: var(--cream); color: var(--deck-lacquer); --ink: var(--deck-lacquer); --muted: var(--deck-leather); --surface: #f4e9cf; --grid: #d6c293; --panel: #f6edd7; --line: rgba(107,69,45,.35);
+  --h1: #ead7a6; --h2: #dcb765; --h3: #b98a2c; --h4: #7b4c10; }
+.cream .kicker { color: var(--deck-oxblood); } .cream .h::after { background: linear-gradient(90deg, var(--deck-leather), transparent); }
+.cream .card { background: rgba(255,250,236,.72); border-color: rgba(107,69,45,.35); }
+.cream .dc .axis, .cream .dc .link { stroke: #a58a5c; } .cream .dc .big { fill: var(--deck-lacquer); } .cream .needle { fill: var(--deck-lacquer); }
+.cream .dr-dial > b, .cream .dr-key b { color: var(--deck-lacquer); } .cream .h0 { --heat: #f2e6c6; } .cream .dc .incell.l1, .cream .dc .incell.l2 { fill: #2a1b14; } .cream .dc .incell.l3, .cream .dc .incell.l4 { fill: #fff6df; }
+.said { margin-top: 1.4rem; font: italic 1.45rem/1.35 var(--serif); border-left: 4px solid var(--deck-oxblood); padding-left: 1rem; max-width: 46ch; }
+.said cite { display: block; font: 1rem var(--special); font-style: normal; margin-top: .35rem; opacity: .8; }
+
+/* ===== port panels: a port behind everything, drifting slowly ===== */
+.portbg { position: absolute; inset: 0; overflow: clip; z-index: 0; }
+.portbg > div { position: sticky; top: 0; height: 100vh; overflow: hidden; }
+.portbg img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: drift 38s ease-in-out infinite alternate; }
+@keyframes drift { from { scale: 1.06; translate: -1.5% 0; } to { scale: 1.2; translate: 1.5% -1%; } }
+.portbg > div::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(21,16,12,.82), rgba(21,16,12,.42) 45%, rgba(21,16,12,.8)); }
+.portname { position: absolute; left: 1.4rem; bottom: 1rem; z-index: 3; font: 700 1rem var(--special); letter-spacing: .14em; color: var(--brass-hi); text-shadow: 0 1px 8px #000; }
+.portname::before { content: "⚓︎ "; }
+.port .lede { color: var(--deck-ivory); }
+.card { background: rgba(21,16,12,.84); border: 1px solid var(--edge); border-radius: 14px; padding: 1rem 1.2rem 1.1rem; min-width: 0; }
+.card h3 { font-size: 1.25rem; } .card > p { color: var(--muted); font-size: .9rem; margin-bottom: .6rem; }
+.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.1rem; margin-top: 1.6rem; align-items: start; }
+.two.wide-left { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }
+.dr .dr-dials { grid-template-columns: repeat(3, 1fr); margin: 0; } .dr .dr-dial { background: transparent; border: 0; padding: .3rem; }
+
+.gamemap { --teak: #45291a; --gold: #b08a2e; --vermilion: #b3261e; --sea: #12282b; --land: #e9dcb8; --jade: #2f6b5a; --radius: 8px; --edge-hi: color-mix(in srgb, var(--deck-brass) 70%, transparent); }
+.gamemap svg.chart { max-width: 68rem; margin: 0 auto; }
+.gamemap .run { fill: none; stroke: #ffd877; stroke-linecap: round; opacity: .85; filter: drop-shadow(0 0 4px #000); }
+.gamemap .run.top { stroke: #ff7d62; }
+.gamemap .calls { fill: rgba(255,216,119,.18); stroke: #ffd877; stroke-width: 2; }
+.c0 { --k: var(--c0); } .c1 { --k: var(--c1); } .c2 { --k: var(--c2); } .c3 { --k: var(--c3); } .c4 { --k: var(--c4); } .c5 { --k: var(--c5); }
+
+/* the report's motion, replayed every time a chart scrolls into view */
+.dr > * { opacity: 0; } .dr.play > * { opacity: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  .dr.play .a-grow { transform-box: fill-box; transform-origin: bottom; animation: dr-grow 1s cubic-bezier(.2,.9,.3,1.15) var(--d, 0ms) backwards; }
+  .dr.play .a-slide { transform-box: fill-box; transform-origin: left; animation: dr-slide 1.1s cubic-bezier(.2,.9,.3,1.1) var(--d, 0ms) backwards; }
+  .dr.play .a-pop { transform-box: fill-box; transform-origin: center; animation: dr-pop .7s cubic-bezier(.2,.9,.3,1.35) var(--d, 0ms) backwards; }
+  .dr.play .a-fade { animation: dr-fade 1.2s ease var(--d, 0ms) backwards; }
+  .dr.play .a-draw { stroke-dasharray: 1; animation: dr-draw 2.4s ease-in-out backwards; }
+  .dr.play .a-dial { animation: dr-dial 1.8s cubic-bezier(.3,.8,.3,1) backwards; }
+  .dr.play .a-needle { animation: dr-needle 2.2s cubic-bezier(.35,1.5,.45,1) backwards; }
+  .dr.play .flow { stroke-dasharray: none; }
+}
+
+/* cover */
+.cover { padding: 0; display: grid; align-items: end; }
+.cover .portbg > div::after { background: linear-gradient(180deg, rgba(21,16,12,.35), rgba(21,16,12,.15) 40%, var(--deck-night) 99%), linear-gradient(90deg, rgba(21,16,12,.8), transparent 60%); }
+.cover .persona { width: 50%; }
+.cover .wrap { padding-bottom: 6rem; }
+.cover .eyebrow { font: clamp(1.2rem, 2.4vw, 2rem) var(--title); color: var(--brass-hi); }
+.cover h1 { font-size: clamp(3.4rem, 8.5vw, 7.4rem); line-height: .95; text-shadow: 0 4px 30px #000; margin-top: .6rem; max-width: 9ch; }
+.cover .who { margin-top: 1.3rem; display: flex; align-items: center; gap: 1rem; }
+.cover .who img { width: 80px; height: 80px; border-radius: 50%; object-fit: cover; } .cover .who b { font: 700 1.6rem var(--serif); display: block; }
+.scrollcue { position: absolute; left: 50%; bottom: 1.1rem; translate: -50% 0; z-index: 3; font: .95rem var(--special); letter-spacing: .16em; color: var(--brass-hi); animation: bob 2.2s ease-in-out infinite; }
+@keyframes bob { 50% { translate: -50% 8px; } }
+
+/* chapter 1 */
+.breath { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 2rem; border-block: 2px solid rgba(107,69,45,.35); }
+.breath div { padding: 1rem .4rem; text-align: center; } .breath div + div { border-left: 1px solid rgba(107,69,45,.35); }
+.breath b { display: block; font: 700 clamp(2.4rem, 4.4vw, 3.8rem)/1 var(--serif); } .breath small { font: 700 .9rem var(--special); letter-spacing: .08em; color: var(--deck-leather); }
+.turned { margin-top: 1.4rem; display: flex; align-items: baseline; gap: 1.2rem; flex-wrap: wrap; font: 700 clamp(2.6rem, 5.4vw, 4.8rem) var(--serif); }
+.turned small { font: 700 1rem var(--special); color: var(--deck-leather); display: block; } .turned .to { color: var(--deck-oxblood); } .turned .arrow { color: var(--deck-leather); animation: nudge 1.6s ease-in-out infinite; }
+@keyframes nudge { 50% { translate: 12px 0; } }
+
+/* chapter 2: scroll-driven fortune */
+.fortune { padding: 0; height: 520vh; }
+.fortune .stick { position: sticky; top: 0; height: 100vh; overflow: hidden; }
+.fortune .persona { width: 42%; z-index: 2; }
+#beatPic { position: relative; height: 100%; max-height: none; }
+.fortune .persona :is(img, video) { position: absolute; inset: 0; opacity: 0; transition: opacity .8s, scale 6s linear; mask-image: linear-gradient(90deg, transparent, #000 40%); }
+.fortune .persona :is(img, video).on { opacity: 1; scale: 1; }
+.fortune .shade { position: absolute; inset: auto 0 0 0; height: 55%; background: linear-gradient(transparent, rgba(21,16,12,.94)); z-index: 2; }
+.fortune .txt { position: absolute; top: auto; height: auto; right: 2.4rem; bottom: 1.6rem; left: 18%; z-index: 3; text-align: right; }
+.fortune .txt time { font: 700 1.05rem var(--special); color: var(--deck-brass); } .fortune .txt h3 { font-size: 2.2rem; } .fortune .txt p { font: 1.2rem var(--serif); } .fortune .txt cite { display: block; margin-top: .5rem; font: italic 1.05rem var(--serif); color: var(--muted); }
+.fortune .left-col { position: relative; z-index: 3; width: 63%; height: 100%; padding: 4.6rem 0 3rem 2.4rem; display: grid; grid-template-rows: auto 1fr; gap: 1.2rem; }
+.fchart { position: relative; min-height: 0; padding: .8rem; }
+.fchart svg { position: absolute; inset: .8rem; width: calc(100% - 1.6rem); height: calc(100% - 1.6rem); overflow: visible; }
+.fchart .g line { stroke: #4a3a28; stroke-dasharray: 2 6; } .fchart text { fill: var(--muted); font: 13px var(--sans); }
+.fchart .ln { fill: none; stroke: var(--brass-hi); stroke-width: 3.5; stroke-linejoin: round; filter: drop-shadow(0 0 8px rgba(201,163,78,.65)); } .fchart .ar { fill: url(#fgrad); }
+.fchart .pin circle { fill: var(--deck-night); stroke: var(--deck-brass); stroke-width: 2.5; transition: .4s; } .fchart .pin.on circle { fill: var(--brass-hi); r: 9; }
+.fchart .pin text { fill: var(--deck-ivory); font: 700 14px var(--special); opacity: 0; transition: .4s; paint-order: stroke; stroke: #15100c; stroke-width: 4px; } .fchart .pin.on text { opacity: 1; }
+.fnow { position: absolute; left: 1.4rem; top: .9rem; z-index: 2; } .fnow small { font: 700 1rem var(--special); color: var(--muted); display: block; } .fnow b { font: 700 clamp(2.2rem, 4.4vw, 3.8rem)/1 var(--serif); color: var(--brass-hi); }
+
+/* race */
+.race-bar { display: flex; align-items: center; gap: .9rem; margin: .6rem 0 .8rem; } .race-bar input { flex: 1; accent-color: var(--deck-oxblood); } .race-bar b { font: 700 1.5rem var(--serif); min-width: 10rem; text-align: right; }
+.race-bar button { font: 600 .95rem var(--sans); background: var(--deck-oxblood); color: #fff3da; border: 0; border-radius: 8px; padding: .5rem 1rem; min-height: 44px; cursor: pointer; min-width: 6.5rem; }
+.lanes { position: relative; height: 216px; }
+.lane { position: absolute; inset: 0 0 auto 0; height: 66px; display: grid; grid-template-columns: 60px 11rem 1fr 5.5rem; gap: .8rem; align-items: center; transition: transform .7s cubic-bezier(.3,1.3,.5,1); }
+.lane img { width: 60px; height: 60px; border-radius: 50%; object-fit: cover; } .lane span { font: 700 1.15rem/1.15 var(--serif); }
+.lane div { height: 26px; } .lane i { display: block; height: 100%; width: 0; background: var(--k); border-radius: 0 13px 13px 0; transition: width .45s linear; } .lane b { font: 700 1.3rem var(--serif); }
+
+/* golden sale */
+.cargoart { display: grid; grid-template-columns: 300px 1fr; gap: 1.4rem; align-items: center; margin-top: 1.2rem; }
+.cargoart > img { width: 300px; aspect-ratio: 1; object-fit: cover; mask-image: radial-gradient(closest-side, #000 72%, transparent); animation: floaty 6s ease-in-out infinite; }
+@keyframes floaty { 50% { translate: 0 -10px; } }
+.profit b { display: block; font: 700 clamp(3.6rem, 7.4vw, 6.4rem)/1 var(--serif); color: var(--deck-jade); } .profit span { font: 700 1.2rem var(--special); color: var(--deck-leather); }
+.legline { font: 700 1.35rem var(--serif); margin-bottom: .5rem; }
+.stamp { display: inline-block; margin-top: .8rem; border: 4px double var(--deck-oxblood); color: var(--deck-oxblood); font: 700 1.15rem var(--special); letter-spacing: .12em; padding: .25rem .9rem; opacity: 0; scale: 2.2; transition: .45s cubic-bezier(.3,1.6,.5,1) 1.2s; }
+.in .stamp { opacity: 1; scale: 1; }
+
+/* worst night: storm behind, persona flush right; no rain lines */
+.night { background: #0a0d10; }
+.night .portbg img { filter: brightness(.62) saturate(.75); animation: heave 9s ease-in-out infinite; }
+@keyframes heave { 0%,100% { rotate: -1.2deg; scale: 1.14; } 50% { rotate: 1.4deg; scale: 1.18; translate: 0 -12px; } }
+.night .portbg > div::after { background: linear-gradient(180deg, rgba(10,13,16,.7), rgba(10,13,16,.25) 45%, rgba(10,13,16,.85)); }
+.flash { position: absolute; inset: 0; background: #dfe9ff; opacity: 0; animation: flash 7s infinite; mix-blend-mode: overlay; pointer-events: none; z-index: 1; }
+@keyframes flash { 0%, 91%, 94%, 100% { opacity: 0; } 92% { opacity: .8; } 93% { opacity: .15; } 93.5% { opacity: .6; } }
+.date { font: 700 clamp(3rem, 7vw, 6rem)/1 var(--serif); text-shadow: 0 0 40px rgba(180,210,255,.5); margin-top: .8rem; }
+.toll { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 1.4rem; border-block: 1px solid rgba(199,214,226,.35); background: rgba(10,13,16,.55); }
+.toll div { padding: .9rem; } .toll div + div { border-left: 1px solid rgba(199,214,226,.25); } .toll small { font: 700 .9rem var(--special); color: #c7d6e2; display: block; } .toll b { font: 700 2.3rem var(--serif); color: #ff9d87; display: block; } .toll span { color: #c7d6e2; font-size: .95rem; }
+.night .said { border-color: #c7d6e2; }
+
+/* ranks: every level, with the badge starred in the Media Library */
+.ladder { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1.6rem .8rem; margin-top: 2rem; }
+.rung { text-align: center; opacity: 0; scale: .4; transition: .6s cubic-bezier(.3,1.5,.5,1) calc(var(--i) * 230ms + .2s); }
+.ladder.in .rung { opacity: 1; scale: 1; }
+.rung img { width: 168px; height: 168px; object-fit: cover; margin: 0 auto; border-radius: 50%; filter: drop-shadow(0 10px 18px rgba(0,0,0,.75)); transition: scale .35s; }
+.rung img:hover { scale: 1.16; }
+.rung img.plain { border-radius: 0; object-fit: contain; }
+.rung b { display: block; font: 700 1.2rem var(--serif); margin-top: .5rem; text-shadow: 0 1px 8px #000; } .rung small { font: 1rem var(--special); text-shadow: 0 1px 8px #000; color: var(--brass-hi); }
+.rung.ahead img { filter: grayscale(.8) brightness(.65); } .rung.ahead b, .rung.ahead small { color: var(--muted); }
+.rung.here img { animation: glow 2.6s ease-in-out infinite; } @keyframes glow { 50% { filter: drop-shadow(0 0 28px rgba(232,184,74,.95)); } }
+
+/* honours + close */
+.medals { display: grid; grid-template-columns: repeat(6, 1fr); gap: .8rem; margin-top: 1.8rem; }
+.medal { text-align: center; background: rgba(21,16,12,.84); border: 1px solid var(--edge); border-radius: 12px; padding: 1rem .6rem; } .medal.won { border-color: var(--deck-brass); box-shadow: 0 0 30px rgba(201,163,78,.25); }
+.medal i { font-style: normal; font-size: 2.2rem; display: grid; place-items: center; width: 68px; height: 68px; margin: 0 auto .5rem; border-radius: 50%; border: 3px double var(--deck-brass); color: var(--brass-hi); }
+.medal b { display: block; font: 700 1.15rem var(--serif); } .medal span { color: var(--brass-hi); } .medal small { display: block; color: var(--muted); font-size: .85rem; }
+.close { display: grid; align-items: center; }
+.close h2 { font-size: clamp(2.8rem, 6vw, 5.2rem); line-height: 1.02; color: var(--brass-hi); }
+.seal { width: 120px; height: 120px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #c8413f, var(--deck-oxblood) 60%, #4b1215); margin-top: 1.6rem; display: grid; place-items: center; font: 2.4rem var(--title); color: #e9b3a6; box-shadow: 0 10px 30px rgba(0,0,0,.6), inset 0 0 0 8px rgba(0,0,0,.12); opacity: 0; scale: 3; transition: .5s cubic-bezier(.3,1.4,.5,1) .8s; } .in .seal { opacity: 1; scale: 1; }
+.acts { display: flex; gap: .8rem; flex-wrap: wrap; margin-top: 1.6rem; }
+.toast { position: fixed; left: 50%; bottom: 24px; translate: -50% 90px; background: var(--brass-hi); color: var(--deck-night); padding: .6rem 1.1rem; border-radius: 8px; z-index: 99; transition: translate .4s; font-weight: 600; } .toast.on { translate: -50% 0; }
+#dr-tip { --muted: #b7a588; color: #f1e3c5; display: block; }
+#dr-tip[hidden] { display: none; } #dr-tip div:first-child { font-weight: 700; color: #fff3da; }
+
+@media (max-width: 900px) {
+  .wrap { width: calc(100% - 2rem); } .rail { display: none; }
+  .soul { padding-top: 0; } .soul .persona { position: relative; width: 100%; height: 460px; } .persona > div { position: relative; height: 100%; }
+  .fortune .persona > .txt { position: absolute; height: auto; } .fortune .persona > .shade { position: absolute; height: 38%; }
+  .right .persona :is(img, video), .left .persona :is(img, video) { mask-image: linear-gradient(#000 62%, transparent); } .soul .copy { width: auto; }
+  .right .persona figcaption, .left .persona figcaption { left: 1rem; right: auto; text-align: left; }
+  .cover { padding-top: 0; } .cover .persona { position: absolute; width: 100%; height: auto; } .cover .persona :is(img, video) { mask-image: linear-gradient(#000 40%, transparent 85%); }
+  .two, .two.wide-left, .cargoart { grid-template-columns: minmax(0, 1fr); } .cargoart > img { width: 220px; margin: auto; }
+  .breath { grid-template-columns: 1fr 1fr; } .toll { grid-template-columns: 1fr; } .medals { grid-template-columns: 1fr 1fr; } .ladder { grid-template-columns: repeat(2, 1fr); } .rung img { width: 120px; height: 120px; }
+  .fortune .left-col { width: 100%; height: 62%; padding: 4rem .8rem 0; } .fortune .persona { top: 62%; width: 100%; } .fortune .persona :is(img, video) { mask-image: none; object-position: 50% 12%; } .fortune .shade { height: 38%; } .fortune .txt { left: 1rem; right: 1rem; bottom: .8rem; } .fortune .txt h3 { font-size: 1.5rem; } .fortune .txt p { font-size: 1rem; } .fortune .txt cite { display: none; }
+  .lane { grid-template-columns: 44px 1fr 4.5rem; } .lane img { width: 44px; height: 44px; } .lane span { display: none; }
+  .dr .dr-dials { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  [data-rv], .dr > * { opacity: 1; transform: none; } .stamp, .seal, .rung { opacity: 1; scale: 1; } .persona :is(img, video) { scale: 1; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><clipPath id="dr-round"><circle cx="50" cy="50" r="50"/></clipPath><clipPath id="dr-soft"><rect width="100" height="100" rx="18"/></clipPath></svg>
+<div class="progress" id="progress"></div>
+<header class="bar"><b>Crimson Ledger</b><span class="mock">Mock-up 2</span><button id="notesBtn" aria-pressed="false">Show art notes</button></header>
+<nav class="rail" id="rail" aria-label="Chapters"></nav>
+
+<!-- COVER -->
+<section class="cover soul right" id="cover" data-ch="Cover">
+  <div class="portbg"><div><img data-port="hongkong" src="../web/uploads/historical-port-hongkong.webp" alt=""></div></div>
+  <figure class="persona" data-art><div><img src="../web/media/captain/c_000002/captain-c_000002-b090875e.webp" alt="Captain Isabella Drake"></div><span class="artnote"><b>New art · Chronicle cover</b>Your captain, full height, one pose per epithet (the Bold, the Shrewd, the Stormproof…), painted to blend into the home port.</span></figure>
+  <div class="wrap">
+    <p class="eyebrow enter">The Voyage Chronicle</p>
+    <h1 class="enter" style="--i:1">Drake the Stormproof</h1>
+    <div class="who enter" style="--i:3"><img src="../web/media/house/h_000002/house-h_000002-544f1601.webp" alt=""><div><b>House of Drake &amp; Daughters</b>Hong Kong · January 1860 to December 1864 · finished 1st of 3 houses</div></div>
+  </div>
+  <div class="scrollcue">Scroll to read your voyage ⌄</div>
+</section>
+
+<!-- 1 persona -->
+<section class="soul left cream" id="breath" data-ch="In one breath">
+  <figure class="persona" data-art data-persona="narrator" data-tag="chronicle-breath"><div><figcaption>Roxana Cama<small>First Mate &amp; Queen of the Black Log</small></figcaption></div><span class="artnote"></span></figure>
+  <div class="wrap"><div class="copy">
+    <p class="kicker" data-rv>Chapter one</p><h2 class="h" data-rv>Five years in one breath</h2>
+    <p class="said" data-rv>“I wrote down every month of it, Captain. The clever parts, the foolish parts, and the night you'd rather I left out.”</p>
+    <div class="breath" data-rv>
+      <div><b data-count="60">0</b><small>Months at sea</small></div><div><b data-count="74">0</b><small>Passages</small></div><div><b data-count="10">0</b><small>Ports</small></div><div><b data-count="412">0</b><small>Bargains</small></div>
+    </div>
+    <div class="turned" data-rv><span><small>You sailed out with</small>$400</span><span class="arrow">→</span><span class="to"><small>You came home worth</small><span data-count="2840000" data-fmt="money">$0</span></span></div>
+    <div class="dr" data-chart="dials" style="margin-top:1.2rem"></div>
+  </div></div>
+</section>
+
+<!-- 2 port: scroll-driven fortune -->
+<section class="fortune port" id="fortune" data-ch="The fortune">
+  <div class="portbg"><div><img data-port="hongkong" src="../web/uploads/historical-port-hongkong.webp" alt=""></div></div>
+  <div class="stick">
+    <div class="left-col">
+      <div><p class="kicker">Chapter two · keep scrolling</p><h2 class="h">The rise of the house</h2></div>
+      <div class="card fchart"><div class="fnow"><small id="fDate"></small><b id="fWorth"></b></div><svg id="fSvg" role="img" aria-label="Fortune curve"></svg></div>
+    </div>
+    <figure class="persona" style="right:0" data-art><div id="beatPic"></div><div class="shade"></div>
+      <div class="txt"><time id="bTime"></time><h3 id="bTitle"></h3><p id="bText"></p><cite id="bCite"></cite></div><span class="artnote" id="beatNote"></span></figure>
+  </div>
+</section>
+
+<!-- 3 persona -->
+<section class="soul right cream" id="race" data-ch="The race">
+  <figure class="persona" data-art data-persona="bookmaker" data-tag="chronicle-race"><div><figcaption>Isabel “Fan-Tan Bella” da Rocha<small>Bookmaker of the Golden Fan</small></figcaption></div><span class="artnote"></span></figure>
+  <div class="wrap"><div class="copy">
+    <p class="kicker" data-rv>Chapter three</p><h2 class="h" data-rv>The race of the houses</h2>
+    <p class="said" data-rv>“Every house on these seas has a price, darling. Yours is on my board.”</p>
+    <div class="card" data-rv style="margin-top:1.4rem" id="raceCard"><div class="race-bar"><button type="button" id="play">▶ Play</button><input type="range" id="scrub" min="0" max="60" value="0" aria-label="Month"><b id="raceDate"></b></div><div class="lanes" id="lanes"></div></div>
+    <div class="card" data-rv style="margin-top:1.1rem"><h3>Worth, year by year</h3><p>$ thousands</p><div class="dr" data-chart="houses"></div></div>
+  </div></div>
+</section>
+
+<!-- 4 port -->
+<section class="port" id="seas" data-ch="The passages">
+  <div class="portbg"><div><img data-port="shanghai" src="../web/uploads/historical-port-shanghai.webp" alt=""></div></div><span class="portname">Shanghai</span>
+  <div class="wrap">
+    <p class="kicker" data-rv>Chapter four</p><h2 class="h" data-rv>Where the wind took you</h2>
+    <p class="lede" data-rv>Seventy-four passages, drawn on your own chart.</p>
+    <div class="card" data-rv="zoom" style="margin-top:1.6rem"><h3>Your sea chart</h3><p>The thicker the line, the more often you sailed it. The wider the ring, the more often you called.</p><div class="dr gamemap" data-chart="map"></div></div>
+    <div class="two">
+      <div class="card" data-rv="left"><h3>Your favourite runs</h3><p>Times sailed</p><div class="dr" data-chart="routes"></div></div>
+      <div class="card" data-rv="right"><h3>Foul weather</h3><p>14 storms and 3 typhoons</p><div class="dr" data-chart="weather"></div></div>
+    </div>
+    <div class="card" data-rv style="margin-top:1.1rem"><h3>Year by year, port by port</h3><p>The brighter the square, the more calls that year</p><div class="dr" data-chart="heat"></div></div>
+  </div>
+</section>
+
+<!-- 5 persona -->
+<section class="soul left cream" id="golden" data-ch="Best trade">
+  <figure class="persona" data-art data-persona="comprador" data-tag="chronicle-golden"><div><figcaption>Lau Siu-wah<small>Comprador &amp; Queen of the Godowns</small></figcaption></div><span class="artnote"></span></figure>
+  <div class="wrap"><div class="copy">
+    <p class="kicker" data-rv>Chapter five · your best trade</p><h2 class="h" data-rv>The Golden Sale</h2>
+    <div class="cargoart" data-rv><img data-good="silk" src="../web/uploads/historical-cargo-silk.webp" alt="Silk">
+      <div class="profit"><p class="legline">310 silk · Shanghai → Nagasaki · March 1863</p><b data-count="706800" data-fmt="money">$0</b><span>profit · up 193%</span><br><span class="stamp">Honour: Golden Sale</span></div></div>
+    <p class="said" data-rv>“Every price is fair, darling, if you know exactly when to sell.”</p>
+    <div class="card" data-rv style="margin-top:1.4rem"><h3>The silk price in Nagasaki, 1863</h3><p>Dollars a bolt, month by month. You sold in March.</p><div class="dr" data-chart="candles"></div></div>
+  </div></div>
+</section>
+
+<!-- 6 port -->
+<section class="port" id="purse" data-ch="The purse">
+  <div class="portbg"><div><img data-port="nagasaki" src="../web/uploads/historical-port-nagasaki.webp" alt=""></div></div><span class="portname">Nagasaki</span>
+  <div class="wrap">
+    <p class="kicker" data-rv>Chapter six</p><h2 class="h" data-rv>What filled the purse</h2>
+    <div class="two">
+      <div class="card" data-rv="left"><h3>Profit by cargo</h3><p>$ thousands earned</p><div class="dr" data-chart="donut"></div></div>
+      <div class="card" data-rv="right"><h3>The cargo league</h3><p>Your five biggest earners</p><div class="dr" data-chart="league"></div></div>
+    </div>
+    <div class="card" data-rv style="margin-top:1.1rem"><h3>Where the silver flowed</h3><p>From cargo to the port that paid for it, $ thousands</p><div class="dr" data-chart="sankey"></div></div>
+  </div>
+</section>
+
+<!-- 7 persona over the storm -->
+<section class="soul right night" id="night" data-ch="Worst night">
+  <div class="portbg" data-art><div><img src="../web/media/scene/typhoon/scene-typhoon-f9a7481e.webp" alt=""></div></div><div class="flash"></div>
+  <figure class="persona" data-art data-persona="lender" data-tag="chronicle-night"><div><figcaption>Madam Wu Lian<small>The morning after</small></figcaption></div><span class="artnote"></span></figure>
+  <div class="wrap"><div class="copy">
+    <p class="kicker" data-rv style="color:#c7d6e2">Chapter seven · the night you'd rather forget</p><h2 class="h" data-rv>The worst night</h2>
+    <p class="date" data-rv="zoom">14 August 1862</p>
+    <p class="lede" data-rv>A typhoon found you two days out of Manila with a full hold and a tired crew.</p>
+    <div class="toll" data-rv><div><small>Ship lost</small><b>Sea Swallow</b><span>your second lorcha</span></div><div><small>Gone overboard</small><b data-count="186400" data-fmt="money">$0</b><span>tea and porcelain</span></div><div><small>Worth that month</small><b>−33%</b><span>$910K to $610K</span></div></div>
+    <div class="card" data-rv style="margin-top:1.1rem"><h3>The fall and the climb back</h3><p>Worth in $ thousands, 1862 into 1863</p><div class="dr" data-chart="fall"></div></div>
+    <p class="said" data-rv>“Madam Wu is patient, darling. Her interest is not.”<cite>Madam Wu Lian, when you came to borrow again</cite></p>
+  </div></div>
+</section>
+
+<!-- 8 port -->
+<section class="port" id="ranks" data-ch="The climb">
+  <div class="portbg"><div><img data-port="singapore" src="../web/uploads/historical-port-singapore.webp" alt=""></div></div><span class="portname">Singapore</span>
+  <div class="wrap">
+    <p class="kicker" data-rv>Chapter eight</p><h2 class="h" data-rv>From debtor to Hong Master</h2><p class="lede" data-rv id="climbLede"></p>
+    <div class="ladder" id="ladder"></div>
+    <div class="two">
+      <div class="card" data-rv="left"><h3>Months at each rank</h3><p>How long each step held you</p><div class="dr" data-chart="months"></div></div>
+      <div class="card" data-rv="right"><h3>Your fleet grew</h3><p>Ships and hold at the end of each year</p><div class="dr" data-chart="fleet"></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- 9 persona -->
+<section class="soul left cream" id="guns" data-ch="Sea battles">
+  <figure class="persona" data-art data-persona="bosun" data-tag="chronicle-guns"><div><figcaption>Peggy “Powder” O'Rourke<small>Bosun, Master Gunner &amp; Powder Queen</small></figcaption></div><span class="artnote"></span></figure>
+  <div class="wrap"><div class="copy">
+    <p class="kicker" data-rv>Chapter nine</p><h2 class="h" data-rv>Powder and prizes</h2>
+    <p class="said" data-rv>“Run out the bloody guns, and mind the fingers you still fancy keeping!”</p>
+    <div class="two">
+      <div class="card" data-rv><h3>16 sea battles</h3><p>How they ended</p><div class="dr" data-chart="battles"></div></div>
+      <div class="card" data-rv style="--i:2"><h3>Gunnery</h3><p>Peggy's sums</p><div class="dr" data-chart="gun"></div></div>
+    </div>
+    <div class="card" data-rv style="margin-top:1.1rem"><h3>Every fight</h3><p>Ships you faced against the prize money, $ thousands. Bigger circles sank more.</p><div class="dr" data-chart="scatter"></div></div>
+  </div></div>
+</section>
+
+<!-- 10 port -->
+<section class="port" id="trade" data-ch="Trading habits">
+  <div class="portbg"><div><img data-port="manila" src="../web/uploads/historical-port-manila.webp" alt=""></div></div><span class="portname">Manila</span>
+  <div class="wrap">
+    <p class="kicker" data-rv>Chapter ten</p><h2 class="h" data-rv>How you traded</h2>
+    <div class="two">
+      <div class="card" data-rv="left"><h3>Sales that paid and sales that didn't</h3><p>Each year</p><div class="dr" data-chart="wins"></div></div>
+      <div class="card" data-rv="right"><h3>How big were your profits?</h3><p>The spread of your sales against your rivals'</p><div class="dr" data-chart="spread"></div></div>
+    </div>
+    <div class="card" data-rv style="margin-top:1.1rem"><h3>Your whole trading life, in rings</h3><p>Cargo, then the port where you sold it. $ thousands.</p><div class="dr" data-chart="rings" style="max-width:520px;margin:auto"></div></div>
+  </div>
+</section>
+
+<!-- 11 persona -->
+<section class="soul right cream" id="crown" data-ch="The Crown's share">
+  <figure class="persona" data-art data-persona="customs" data-tag="chronicle-crown"><div><figcaption>Inspector Arabella Vane<small>Boarded you nine times</small></figcaption></div><span class="artnote"></span></figure>
+  <div class="wrap"><div class="copy">
+    <p class="kicker" data-rv>Chapter eleven</p><h2 class="h" data-rv>What they took from you</h2>
+    <p class="said" data-rv>“Your manifest is shite, Captain. Open the bloody hold.”</p>
+    <div class="card" data-rv style="margin-top:1.4rem"><h3>From gross profit to your pocket</h3><p>$ thousands</p><div class="dr" data-chart="waterfall"></div></div>
+    <div class="card" data-rv style="margin-top:1.1rem"><h3>Who got it</h3><p>$ thousands</p><div class="dr" data-chart="takers"></div></div>
+  </div></div>
+</section>
+
+<!-- 12 port -->
+<section class="port" id="honours" data-ch="Honours">
+  <div class="portbg"><div><img data-port="batavia" src="../web/uploads/historical-port-batavia.webp" alt=""></div></div><span class="portname">Batavia</span>
+  <div class="wrap">
+    <p class="kicker" data-rv>Chapter twelve</p><h2 class="h" data-rv>Honours of the voyage</h2>
+    <div class="medals" id="medals"></div>
+    <div class="two">
+      <div class="card" data-rv="left"><h3>House against house</h3><p>Counts for the voyage</p><div class="dr" data-chart="compare"></div></div>
+      <div class="card" data-rv="right"><h3>Final worth</h3><p>$ thousands</p><div class="dr" data-chart="final"></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- CLOSE persona -->
+<section class="soul left close" id="close" data-ch="The books close">
+  <div class="portbg"><div><img data-port="hongkong" src="../web/uploads/historical-port-hongkong.webp" alt=""></div></div>
+  <figure class="persona" data-art data-persona="taxlady" data-tag="chronicle-farewell"><div><figcaption>Mrs. Evelyn Marlowe<small>Registrar of the Merchant Houses</small></figcaption></div><span class="artnote"></span></figure>
+  <div class="wrap"><div class="copy" data-rv>
+    <h2>The books are closed</h2>
+    <p class="said">“Welcome home, Captain. It's all written down.”</p>
+    <div class="seal">CL</div>
+    <div class="acts"><button class="btn" data-mock>Voyage Certificate</button><button class="btn" data-mock>Next house: Blackwood &amp; Co.</button><button class="btn" data-mock>Save the Chronicle as pictures</button></div>
+  </div></div>
+</section>
+<div class="toast" id="toast">Mock-up: this button isn't wired.</div>
+<div id="dr-tip" hidden></div>
+
+<script>const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));</script>
+<script src="../web/chart.js"></script>
+<script src="../web/dialogue-charts.js"></script>
+<script>
+"use strict";
+const te = () => "Sea chart", COLORS = [];
+(async () => {
+const INFO = await fetch("/pi/api/info", { cache: "no-store" }).then(r => r.ok ? r.json() : null).catch(() => null);
+if (!INFO) console.warn("Chronicle mock-up: no /pi/api/info; start it with design/chronicle_preview.py and check the game is up.");
+const pi = u => "/pi" + u;
+/* the game map's own look: the .chart rules of the player screen, read from the game's stylesheets */
+const [base, deck] = await Promise.all(["../web/style.css", "../web/deck.css"].map(u => fetch(u).then(r => r.text())));
+const rules = base.match(/^\.chart[ .][^\r\n]*/gm).concat(deck.match(/^body\.player \.sail-map \.chart [^\r\n]*/gm)).map(l => l.replace(/^(body\.player \.sail-map )?\.chart/, ".gamemap .chart"));
+document.head.appendChild(Object.assign(document.createElement("style"), { textContent: rules.join("\n") }));
+function $(s, r = document) { return r.querySelector(s); }
+function $$(s, r = document) { return [...r.querySelectorAll(s)]; }
+const P = "../web";
+/* every rank, each with the badge the game shows (the starred one, as web/ranks.js picks it) */
+const LOCAL_RANKS = [["debtor", "Debtor", 0], ["clerk", "Clerk", 0], ["trader", "Trader", 10000], ["merchant", "Merchant", 50000], ["senior_merchant", "Senior Merchant", 200000], ["merchant_prince", "Merchant Prince", 500000], ["taipan", "Taipan", 1000000], ["tai_pan_china_seas", "Tai-Pan of the China Seas", 40000000], ["merchant_lord", "Merchant Lord", 100000000], ["hong_master", "Hong Master", 250000000]].map(([id, title, worth]) => ({ id, title, worth }));
+const REACHED_ON = ["Jan 1860", "Jun 1860", "Mar 1861", "Feb 1862", "Jan 1863", "Mar 1863", "Apr 1864"], REACHED = REACHED_ON.length, MONTHS_AT = [5, 9, 11, 11, 2, 13, 9];
+const RANKS = (INFO ? INFO.data.ranks : LOCAL_RANKS).map((r, i) => { const list = INFO?.media?.items?.rank?.[r.id] || [], star = list.find(x => x.p) || list.find(x => x.t === "image");
+  return { title: r.title, worth: r.worth, when: REACHED_ON[i], art: star ? pi(star.u) : `${P}/assets/rank-badges/${r.id}.png` }; });
+if (INFO) { $$("img[data-port]").forEach(im => { const u = INFO.data.graphics.ports?.[im.dataset.port]; if (u) im.src = pi(u); });
+  $$("img[data-good]").forEach(im => { const u = INFO.data.graphics.goods?.[im.dataset.good]; if (u) im.src = pi(u); }); }
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches, C = DCharts;
+function short(n) { const v = Math.abs(n); const f = (x, s) => "$" + String(x >= 100 ? Math.round(x) : x >= 10 ? x.toFixed(1) : x.toFixed(2)).replace(/\.0+$|(\.\d*[1-9])0+$/, "$1") + s;
+  return v >= 1e9 ? f(v / 1e9, "B") : v >= 1e6 ? f(v / 1e6, "M") : v >= 1e4 ? f(v / 1e3, "K") : "$" + Math.round(v).toLocaleString("en-US"); }
+const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+const dateOf = m => MONTHS[m % 12] + " " + (1860 + Math.floor(m / 12));
+const YEARS = ["1860", "1861", "1862", "1863", "1864"];
+const item = (label, value, cls, tip) => ({ label, values: [value], cls, tip });
+const one = cls => [{ name: "", cls }];
+
+/* ---------------------------------------------------------------- the charts (invented figures) ---------- */
+const PORTS = [["hongkong", "Hong Kong", 31], ["shanghai", "Shanghai", 22], ["nagasaki", "Nagasaki", 20], ["manila", "Manila", 8], ["foochow", "Foochow", 7], ["saigon", "Saigon", 6], ["bangkok", "Bangkok", 5], ["singapore", "Singapore", 9], ["batavia", "Batavia", 4], ["calcutta", "Calcutta", 2]];
+function gameChart() {
+  if (!INFO) return `<p class="dr-empty">The game at crimson.ledger could not be reached, so its chart is not shown.</p>`;
+  const D = Object.assign({}, INFO.data, { graphics: Object.assign({}, INFO.data.graphics, { chart_bg: pi(INFO.data.graphics.chart_bg) }) });
+  const at = k => D.ports[k];
+  const runs = RUNS.map(([a, b, n], i) => { const p = at(a), q = at(b), mx = (p.x + q.x) / 2 + (q.y - p.y) * .16, my = (p.y + q.y) / 2 - (q.x - p.x) * .16;
+    return `<path class="run${i ? "" : " top"} a-draw" pathLength="1" style="animation-delay:${i * 180}ms" stroke-width="${1.5 + n * .42}" d="M${p.x} ${p.y}Q${mx} ${my} ${q.x} ${q.y}" data-tip="${esc(p.name + " to " + q.name + "|" + n + " times")}"/>`; }).join("");
+  const rings = PORTS.map(([k, , n], i) => `<circle class="calls a-pop" style="--d:${600 + i * 90}ms" cx="${at(k).x}" cy="${at(k).y}" r="${14 + n * .75}" data-tip="${esc(at(k).name + "|" + n + " calls")}"/>`).join("");
+  const svg = Chart.svg({ data: D, players: [], crackdown: [], hideWeather: true, hideRose: true }), split = svg.indexOf('<g class="port');
+  return svg.slice(0, split) + runs + rings + svg.slice(split);
+}
+const RUNS = [["shanghai", "nagasaki", 19], ["hongkong", "shanghai", 14], ["hongkong", "singapore", 9], ["hongkong", "manila", 8], ["hongkong", "foochow", 7], ["hongkong", "saigon", 6], ["saigon", "bangkok", 5], ["singapore", "batavia", 4], ["singapore", "calcutta", 2]];
+const bars = (rows, cls, o) => C.bars(rows.map(([label, v, note, k]) => ({ label, values: [v], note })), one(cls), o);
+const CHARTS = {
+  dials: () => `<div class="dr-dials">${C.dial(.71, "Sales at a profit", "412 bargains")}${C.dial(.78, "Trade score", "78 of 100")}${C.dial(.69, "Battles won", "11 of 16")}</div>`,
+  houses: () => C.line(YEARS, [{ name: "Drake", cls: "c2", values: [48, 420, 1100, 2500, 2840] }, { name: "Blackwood", cls: "c1", values: [90, 380, 760, 1450, 1920] }, { name: "Tan Hong", cls: "c3", values: [30, 150, 540, 700, 610] }], { area: true, h: 230 }) + `<ul class="dr-legend"><li><i style="--k:var(--c2)"></i>Drake &amp; Daughters</li><li><i style="--k:var(--c1)"></i>Blackwood &amp; Co.</li><li><i style="--k:var(--c3)"></i>The Tan Hong</li></ul>`,
+  map: () => gameChart(),
+  routes: () => bars([["Shanghai → Nagasaki", 19], ["Hong Kong → Shanghai", 14], ["Hong Kong → Singapore", 9], ["Hong Kong → Manila", 8], ["Hong Kong → Foochow", 7]], "c4", { lollipop: true, left: 160, w: 460, row: 30 }),
+  weather: () => C.columns(YEARS.map((label, i) => ({ label, values: [[2, 3, 4, 3, 2][i], [0, 0, 2, 0, 1][i]] })), [{ name: "Storms", cls: "c1" }, { name: "Typhoons", cls: "c2" }], { w: 460, h: 190 }),
+  heat: () => { const rows = PORTS.map(p => ({ label: p[1] })), w = [.12, .18, .22, .26, .22]; return C.heatmap(rows, YEARS.map(label => ({ label })), (r, c) => Math.round(PORTS[r][2] * w[(c + (r % 3)) % 5]), { cell: 26, write: true, left: 100, unit: "calls" }); },
+  candles: () => { const p = [[2100, 2600, 1900, 2450], [2450, 3100, 2400, 2950], [2950, 3600, 2900, 3460], [3460, 3500, 2700, 2820], [2820, 2950, 2300, 2380], [2380, 2500, 1800, 1950], [1950, 2300, 1850, 2200], [2200, 2350, 2000, 2050], [2050, 2600, 2000, 2520], [2520, 2800, 2300, 2400], [2400, 2450, 1900, 2000], [2000, 2250, 1850, 2180]];
+    return C.candles(p.map(([o, h, l, c], i) => ({ label: MONTHS[i], short: MONTHS[i].slice(0, 3), o, h, l, c, tip: ["High $" + h, "Low $" + l, "Close $" + c] })), { h: 230 }); },
+  donut: () => C.donut([["Silk", 1420, "c4"], ["Opium", 690, "c2"], ["Tea", 410, "c3"], ["Porcelain", 235, "c1"], ["Rice and spices", 85, "c5"]].map(([label, value, cls]) => ({ label, value, cls })), { unit: "$ thousands" }),
+  league: () => C.columns([["Silk", 1420, "silk"], ["Opium", 690, "opium"], ["Tea", 410, "tea"], ["Porcelain", 235, "porcelain"], ["Spices", 60, "spices"]].map(([label, v]) => ({ label, values: [v] })), one("c4"), { w: 520, h: 250 }),
+  sankey: () => C.sankey([[{ id: "silk", name: "Silk", cls: "c4" }, { id: "opium", name: "Opium", cls: "c2" }, { id: "tea", name: "Tea", cls: "c3" }, { id: "porc", name: "Porcelain", cls: "c1" }],
+      [{ id: "nag", name: "Nagasaki", cls: "c5" }, { id: "sha", name: "Shanghai", cls: "c5" }, { id: "hk", name: "Hong Kong", cls: "c5" }, { id: "sin", name: "Singapore", cls: "c5" }]],
+    [["silk", "nag", 1060], ["silk", "hk", 360], ["opium", "sha", 470], ["opium", "sin", 220], ["tea", "hk", 280], ["tea", "sin", 130], ["porc", "nag", 140], ["porc", "sha", 95]].map(([from, to, value]) => ({ from, to, value })), { h: 380, unit: "thousand dollars" }),
+  fall: () => C.line(["May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb"], [{ name: "Worth", cls: "c2", values: [780, 850, 910, 610, 650, 720, 810, 880, 1010, 1090] }], { area: true, h: 200, labels: 10 }),
+  months: () => bars(RANKS.map((r, i) => [r.title, MONTHS_AT[i] || 0, MONTHS_AT[i] ? String(MONTHS_AT[i]) : "not yet"]), "c4", { left: 170, w: 500, row: 23 }),
+  fleet: () => C.columns(YEARS.map((label, i) => ({ label, values: [[1, 2, 3, 5, 6][i], [1, 2, 4, 7, 9][i]], tip: [`${[1, 2, 3, 5, 6][i]} ships`, `${[60, 180, 420, 760, 940][i]} hold`] })), [{ name: "Ships", cls: "c1" }, { name: "Hold (hundreds)", cls: "c4" }], { w: 500, h: 228 }),
+  battles: () => C.donut([{ label: "Won", value: 11, cls: "c3" }, { label: "Ran for it", value: 4, cls: "c4" }, { label: "Lost", value: 1, cls: "c2" }], { unit: "battles" }),
+  gun: () => `<div class="dr-dials" style="grid-template-columns:1fr">${C.dial(.64, "Shots that struck home", "23 ships sent to the bottom")}</div>`,
+  scatter: () => C.scatter([[3, 6, 1], [5, 9, 2], [4, 4, 1], [8, 22, 3], [6, 14, 2], [12, 48, 4], [7, 11, 1], [9, 19, 2], [15, 61, 5], [4, 8, 1], [10, 29, 2]].map(([x, y, s], i) => ({ x, y, r: 5 + s * 3, cls: i === 8 ? "c2" : "c1", label: i === 8 ? "Li Yue's fleet" : "", tip: [i === 8 ? "Li Yue's fleet" : "Pirates", x + " ships", "$" + y + "K prize", s + " sunk"] })), { x: "Ships faced", y: "Prize, $ thousands", h: 280 }),
+  wins: () => C.columns(YEARS.map((label, i) => ({ label, values: [[31, 52, 61, 82, 67][i], [19, 24, 30, 22, 24][i]] })), [{ name: "At a profit", cls: "c3" }, { name: "At a loss", cls: "c2" }], { w: 520, h: 240 }),
+  spread: () => { const set = (mid, sd, n) => Array.from({ length: n }, (_, i) => Math.max(1, mid + sd * Math.sin(i * 2.399) * (1 + (i % 5) / 4))); return C.density([{ name: "You", cls: "c4", values: set(34, 14, 90) }, { name: "Rivals", cls: "c1", values: set(22, 9, 90) }], { x: "Profit per sale, $ thousands", unit: "thousand dollars", h: 240 }) + `<ul class="dr-legend"><li><i style="--k:var(--c4)"></i>You</li><li><i style="--k:var(--c1)"></i>Rivals</li></ul>`; },
+  rings: () => { const kid = (name, value) => ({ name, value }); return C.sunburst({ name: "Profit", children: [{ name: "Silk", cls: "c4", children: [kid("Nagasaki", 1060), kid("Hong Kong", 360)] }, { name: "Opium", cls: "c2", children: [kid("Shanghai", 470), kid("Singapore", 220)] }, { name: "Tea", cls: "c3", children: [kid("Hong Kong", 280), kid("Singapore", 130)] }, { name: "Porcelain", cls: "c1", children: [kid("Nagasaki", 140), kid("Shanghai", 95)] }] }, { unit: "thousand" }); },
+  waterfall: () => C.waterfall([{ label: "Gross profit", value: 3148, cls: "c4", total: true }, { label: "Customs duty", value: 148, cls: "c2" }, { label: "Fines", value: 23, cls: "c2" }, { label: "Cargo seized", value: 62, cls: "c2" }, { label: "Wu's interest", value: 39, cls: "c2" }, { label: "Protection paid", value: 27, cls: "c2" }, { label: "Street robbery", value: 9, cls: "c2" }, { label: "You kept", value: 2840, cls: "c3", total: true }], { w: 640, h: 270 }),
+  takers: () => bars([["Port Authorities", 148], ["Seizures", 62], ["Madam Wu", 39], ["Madam Shek", 27], ["Doña Inés's fines", 23], ["Pickpockets", 9]], "c2", { left: 150, row: 28 }),
+  compare: () => C.columns([["Passages", 74, 91, 55], ["Battles won", 11, 14, 3], ["Storms", 17, 12, 9]].map(([label, a, b, c]) => ({ label, values: [a, b, c] })), [{ name: "Drake", cls: "c2" }, { name: "Blackwood", cls: "c1" }, { name: "Tan Hong", cls: "c3" }], { w: 520, h: 240 }) + `<ul class="dr-legend"><li><i style="--k:var(--c2)"></i>Drake</li><li><i style="--k:var(--c1)"></i>Blackwood</li><li><i style="--k:var(--c3)"></i>Tan Hong</li></ul>`,
+  final: () => C.donut([{ label: "Drake & Daughters", value: 2840, cls: "c2" }, { label: "Blackwood & Co.", value: 1920, cls: "c1" }, { label: "The Tan Hong", value: 610, cls: "c3" }], { unit: "$ thousands" }),
+};
+$$(".dr").forEach(el => el.innerHTML = CHARTS[el.dataset.chart]());
+/* a chart plays when it comes into view, and again each time it comes back */
+const playIo = new IntersectionObserver(es => es.forEach(e => { if (e.intersectionRatio >= .25) e.target.classList.add("play"); else if (!e.isIntersecting) e.target.classList.remove("play"); }), { threshold: [0, .25] });
+$$(".dr").forEach(el => playIo.observe(el));
+/* the report's tooltips */
+const tipEl = $("#dr-tip");
+addEventListener("pointermove", ev => { const t = ev.target.closest?.("[data-tip]"); if (!t) { tipEl.hidden = true; return; }
+  tipEl.innerHTML = t.dataset.tip.split("|").map(s => `<div>${esc(s.replace(/ lines$/, ""))}</div>`).join(""); tipEl.hidden = false;
+  tipEl.style.left = Math.min(ev.clientX + 14, innerWidth - tipEl.offsetWidth - 8) + "px"; tipEl.style.top = Math.min(ev.clientY + 14, innerHeight - tipEl.offsetHeight - 8) + "px"; });
+
+/* ---------------------------------------------------------------- reveal, counters, rail ---------- */
+function count(el) {
+  if (el.dataset.done) return; el.dataset.done = 1;
+  const to = +el.dataset.count, money = el.dataset.fmt === "money", put = v => el.textContent = money ? short(v) : Math.round(v).toLocaleString("en-US");
+  if (reduced) return put(to);
+  const t0 = performance.now();
+  (function step(t) { const k = Math.max(0, Math.min(1, (t - t0) / 1900)), e = 1 - Math.pow(1 - k, 4); put(to * e); if (k < 1) requestAnimationFrame(step); })(t0);
+}
+const io = new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting) return; e.target.classList.add("in"); $$("[data-count]", e.target).forEach(count); io.unobserve(e.target); }), { threshold: .15 });
+const chapters = $$("section[data-ch]");
+$("#rail").innerHTML = chapters.map(s => `<a href="#${s.id}" aria-label="${s.dataset.ch}"><span>${s.dataset.ch}</span></a>`).join("");
+const railIo = new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting) return; e.target.classList.add("seen"); $$("#rail a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + e.target.id)); }), { rootMargin: "-45% 0px -45% 0px" });
+chapters.forEach(s => railIo.observe(s));
+
+/* ---------------------------------------------------------------- scroll-driven fortune ---------- */
+const KEYS = [[0, 400], [6, 9000], [12, 48000], [14, 71000], [18, 140000], [24, 420000], [30, 910000], [31, 610000], [36, 1100000], [38, 1160000], [39, 1820000], [48, 2500000], [55, 3120000], [60, 2840000]];
+const interp = (keys, m) => { for (let i = 1; i < keys.length; i++) if (m <= keys[i][0]) { const [a, va] = keys[i - 1], [b, vb] = keys[i]; return va + (vb - va) * (m - a) / (b - a); } return keys.at(-1)[1]; };
+const PTS = Array.from({ length: 61 }, (_, m) => KEYS.find(k => k[0] === m)?.[1] ?? interp(KEYS, m) * (1 + .05 * Math.sin(m * 2.3)));
+const BEATS = [
+  { m: 0, who: "lender", tag: "chronicle-beat-purse", title: "A borrowed purse", text: "One leaky junk, four hundred in silver and five thousand owed to the Silver Queen.", cite: "“Madam Wu is patient, darling. Her interest is not.”" },
+  { m: 14, who: "banker", tag: "chronicle-beat-debt", title: "Debt cleared", text: "Fourteen months in, you walked into the Merchants Bank owing nobody.", cite: "“The bank thanks you for your custom. I thank you for your caution.”" },
+  { m: 31, who: "narrator", tag: "chronicle-beat-night", title: "The worst night", text: "A typhoon off Manila took the Sea Swallow and a third of everything you owned.", cite: "“I wrote that page in pencil, Captain. I hoped I might rub it out.”" },
+  { m: 39, who: "comprador", tag: "chronicle-beat-sale", title: "The Golden Sale", text: "310 silk, Shanghai to Nagasaki. The house was never poor again.", cite: "“Every price is fair, darling, if you know exactly when to sell.”" },
+  { m: 55, who: "bookmaker", tag: "chronicle-beat-crest", title: "The crest", text: "The fortune peaked and Fan-Tan Bella stopped taking bets against you.", cite: "“Every house on these seas has a price, darling. Yours just went up.”" },
+  { m: 60, who: "taxlady", tag: "chronicle-beat-home", title: "Home, and Taipan", text: "The books closed with you first of three houses.", cite: "“Welcome home, Captain. It's all written down.”" },
+];
+let W = 800, H = 440, beatNow = -1; const PAD = { l: 8, r: 36, t: 96, b: 26 }, HI = 3300000;
+const X = m => PAD.l + m / 60 * (W - PAD.l - PAD.r), Y = v => H - PAD.b - v / HI * (H - PAD.t - PAD.b);
+function buildFortune() {
+  const box = $("#fSvg").getBoundingClientRect(); W = Math.max(260, box.width); H = Math.max(180, box.height); $("#fSvg").setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const path = PTS.map((v, m) => (m ? "L" : "M") + X(m).toFixed(1) + " " + Y(v).toFixed(1)).join(""), narrow = W < 500;
+  $("#fSvg").innerHTML = `<defs><linearGradient id="fgrad" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#c9a34e" stop-opacity=".42"/><stop offset="1" stop-color="#c9a34e" stop-opacity="0"/></linearGradient><clipPath id="fclip"><rect id="fclipR" width="0" height="${H}"/></clipPath></defs>
+    <g class="g">${[1e6, 2e6, 3e6].map(v => `<line x1="${PAD.l}" x2="${W - PAD.r}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${W - PAD.r + 5}" y="${Y(v) + 4}">${v / 1e6}M</text>`).join("")}${[0, 1, 2, 3, 4].map(y => `<text x="${X(y * 12)}" y="${H - 6}">${1860 + y}</text>`).join("")}</g>
+    <g clip-path="url(#fclip)"><path class="ar" d="${path}L${X(60)} ${Y(0)}L${X(0)} ${Y(0)}Z"/><path class="ln" d="${path}"/></g>
+    ${BEATS.map(b => `<g class="pin"><circle cx="${X(b.m)}" cy="${Y(PTS[b.m])}" r="6"/>${narrow ? "" : `<text x="${X(b.m)}" y="${Y(PTS[b.m]) - 16}" text-anchor="${b.m > 45 ? "end" : b.m < 6 ? "start" : "middle"}">${b.title}</text>`}</g>`).join("")}
+    <circle id="fDot" r="7" fill="#fff3cf" stroke="#7b2428" stroke-width="3"/>`;
+}
+
+/* ---------------------------------------------------------------- persona pictures ---------- */
+/* Each slot names one persona and one tag. Only that persona's pictures and clips carrying the tag are dealt, at
+   random, never the same twice running. Until a slot has any, it deals from a short hand-picked stand-in list. */
+const NAMES = { narrator: "Roxana Cama", bookmaker: "Fan-Tan Bella", comprador: "Lau Siu-wah", lender: "Madam Wu Lian", bosun: "Powder Peggy", customs: "Inspector Vane", taxlady: "Mrs. Marlowe", banker: "Moira Haig" };
+const m = (who, ...ids) => ids.map(id => `/media/persona/${who}/persona-${who}-${id}.webp`), up = (...n) => n.map(x => `/uploads/portrait-${x}.webp`);
+const STAND_INS = { narrator: m("narrator", "a78c1a90"), bookmaker: m("bookmaker", "a7e0568c", "8a8e600f", "1192bb61").concat(up("bookmaker-2ed8ebda")), comprador: m("comprador", "7ff4ec89", "270e0914"),
+  lender: m("lender", "d63b07d4", "f5fce644"), bosun: m("bosun", "3d1e7df3", "8c25dfbb", "a1918f67"), customs: m("customs", "99596572", "7e400f3a", "3a370336").concat(up("customs-422516f6")),
+  taxlady: m("taxlady", "6e44244c"), banker: m("banker", "3b2fb088").concat(up("banker-a2a810cc", "banker-1ba0a27f")) };
+const tagged = (who, tag) => (INFO?.media?.items?.persona?.[who] || []).filter(i => (i.g || []).includes(tag));
+function deal(who, tag, old) {
+  const own = tagged(who, tag), list = own.length ? own.map(i => ({ u: pi(i.u), t: i.t, po: i.po && pi(i.po) })) : STAND_INS[who].map(u => ({ u: P + u, t: "image" }));
+  const was = old?.getAttribute("src"), pool = list.length > 1 ? list.filter(i => i.u !== was) : list, it = pool[Math.floor(Math.random() * pool.length)];
+  const el = document.createElement(it.t === "video" ? "video" : "img");
+  if (it.t === "video") { Object.assign(el, { muted: true, autoplay: !reduced, loop: true, playsInline: true }); if (it.po) el.poster = it.po; } else el.alt = NAMES[who];
+  el.setAttribute("src", it.u); if (old?.className) el.className = old.className;
+  if (old) old.replaceWith(el);
+  return el;
+}
+const note = (who, tag) => { const n = tagged(who, tag).length; return `<b>Picture tag</b>${NAMES[who]}: tag <code>${tag}</code><br>${n ? n + " tagged, rotating." : "None tagged yet, so stand-ins rotate."}`; };
+$$(".persona[data-persona]").forEach(fig => { const box = $("div", fig), who = fig.dataset.persona, tag = fig.dataset.tag, again = () => deal(who, tag, $("img, video", box));
+  box.prepend(deal(who, tag)); $(".artnote", fig).innerHTML = note(who, tag); fig.onclick = again;
+  let seen = false; new IntersectionObserver(es => { if (es[0].isIntersecting) seen = true; else if (seen) { seen = false; again(); } }).observe(fig.closest("section")); });
+BEATS.forEach(b => $("#beatPic").append(deal(b.who, b.tag)));
+$("#beatPic").closest("figure").onclick = () => { const b = BEATS[beatNow]; deal(b.who, b.tag, $("#beatPic").children[beatNow]); };
+let beatsSeen = false;
+new IntersectionObserver(es => { if (es[0].isIntersecting) beatsSeen = true; else if (beatsSeen) { beatsSeen = false; BEATS.forEach((b, i) => deal(b.who, b.tag, $("#beatPic").children[i])); } }).observe($("#fortune"));
+function fortune() {
+  const r = $("#fortune").getBoundingClientRect(), k = Math.max(0, Math.min(1, -r.top / (r.height - innerHeight))), m = k * 60, i0 = Math.floor(m), v = i0 >= 60 ? PTS[60] : PTS[i0] + (PTS[i0 + 1] - PTS[i0]) * (m - i0);
+  $("#fclipR").setAttribute("width", X(m) + 2); $("#fDot").setAttribute("cx", X(m)); $("#fDot").setAttribute("cy", Y(v));
+  $("#fDate").textContent = dateOf(Math.min(59, Math.round(m))); $("#fWorth").textContent = short(v);
+  let bi = 0; BEATS.forEach((b, i) => { if (m >= b.m - 1.5) bi = i; });
+  $$(".fchart .pin").forEach((p, i) => p.classList.toggle("on", m >= BEATS[i].m - 1.5));
+  if (bi !== beatNow) { beatNow = bi; const b = BEATS[bi]; [...$("#beatPic").children].forEach((im, i) => im.classList.toggle("on", i === bi)); $("#beatNote").innerHTML = note(b.who, b.tag); $("#bTime").textContent = dateOf(Math.min(59, b.m)); $("#bTitle").textContent = b.title; $("#bText").textContent = b.text; $("#bCite").textContent = b.cite; }
+}
+
+/* ---------------------------------------------------------------- the race ---------- */
+const HOUSES = [["Drake & Daughters", "h_000002/house-h_000002-544f1601", "var(--deck-oxblood)", KEYS],
+  ["Blackwood & Co.", "h_000001/house-h_000001-230366b2", "var(--deck-storm)", [[0, 400], [12, 90000], [24, 380000], [36, 760000], [48, 1450000], [60, 1920000]]],
+  ["The Tan Hong", "h_9baa8e/house-h_9baa8e-0009f9a6", "var(--deck-jade)", [[0, 400], [12, 30000], [24, 150000], [36, 540000], [48, 700000], [52, 930000], [60, 610000]]]];
+$("#lanes").innerHTML = HOUSES.map(([n, img, k]) => `<div class="lane" style="--k:${k}"><img src="${P}/media/house/${img}.webp" alt=""><span>${esc(n)}</span><div><i></i></div><b></b></div>`).join("");
+let raceT = 0;
+function raceDraw(m) {
+  const now = HOUSES.map((h, i) => [i, interp(h[3], m)]).sort((a, b) => b[1] - a[1]), top = Math.max(1000, now[0][1]), lanes = $$(".lane");
+  now.forEach(([i, v], place) => { lanes[i].style.transform = `translateY(${place * 74}px)`; $("i", lanes[i]).style.width = Math.max(2, v / top * 100) + "%"; $("b", lanes[i]).textContent = short(v); });
+  $("#scrub").value = m; $("#raceDate").textContent = dateOf(Math.min(59, m));
+}
+function raceStop() { clearInterval(raceT); raceT = 0; $("#play").textContent = "▶ Play"; }
+function racePlay() { if (raceT) return raceStop(); if (+$("#scrub").value >= 60) raceDraw(0); $("#play").textContent = "❚❚ Pause";
+  raceT = setInterval(() => { const m = +$("#scrub").value + 1; raceDraw(m); if (m >= 60) raceStop(); }, 170); }
+$("#play").onclick = racePlay; $("#scrub").oninput = e => { raceStop(); raceDraw(+e.target.value); }; raceDraw(reduced ? 60 : 0);
+const raceIo = new IntersectionObserver(es => { if (es[0].isIntersecting && !reduced) { racePlay(); raceIo.disconnect(); } }, { threshold: .6 }); raceIo.observe($("#raceCard"));
+
+/* ---------------------------------------------------------------- ranks, honours, wiring ---------- */
+$("#ladder").innerHTML = RANKS.map((r, i) => `<div class="rung${r.when ? "" : " ahead"}${i === REACHED - 1 ? " here" : ""}" style="--i:${i}"><img${r.art.includes("/media/rank/") ? "" : ' class="plain"'} src="${esc(r.art)}" alt=""><b>${esc(r.title)}</b><small>${r.when || "Still ahead · " + short(r.worth)}</small></div>`).join("");
+$("#climbLede").textContent = `${REACHED} of ${RANKS.length} ranks reached. The rest are waiting for a richer voyage.`;
+const MEDALS = [["⚖︎", "Golden Sale", "Drake", "$707K on one sale", 1], ["☂︎", "Weathered", "Drake", "17 storms and typhoons", 1], ["◉", "Sharp Eye", "Drake", "Trade score 78", 1], ["⚔︎", "Sea Wolf", "Blackwood", "14 battles won"], ["⚓︎", "Far-Sailed", "Blackwood", "91 passages"], ["☠︎", "Hard Luck", "Tan Hong", "$512K lost to perils"]];
+$("#medals").innerHTML = MEDALS.map(([g, t, h, d, won], i) => `<div class="medal${won ? " won" : ""}" data-rv="zoom" style="--i:${i}"><i>${g}</i><b>${t}</b><span>${h}</span><small>${d}</small></div>`).join("");
+$$("[data-rv], .ladder").forEach(el => io.observe(el));
+$("#notesBtn").onclick = e => { const on = document.body.classList.toggle("notes"); e.currentTarget.setAttribute("aria-pressed", on); e.currentTarget.textContent = on ? "Hide art notes" : "Show art notes"; };
+$$("[data-mock]").forEach(b => b.onclick = () => { $("#toast").classList.add("on"); setTimeout(() => $("#toast").classList.remove("on"), 1800); });
+let tick = false;
+function onScroll() { if (tick) return; tick = true; requestAnimationFrame(() => { tick = false; $("#progress").style.transform = `scaleX(${scrollY / (document.documentElement.scrollHeight - innerHeight)})`; tipEl.hidden = true; fortune(); }); }
+addEventListener("scroll", onScroll, { passive: true }); addEventListener("resize", () => { buildFortune(); onScroll(); });
+document.fonts.ready.then(() => { buildFortune(); fortune(); Chart.fit(); }); buildFortune(); fortune(); onScroll(); Chart.fit();
+})();
+</script>
+</body>
+</html>

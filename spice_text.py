@@ -59,6 +59,12 @@ for _tier, _block in (("clear", people.REPAID_CLEAR), ("part", people.REPAID_PAR
                       ("still", people.REPAID_STILL), ("under", people.REPAID_UNDER)):
     _bank("m.repaid." + _tier, 3, _block, "Repaid {amount}. ", [""])
 
+# Her openings stand in for the receipt, so the voice records each line once, whatever the sum.
+_bank("m.deposited", 0, people.DEPOSITED, "Deposited {amount}. ",
+      ["Silver deposited. ", "That's banked, Captain. ", "Safely in. ", ""])
+_bank("m.withdrew", 0, people.WITHDREW, "Withdrew {amount}. ",
+      ["Silver withdrawn. ", "Here you are, Captain. ", "Out it comes. ", ""])
+
 _GIFT = "{amount} for the coffers of {port}; standing +{gain}. "
 _bank("m.gift.delighted", 10, people.GIFT_DELIGHTED, _GIFT, [""])
 _bank("m.gift.warm", 10, people.GIFT_WARM, _GIFT, [""])

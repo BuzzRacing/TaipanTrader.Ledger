@@ -35,7 +35,7 @@ def build(cfg, lang=None):
                 "k": x["key"], "b": b["id"], "o": b["owner_name"], "s": b["surface"], "g": b["group"],
                 "sp": b["kind"] == "spoken", "t": x["spicy"], "n": x["chars"], "tw": x["twin"], "fl": x["flags"],
                 "re": x["retired"], "ed": "added" if x["added"] else "edited" if x["edited"] else "",
-                "mark": use.get("mark", ""), "note": use.get("note", ""),
+                "mark": use.get("mark", ""), "note": use.get("note", ""), "mark_old": bool(use.get("mark_old")),
                 "rec": {"n": rec["n"], "chars": rec["chars"], "last": rec["last"]} if rec else None})
 
     games, months, captains, ports = {"": 0}, {"": 0}, {"": 0}, {"": 0}

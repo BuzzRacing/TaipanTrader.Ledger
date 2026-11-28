@@ -16,6 +16,7 @@ Options:
     --who      cast keys or key prefixes, comma-separated (warden_ = every jail warden)
     --motion   a movement below, or your own words
     --tag      extra tags, comma-separated (default "jail warden, motion-<movement>")
+    --role     use only her pictures ticked for this role (happy, angry...); the clips are filed under it too
     --count    takes per version, 1-4 (default 2)
     --only     nsfw or clean (default both; one alone is queued as a single clip)
     --server   default http://192.168.1.69:8765 (http://127.0.0.1:8765 for the dev server)
@@ -38,7 +39,10 @@ MOTIONS = {
     "speaking": "She talks to the camera with expressive hand gestures and a playful smile, steady camera, smooth "
                 "natural motion",
     "look": "She turns her head toward the camera, holds its gaze and smiles slowly, steady camera",
+    "victory": "She throws her head back and laughs in triumph, punches one fist into the air, then grins straight at "
+               "the camera, hair stirring in the sea breeze, steady camera, smooth natural motion",
 }
+NO_PICTURES = 3     # exit code: --role was asked and nobody has a picture in that role (the .bat queues stills then)
 
 
 def call(server, path, body=None):
@@ -57,10 +61,11 @@ def newest(items):
     return sorted(items, key=lambda i: (("portrait" in (i.get("roles") or [])), str(i.get("added") or "")))[-1] if items else None
 
 
-def pick(items, cid):
-    """(nsfw picture, clean picture) of a persona: enabled, on disk, newest first, portraits preferred."""
+def pick(items, cid, role=""):
+    """(nsfw picture, clean picture) of a persona: enabled, on disk, newest first, portraits preferred.
+    With a role, only her pictures ticked for that role: a clip is filed under its picture's roles."""
     mine = [i for i in items if i.get("kind") == "persona" and i.get("subject") == cid and i.get("type") == "image"
-            and i.get("enabled", True) and not i.get("missing")]
+            and i.get("enabled", True) and not i.get("missing") and (not role or role in (i.get("roles") or []))]
     return newest([i for i in mine if not is_clean(i)]), newest([i for i in mine if is_clean(i)])
 
 
@@ -69,6 +74,7 @@ def main():
     ap.add_argument("--who", required=True)
     ap.add_argument("--motion", default="keys")
     ap.add_argument("--tag", default="")
+    ap.add_argument("--role", default="")
     ap.add_argument("--count", type=int, default=2)
     ap.add_argument("--only", choices=("nsfw", "clean"), default="")
     ap.add_argument("--server", default="http://192.168.1.69:8765")
@@ -94,9 +100,10 @@ def main():
         sys.exit("No persona pictures found for --who {}.".format(a.who))
     print("Movement:", motion)
     print("Tags:", tags, "| takes per version:", count)
-    queued = 0
+    queued = found = 0
     for cid in want:
-        n_pic, c_pic = pick(items, cid)
+        n_pic, c_pic = pick(items, cid, a.role)
+        found += bool(n_pic or c_pic)
         if a.only == "nsfw":
             c_pic = None
         if a.only == "clean":
@@ -120,6 +127,9 @@ def main():
         print("  " + (res.get("msg") if res.get("ok") else "not queued: " + str(res.get("error"))))
         if res.get("ok"):
             queued += count * (2 if "nsfw_id" in body else 1)
+    if a.role and not found:
+        print('\nNo "{}" pictures yet for {}: nothing to make a clip from.'.format(a.role, a.who))
+        sys.exit(NO_PICTURES)
     print("\n{} clip(s) queued. Watch them in Admin > Media Library (jobs); each takes a while on the farm.".format(
         queued) if not a.dry else "\n(dry run: nothing queued)")
 

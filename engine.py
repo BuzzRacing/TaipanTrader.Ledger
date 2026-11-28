@@ -33,6 +33,7 @@ import jail
 import rot
 import robbery
 import mayor_commission
+import powder
 import legend
 import storm
 import usage
@@ -5138,14 +5139,14 @@ class Game:
             p["cash"] -= q
             p["bank"] += q
             self._tally(p, "bank", q)
-            return tx("m.deposited", amount=money(q))
+            return tx(self._draw(p, "m.deposited") or "m.deposited", amount=money(q))
         q = min(q, int(p["bank"]))
         if q <= 0:
             raise GameError(tx("e.account_empty"))
         p["bank"] -= q
         p["cash"] += q
         self._tally(p, "bank", q)
-        return tx("m.withdrew", amount=money(q))
+        return tx(self._draw(p, "m.withdrew") or "m.withdrew", amount=money(q))
 
     def _act_loan(self, p, a):
         if p["port"] != home_of(p):
@@ -7645,7 +7646,7 @@ class Game:
                "enemy_guns": sum(eg), "matched": bool(b.get("match")),
                "fleet": b.get("fleet"), "can_spare": self.can_spare(b),
                "reward": self._battle_reward(p, b), "hold": self._enemy_hold(p, b),
-               "offer": self.battle_offer(p, b), "flip": float(R["battle"].get("flip_secs", 0) or 0)}
+               "offer": self.battle_offer(p, b)}
         if out["bargain"]:
             k = 0
             while "battle.tell.bargain.{}".format(k) in TEXT:
@@ -7657,6 +7658,8 @@ class Game:
             out["odds"] = {"run": round(run, 3), "hit": round(b["hit"], 3), "gun_hit": round(pi["gun_hit"], 3),
                            "retreat": [0, int(round(min(per_round, hull))), int(min(per_round * 1.6 if b.get("match") else left * b["dmg"][1], hull))],
                            "enemy_round": int(round(per_round)), "danger": round(min(1.0, danger), 3)}
+        # Powder's pick (powder.py): the clearly cheapest choice, or None. Hidden where the odds are (Typhoon season).
+        out["pick"] = powder.pick(self, p, b) if view != "tell" and not b.get("auto") else None
         return out
 
     def _enemy_hold(self, p, b):
@@ -7837,7 +7840,7 @@ class Game:
                              and in_table(tier_of(p), t.get("good"))],
                 "prices": {g: round(v, 2) for g, v in s["prices"][port].items() if in_table(tier_of(p), g)},
                 "basis": {g: round(v, 2) for g, v in (p.get("basis") or {}).items()},   # average paid per unit
-                "rot": rot.view(p),   # perishables aboard: months aged and the grace period (rot.py)
+                "rot": rot.view(g=self, p=p),   # perishables aboard: months aged and the grace period (rot.py)
                 "spread": round(sp, 4),
                 "purse": self._tier_purse(p),               # the dealers' purse here: {good: [left, size]}
                 "dues": self.dues(p), "slip": bool(p.get("slip")), "slip_quote": self.slip_quote(p),

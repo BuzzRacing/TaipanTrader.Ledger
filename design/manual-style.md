@@ -73,9 +73,11 @@ lined up. A new control copies the game's markup first and is restyled only if A
 
 ## Lesson pattern
 
-A chapter with several lessons shows them as small brass tabs above the practice, in teaching order (`LESSONS` in
-`manual.js`). The tabs step aside for a result, whose last button reads **Next Lesson** until the chapter's last
-one. Each lesson is its own file on the shared `LessonKit` (`lesson.js`): `lesson-orders.js` is the model for a new
+A chapter with several lessons lists them, in teaching order (`LESSONS` in `manual.js`), under its open chapter tab
+and as folder tabs above the right-hand page, never in a row on the page (approved 28 November 2026; How to win's
+stages are shown the same way). Folder tabs need room in the title bar: two show from 1024 wide, three or four from
+1200; the list under the chapter is always there. A result's last button reads **Next Lesson** until the chapter's
+last one. Each lesson is its own file on the shared `LessonKit` (`lesson.js`): `lesson-orders.js` is the model for a new
 one.
 
 1. Short goal and one question that unlocks the control.

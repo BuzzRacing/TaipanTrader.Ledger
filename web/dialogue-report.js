@@ -651,8 +651,12 @@
 
   /* admin.js calls enter() on every draw of this section: fetch only on arriving. */
   let fresh = false;
+  // Needs Attention opens the table already filtered: {mark} or {outcome}, with kind "" for every kind of line.
+  function show(want) {
+    st.f = Object.assign(BLANK(), want); st.view = "table"; st.page = 0; st.sample = false; st.data = st.real;
+  }
   window.SeaTraderDialogue = {
-    render,
+    render, show,
     enter: () => { after(); if (fresh) return; fresh = true; load(); },
     leave: () => { fresh = false; raceStop(); hideTip(); clearTimeout(typing); },
   };

@@ -306,9 +306,28 @@ def _find_video(history):
     return None
 
 
-def generate_video(image_path, motion, width, height, seconds, seed, prefix, progress=None):
+def _farm_has(base, prompt_id):
+    """True while the farm is still holding a render: queued, running, or finished and in its history."""
+    queue = _json(base + "/queue", timeout=30)
+    rows = (queue.get("queue_running") or []) + (queue.get("queue_pending") or [])
+    if any(isinstance(r, list) and len(r) > 1 and r[1] == prompt_id for r in rows):
+        return True
+    # Asked second: a render that finishes between the two calls has moved here.
+    return bool(_json(base + "/history/" + prompt_id, timeout=30).get(prompt_id))
+
+
+def generate_video(image_path, motion, width, height, seconds, seed, prefix, progress=None, resume=None,
+                   submitted=None):
     """Make one clip from a picture on disk. Returns (video_bytes, info) where info has ext, model,
-    seconds, width, height. motion describes movement only; the look comes from the picture."""
+    seconds, width, height. motion describes movement only; the look comes from the picture.
+    submitted(handle) is called once the farm accepts the render; passing that handle back as `resume`
+    collects the same render instead of starting another, unless the farm no longer has it."""
+    say = progress or (lambda text: None)
+    if resume:
+        v, base, _wf_path = video_settings()
+        say("reconnecting to the render on the farm")
+        if _farm_has(base, resume["prompt_id"]):
+            return _collect_video(v, base, resume["prompt_id"], resume["info"], say)
     motion = " ".join(str(motion or "").split())
     if len(motion) < 10:
         raise ImageGenError("Describe the movement (at least 10 characters) first.")
@@ -322,7 +341,6 @@ def generate_video(image_path, motion, width, height, seconds, seed, prefix, pro
     w, h = video_size(width, height, int(v["short_side"]))
     frames = pass_frame_count(v["pass_frames"])
     seed = int(seed) if isinstance(seed, int) and 0 <= seed < 2 ** 63 else secrets.randbits(48)
-    say = progress or (lambda text: None)
     say("sending the picture")
     name = _upload_image(base, image_path)
     values = {"IMAGE": name, "PROMPT": motion, "NEGATIVE": str(v["negative_prompt"]), "SEED": seed,
@@ -338,6 +356,16 @@ def generate_video(image_path, motion, width, height, seconds, seed, prefix, pro
     prompt_id = str(result.get("prompt_id") or "")
     if not prompt_id:
         raise ImageGenError("The image farm did not accept the video job.")
+    total = 3 * frames - 4  # pass 1 whole, then passes 2 and 3 without their first and last frame
+    info = {"model": str(v["model"])[:40], "seconds": int(round(total / float(play_fps))),
+            "width": int(round(w * upscale)), "height": int(round(h * upscale))}
+    if submitted:
+        submitted({"prompt_id": prompt_id, "seed": seed, "at": time.time(), "info": info})
+    return _collect_video(v, base, prompt_id, info, say)
+
+
+def _collect_video(v, base, prompt_id, info, say):
+    """Wait for a submitted render and download it. Returns (video_bytes, info with ext)."""
     started = time.monotonic()
     deadline = started + int(v["timeout_seconds"])
     found = None
@@ -366,7 +394,4 @@ def generate_video(image_path, motion, width, height, seconds, seed, prefix, pro
     if not data or len(data) > MAX_VIDEO_BYTES:
         raise ImageGenError("The clip file is empty or too large.")
     ext = os.path.splitext(found["filename"])[1].lower()
-    total = 3 * frames - 4  # pass 1 whole, then passes 2 and 3 without their first and last frame
-    return data, {"ext": ext if ext in VIDEO_OUT_EXT else ".mp4", "model": str(v["model"])[:40],
-                  "seconds": int(round(total / float(play_fps))),
-                  "width": int(round(w * upscale)), "height": int(round(h * upscale))}
+    return data, dict(info, ext=ext if ext in VIDEO_OUT_EXT else ".mp4")

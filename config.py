@@ -295,7 +295,8 @@ DEFAULTS = {
                  "customs": True, "desk": True, "pirates": True, "bankrupt": True},
         # Perishable cargo rots (rot.py, 20 Nov 2026): the goods on rules.jail.perishables, aged by the month
         # while aboard (warehouses are safe). Past the grace period a random min..max share rots each month.
-        "rot": {"enabled": True, "grace_months": 3, "min": 0.05, "max": 0.15},
+        "rot": {"enabled": True, "grace_months": 3, "min": 0.05, "max": 0.15,
+                "preview": True, "warn_at": 0.12, "hot_at": 0.30, "confirm": True},
         # The sea battle played on screen (engine.Game, "sea battles"). A captain at a screen chooses
         # each round; the month waits at sea until every fight is over.
         "battle": {"interactive": True, "parley": True, "parley_per_junk": 60, "parley_cargo": 0.05,
@@ -344,8 +345,6 @@ DEFAULTS = {
                    "bounty_per_million": 150.0, "bounty_max_share": 0.02,
                    # The countdown on screen is never longer than this, voices included (0 = no limit).
                    "round_max_secs": 15,
-                   # The picture behind a fight flips this often, like a flip book (0 = one picture a moment).
-                   "flip_secs": 0.5,
                    # Pirates who are outmatched (a fight this lopsided at the sighting, or this little of their
                    # hull left) offer silver and cargo to be let go: offer_min to offer_max of what winning
                    # pays, more the more of them are sunk. Never the pirate queen.
@@ -917,7 +916,13 @@ SECTIONS = [
              F("rules.rot.grace_months", "Safe aboard for (months)", "int", "It rots from the month-end after this "
                "many.", min=0, max=120),
              _pct("rules.rot.min", "Share that rots each month, least"),
-             _pct("rules.rot.max", "Share that rots each month, most")]},
+             _pct("rules.rot.max", "Share that rots each month, most"),
+             F("rules.rot.preview", "Show the rot preview when buying", "bool", "The Market tab shows how much of a "
+               "lined-up buy is likely to rot before it can be sold, and the likely net return."),
+             _pct("rules.rot.warn_at", "Preview turns orange at this share rotting"),
+             _pct("rules.rot.hot_at", "Preview turns red at this share rotting (or at a loss)"),
+             F("rules.rot.confirm", "Ask before a red perishable buy", "bool", "A pop-up with the First Mate's "
+               "picture and her warning. Pictures: Media Library > Personas > First Mate, role Rotten cargo.")]},
          {"title": "Crew hides a share (before it is taken)", "fields": [
              F("rules.hide.enabled", "The crew hides a share", "bool", "Whenever cargo or silver is about to be "
                "taken, the crew always gets a random share of it out of sight first. It stays aboard."),
@@ -1913,8 +1918,6 @@ SECTIONS = [
              _pct("rules.battle.bounty_max_share", "... but the silver aimed for is never above this share of net worth"),
              F("rules.battle.round_max_secs", "The countdown is never longer than (seconds)", "int",
                "Voices and pictures included. 0 = no limit.", min=0, max=600),
-             F("rules.battle.flip_secs", "Battle backdrop flips every (seconds)", "num",
-               "A flip book of the battle pictures behind the fight. 0 = off.", min=0, max=10, step=0.1),
              F("rules.battle.offer", "Outmatched pirates offer to buy their way out", "bool"),
              F("rules.battle.offer_match", "They offer from the start when the fight is this lopsided or more", "num",
                "1 is an even fight; lower favours you. 0 turns this off.", min=0, max=5, step=0.05),

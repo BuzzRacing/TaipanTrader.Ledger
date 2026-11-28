@@ -163,7 +163,7 @@ check("the practice panel never repeats the left page's picture",
       "used.has(i.u)" in book and ".mn-keeper img, .mn-keeper video" in book
       and book.find('app.querySelector(".mn-right").innerHTML = rightPage(c)') > book.find('class="mn-page mn-left"'))
 check("every chapter has its lesson", all(c["ready"] for c in manual_text.CHAPTERS)
-      and all(c["id"] in ("cover", "farewell") or re.search(r"^(const LESSONS = \{| )? ?%s: \[" % c["id"], book, re.M) or "%s: [" % c["id"] in book
+      and all(c["id"] in ("cover", "victory", "farewell") or re.search(r"^(const LESSONS = \{| )? ?%s: \[" % c["id"], book, re.M) or "%s: [" % c["id"] in book
               for c in manual_text.CHAPTERS))
 check("the lesson never opens or leaves for another page",
       not re.search(r"window\.open|target=|location\s*(\.href)?\s*=", both) and "/manual/purse" not in both)

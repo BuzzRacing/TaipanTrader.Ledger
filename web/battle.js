@@ -39,7 +39,7 @@ const Battle = (() => {
   root.id = "seafight";
   root.hidden = true;
   root.innerHTML = `
-    <div class="sf-bg" aria-hidden="true"><div class="sf-sea"></div><div class="sf-pic"></div><div class="sf-pic"></div><img class="sf-flip" alt="" hidden><div class="sf-shade"></div></div>
+    <div class="sf-bg" aria-hidden="true"><div class="sf-sea"></div><div class="sf-pic"></div><div class="sf-pic"></div><div class="sf-shade"></div></div>
     <header class="sf-top">
       <div class="sf-where"><small></small><b></b></div>
       <div class="sf-round"></div>
@@ -91,44 +91,8 @@ const Battle = (() => {
       || Media.choose("ship", (S.me.ships || []).map(s => s.type), "battle", strict)
       || Media.choose("scene", ["voyage", "storm"], "background", strict);
   }
-  /* The flip book (rules.battle.flip_secs): in a fight the backdrop cuts from still to still of this
-     moment's battle pictures (every one of this enemy's when the moment has only a few). A cut, with no
-     fade or drift. Off for anyone who asks their device for less motion. */
-  const flipImg = root.querySelector(".sf-flip");
-  const calm = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
-  let flipSecs = 0, flipTimer = null, flipKey = "";
-  function stopFlip() {
-    clearInterval(flipTimer);
-    flipTimer = null; flipKey = "";
-    flipImg.hidden = true;
-  }
-  function flip(moment, kind) {
-    if (!(flipSecs > 0) || root.dataset.mode !== "fight" || (calm && calm.matches) || typeof Media === "undefined") return stopFlip();
-    const key = kind + ":" + (moment || "") + ":" + flipSecs;
-    if (key === flipKey) return;
-    const own = kind === "lord" ? "seafight_lord" : "seafight_pirates";
-    let list = Media.items("scene", own, moment, false);
-    if (list.length < 6) list = Media.items("scene", own, "", false);
-    const urls = shuffled(Array.from(new Set(list.map(i => i.u)))).slice(0, 24);
-    if (urls.length < 2) return stopFlip();
-    clearInterval(flipTimer);
-    flipKey = key;
-    const frames = urls.map(u => { const im = new Image(); im.src = u; return im; });
-    let i = 0;
-    flipTimer = setInterval(() => {
-      for (let n = 0; n < frames.length; n++) {
-        i = (i + 1) % frames.length;
-        if (frames[i].complete && frames[i].naturalWidth) {           // only a picture that has arrived
-          flipImg.src = frames[i].src;
-          flipImg.hidden = false;
-          return;
-        }
-      }
-    }, Math.max(100, flipSecs * 1000));
-  }
   function showPicture(moment, kind, key) {
     root.dataset.moment = moment || "";
-    flip(moment, kind);
     if (key === picKey) return;
     picKey = key;
     const item = pictureFor(moment, kind);
@@ -416,6 +380,34 @@ const Battle = (() => {
     return `<button type="button" class="sf-btn ${cls || ""}" data-sf="${choice}" ${disabled ? "disabled" : ""}>
       <b>${label}</b><span>${sub || ""}</span>${extra || ""}</button>`;
   }
+  /* Powder's pick (28 Nov 2026; powder.py): the button the server names carries her tag and her picture,
+     pointing at it and then giving the thumbs up. Each pose is drawn at random from her Media Library pictures
+     (roles pick_point / pick_thumbs) and kept for that moment of the fight, so a redraw never swaps it. A screen
+     that is not family-friendly keeps to the ones not tagged clean when it has any; a family-friendly one is only
+     ever sent clean ones. With none filed, the pictures that came with the game show. */
+  const posePick = {};             // pose -> {key, url}
+  function posePicture(pose) {
+    const family = D.rating === "family" || (typeof Media !== "undefined" && Media.family && Media.family());
+    const fallback = `/assets/battle/powder-${pose}${family ? "-clean" : ""}.webp`;
+    const all = typeof Media !== "undefined" && Media.items
+      ? Media.items("persona", "bosun", "", false, "pick").filter(i => i.r.includes("pick_" + pose)) : [];
+    const open = family ? [] : all.filter(i => !(i.g || []).includes("clean"));
+    const urls = (open.length ? open : all).map(i => i.u);
+    const key = [S.turn, (S.me.fights || []).length, S.me.battle ? S.me.battle.step : 0].join(":");
+    const last = posePick[pose];
+    if (!last || last.key !== key || !(urls.length ? urls.includes(last.url) : last.url === fallback)) {
+      posePick[pose] = { key, url: urls.length ? shuffled(urls, last && last.url)[0] : fallback };
+    }
+    const url = posePick[pose].url, item = all.find(i => i.u === url);
+    // The pictures that came with the game are already cut to the button (tag framed); a render straight from the
+    // farm is drawn from further back, so the button brings it in closer (battle.css .sf-wide).
+    return { url, wide: !!item && !(item.g || []).includes("framed") };
+  }
+  function picked(html) {
+    const pics = ["point", "thumbs"].map(posePicture).map(p => `<img${p.wide ? ' class="sf-wide"' : ""} src="${a(p.url)}" alt="">`).join("");
+    return html.replace('class="sf-btn ', 'class="sf-btn sf-picked ')
+      .replace("</button>", `<i class="sf-pick">${te("battle.pick")}</i><i class="sf-pick-face" aria-hidden="true">${pics}</i></button>`);
+  }
   function actsHtml(b, silver = money) {
     const o = b.odds, exact = b.view === "exact", bar = b.view === "bar";
     // The buttons are live while the round's pictures play (19 Nov 2026): a captain may choose at any
@@ -427,6 +419,10 @@ const Battle = (() => {
       : exact && o ? te("battle.odds.retreat", { qty: b.dump_qty, points: o.retreat[2] })
       : te("battle.odds.retreat_cargo", { qty: b.dump_qty });
     const money4 = [];                       // the fourth place: whatever involves a deal
+    const act = (choice, ...rest) => {
+      const html = action(choice, ...rest);
+      return choice === b.pick && !off ? picked(html) : html;
+    };
     if (b.stage === "parley") {
       // They misjudged the hold: how plainly it shows follows the odds setting (exact: the share; bar: a meter;
       // tell: only Powder's manner, in the tell line). After a refusal they ask the full price.
@@ -441,16 +437,16 @@ const Battle = (() => {
       const tl = b.toll || {};
       const fromBank = tl.bank ? te("battle.btn.pay_bank", { bank: silver(tl.bank) }) : "";
       if (b.can_pay || !(tl.can_cargo || tl.can_wu)) {
-        money4.push(action("pay", te("battle.btn.pay", { price: silver(b.price) }),
+        money4.push(act("pay", te("battle.btn.pay", { price: silver(b.price) }),
           b.can_pay && fromBank && !bg && !b.repriced ? fromBank : paySub, meter, off || !b.can_pay,
           "pay" + (bg && b.view !== "tell" ? " bargain" : "")));
       } else {
         const goods = Object.keys(tl.cargo || {}).map(g => `${tl.cargo[g]} ${a(D.goods[g] ? D.goods[g].name : g)}`).join(", ");
         const have = silver((tl.cash || 0) + (tl.bank || 0));
-        money4.push(action("pay_cargo", te("battle.btn.pay_cargo", { price: silver(b.price) }),
+        money4.push(act("pay_cargo", te("battle.btn.pay_cargo", { price: silver(b.price) }),
           te("battle.btn.pay_cargo_sub", { have, short: silver(tl.short) }) + (goods ? `<small>${goods}</small>` : ""),
           meter, off || !tl.can_cargo, "pay cargo"));
-        money4.push(action("pay_wu", te("battle.btn.pay_wu", { price: silver(b.price) }),
+        money4.push(act("pay_wu", te("battle.btn.pay_wu", { price: silver(b.price) }),
           tl.can_wu ? te("battle.btn.pay_wu_sub", { have, short: silver(tl.short), debt: silver(tl.wu) }) : te("battle.btn.pay_wu_none"),
           "", off || !tl.can_wu, "pay wu"));
       }
@@ -458,20 +454,20 @@ const Battle = (() => {
     const o4 = b.offer;
     if (o4) {
       const goods = Object.keys(o4.goods || {}).map(g => `${o4.goods[g].toLocaleString()} ${a(goodName(g))}`).join(", ");
-      money4.push(action("accept", te("battle.btn.accept", { silver: silver(o4.silver) }),
+      money4.push(act("accept", te("battle.btn.accept", { silver: silver(o4.silver) }),
         (goods ? te("battle.btn.accept_sub", { worth: silver(o4.worth) }) + `<small>${goods}</small>` : te("battle.btn.accept_silver")),
         "", off, "accept"));
     }
     // A small band, once the first broadside is traded: let them go, and they tell a price they know.
-    if (b.can_spare) money4.push(action("spare", te("battle.btn.spare"), te("battle.btn.spare_sub"), "", off, "spare"));
+    if (b.can_spare) money4.push(act("spare", te("battle.btn.spare"), te("battle.btn.spare_sub"), "", off, "spare"));
     const html = [];
-    html.push(action("fight", te("battle.btn.fight"),
+    html.push(act("fight", te("battle.btn.fight"),
       !b.can_fight ? te("battle.btn.fight_none") : exact && o ? te("battle.odds.fight", { pct: Math.round(o.gun_hit * 100) + "%" }) : te("battle.btn.fight_sub"),
       b.can_fight && bar && o ? riskBar(o.danger) : "", off || !b.can_fight, "fight"));
-    html.push(action("run", te("battle.btn.run"),
+    html.push(act("run", te("battle.btn.run"),
       exact && o ? te("battle.odds.run", { pct: Math.round(o.run * 100) + "%" }) : te("battle.btn.run_sub"),
       bar && o ? riskBar(1 - o.run) : "", off, "run"));
-    html.push(action("retreat", te("battle.btn.retreat"), retreatSub + (dump ? `<small>${dump}</small>` : ""),
+    html.push(act("retreat", te("battle.btn.retreat"), retreatSub + (dump ? `<small>${dump}</small>` : ""),
       bar && o ? riskBar(o.retreat[1] / Math.max(1, b.hull)) : "", off, "retreat"));
     html.push(`<div class="sf-slot n${money4.length}">${money4.join("")
       || `<div class="sf-nodeal">${te("battle.btn.no_offer")}</div>`}</div>`);
@@ -518,7 +514,6 @@ const Battle = (() => {
     header(b.where, b.stage === "parley" ? "" : roundText(b.round, b.rounds));
     $(".sf-enemy").hidden = false;
     junks(b.n, b.left, b.enemy_ships);
-    flipSecs = b.flip || 0;
     // Which of the three kinds of enemy this is (Game 4 review, 20 Nov 2026): raiders, a small band, the war fleet.
     $(".sf-enemy p").textContent = b.enemy + " · " + t("battle.enemy", { left: b.left, n: b.n })
       + (b.fleet && T["battle.fleet." + b.fleet] ? " · " + t("battle.fleet." + b.fleet) : "");
@@ -602,18 +597,18 @@ const Battle = (() => {
     const clip = i >= 0 ? clips[i] : null;
     const cid = (clip && clip.c) || "bosun";
     const c = typeof VS !== "undefined" && VS.cast ? VS.cast[cid] : null;
-    let url = "";
+    let url = "", video = false, poster = "";
     if (typeof Media !== "undefined") {
       const mood = GOOD_MOOD[f.outcome] ? ["happy", "portrait"] : ["angry", "speaking"];
-      const o = { fresh: true, slot: "sfres" };
+      const o = { video: true, fresh: true, slot: "sfres" };
       const item = Media.choose("persona", cid, mood[0], Object.assign({ strict: true }, o))
         || Media.choose("persona", cid, mood[1], Object.assign({ strict: true }, o))
         || Media.choose("persona", cid, "", o);
-      if (item && item.t === "image") url = item.u;
+      if (item) { url = item.u; video = item.t === "video"; poster = item.po || ""; }
     }
     if (!url && c && c.portrait) url = c.portrait;
     const text = i >= 0 ? (frames[i].say || frames[i].cap || "") : "";
-    return (closing[f.id] = { clip, cid, c, url, text, tag: "sfres:" + f.id });
+    return (closing[f.id] = { clip, cid, c, url, video, poster, text, tag: "sfres:" + f.id });
   }
 
   function hullBar(s) {
@@ -697,7 +692,9 @@ const Battle = (() => {
 
     const cl = closingFor(f);
     const who = cl.c ? `<figure class="sf-rwho${cl.url ? "" : " nopic"}" style="--who:${a(cl.c.color || "var(--deck-brass)")}">
-        ${cl.url ? `<img src="${a(cl.url)}" alt="">` : ""}
+        ${!cl.url ? "" : cl.video
+          ? `<video src="${a(cl.url)}"${cl.poster ? ` poster="${a(cl.poster)}"` : ""} muted autoplay loop playsinline preload="auto" disablepictureinpicture></video>`
+          : `<img src="${a(cl.url)}" alt="">`}
         ${cl.text ? `<figcaption class="sf-rline"><header>${cl.clip && typeof Voice !== "undefined"
             ? `<button type="button" class="sf-rsay" data-sf="say" data-id="${a(f.id)}" aria-label="${tf("battle.res.say", "Hear it again")}">${SPEAKER}</button>`
             : `<span class="sf-rsay">${SPEAKER}</span>`}
@@ -729,7 +726,6 @@ const Battle = (() => {
   function showWait() {
     root.hidden = false;
     root.dataset.mode = "wait";
-    stopFlip();
     $(".sf-result").hidden = true;
     $(".sf-clock").hidden = true;
     $(".sf-foot").hidden = true;
@@ -755,7 +751,6 @@ const Battle = (() => {
     root.dataset.mode = "";
     if (playing) { clearInterval(playing.timer); playing = null; hush(); }
     picKey = "";
-    stopFlip();
     pics.forEach(p => { p.classList.remove("on"); p.innerHTML = ""; p.dataset.mid = ""; });
   }
 

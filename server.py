@@ -23,6 +23,7 @@ device it asks for the admin password (set one on the Admin page, or with
 --admin-password).
 """
 import argparse
+import copy
 import json
 import os
 import platform
@@ -39,6 +40,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 import artbible
+import attention
+import balance_lab
+import coverage
 import captains
 import cast
 import certificate
@@ -53,6 +57,7 @@ import harbor_view
 import imagegen
 import journal
 import table_chatter
+import theatre
 import captain_review
 import manual_feed
 import practice_runner
@@ -486,6 +491,50 @@ class Hub:
         clip = plan.line(mc["say"], "log", mc.get("port")) if plan.ready() else None
         return {"text": mc["say"], "clip": clip}
 
+    def _legend_voice(self, me, out):
+        """A Legend (legend.py): one clip for each line on the story screen, said by whoever speaks it (the
+        storyteller or the Legend's own character); web/legend.js plays them in order. And the story of a share
+        just earned (honour.py): the one line said by whoever hands it over."""
+        if me.get("legend") and voice.PLAN.ready():
+            out["legend"] = [voice.PLAN._clip(b["text"], b["who"]) for b in me["legend"].get("beats") or []]
+        if (me.get("honour") or {}).get("say") and me["honour"].get("who") and voice.PLAN.ready():
+            out["honour"] = [voice.PLAN._clip(me["honour"]["say"], me["honour"]["who"])]
+
+    def _promotion_voice(self, promo, out):
+        """The Mayor's congratulations on a promotion (strings m.promote.N), read by the Mayor."""
+        if promo.get("text"):
+            out["promotion"] = voice.PLAN.lines([promo["text"]], "log", port=promo.get("port"))
+
+    def theatre_scene(self, sid, family):
+        """The state of a Scene Theatre scene (theatre.py) as the stage reads it: voiced as view() voices a
+        real Captain's screen. Call with the dialogue counters paused."""
+        view, extra = theatre.state(sid)
+        me = view.get("me") or {}
+        said = {}
+        story = self._jail_story(me)
+        if story:
+            said["jail"] = story
+        self._legend_voice(me, said)
+        if (me.get("storm") or {}).get("card"):
+            sv = self._storm_voice(me["storm"])
+            if sv:
+                said["storm"] = sv
+        if me.get("promotion"):
+            # the journal a real commission's figures come from does not exist here: a sample stands in
+            me["promotion"] = dict(me["promotion"], achievements={"voyages": theatre.SAMPLE_VOYAGES})
+            self._promotion_voice(me["promotion"], said)
+        view["voice"] = said
+        new = [c for c in theatre.clip_ids(said, family) if not os.path.isfile(voice.clip_path(c))]
+        matcher = getattr(voice.PLAN, "matcher", None)
+        listed = theatre.lines(me, said, matcher.match if matcher else lambda text: (None, {}), extra.pop("beat_keys"))
+        cast_names = cast.public_cast(engine.CFG)
+        for row in listed:
+            row["name"] = (cast_names.get(row["who"]) or {}).get("name") or row["who"]
+            row["recorded"] = bool(row["clip"]) and os.path.isfile(voice.clip_path(row["clip"]))
+        if family and not media.family(engine.CFG):
+            view = family_view(view)
+        return dict(extra, ok=True, session=sid, state=view, new_clips=len(new), lines=listed)
+
     STORM_VOICE_ORDER = ("open", "cargo", "guns", "hull", "land", "close")
 
     def _storm_voice(self, st):
@@ -628,19 +677,11 @@ class Hub:
             sv = self._storm_voice(me["storm"])
             if sv:
                 v["voice"]["storm"] = sv
-        # A Legend (legend.py): one clip for each line on the story screen, said by whoever speaks it
-        # (the storyteller or the Legend's own character). web/legend.js plays them in order.
-        if me.get("legend") and voice.PLAN.ready():
-            v["voice"]["legend"] = [voice.PLAN._clip(b["text"], b["who"]) for b in me["legend"].get("beats") or []]
-        # The story of a share just earned (honour.py): the one line said by whoever hands it over.
-        if (me.get("honour") or {}).get("say") and me["honour"].get("who") and voice.PLAN.ready():
-            v["voice"]["honour"] = [voice.PLAN._clip(me["honour"]["say"], me["honour"]["who"])]
+        self._legend_voice(me, v["voice"])
         promo = me.get("promotion") or {}
         if promo:
             me["promotion"] = dict(promo, achievements=stats.promotion_record(v["game_id"], pid, promo))
-        if promo.get("text"):
-            # The Mayor's congratulations on a promotion (strings m.promote.N), read by the Mayor.
-            v["voice"]["promotion"] = voice.PLAN.lines([promo["text"]], "log", port=promo.get("port"))
+        self._promotion_voice(promo, v["voice"])
         if me.get("battle"):
             _key, deadline, secs = self._deadline(pid, self.game.s["players"][pid], time.time())
             me["battle"]["secs_left"] = round(max(0.0, deadline - time.time()), 1)
@@ -667,6 +708,13 @@ class Hub:
         if ct and ct.get("hello"):
             # Under the Counter: her greeting when the tab opens, read by the officer of that port.
             v["voice"]["counter"] = voice.PLAN.lines([ct["hello"]], "log", port=me.get("port"))
+        goods = (me.get("rot") or {}).get("goods") or {}
+        if goods:
+            # The First Mate's warning for a perishable buy (rot.py), read only if the pop-up opens.
+            said = {k: row["line"] for k, row in goods.items() if row.get("line")}
+            plans = voice.PLAN.lines(list(said.values()), "msg", port=me.get("port"))
+            if plans:
+                v["voice"]["rot"] = dict(zip(said, plans))
         if me.get("id"):
             # The Accounting Ledger: the bookkeeper's greeting when it opens, read by her (acct_text.py).
             acct = self._acct_hello(me, v.get("turn", 0))
@@ -1226,8 +1274,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._admin_get(path[len("/api/admin/"):], query)
         if media.is_blocked(path, engine.CFG) and not self._admin_ok():
             return self._send(404, "Not found", "text/plain")
-        if not query.get("nocount"):
-            picture_use.record(path)      # which pictures get shown most (picture_use.py); the report page asks not to count
+        # Which pictures get shown most (picture_use.py). Admin pages and requests marked nocount are not the game.
+        if not query.get("nocount") and not picture_use.looking(self.headers.get("Referer", "")):
+            picture_use.record(path)
         if path.startswith("/media/") or os.path.splitext(path)[1].lower() in media.VIDEO_EXT:
             return self._stream(path.lstrip("/"))
         return self._file(path.lstrip("/"))
@@ -1652,9 +1701,77 @@ class Handler(BaseHTTPRequestHandler):
         return self._send(200, {"ok": True, "slot": slot, "example": entry, "history": book[slot]})
 
     # ------------------------------------------------------------- admin --
+    def _theatre_post(self, what, body):
+        """Admin > Scene Theatre: build a scene on a throwaway game, or act on it. Nothing is saved, journalled
+        or counted. HUB.cond keeps the settings still while the engine reads them; the live game is not changed."""
+        family = bool(body.get("family"))
+        try:
+            with HUB.cond, usage.paused():
+                if what == "play":
+                    sid = theatre.play(body.get("scene") or {})
+                elif what == "act":
+                    sid = str(body.get("session") or "")
+                    theatre.act(sid, body.get("action") or {})
+                else:
+                    return self._send(404, {"ok": False, "error": "Not found"})
+                return self._send(200, HUB.theatre_scene(sid, family))
+        except theatre.TheatreError as e:
+            return self._send(200, {"ok": False, "error": str(e)})
+
+    # ------------------------------------------------------------- balance lab --
+    def _balance_status(self):
+        """One run at a time, always "saved" (engine.CFG, as actually live) against "proposed" (what the
+        admin has open but may not have saved) on the same seeds. A finished run's two sides are
+        aggregated fresh on every poll rather than cached: a report is cheap to build and this way it
+        never goes stale if the request arrives mid-run."""
+        st = balance_lab.RUNNER.status()
+        res = dict(st, ok=True)
+        result = balance_lab.RUNNER.result()
+        if result is not None:
+            res["report"] = {"saved": balance_lab.aggregate(result["saved"]),
+                              "proposed": balance_lab.aggregate(result["proposed"])}
+        return res
+
+    def _balance_run(self, body):
+        try:
+            years = int(body.get("years"))
+            n_players = int(body.get("n_players"))
+            games = int(body.get("games"))
+        except (TypeError, ValueError):
+            return {"ok": False, "error": "Choose a game length, a player count and a number of games."}
+        if years not in engine.R["game"]["lengths"]:
+            return {"ok": False, "error": "Choose one of these lengths in years: {}.".format(
+                ", ".join(str(y) for y in engine.R["game"]["lengths"]))}
+        if not 1 <= n_players <= engine.R["game"]["max_players"]:
+            return {"ok": False, "error": "Choose between 1 and {} players.".format(engine.R["game"]["max_players"])}
+        if not 50 <= games <= 500:
+            return {"ok": False, "error": "Choose between 50 and 500 games."}
+        cfg, errors = config.validate(body.get("config"))
+        if errors:
+            return {"ok": False, "errors": errors[:40], "error": "The proposed settings need fixing first."}
+        try:
+            balance_lab.RUNNER.start(copy.deepcopy(engine.CFG), cfg, years, n_players, games)
+        except RuntimeError as e:
+            return {"ok": False, "error": str(e)}
+        journal.log("INFO", "admin", "Balance Lab: started a run of {} games ({} years, {} players)".format(
+            games, years, n_players), **self._via())
+        return {"ok": True}
+
     def _admin_get(self, what, query):
+        if what == "theatre/catalog":
+            with HUB.cond:
+                return self._send(200, dict(theatre.catalog(), ok=True))
         if what == "picture-use":
             return self._send(200, dict(picture_use.report(int((query.get("n") or ["30"])[0] or 30)), ok=True))
+        if what == "coverage":                        # Content Coverage (coverage.py)
+            try:
+                return self._send(200, dict(coverage.build(engine.CFG), ok=True))
+            except Exception as e:
+                journal.log("error", "admin", "content coverage audit failed: {!r}".format(e))
+                return self._send(200, {"ok": False, "error": "The coverage audit failed: {}".format(e)})
+        if what == "attention":                       # Needs Attention (attention.py)
+            return self._send(200, attention.build(engine.CFG, engine.TEXT,
+                                                   log=lambda level, msg: journal.log(level, "admin", msg)))
         if what == "all":
             with HUB.cond:
                 cfg = engine.CFG
@@ -1724,6 +1841,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, v)
         if what == "media/jobs":
             return self._send(200, {"ok": True, "jobs": media.JOBS.list(), "queue": media.JOBS.summary()})
+        if what == "balance/status":
+            return self._send(200, self._balance_status())
         if what.startswith("certificate/"):
             return self._certificate_admin(what[len("certificate/"):], query)
         if what.startswith("journal/"):
@@ -1777,6 +1896,13 @@ class Handler(BaseHTTPRequestHandler):
             return self._captain_upload(query)
 
         body = self._body(4 * 1024 * 1024)
+        if what.startswith("theatre/"):
+            return self._theatre_post(what[len("theatre/"):], body)
+        if what.startswith("coverage/"):                  # Content Coverage: waive a gap, sign off a phone screen
+            try:
+                return self._send(200, coverage.sign(what[len("coverage/"):], body))
+            except coverage.CoverageError as e:
+                return self._send(200, {"ok": False, "error": str(e)})
         if what.startswith("captains/"):
             return self._captains_post(what[len("captains/"):], body)
         if what.startswith("media/"):
@@ -1835,6 +1961,11 @@ class Handler(BaseHTTPRequestHandler):
             return self._voice_admin(what[len("voice/"):], body)
         if what == "journal":
             return self._journal_post(body)
+        if what == "balance/run":
+            return self._send(200, self._balance_run(body))
+        if what == "balance/cancel":
+            balance_lab.RUNNER.cancel()
+            return self._send(200, {"ok": True})
         if what == "save":
             cfg, errors = config.validate(body.get("config"))
             if errors:
@@ -2109,6 +2240,9 @@ class Handler(BaseHTTPRequestHandler):
             except (TypeError, ValueError):
                 count = 1
             nsfw = body.get("nsfw") if body.get("nsfw") in ("auto", "yes", "no") else "auto"
+            # Needs Attention's clean twins are filed as family-friendly with nobody reading the prompt first.
+            if body.get("require_clean") and media.nsfw_from_prompt(prompt):
+                return self._send(200, {"ok": False, "error": "That prompt still reads as NSFW; reword it by hand."})
             roles_ok = {r[0] for r in media.KINDS[kind]["roles"]}
             roles = [r for r in body.get("roles") or [] if r in roles_ok]
             w, h = imagegen.ASPECTS[aspect]

@@ -38,7 +38,7 @@ def test_names_family_and_length():
     seen = {}
     for key, stem in spice_text.STEMS.items():
         allowed = set(banks.GLOBAL_TOKENS)
-        for k in old_rows(stem):
+        for k in old_rows(stem) + [stem] * (stem in strings.EN):     # a new bank takes its plain line's names
             allowed |= names(strings.EN[k]) | names(strings.FAMILY.get(k, ""))
         line, clean = strings.EN[key], strings.FAMILY[key]
         assert line.strip() and clean.strip(), key

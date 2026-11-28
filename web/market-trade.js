@@ -41,6 +41,37 @@ function fullSale(good, qty) {
   return Math.floor(qty * (mid + mid / (1 + k)) / 2 * (1 - S.me.spread));
 }
 
+/* THE ROT PREVIEW (28 Nov 2026). rotForecast is rot.py forecast, the same sum: have units of an average age
+   plus buy fresh ones, sold at rate units a month from the next landing, an even share of the lot rotting
+   each month past the grace period. */
+function rotForecast(have, age, buy, rate, grace, share, limit = 120) {
+  let left = have + buy, lost = 0;
+  const sold = [];
+  if (left <= 0 || rate <= 0) return { lost: 0, sold };
+  age = age * have / left;
+  while (left > .5 && sold.length < limit) {
+    age += 1;                                    // the month-end comes before the landing
+    if (age > grace) { const gone = left * share; left -= gone; lost += gone; }
+    const cut = Math.min(rate, left);
+    left -= cut;
+    sold.push(cut);
+  }
+  return { lost, sold };
+}
+/* What selling u units in one month fetches at net a unit (the price pushed down as the lot sells), and the
+   units a month a purse of that much silver takes. */
+function rotSale(u, net, depth, impact) { return u * net * (1 + 1 / (1 + impact * u / depth)) / 2; }
+function rotRate(silver, net, depth, impact) {
+  let u = silver / net;
+  for (let i = 0; i < 8; i++) u = silver / (net * (1 + 1 / (1 + impact * u / depth)) / 2);
+  return Math.max(1, Math.floor(u));
+}
+/* 0 nothing rots, 1 some, 2 orange, 3 red (a large share, or a loss once some of it rots). */
+function rotLevel(share, net, warn, hot) {
+  if (share < .01) return 0;
+  return share >= hot || (net !== null && net <= 0) ? 3 : share >= warn ? 2 : 1;
+}
+
 function barStyle(tr) {
   // Positions follow the thumb's centre, which travels from half a thumb in to half a thumb short.
   const at = v => `calc(var(--tw) / 2 + (100% - var(--tw)) * ${tr.max ? (v / tr.max).toFixed(4) : 0})`;
@@ -54,6 +85,13 @@ function barStyle(tr) {
     : tr.side === "sell"
       ? `linear-gradient(90deg,var(--bar-held) 0 ${lo},var(--bar-sell) ${lo} ${hi},var(--bar-empty) ${hi} 100%)`
       : `linear-gradient(90deg,var(--bar-held) 0 ${h},var(--bar-empty) ${h} 100%)`;
+  if (tr.side === "buy" && tr.rot > 0) {
+    // The share likely to rot: mould at the far end of the lined-up buy, its stripes creeping (.mk-range.rotting).
+    const mid = at(tr.at - (tr.at - tr.have) * Math.min(1, tr.rot));
+    const cover = `linear-gradient(90deg,var(--bar-held) 0 ${lo},var(--bar-buy) ${lo} ${mid},transparent ${mid} ${hi},var(--bar-empty) ${hi} 100%)`;
+    const stripes = "linear-gradient(135deg,#4c4712 25%,transparent 25% 50%,#4c4712 50% 75%,transparent 75%) 0 0/14px 14px";
+    return `background:${tick},${cover},${stripes},#9a8f2c`;
+  }
   return `background:${seal}${tick},${fill}`;
 }
 

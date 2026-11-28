@@ -1,0 +1,9 @@
+/* Scene Theatre stage: only the cards before and after a scene. The scene itself is styled by the game's own sheets. */
+.th-card { max-width: 32rem; margin: 18vh auto 0; padding: 2rem; text-align: center; background: #221812; color: #f1e6cc;
+  border: 1px solid #46331f; border-radius: 12px; }
+.th-card h1 { margin: 0 0 1rem; font-size: 1.9rem; }
+.th-card p { margin: .5rem 0; line-height: 1.5; }
+.th-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem; margin-top: 1.5rem; }
+.th-actions button { font: inherit; font-size: 1.05rem; padding: .7rem 1.4rem; cursor: pointer; color: #f1e6cc;
+  background: #2c2018; border: 1px solid #e2b24a; border-radius: 8px; }
+.th-actions button.primary { background: #e2b24a; color: #17110c; }

@@ -44,4 +44,17 @@ for _ in range(50):
 assert order == ["pic", "pic"], order
 assert L.jobs[1]["status"] == "done" and L.jobs[0]["status"] == "failed", [j["status"] for j in L.jobs]
 assert json.load(open(media.JOBS_FILE))["jobs"]
+# Needs Attention: redo asks only for what a failed job did not make; a clip with no source can only be dismissed
+R = media.Jobs()
+part, gone = R.add("port", "a", [], "p"*30, 512, 512, 3, "no", seed=7), R.add_video({"kind": "port", "subject": "a", "id": "i1", "url": "/uploads/nope.png"}, "m", [1], "no")
+part.update(status="done", done=1, failed=2)
+gone.update(status="failed", failed=1)
+assert R.command({"action": "redo_failed"})["ok"]
+new = [j for j in R.jobs if j["status"] == "waiting"]
+assert len(new) == 1 and new[0]["count"] == 2 and new[0]["seed"] == 7 and new[0]["nsfw"] == "no", new
+assert part["handled"] == "redone" and media.is_failed(gone) and not media.is_failed(part)
+R.command({"action": "redo_failed"})
+assert len([j for j in R.jobs if j["status"] == "waiting"]) == 1, "a second press must not queue it twice"
+R.command({"action": "dismiss_failed"})
+assert gone["handled"] == "dismissed" and not media.is_failed(gone)
 print("media queue tests passed")

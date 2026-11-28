@@ -49,6 +49,11 @@ const Media = (() => {
        "ruling"     role tax_good / tax_bad or tagged
                     tax-result (23 Nov 2026)          -> the Port Authority's full-width result screen only
                                                          (customs.js resultArt asks with scene "ruling")
+       "rot"        role rot or tagged
+                    rot / rot-<cargo>                 -> the rotten-cargo warning pop-up only (player.js rotPicture
+                                                         picks by the cargo's tag)
+       "pick"       role pick_point / pick_thumbs or tagged
+                    pick-button (28 Nov 2026)         -> Powder's pick button in a sea fight only (battle.js)
      A slot that wants one asks for it by name with opts.scene; every other request leaves all of them out,
      whatever role it asks for and however far it falls back. */
   function sceneOf(i) {
@@ -58,6 +63,8 @@ const Media = (() => {
     if (marks.some(x => x === "reclining" || x.startsWith("masthead"))) return "masthead";
     if (marks.some(x => x === "wallpaper" || x === "master-shot")) return "wallpaper";
     if (marks.some(x => x === "weather" || x.startsWith("weather-"))) return "weather";
+    if (marks.some(x => x === "rot" || x.startsWith("rot-"))) return "rot";
+    if (marks.some(x => x === "pick_point" || x === "pick_thumbs" || x === "pick-button")) return "pick";
     return "";
   }
   const sceneOk = (i, scene) => { const k = sceneOf(i); return scene ? k === scene : !k; };

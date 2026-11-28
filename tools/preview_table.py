@@ -323,15 +323,6 @@ def main():
             path = unquote(parsed.path)
             if path == "/preview-tone.wav":
                 return self.send(tone.getvalue(), "audio/wav")
-            if path == "/original-jail":
-                from tools.preview_jail import build_preview
-                html = build_preview(config.defaults()).replace("</head>", '<link rel="stylesheet" href="/battle.css"><link rel="stylesheet" href="/ceremony.css"></head>')
-                start = html.index("const fixture=") + len("const fixture=")
-                end = html.index(";T=fixture.strings", start)
-                jail_fixture = {"strings":info["data"]["text"], "ports":info["data"]["ports"],
-                           "cast":info["voice"]["cast"], "media":info["media"]}
-                html = html[:start] + json.dumps(jail_fixture).replace("</", "<\\/") + html[end:]
-                return self.send(html, "text/html; charset=utf-8")
             if path == "/preview":
                 return self.send('''<!doctype html><html lang="en"><meta charset="utf-8"><title>Table Preview Theatre</title>
                 <style>body{margin:0;background:#15100c;color:#f1e3c5;font:18px Georgia}header{padding:18px 26px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}strong{color:#e8cf91}a{color:#f1e3c5;border:1px solid #c9a34e;padding:9px 16px;text-decoration:none}iframe{display:block;border:0;width:100%;height:calc(100vh - 125px)}p{margin:0 26px 15px;color:#c8b798}</style>

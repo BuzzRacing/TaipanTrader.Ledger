@@ -1,6 +1,6 @@
 "use strict";
 
-/* THE CAPTAIN'S MANUAL (/Manual, 21 Nov 2026). A leather-bound book with one image tab per major part of the
+/* THE CAPTAIN'S MANUAL (/Manual, 21 Nov 2026). A leather-bound book with one named tab per major part of the
    game. Left page: the chapter's persona large against the page's left edge, faded into the paper, a line from
    her bank beside her face, then how it works, how to win and what to watch for; the Market chapter ends with a
    trading card for every cargo. Right page: the practice bench, in the Captain's screen's own look (deck.css), where all of a
@@ -11,6 +11,9 @@
      own row in the rank table, and the personas' voices (manual_feed).
    - Start here is the voyage chart: every chapter, which lessons this device has passed, and one button into
      the next. It has no practice of its own.
+   - How to win, the tab before the last, lays the whole game out as four stages with their plays (victoryHtml).
+   - A chapter's sections (its lessons, or How to win's stages) take no room on the pages: they are listed under
+     the open chapter tab and stand as folder tabs above the right-hand page (sectionNav).
    - Fair winds, the last tab, wishes a new captain well and leads to the game's own join screen ("/").
    - /manual/purse opens straight at the Market chapter.
    - All wording ("man.*") comes from /api/info like the rest of the game, so Admin > Language & Text edits it
@@ -73,8 +76,8 @@ const NEUTRAL = ["portrait", "speaking", "idle"];
    has clips, only clips are picked (media.js). */
 const Tutor = (() => {
   const shown = {}, now = {};      // cast key -> ids already shown / {step, item}
-  /* What the left page and the open tab already show. She is never shown the same twice on one page. */
-  const taken = () => new Set(Array.from(app.querySelectorAll(".mn-keeper img, .mn-keeper video, .mn-tab.on .mn-face img, .mn-tab.on .mn-face video"),
+  /* What the left page already shows. She is never shown the same twice on one page. */
+  const taken = () => new Set(Array.from(app.querySelectorAll(".mn-keeper img, .mn-keeper video"),
     e => e.getAttribute("src")));
   /* All her pictures and clips that are free. */
   const library = cid => {
@@ -164,6 +167,43 @@ app.addEventListener("lesson-next", () => {
 });
 app.addEventListener("click", e => { const b = e.target.closest("[data-lesson]"); if (b) openLesson(b.dataset.lesson); });
 
+/* A chapter's sections, or null when it has fewer than two. */
+function sections(c) {
+  if (c.id === "victory") {
+    const on = stageOf().id;
+    return { attr: "data-stage", word: "man.stage_word", label: "man.hw.stages",
+      list: WIN_STAGES.map(s => ({ id: s.id, name: "man.hw.stage." + s.id, on: s.id === on })) };
+  }
+  const list = LESSONS[c.id] || [];
+  if (list.length < 2) return null;
+  const on = lessonOf(c.id).id;
+  return { attr: "data-lesson", word: "man.lesson_word", label: "man.lessons",
+    list: list.map(l => ({ id: l.id, name: "man.lesson." + l.id, on: l.id === on })) };
+}
+
+function sectionNav(c, cls) {
+  const s = sections(c);
+  if (!s) return "";
+  return `<nav class="${cls}" aria-label="${te(s.label)}">${s.list.map((x, i) =>
+    `<button type="button" class="mn-sec${x.on ? " on" : ""}" ${s.attr}="${x.id}" aria-current="${x.on ? "step" : "false"}"><small>${
+      te(s.word)} ${i + 1}</small><b>${te(x.name)}</b></button>`).join("")}</nav>`;
+}
+
+/* Marks the open section in both places. Focus moves to it when the button that was pressed has gone. */
+function markSection() {
+  const s = sections(chapter());
+  if (!s) return;
+  const on = s.list.find(x => x.on).id;
+  app.querySelectorAll(".mn-sec").forEach(b => {
+    const open = b.getAttribute(s.attr) === on;
+    b.classList.toggle("on", open);
+    b.setAttribute("aria-current", open ? "step" : "false");
+  });
+  if (document.activeElement && document.activeElement !== document.body) return;
+  const shown = Array.from(app.querySelectorAll(".mn-sec.on")).find(b => b.offsetParent);
+  if (shown) shown.focus({ preventScroll: true });
+}
+
 function lessonOf(chapterId) {
   const list = LESSONS[chapterId] || [];
   return list.find(l => l.id === M.lesson) || list[0];
@@ -183,8 +223,7 @@ function openLesson(id) {
   page.innerHTML = rightPage(chapter());
   page.scrollTop = 0;
   mountLesson();
-  const tab = page.querySelector(`[data-lesson="${id}"]`);
-  if (tab) tab.focus({ preventScroll: true });
+  markSection();
 }
 
 /* The next line of a bank: shuffled, and none repeats until all have been heard. */
@@ -236,12 +275,10 @@ function say(ch, speak, keep) {
   if (speak) hear(key);
 }
 
+/* The open chapter's sections are listed under its tab. */
 function tabHtml(c) {
-  const p = M.cast[c.who] || {};
-  const lvl = c.ready ? (c.level ? t("man.level." + c.level) : "") : t("man.soon");
   return `<button type="button" class="mn-tab${c.id === M.chapter ? " on" : ""}${c.ready ? "" : " soon"}" data-ch="${esc(c.id)}"
-      style="--who:${esc(p.color || "#c9a34e")}" aria-current="${c.id === M.chapter ? "page" : "false"}">
-      <span class="mn-face">${face(c.who, "mn-art")}</span><span><b>${esc(t("man." + c.id + ".tab"))}</b>${lvl ? `<em>${esc(lvl)}</em>` : ""}</span></button>`;
+      aria-current="${c.id === M.chapter ? "page" : "false"}"><b>${esc(t("man." + c.id + ".tab"))}</b>${c.ready ? "" : `<em>${esc(t("man.soon"))}</em>`}</button>${c.id === M.chapter ? sectionNav(c, "mn-subs") : ""}`;
 }
 
 function leftPage(c) {
@@ -357,6 +394,42 @@ app.addEventListener("click", e => {
   open(b.dataset.leg);
 });
 
+/* ---------------------------------------------------------------------- how to win -- */
+/* The whole game as four stages, one open at a time: its aim, its plays (what to do and how), what ruins a house
+   there, and the chapters that practise it. It has no practice of its own. */
+const WIN_STAGES = [{ id: "first", legs: ["money", "market"] }, { id: "build", legs: ["authority", "fleet", "late"] },
+  { id: "empire", legs: ["tips", "battles", "storms"] }, { id: "last", legs: ["ledger", "tally"] }];
+const WIN_PLAYS = 4;
+const stageOf = () => WIN_STAGES.find(s => s.id === M.stage) || WIN_STAGES[0];
+
+function victoryHtml(c) {
+  const stage = stageOf(), next = WIN_STAGES[WIN_STAGES.indexOf(stage) + 1];
+  const key = "man.hw." + stage.id + ".";
+  const plays = Array.from({ length: WIN_PLAYS }, (_, i) =>
+    `<li><i>${i + 1}</i><div><b>${te(key + "play." + i)}</b><p>${te(key + "do." + i)}</p></div></li>`).join("");
+  const legs = stage.legs.filter(id => M.book.chapters.some(x => x.id === id)).map(id =>
+    `<button type="button" class="ls-win-leg" data-leg="${id}">${te("man." + id + ".tab")}</button>`).join("");
+  const on = next ? `<button type="button" class="primary ls-set-sail" data-stage="${next.id}">${te("man.hw.next", { stage: t("man.hw.stage." + next.id) })}</button>`
+    : `<button type="button" class="primary ls-set-sail" data-leg="farewell">${te("man.farewell.tab")}</button>`;
+  return `<div class="ls ls-win">${Tutor.panel(c.who, "victory", ["portrait", "speaking", "idle"],
+      `<h2>${te("man.hw.title")}</h2><p>${te("man.hw.intro")}</p><p class="tu-say">${te("man.hw.say")}</p>`)}
+    <section class="card ls-win-stage"><header><h2>${te("man.hw.stage." + stage.id)}</h2><span>${te(key + "when")}</span></header>
+      <p class="ls-win-aim"><b>${te("man.hw.aim")}.</b> ${te(key + "aim")}</p>
+      <ol class="ls-win-plays">${plays}</ol>
+      <p class="ls-win-avoid"><b>${te("man.hw.avoid")}.</b> ${te(key + "avoid")}</p>
+      <footer><span class="ls-win-legs"><small>${te("man.hw.practise")}</small>${legs}</span>${on}</footer></section></div>`;
+}
+/* Only the right-hand page changes; her picture stays, as it is the same scene. */
+app.addEventListener("click", e => {
+  const b = e.target.closest("[data-stage]");
+  if (!b) return;
+  M.stage = b.dataset.stage;
+  const page = app.querySelector(".mn-right");
+  page.innerHTML = rightPage(chapter());
+  page.scrollTop = 0;
+  markSection();
+});
+
 /* ---------------------------------------------------------------------- fair winds -- */
 /* The send-off, and the way to the harbour register: "/" shows the join screen to a captain with no seat, and
    the game itself to one who has taken a seat. */
@@ -370,13 +443,9 @@ function farewellHtml(c) {
 
 function rightPage(c) {
   if (c.id === "cover") return chartHtml(c);
+  if (c.id === "victory") return victoryHtml(c);
   if (c.id === "farewell") return farewellHtml(c);
-  if (LESSONS[c.id]) {
-    const on = lessonOf(c.id).id;
-    const tabs = LESSONS[c.id].length < 2 ? "" : `<nav class="mn-lessons" aria-label="${esc(t("man.lessons"))}">${LESSONS[c.id].map(l =>
-      `<button type="button" class="mn-lesson-tab${l.id === on ? " on" : ""}" data-lesson="${l.id}" aria-current="${l.id === on ? "step" : "false"}">${esc(t("man.lesson." + l.id))}</button>`).join("")}</nav>`;
-    return `${tabs}<div class="mn-lesson" id="mn-lesson"></div>`;
-  }
+  if (LESSONS[c.id]) return `<div class="mn-lesson" id="mn-lesson"></div>`;
   const title = t("man." + c.id + ".bench_title");
   const known = title !== "man." + c.id + ".bench_title";
   return `<div class="ls">${Tutor.panel(c.who, c.id, "portrait",
@@ -386,13 +455,15 @@ function rightPage(c) {
 function draw(turn, keep) {
   const c = chapter();
   const name = M.book.name || "";
+  const folders = sectionNav(c, "mn-folders");
+  const room = folders ? (sections(c).list.length > 2 ? " mn-many" : " mn-pair") : "";
   app.innerHTML = `<div class="mn${turn ? " mn-turning" : ""}">
-    <header class="mn-head"><div><h1>${esc(t("man.title"))}</h1><small>${esc(t("man.subtitle"))}${name ? " · " + esc(name) : ""}</small></div>
+    <header class="mn-head${room}"><div><h1>${esc(t("man.title"))}</h1><small>${esc(t("man.subtitle"))}${name ? " · " + esc(name) : ""}</small></div>${folders}
       <div class="mn-tools">
         <button type="button" class="mn-btn" id="mn-voice" aria-pressed="${M.voiceOn ? "true" : "false"}" title="${esc(t("man.voice_hint"))}">${M.voiceOn ? "🔊 " + esc(t("man.voice_on")) : "🔇 " + esc(t("man.voice_off"))}</button>
         <a class="mn-btn" href="/">${esc(t("man.back"))}</a></div></header>
     <div class="mn-body"><nav class="mn-tabs" aria-label="${esc(t("man.title"))}">${M.book.chapters.map(tabHtml).join("")}</nav>
-      <div class="mn-book${LESSONS[c.id] ? " has-lesson" : ""}"><section class="mn-page mn-left">${leftPage(c)}</section><section class="mn-page mn-right deck"></section></div></div></div>`;
+      <div class="mn-book${LESSONS[c.id] || c.id === "victory" ? " has-lesson" : ""}"><section class="mn-page mn-left">${leftPage(c)}</section><section class="mn-page mn-right deck"></section></div></div></div>`;
   // Her left-page picture stays put while the chapter is open (the library's rotation would bring it round to
   // the one beside it), and the right page is drawn after it so its picture can be a different one.
   const keeper = app.querySelector(".mn-keeper .mslot");
@@ -402,6 +473,9 @@ function draw(turn, keep) {
   if (M.card) showCard(c.id === "market" ? M.card : "");
   say(c, turn, keep);
   mountLesson();
+  // The list is redrawn from its top: bring the open chapter and its sections back into view.
+  const here = app.querySelector(".mn-subs") || app.querySelector(".mn-tab.on");
+  if (here) here.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 
 function wire(c) {

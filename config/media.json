@@ -10786,6 +10786,120 @@
    "source": "generated",
    "added": "2026-11-18 19:14",
    "replaces": ""
+  },
+  {
+   "id": "md883e170d4",
+   "url": "/media/persona/bosun/persona-bosun-pick-point.webp",
+   "type": "image",
+   "kind": "persona",
+   "subject": "bosun",
+   "roles": [
+    "pick_point"
+   ],
+   "tags": [
+    "pick-button",
+    "framed"
+   ],
+   "nsfw": true,
+   "reviewed": true,
+   "enabled": true,
+   "primary": false,
+   "weight": 3,
+   "title": "",
+   "prompt": "",
+   "seed": null,
+   "width": 600,
+   "height": 400,
+   "bytes": 40724,
+   "source": "import",
+   "added": "2026-11-28 11:54",
+   "replaces": ""
+  },
+  {
+   "id": "m18337a87c3",
+   "url": "/media/persona/bosun/persona-bosun-pick-point-clean.webp",
+   "type": "image",
+   "kind": "persona",
+   "subject": "bosun",
+   "roles": [
+    "pick_point"
+   ],
+   "tags": [
+    "pick-button",
+    "clean",
+    "framed"
+   ],
+   "nsfw": false,
+   "reviewed": true,
+   "enabled": true,
+   "primary": false,
+   "weight": 3,
+   "title": "",
+   "prompt": "",
+   "seed": null,
+   "width": 600,
+   "height": 400,
+   "bytes": 38120,
+   "source": "import",
+   "added": "2026-11-28 11:54",
+   "replaces": ""
+  },
+  {
+   "id": "mc22c4e1082",
+   "url": "/media/persona/bosun/persona-bosun-pick-thumbs.webp",
+   "type": "image",
+   "kind": "persona",
+   "subject": "bosun",
+   "roles": [
+    "pick_thumbs"
+   ],
+   "tags": [
+    "pick-button",
+    "framed"
+   ],
+   "nsfw": true,
+   "reviewed": true,
+   "enabled": true,
+   "primary": false,
+   "weight": 3,
+   "title": "",
+   "prompt": "",
+   "seed": null,
+   "width": 600,
+   "height": 400,
+   "bytes": 53368,
+   "source": "import",
+   "added": "2026-11-28 11:54",
+   "replaces": ""
+  },
+  {
+   "id": "m636357a66c",
+   "url": "/media/persona/bosun/persona-bosun-pick-thumbs-clean.webp",
+   "type": "image",
+   "kind": "persona",
+   "subject": "bosun",
+   "roles": [
+    "pick_thumbs"
+   ],
+   "tags": [
+    "pick-button",
+    "clean",
+    "framed"
+   ],
+   "nsfw": false,
+   "reviewed": true,
+   "enabled": true,
+   "primary": false,
+   "weight": 3,
+   "title": "",
+   "prompt": "",
+   "seed": null,
+   "width": 600,
+   "height": 400,
+   "bytes": 51262,
+   "source": "import",
+   "added": "2026-11-28 11:54",
+   "replaces": ""
   }
  ],
  "rules": {
@@ -11492,6 +11606,7 @@
   }
  },
  "fixes": [
-  "service_shuffle"
+  "service_shuffle",
+  "pick_pictures"
  ]
 }

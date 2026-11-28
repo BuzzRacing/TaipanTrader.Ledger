@@ -23,7 +23,7 @@ from engine import Game, GOODS, R  # noqa: E402
 NODE = shutil.which("node")
 PLAYER = os.path.join(ROOT, "web", "player.js")
 TRADE = os.path.join(ROOT, "web", "market-trade.js")      # the sums shared with the Manual's lessons
-NAMES = ["quote", "purseLeft", "purseCut", "fullSale", "fullSellBack", "sellBackOf", "bigBuy", "backHeat", "pursePast", "buyPast", "sellPast", "needsAsk"]
+NAMES = ["quote", "purseLeft", "purseCut", "fullSale", "fullSellBack", "sellBackOf", "bigBuy", "backHeat", "pursePast", "buyPast", "sellPast", "rotPast", "needsAsk"]
 
 # Pull named top-level functions out of player.js by matching their braces, and run a JSON list of calls.
 RUNNER = r"""
