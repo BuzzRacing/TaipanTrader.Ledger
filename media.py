@@ -152,7 +152,8 @@ SCENES = [["holding_nsfw", "Holding NSFW"], ["title", "Title & lobby"], ["loadin
           ["wreck", "Shipwreck"], ["seizure", "Customs seizure"], ["robbery", "Robbery"],
           ["victory", "Game over / winner"], ["voyage", "At sea"], ["market", "Trading"],
           # The Voyage Chronicle's last picture (group_shot.py).
-          ["finale", "Chronicle finale: the group shot"],
+          ["finale", "Chronicle finale: wide poster (screens)"],
+          ["finale_tall", "Chronicle finale: tall poster (phones)"],
           # Legends (legend.py, 20 Nov 2026): the picture behind a chapter. "legend" is the fallback for any
           # chapter with none of its own; a chapter with no picture at all shows the port by night or the sea.
           ["legend", "Legend: any chapter (fallback)"],

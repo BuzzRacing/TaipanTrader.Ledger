@@ -155,9 +155,16 @@ def test_the_group_shot_is_painted_from_its_cast():
     cfg = config.defaults()
     cast = group_shot.DEFAULT_CAST
     for clean in (True, False):
-        text = group_shot.prompt(cfg, cast, clean)
-        assert "exactly four women" in text and "<image 4>" in text and "<image 5>" not in text
-        assert text.count(group_shot.pp.ADULT) == 4 and text.count("(age ") == 4
+        for tall in (False, True):
+            text = group_shot.prompt(cfg, cast, clean, tall=tall)
+            assert "exactly four women" in text and "<image 4>" in text and "<image 5>" not in text
+            assert text.count(group_shot.pp.ADULT) == 4 and text.count("(age ") == 4 and "gun battle" in text
+            assert ("phone poster" in text) == tall
+    import imagegen
+    assert imagegen.ASPECTS["30:17"] == (1920, 1088) and imagegen.ASPECTS["13:28"] == (832, 1792)
+    assert set(group_shot.SHAPES) <= {k for k, _name in media.SCENES}
+    for n in range(2, 7):
+        group_shot.prompt(cfg, list(cfg["characters"])[:n], True, tall=True)
     assert not media.NSFW_WORDS.search(group_shot.prompt(cfg, list(cfg["characters"])[:6], True))
     for bad in (cast[:1], cast + ["lender", "taxlady", "customs"], ["bosun", "bosun"], ["bosun", "nobody"]):
         try:
@@ -173,7 +180,15 @@ def test_the_group_shot_is_painted_from_its_cast():
     assert group_shot.reference_urls(cfg, items, ["bosun", "narrator"]) == ["/media/c.webp", "/uploads/n.webp"]
     assert "finale" in [k for k, _name in media.SCENES]
     saved = recipes.clean_one({r["id"]: r for r in recipes.STARTERS}["finale_group_shot"])
-    assert saved["cast"] == cast and saved["exact"] and saved["subjects"] == ["finale"]
+    assert saved["cast"] == cast and saved["exact"] and saved["subjects"] == ["finale", "finale_tall"]
+    old, path = dict(saved, subjects=["finale"], name="old"), recipes.PATH
+    with tempfile.TemporaryDirectory() as d:          # a list saved before there were two shapes is brought along
+        recipes.PATH = os.path.join(d, "r.json")
+        try:
+            recipes.save([old])
+            assert recipes.load()[0]["subjects"] == ["finale", "finale_tall"]
+        finally:
+            recipes.PATH = path
 
 
 def test_periods_are_months_for_a_short_voyage_and_years_for_a_long_one():
@@ -214,6 +229,9 @@ def test_a_finished_game_has_its_chronicle():
         running, _game = play_some(range(21, 33), years=5, stop_at=5)
         assert chronicle.book(running) is None
         assert chronicle.book("no-such-game") is None and chronicle.book("") is None
+        import theatre                                # Admin > Scene Theatre offers only the finished games
+        listed = {g["id"]: g["name"] for g in theatre.catalog()["chronicle"]["games"]}
+        assert gid in listed and running not in listed and "10 years" in listed[gid]
     finally:
         fresh()
         shutil.rmtree(tmp, ignore_errors=True)

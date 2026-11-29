@@ -6,6 +6,8 @@
      #theatre/legend/<tale>/<chapter number>/<teller>/<earlier choice or ->/<port or ->
      #theatre/storm/<band>/<ship>/<ships>/<port or ->
      #theatre/promotion/<rank>/<port>
+     #theatre/chronicle/<game id or ->/<poster 1-4 or ->/<poster or top>
+   The Chronicle is not played: the stage opens that finished game's own page (chronicle.html).
    Below the stage, the line list: what the stage reports of every line (theatre-lines.js). */
 const SeaTraderTheatre = (() => {
   const SIZES = { desktop: ["Desktop", 1440, 900], phone: ["Phone", 390, 844], tablet: ["Tablet", 1180, 820], tv: ["TV", 1920, 1080] };
@@ -15,8 +17,12 @@ const SeaTraderTheatre = (() => {
     legend: { tale: "", chapter: 0, teller: "", flag: "", port: "" },
     storm: { band: "heavy", ship: "lorcha", fleet: 3, port: "" },
     promotion: { rank: "", port: "hongkong" },
+    chronicle: { game: "", poster: "", start: "poster" },
   };
-  const KINDS = [["storm", "Storm"], ["jail", "Jail"], ["promotion", "Promotion"], ["legend", "Legend"]];
+  const POSTERS = [{ id: "", name: "Random, as a player gets it" }, { id: "1", name: "1. The blockbuster" },
+    { id: "2", name: "2. Names in lights" }, { id: "3", name: "3. The magazine cover" }, { id: "4", name: "4. The premiere banner" }];
+  const STARTS = [{ id: "poster", name: "The poster (last page)" }, { id: "top", name: "The cover (first page)" }];
+  const KINDS = [["storm", "Storm"], ["jail", "Jail"], ["promotion", "Promotion"], ["legend", "Legend"], ["chronicle", "Chronicle"]];
   let cat = null, fromHash = false, onStage = "", watching = null;
 
   function readHash() {
@@ -40,13 +46,19 @@ const SeaTraderTheatre = (() => {
       const [rank, port] = rest;
       pick.kind = kind;
       Object.assign(pick.promotion, rank && { rank }, port && { port });
+    } else if (kind === "chronicle") {
+      const [game, poster, start] = rest;
+      pick.kind = kind;
+      Object.assign(pick.chronicle, { game: game && game !== "-" ? game : "", poster: poster && poster !== "-" ? poster : "" },
+        start && { start });
     }
   }
   function writeHash() {
-    const j = pick.jail, l = pick.legend, s = pick.storm, p = pick.promotion;
+    const j = pick.jail, l = pick.legend, s = pick.storm, p = pick.promotion, ch = pick.chronicle;
     const parts = { jail: [j.port, j.charge, j.stage, j.months],
       legend: [l.tale, l.chapter + 1, l.teller, l.flag || "-", l.port || "-"],
-      storm: [s.band, s.ship, s.fleet, s.port || "-"], promotion: [p.rank, p.port] }[pick.kind];
+      storm: [s.band, s.ship, s.fleet, s.port || "-"], promotion: [p.rank, p.port],
+      chronicle: [ch.game || "-", ch.poster || "-", ch.start] }[pick.kind];
     history.replaceState(null, "", "#theatre/" + [pick.kind].concat(parts).map(encodeURIComponent).join("/"));
   }
 
@@ -72,6 +84,10 @@ const SeaTraderTheatre = (() => {
     if (s.port && !c.ports.some(p => p.id === s.port)) s.port = "";
     pr.rank = first(cat.promotion.ranks, pr.rank);
     pr.port = first(cat.promotion.ports, pr.port);
+    const ch = pick.chronicle, games = cat.chronicle.games;
+    if (!games.some(g => g.id === ch.game)) ch.game = games.length ? games[0].id : "";
+    ch.poster = first(POSTERS, ch.poster);
+    ch.start = first(STARTS, ch.start);
   }
 
   const options = (list, now, label) => list.map(x =>
@@ -114,17 +130,34 @@ const SeaTraderTheatre = (() => {
     return select("rank", "New rank", options(c.ranks, p.rank)) + select("port", "Home port (and its Mayor)", options(c.ports, p.port));
   }
 
+  function chronicleFields() {
+    const ch = pick.chronicle, games = cat.chronicle.games;
+    if (!games.length) return `<p class="muted">No finished game is recorded here yet. The Chronicle opens when a game's books are closed.</p>`;
+    return select("game", "Finished game", options(games, ch.game))
+      + select("poster", "Poster style", options(POSTERS, ch.poster))
+      + select("start", "Open at", options(STARTS, ch.start))
+      + `<p class="muted">Tap the painting for another one. Paint more in Media Library > Recipes.</p>`;
+  }
+
   function controls() {
     const tab = (id, label) => `<button type="button" data-kind="${id}" class="${pick.kind === id ? "on" : ""}" aria-pressed="${pick.kind === id}">${label}</button>`;
     const check = (key, label) => `<label class="th-check"><input type="checkbox" data-th="${key}"${pick[key] ? " checked" : ""}> ${label}</label>`;
-    const fields = { jail: jailFields, legend: legendFields, storm: stormFields, promotion: promotionFields };
+    const fields = { jail: jailFields, legend: legendFields, storm: stormFields, promotion: promotionFields, chronicle: chronicleFields };
+    const quiet = pick.kind === "chronicle", none = quiet && !cat.chronicle.games.length;
     return `<div class="th-tabs" role="group" aria-label="Kind of scene">${KINDS.map(([id, label]) => tab(id, label)).join("")}</div>
       ${fields[pick.kind]()}
-      ${check("voice", "Voices")}${check("family", "Family-friendly wording")}
-      <button type="button" class="primary th-go" data-go="1">${onStage ? "Replay scene" : "Set the stage"}</button>`;
+      ${quiet ? "" : check("voice", "Voices")}${check("family", "Family-friendly wording")}
+      <button type="button" class="primary th-go" data-go="1"${none ? " disabled" : ""}>${onStage ? "Replay scene" : "Set the stage"}</button>`;
   }
 
   function sceneAddress() {
+    if (pick.kind === "chronicle") {
+      const ch = pick.chronicle, c = new URLSearchParams({ game: ch.game, theatre: "1" });
+      if (ch.poster) c.set("poster", ch.poster);
+      if (ch.start === "poster") c.set("open", "poster");
+      if (pick.family) c.set("family", "1");
+      return "/chronicle?" + c;
+    }
     const q = new URLSearchParams(Object.assign({ kind: pick.kind }, pick[pick.kind]));
     if (pick.family) q.set("family", "1");
     if (!pick.voice) q.set("voice", "0");

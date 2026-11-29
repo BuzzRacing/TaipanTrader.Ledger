@@ -74,6 +74,22 @@ assert.equal(vp.fixed, true);
 assert.equal(media.recPlan(Object.assign({}, tax, { subjects: ["officer_b", "crier"] })).length, 0);
 console.log("tax desk and weather recipes: counted by role and tags, queued with the .bat files' tags");
 
+// A needed tag also counts when the picture carries it as a role (28 Nov 2026).
+const shown = M.lib.items, queued = M.jobs;
+M.jobs = [];
+M.lib.items = [pic("officer_a", ["sly"], ["gap-fill"], true), pic("officer_a", ["idle", "hungry"], [], false)];
+const asRole = Object.fromEntries(media.recPlan(tax).map(p => [p.t.role, [p.haveC, p.haveN]]));
+eq(asRole, { tax_entry_sly: [0, 1], tax_entry_hungry: [1, 0] }, "a role stands in for the tag");
+M.lib.items = [pic("officer_a", ["hungry"], [], true), pic("officer_a", ["idle"], ["sly"], true)];
+eq(media.recPlan(tax).map(p => p.haveN), [0, 0], "the tag does not stand in for the recipe's real role");
+const own = { kind: "persona", subjects: ["officer_a"], roles: ["idle"], matchTags: "Hungry", by: "role", mode: "pairs", clean: 1, nsfw: 1, count: 1, mood: "", pose: false };
+M.lib.items = [pic("officer_a", ["idle", "hungry"], [], true), pic("officer_a", ["idle"], [], true)];
+M.jobs = [{ type: "image", status: "waiting", kind: "persona", subject: "officer_a", roles: ["idle", "hungry"], nsfw: "no", count: 1, done: 0, failed: 0 }];
+const mine = media.recPlan(own)[0];
+eq([mine.haveN, mine.pendC], [1, 1], "a recipe's own required tags look at roles too, filed or queued");
+M.lib.items = shown; M.jobs = queued;
+console.log("recipes: a needed tag also counts as a role");
+
 // Exact count (26 Nov 2026): no gap-finding. The same pictures that made the plans above "full" are ignored.
 const ex = media.recPlan({ kind: "persona", subjects: ["officer_a", "crier"], roles: ["tax_entry_sly", "weather_nude_calm"], by: "role", mode: "pairs", clean: 7, nsfw: 40, count: 1, mood: "", pose: true, exact: true });
 eq(ex.map(p => [p.needC, p.needN]), [[7, 40], [7, 40]], "exact: the numbers asked for, whatever is filed or queued");

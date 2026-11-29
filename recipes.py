@@ -62,8 +62,8 @@ STARTERS = [
      "count": 1, "mood": "", "pose": False, "tag": "voyage-end"},
     # The Chronicle's last picture (28 Nov 2026, group_shot.py): the chosen women together on the dock. Exact count,
     # because a change of cast is a new picture however many are already filed.
-    {"id": "finale_group_shot", "name": "Voyage Chronicle: the group shot", "kind": "scene",
-     "subjects": ["finale"], "roles": ["event"], "by": "subject", "mode": "pairs", "exact": True, "clean": 1,
+    {"id": "finale_group_shot", "name": "Voyage Chronicle: the poster paintings (wide + phone)", "kind": "scene",
+     "subjects": ["finale", "finale_tall"], "roles": ["event"], "by": "subject", "mode": "pairs", "exact": True, "clean": 1,
      "nsfw": 1, "count": 1, "mood": "", "pose": False, "tag": "chronicle-finale",
      "cast": ["narrator", "bosun", "comprador", "banker"]},
     {"id": "starter_persona", "name": "Cast top-up: 2 clean + 2 NSFW each", "kind": "persona", "subjects": [],
@@ -137,6 +137,10 @@ def load():
                 data = json.load(f)
             out = [c for c in (clean_one(r) for r in data.get("recipes", [])) if c]
             seeded = [x for x in data.get("seeded", []) if isinstance(x, str)]
+            for r in out:           # the group shot became two paintings, wide and phone (28 Nov 2026)
+                if r["id"] == "finale_group_shot" and r["subjects"] == ["finale"]:
+                    r["subjects"] = ["finale", "finale_tall"]
+                    r["name"] = next(s["name"] for s in STARTERS if s["id"] == r["id"])
             if any(x not in seeded for x in ADDED):
                 have = {r["id"] for r in out}
                 out += [clean_one(s) for s in STARTERS if s["id"] in ADDED and s["id"] not in seeded and s["id"] not in have]

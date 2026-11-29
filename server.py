@@ -2251,11 +2251,12 @@ class Handler(BaseHTTPRequestHandler):
             nsfw = body.get("nsfw") if body.get("nsfw") in ("auto", "yes", "no") else "auto"
             cast = body.get("cast") if isinstance(body.get("cast"), list) else []
             if cast:                # a group shot: the game writes the prompt, from the cast (any wording sent is extra)
-                if kind != "scene" or subject != group_shot.SUBJECT:
-                    return self._send(200, {"ok": False, "error": "A cast is for the Chronicle's group shot only."})
+                if kind != "scene" or subject not in group_shot.SHAPES:
+                    return self._send(200, {"ok": False, "error": "A cast is for the Chronicle's poster paintings only."})
+                aspect = group_shot.SHAPES[subject]
                 nsfw = "no" if nsfw == "no" else "yes"
                 try:
-                    prompt = group_shot.prompt(cfg, cast, nsfw == "no", prompt)
+                    prompt = group_shot.prompt(cfg, cast, nsfw == "no", prompt, tall=subject == group_shot.TALL)
                     group_shot.reference_urls(cfg, media.load(cfg)["items"], cast)
                 except group_shot.CastError as e:
                     return self._send(200, {"ok": False, "error": str(e)})

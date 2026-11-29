@@ -401,37 +401,120 @@
     const start = (D.start_year || 1860) + Math.floor(turn / 12);
     return `${t("mon." + (((turn % 12) + 12) % 12))} ${start}`;
   }
-  /* The last page: the company's group shot (Media Library, Scenes > "Chronicle finale"; group_shot.py) framed as a
-     playbill, with the logo, the closing words and the way on. With no group shot yet, the home port stands in. */
-  const shots = () => Media.items("scene", "finale", "", false);
-  const billing = item => {
-    const names = ((item && item.c) || []).map(castName).filter(Boolean);
-    return names.length ? `<small>${te("chron.starring")}</small> ${names.map(esc).join(" <i>◆</i> ")}` : "";
-  };
-  function closing() {
-    const list = book.houses, next = list[(list.indexOf(H) + 1) % list.length];
-    const all = shots(), item = all.length ? all[Math.floor(Math.random() * all.length)] : null;
-    const url = item ? item.u : portArt(H.home || nextPort());
-    return `<section class="vc-sec vc-close" id="vc-close" data-ch="${te("chron.closed")}">${bg(url)}
-      <figure class="vc-board" data-rv><div class="vc-screen"><img class="vc-group" src="${esc(url)}" alt="" loading="lazy">
-          <p class="vc-ribbon">${esc(D.brand.tagline || "")}</p></div>
-        <figcaption><div class="vc-logo">${wordmarkHtml(brandName(D.brand))}</div><h2>${te("chron.closed")}</h2>
-          <p class="vc-house">${te("chron.finale_house", { firm: H.firm, first: book.first, last: book.last })}</p>
-          <p class="vc-billing">${billing(item)}</p></figcaption></figure>
-      <div class="vc-after">${said("close." + MOOD.close(), "taxlady")}
-        <div class="vc-acts" data-rv>${next !== H ? `<button type="button" class="vc-btn" data-house="${esc(next.id)}">${te("chron.next_house", { firm: next.firm })}</button>` : ""}<a class="vc-btn" href="/">${te("chron.back")}</a></div></div></section>`;
+  /* The last page: the poster. The cast before a harbour battle (Media Library, Scenes > "Chronicle finale", wide
+     and tall; group_shot.py), printed with one of four designs picked at random, a one-in-four easter egg. Adding
+     ?poster=1..4 to the address shows that one. With no painting yet, the home port stands in. */
+  const upright = matchMedia("(max-aspect-ratio: 1/1)");
+  /* the word each woman goes by in big lettering; anyone else: the last word of her name */
+  const BIG = { narrator: "Cama", bosun: "O'Rourke", comprador: "Lau", banker: "Haig", lender: "Wu Lian", pirate: "Li Yue",
+    agent: "Shek", taxlady: "Marlowe", bookmaker: "da Rocha", customs: "Vane" };
+  let poster = 1, art = null;
+  const fullName = k => castName(k).replace(/\s*[“"][^”"]*[”"]\s*/g, " ").trim();
+  function splitName(k) {
+    const name = fullName(k), big = BIG[k] && name.includes(BIG[k]) ? BIG[k] : name.split(" ").pop();
+    return [name.replace(big, "").trim(), big];
   }
-  /* Tapping the billboard shows another group shot. */
-  function startFinale() {
-    const img = $(".vc-group");
-    if (!img) return;
-    img.onclick = () => {
-      const others = shots().filter(i => i.u !== img.getAttribute("src"));
-      if (!others.length) return;
-      const item = others[Math.floor(Math.random() * others.length)];
-      img.src = item.u;
-      $("#vc-close .vc-bg img").src = item.u;
-      $("#vc-close .vc-billing").innerHTML = billing(item);
+  /* A painting for the screen as it is held, and its partner of the same cast for when it is turned. */
+  function deal_poster(not) {
+    const wide = Media.items("scene", "finale", "", false), tall = Media.items("scene", "finale_tall", "", false);
+    const tallFirst = upright.matches, mine = tallFirst ? tall : wide, other = tallFirst ? wide : tall;
+    const pool = mine.length ? mine : other;
+    if (!pool.length) return null;
+    const fresh = pool.filter(i => i.u !== not), from = fresh.length ? fresh : pool;
+    const item = from[Math.floor(Math.random() * from.length)];
+    const who = i => (i.c || []).join();
+    const partner = mine.length ? other.find(i => who(i) === who(item)) : null;
+    const isTall = pool === tall;
+    return { u: item.u, cast: (item.c || []).filter(castName), wide: isTall ? partner && partner.u : item.u, tall: isTall ? item.u : partner && partner.u };
+  }
+  const mark = () => `<div class="vc-mark"><span>${esc(brandName(D.brand))}</span></div>`;
+  const nextHouse = () => { const list = book.houses, next = list[(list.indexOf(H) + 1) % list.length]; return next === H ? null : next; };
+  function buttons() {
+    const next = nextHouse();
+    return `${next ? `<button type="button" class="vc-btn" data-house="${esc(next.id)}">${te("chron.next_house", { firm: next.firm })}</button>` : ""}<a class="vc-btn" href="/">${te("chron.back")}</a>`;
+  }
+  const pct = v => Math.round(v * 100) + "%";
+  const numberWord = n => n === 20 ? t("chron.poster.twenty") : n === 50 ? t("chron.poster.fifty") : t("chron.poster.numbers").split(" ")[n - 1] || num(n);
+  const POSTERS = {
+    /* 1: the blockbuster */
+    1(cast) {
+      const b = H.breath, names = cast.map(k => `<span>${esc(fullName(k))}</span>`);
+      if (names.length > 1) names.splice(names.length - 1, 0, `<small>${te("chron.poster.and")}</small>`);
+      const facts = [te("chron.poster.passages", { n: num(b.voyages) }), te("chron.poster.bargains", { n: num(b.trades) }), b.battles ? te("chron.poster.won", { pct: pct(b.won / b.battles) }) : ""].filter(Boolean);
+      const credits = cast.map(k => { const key = "chron.poster.credit." + k, words = t(key) === key ? t("chron.poster.credit.other") : t(key); return `${esc(words)} <b>${esc(fullName(k))}</b>`; });
+      return `<div class="vc-top in">${names.join("")}</div>
+        <div class="vc-low in" style="--i:2">${mark()}<h2>${te("chron.closed")}</h2>
+          <p class="vc-credits"><b>${te("chron.poster.house", { firm: H.firm })}</b> ${te("chron.poster.presents")} <b>${facts.join("</b> · <b>")}</b>${credits.length ? "<br>" + credits.join(" · ") : ""}</p>
+          <p class="vc-when">${esc(book.first)} – ${esc(book.last)}</p></div>
+        <div class="vc-acts in" style="--i:4">${buttons()}</div>`;
+    },
+    /* 2: names in lights */
+    2(cast) {
+      return `${cast.length ? `<div class="vc-names in${cast.length > 4 ? " many" : ""}" style="--n:${cast.length}">${cast.map(k => { const [small, big] = splitName(k); return `<div><small>${esc(small)}</small>${esc(big)}</div>`; }).join("")}</div>` : ""}
+        <div class="vc-low in" style="--i:2"><div class="vc-glow">${esc(brandName(D.brand))}</div><h2>${te("chron.closed")}</h2>
+          <p class="vc-when">${te("chron.poster.house", { firm: H.firm })} · <b>${te("chron.poster.worth", { worth: short(H.breath.worth) })}</b></p></div>
+        <div class="vc-acts in" style="--i:4">${buttons()}</div>`;
+    },
+    /* 3: the magazine cover, its cover lines from this house's own figures */
+    3(cast) {
+      const b = H.breath, sale = (H.golden || {}).sale;
+      const teller = fullName(cast.includes("bosun") ? "bosun" : cast[0] || "bosun");
+      const second = b.battles ? `<h3>${pct(b.won / b.battles)}</h3><p>${te("chron.poster.won_sub", { name: teller })}</p>`
+        : `<h3>${num(b.voyages)}</h3><p>${te("chron.poster.passages_sub", { name: teller })}</p>`;
+      return `<div class="vc-mast in">${mark()}</div>
+        <div class="vc-strap in" style="--i:1"><span>${te("chron.poster.strap")}</span><span>${te("chron.poster.issue", { date: book.last })}</span></div>
+        <div class="vc-code in" style="--i:3"><i></i>${te("chron.poster.number", { n: num(b.months), price: CUR + "1" })}</div>
+        <div class="vc-col-l in" style="--i:2"><h3>${esc(short(b.worth))}</h3><p>${te("chron.poster.worth_sub", { firm: H.firm })}</p><hr>${second}</div>
+        <div class="vc-col-r in" style="--i:3"><q>${te(line("close." + MOOD.close()))}</q><cite>${esc(castName("taxlady"))}</cite>
+          ${sale ? `<hr><h3>${te("chron.golden")}</h3><p>${te("chron.poster.sale_sub", { good: good(sale.good), port: port(sale.port), profit: short(sale.profit) })}</p>` : ""}</div>
+        <div class="vc-centre in" style="--i:4"><h2><span>${te("chron.poster.exclusive")}</span>${te("chron.closed")}</h2><div class="vc-acts">${buttons()}</div></div>
+        <div class="vc-gloss"></div>`;
+    },
+    /* 4: the premiere banner */
+    4() {
+      const n = H.breath.ports, next = nextHouse();
+      const tagline = te(n === 1 ? "chron.poster.tagline_one" : "chron.poster.tagline", { years: numberWord(book.years), ports: numberWord(n) });
+      const label = next ? `<b>${te("chron.poster.next_house")} ▸</b><small>${esc(next.firm)}</small>` : `<b>${te("chron.poster.next_voyage")} ▸</b><small>${te("chron.back")}</small>`;
+      return `<div class="vc-over in"><small>${te("chron.poster.original", { firm: H.firm })}</small>${tagline}</div>
+        <div class="vc-band in" style="--i:2"><div class="vc-logo">${mark()}<p>${te("chron.closed")}</p></div><div class="vc-rule"></div>
+          <div>${next ? `<button type="button" class="vc-go" data-house="${esc(next.id)}">${label}</button><a class="vc-home" href="/">${te("chron.back")}</a>` : `<a class="vc-go" href="/">${label}</a>`}</div></div>`;
+    },
+  };
+  function posterHtml() {
+    const cast = art ? art.cast : [], fallback = portArt(H.home || ports[0]);
+    const src = art ? art.u : fallback;
+    const source = art && art.wide && art.tall ? `<source media="(max-aspect-ratio: 1/1)" srcset="${esc(art.tall)}"><source media="(min-aspect-ratio: 1/1)" srcset="${esc(art.wide)}">` : "";
+    return `<section class="vc-sec vc-poster p${poster}" id="vc-close" data-ch="${te("chron.closed")}">
+      <picture>${source}<img class="vc-art" src="${esc(src)}" alt="" loading="lazy"></picture><div class="vc-shade"></div>${POSTERS[poster](cast)}</section>`;
+  }
+  function closing() {
+    const asked = +params.get("poster");
+    poster = POSTERS[asked] ? asked : 1 + Math.floor(Math.random() * 4);
+    art = deal_poster();
+    return posterHtml();
+  }
+  function houseButtons(scope) {
+    $$("[data-house]", scope).forEach(b => b.onclick = () => {
+      H = book.houses.find(h => h.id === b.dataset.house) || H;
+      params.set("house", H.id); history.replaceState(null, "", "?" + params);
+      scrollTo({ top: 0, behavior: "instant" }); draw();
+    });
+  }
+  /* The bars step aside while the poster fills the screen; tapping the painting deals another. */
+  function startPoster() {
+    const sec = $("#vc-close");
+    watch(new IntersectionObserver(es => root.classList.toggle("vc-onposter", es[es.length - 1].intersectionRatio >= .6), { threshold: [0, .6] }), sec);
+    sec.onclick = e => {
+      if (!e.target.closest(".vc-art, .vc-shade") || !art) return;
+      const next = deal_poster(art.u);
+      if (!next || next.u === art.u) return;
+      art = next;
+      const box = document.createElement("div"); box.innerHTML = posterHtml();
+      const el = box.firstElementChild;
+      el.classList.add("seen");
+      sec.replaceWith(el);
+      houseButtons(el);
+      startPoster();
     };
   }
 
@@ -471,7 +554,7 @@
 
   function draw() {
     watchers.forEach(w => w.disconnect()); watchers = []; clearInterval(raceTimer); raceTimer = 0;
-    charts = []; portAt = 0; tipEl.hidden = true;
+    charts = []; portAt = 0; root.classList.remove("vc-onposter"); tipEl.hidden = true;
     const mine = ((H.passages || {}).ports || []).map(p => p.port).filter(k => D.ports[k]);
     ports = mine.concat(Object.keys(D.ports).filter(k => !mine.includes(k)));
     const parts = [cover()];
@@ -505,14 +588,10 @@
     rail.innerHTML = sections.map(s => `<a href="#${s.id}" aria-label="${esc(s.dataset.ch)}"><span>${esc(s.dataset.ch)}</span></a>`).join("");
     watch(new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting) return; e.target.classList.add("seen"); $$("a", rail).forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + e.target.id)); }), { rootMargin: "-45% 0px -45% 0px" }), ...sections);
     startRace();
-    startFinale();
+    startPoster();
     fortune = startFortune();
     if (fortune) { fortune.build(); fortune.step(); document.fonts.ready.then(() => { if (fortune) { fortune.build(); fortune.step(); } }); }
-    $$("[data-house]").forEach(b => b.onclick = () => {
-      H = book.houses.find(h => h.id === b.dataset.house) || H;
-      params.set("house", H.id); history.replaceState(null, "", "?" + params);
-      scrollTo({ top: 0, behavior: "instant" }); draw();
-    });
+    houseButtons(root);
     scrolled();
   }
 
@@ -541,6 +620,10 @@
 
   const message = key => root.innerHTML = `<p class="loading">${te(key)}<br><br><a class="vc-btn" href="/">${te("chron.back")}</a></p>`;
   async function boot() {
+    // Admin > Scene Theatre shows this page on its stage: its pictures are not counted as seen, and the stage can
+    // ask for the family-friendly screen or the last page.
+    if (params.get("theatre")) navigator.sendBeacon = () => true;
+    if (params.get("family") === "1") window.screenFamily = () => true;
     try {
       info = await loadInfo();
       D = info.data;
@@ -560,6 +643,12 @@
       };
       Faces.refresh();
       draw();
+      if (params.get("open") === "poster") {
+        const jump = () => { const last = $("#vc-close"); if (last) last.scrollIntoView({ behavior: "instant" }); };
+        jump();
+        document.fonts.ready.then(jump);
+        setTimeout(jump, 700);
+      }
     } catch (e) {
       console.error("Voyage Chronicle:", e);
       message("chron.failed");

@@ -80,6 +80,8 @@ ASPECTS = {
     "3:2": (1248, 832),
     "3:4": (1024, 1360),
     "2:3": (896, 1344),   # movie one-sheet (Art Bible poster)
+    "30:17": (1920, 1088),   # the Chronicle poster, wide (group_shot.py)
+    "13:28": (832, 1792),    # the Chronicle poster, for a phone held upright
 }
 
 

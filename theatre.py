@@ -16,6 +16,7 @@ from collections import OrderedDict
 import cast
 import engine
 import jail
+import journal
 import legend
 import legend_cast
 import legend_tales
@@ -63,7 +64,21 @@ def catalog():
                       "ships": [{"id": k, "name": s["name"]} for k, s in engine.SHIPS.items()],
                       "fleets": list(FLEETS), "ports": ports},
             "promotion": {"ranks": [{"id": r["id"], "name": r["title"]} for r in engine.CFG["ranks"][1:]],
-                          "ports": ports}}
+                          "ports": ports},
+            "chronicle": {"games": _chronicles()}}
+
+
+def _chronicles():
+    """Finished games, newest first. The Voyage Chronicle is a page of its own that reads a recorded game, so the
+    stage shows it as it is: nothing is played or built here."""
+    out = []
+    for g in journal.games():
+        if g.get("phase") != "ended":
+            continue
+        firms = ", ".join(str(p.get("firm") or p.get("name")) for p in g.get("players") or []) or g["id"]
+        when = "{} years".format(g["years"]) if g.get("years") else ""
+        out.append({"id": g["id"], "name": " · ".join(x for x in (firms[:60], when, str(g.get("date") or "")) if x)})
+    return out
 
 
 def _flags(ch):
