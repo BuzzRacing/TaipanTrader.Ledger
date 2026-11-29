@@ -23,6 +23,12 @@ SCENES = {
                          "outside."),
     "system": ("shipwright", "She checks a teak half-hull model with brass dividers in the yard office, golden "
                              "sawdust in the light."),
+    "signal": ("mayor", "She holds a brass spyglass at the rail of the harbour watchtower, signal flags and a brass "
+                        "lantern beside her, the anchorage full of junks at blue dusk beyond."),
+    "company": ("crier", "She reads aloud from a fresh broadsheet in the gazette room, a hand bell by her hip, type "
+                         "cases and a printing press in warm lamplight, plum-dark shadows."),
+    "log": ("narrator", "She writes in a great black ship's log at the chart table of a stern cabin, brass dividers "
+                        "and rolled charts about her, a lantern lit, deep teal night through the stern windows."),
 }
 
 
@@ -43,7 +49,7 @@ STYLE = (
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--deck", choices=SCENES, help="Render just this deck. Defaults to all four.")
+    parser.add_argument("--deck", choices=SCENES, help="Render just this deck. Defaults to every room's keeper.")
     parser.add_argument("--dry", action="store_true", help="Print the planned outputs and prompts.")
     parser.add_argument("--server", default="", help="Read the cast cards from this game (e.g. the Pi). "
                                                      "Left out, the sheets in this folder are used.")

@@ -8,18 +8,18 @@ const OF = (() => {
   const ROOMS = [
     { id: "quarter", name: "The Quarterdeck", sub: "Tonight's game", keeper: "game", icon: "helm",
       pages: [["live", "The Watch"], ["houses", "Houses"], ["prices", "Price Book"], ["glass", "Weather Glass"], ["session", "Session"]] },
-    { id: "signal", name: "The Signal Tower", sub: "The screens", keeper: "system", icon: "lamp",
+    { id: "signal", name: "The Signal Tower", sub: "The screens", keeper: "signal", icon: "lamp",
       pages: [["screens", "All screens"]] },
     { id: "articles", name: "The Articles", sub: "Rules of the game", keeper: "rules", icon: "scroll",
       pages: [["voyage", "The Voyage"], ["money", "Markets & Money"], ["trade", "Cargo & Ports"], ["fleet", "Fleet & Shipyard"],
               ["sea", "Sea & Storms"], ["pirates", "Pirates"], ["law", "The Law"], ["town", "Town & Fortune"], ["balance", "Balance Lab"]] },
-    { id: "company", name: "The Company", sub: "Cast, voices & script", keeper: "identity", icon: "mask",
+    { id: "company", name: "The Company", sub: "Cast, voices & script", keeper: "company", icon: "mask",
       pages: [["cast", "Cast"], ["roles", "Leading Roles"], ["voices", "Voice Library"], ["clips", "Voice Clips"], ["language", "Script"],
               ["banks", "Dialogue Banks"], ["theatre", "Scene Theatre"], ["dreport", "Dialogue Results"]] },
     { id: "chart", name: "The Chart Room", sub: "Look & pictures", keeper: "identity", icon: "chart",
       pages: [["brand", "Name"], ["theme", "Look & Style"], ["graphics", "Picture Slots"], ["media", "Media Library"],
               ["artbible", "Art Bible"], ["coverage", "Content Coverage"]] },
-    { id: "log", name: "The Log Room", sub: "Captains & records", keeper: "game", icon: "book",
+    { id: "log", name: "The Log Room", sub: "Captains & records", keeper: "log", icon: "book",
       pages: [["captains", "Captains"], ["report", "Captain's Report"], ["certificate", "Certificates"], ["games", "Earlier Games"]] },
     { id: "ship", name: "The Shipwright", sub: "Backup & system", keeper: "system", icon: "anchor",
       pages: [["backup", "Backup & Access"], ["server", "Server & Records"]] },
@@ -29,6 +29,9 @@ const OF = (() => {
     identity: ["Mademoiselle Céleste Vautrin", "Bookkeeper of the House"],
     rules: ["Inspector Arabella Vane", "Customs Inspector"],
     system: ["Tang Wai-lin", "Master Shipwright"],
+    signal: ["Her Worship the Mayor", "Keeper of the Harbour Watch"],
+    company: ["Tilly Marsh", "Gazette Crier"],
+    log: ["Roxana Cama", "First Mate of the Black Log"],
   };
 
   /* A tab's parts: "section:Group title start", "section:*" (all of it), "section#table path", "section#matrix",
@@ -182,14 +185,16 @@ const OF = (() => {
   }
 
   /* ------------------------------------------------------ page head -- */
-  function head(title, intro, right) {
+  function head(title, intro, right, more) {
     const room = roomOf(section);
     let tabs = [];
     if (isLedger(section) && A) {
       const now = tabOf(section, subtab).id, ts = composed()[section];
       if (ts.length > 1) tabs = ts.map(t => [section + "/" + t.id, t.label, t.id === now, changedPaths(pathsOf(t)).length]);
     } else if (room && room.id === "quarter") tabs = room.pages.map(([id, label]) => [id, label, id === section, 0]);
+    const own = more && more.tabs;                 // a page's own tabs, as ready-made .ftab buttons
     return `<header class="roomhead"><div class="rh-name"><h1>${esc(title)}</h1><p>${esc(room ? room.name : "Dispatches")}</p></div>
+      ${own ? `<nav class="ftabs" aria-label="${esc(title)} tabs">${own}</nav>` : ""}
       ${tabs.length ? `<nav class="ftabs" aria-label="${esc(title)} tabs">${tabs.map(([to, label, on, dirty]) =>
         `<a href="#${to}" data-vtab="${to}" class="ftab${on ? " on" : ""}"${on ? ' aria-current="page"' : ""}>${esc(label)}${dirty ? '<i aria-label="Unsaved changes"></i>' : ""}</a>`).join("")}</nav>` : ""}
       ${right ? `<div class="rh-right">${right}</div>` : ""}</header>` +

@@ -6,7 +6,7 @@
 (function () {
   "use strict";
 
-  const st = { view: "people", use: null, face: null, filter: { q: "", group: "" }, lib: null, libLoading: false, open: null, voices: null, voicesErr: "", loading: false, audio: null, playing: "", generating: "" };
+  const st = { view: "people", part: "who", lineq: "", opened: {}, use: null, face: null, filter: { q: "", group: "" }, lib: null, libLoading: false, open: null, voices: null, voicesErr: "", loading: false, audio: null, playing: "", generating: "" };
   const $m = () => document.getElementById("main");
   const e = s => esc(s);
   const PLACE = {
@@ -138,15 +138,13 @@
   function groupOf(cid) { return S().card_group_of[cid] || "other"; }
   function matches(text) { const q = st.filter.q.trim().toLowerCase(); return !q || String(text).toLowerCase().includes(q); }
   function castCard(cid) {
-    const c = C()[cid];
+    const c = C()[cid], n = linesFor(cid).length;
     return `<article class="cv-card" data-cvopen="${e(cid)}" style="--cv:${e(c.color)}" tabindex="0">
       ${portrait(cid)}
       <div class="cv-plate"><b>${e(shown(cid))}</b><span>${e(c.title)}</span></div>
       <div class="cv-body">
-        <div class="cv-voice"><span>🎙 ${e(voiceLabel(c.voice_id))}</span>${voiceWarn(c.voice_id)}</div>
-        <q>${e(c.catchphrase)}</q>
-        ${bars(c)}
-        <div class="cv-foot">${playBtn(cid, c.catchphrase, "Hear")}<small>${linesFor(cid).length === 1 ? "1 line" : linesFor(cid).length + " lines"}</small></div>
+        ${playBtn(cid, c.catchphrase, "Hear")}
+        <div class="cv-voice"><span>${e(voiceLabel(c.voice_id))}</span>${voiceWarn(c.voice_id) || `<small>${n === 1 ? "1 line" : n + " lines"}</small>`}</div>
       </div></article>`;
   }
   const faceRole = role => (S().face_roles.find(r => r[0] === role) || [])[1] || role;
@@ -212,16 +210,16 @@
   function relist() { const el = document.getElementById("cvlist"); if (el) el.innerHTML = listing(); }
   function grid() {
     if (!st.lib && !st.libLoading) loadLib();
-    const chip = (g, label) => `<button type="button" data-cvgroup="${e(g)}" class="${st.filter.group === g ? "primary" : ""}">${e(label)}</button>`;
-    return `<section class="card cv-filter"><div class="row">
-        <input type="search" id="cvfilter" placeholder="Find by name, title or place" value="${e(st.filter.q)}">
-        ${chip("", "Everyone")}${S().card_groups.map(([g, label]) => chip(g, label)).join("")}${chip("faces", "Port faces")}</div>
-        <div class="row"><button type="button" data-cvmostall="1" title="For each character: her 3:4 picture the game has shown most (the counts on the Pictures page)">Set every portrait to her most-shown picture</button>
-          <span class="help">Uses the counts on the <a href="/pictures" target="_blank" rel="noopener">Pictures page</a>. Only 3:4 pictures still in use. Save &amp; apply to keep them.</span></div></section>
+    const chip = (g, label) => `<button type="button" data-cvgroup="${e(g)}" class="chipbtn${st.filter.group === g ? " on" : ""}">${e(label)}</button>`;
+    return `<section class="card cv-filter">
+        <input type="search" id="cvfilter" placeholder="Find by name, title or place" value="${e(st.filter.q)}" aria-label="Find a character">
+        <div class="cv-groups">${chip("", "Everyone")}${S().card_groups.map(([g, label]) => chip(g, label)).join("")}${chip("faces", "Port faces")}</div></section>
       <div id="cvlist">${listing()}</div>
-      <section class="cv-grid">
-        <article class="cv-card cv-new"><div><h3>New character</h3><p class="help">A short key: lower-case letters, digits and _.</p>
-          <input type="text" id="cvnewkey" placeholder="e.g. harbourmaster" maxlength="24"><button type="button" data-cvadd="1">Add to the cast</button></div></article>
+      <section class="cv-extras">
+        <article class="card"><h2>New character</h2><p class="help">A short key: lower-case letters, digits and _.</p>
+          <div class="row"><input type="text" id="cvnewkey" placeholder="e.g. harbourmaster" maxlength="24" aria-label="Key for a new character"><button type="button" data-cvadd="1">Add to the cast</button></div></article>
+        <article class="card"><h2>Portraits all at once</h2><p class="help">Gives every character her 3:4 picture the game has shown most (the counts on the <a href="/pictures" target="_blank" rel="noopener">Pictures page</a>). Save &amp; apply to keep them.</p>
+          <div class="row"><button type="button" data-cvmostall="1">Set every portrait to her most-shown picture</button></div></article>
       </section>`;
   }
 
@@ -230,8 +228,8 @@
     if (!f) { st.face = null; return overview(); }
     if (!st.lib && !st.libLoading) loadLib();
     const n = facePics(port, role).length, was = ((S().face_defaults || {})[port] || {})[role] || null;
-    return `<div class="head"><h1>${e(faceName(port, role))}</h1><button type="button" data-cvback="1">← All characters</button></div>
-      <p class="intro">Picture only. She has no voice or lines of her own: the cast speaks over her picture while the house is in ${e(portName(port))}. Changes apply with Save &amp; apply.</p>
+    return head(faceName(port, role), "Picture only. She has no voice or lines of her own: the cast speaks over her picture while the house is in " + portName(port) +
+        ". Changes apply with Save & apply.", `<button type="button" data-cvback="1">← All characters</button>`) + `
       <div class="cv-detail" style="--cv:${FACE_COLOR}">
         <aside>${facePortrait(port, role, true)}
           <p class="help">${st.lib ? (n === 1 ? "1 picture" : n + " pictures") + " in the Media Gallery." : ""} Her pictures are filed under Ports, ${e(portName(port))}, with the use "${e(faceRole(role))}". Paint or pick them there.</p></aside>
@@ -247,38 +245,48 @@
   }
 
   function whoReads() {
-    const order = Object.keys(S().groups);
-    const opts = (key) => {
-      const cur = speaker(key), def = defaultSpeaker(key);
-      return `<option value="" ${cur === "" ? "selected" : ""}>Silent</option>` + Object.keys(C()).map(cid =>
-        `<option value="${e(cid)}" ${cur === cid ? "selected" : ""}>${e(shown(cid))}${cid === def ? " (default)" : ""}</option>`).join("");
-    };
-    return `<section class="card"><h2>Who reads what</h2>
-      <p class="help">Every line the game can say, and the character who says it. Lines are shown with example names and amounts.
-        Under each line is what the voice actually says. Lines with amounts are spoken without the numbers, so each is paid for once
-        and then replayed for free; the screen still shows the full line. Clear a box to have that line read exactly as shown.</p>
-      ${order.map(g => {
-        const rows = S().lines.filter(([k]) => k.split(".")[0] === g);
-        return `<details class="cv-lines" ${g === "l" ? "open" : ""}><summary>${e(S().groups[g])} <span class="muted">(${rows.length})</span></summary>
-          <div class="scroll"><table><tbody>${rows.map(([k, t]) => {
-            const who = speaker(k);
-            const said = spokenTpl(k, t), costly = hasAmounts(said);
-            return `<tr><td class="mono small">${e(k)}</td><td>${e(sample(t))}
-                <input type="text" class="cv-say" data-cvsay="${e(k)}" value="${e(sayValue(k))}" maxlength="400"
-                  placeholder="Spoken: read exactly as shown" title="What the voice says"
-                  style="display:block;width:100%;margin-top:4px;font-style:italic">
-                ${costly ? `<small class="muted">Says amounts aloud, so each different amount is a new paid line.</small>` : ""}</td>
-              <td><span class="chip" style="background:${who ? e(C()[who].color) : "transparent"}"></span><select data-cvline="${e(k)}">${opts(k)}</select></td>
-              <td>${who ? playBtn(who, sample(said), "") : ""}</td></tr>`;
-          }).join("")}</tbody></table></div></details>`;
-      }).join("")}</section>`;
+    const order = Object.keys(S().groups), opts = lineOptions;
+    return `<section class="card cv-reads"><h2>Who reads what</h2>
+      <p class="help">Every line the game can say, and the character who says it, shown with example names and amounts. Under each line is what the voice
+        actually says: lines with amounts are spoken without the numbers, so each is paid for once. Clear a box to have that line read exactly as shown.</p>
+      <input type="search" id="cvlineq" placeholder="Find a line by its words, key or reader" value="${e(st.lineq)}" aria-label="Find a line">
+      <div id="cvlines">${lineGroups(order, opts)}</div></section>`;
   }
+  function lineGroups(order, opts) {
+    const q = st.lineq.trim().toLowerCase();
+    return order.map(g => {
+      const rows = S().lines.filter(([k, t]) => k.split(".")[0] === g && (!q || (k + " " + sample(t) + " " + (speaker(k) ? shown(speaker(k)) : "silent")).toLowerCase().includes(q)));
+      if (!rows.length) return "";
+      const open = q ? true : !!st.opened[g];
+      // a closed group's lines are drawn when it is opened: there are thousands in all
+      return `<details class="cv-lines" data-cvlg="${e(g)}" ${open ? "open" : ""}><summary>${e(S().groups[g])} <span class="muted">${rows.length} line${rows.length === 1 ? "" : "s"}</span></summary>
+        ${open ? lineTable(rows.slice(0, 120), opts) + (rows.length > 120 ? `<p class="help">The first 120 are shown. Use the search to reach the rest.</p>` : "") : ""}</details>`;
+    }).join("") || `<p class="muted">No line matches.</p>`;
+  }
+  function lineTable(rows, opts) {
+    return `<div class="scroll"><table><tbody>${rows.map(([k, t]) => {
+      const who = speaker(k);
+      const said = spokenTpl(k, t), costly = hasAmounts(said);
+      return `<tr><td><p class="cv-linetext">${e(sample(t))}</p><code>${e(k)}</code>
+          <input type="text" class="cv-say" data-cvsay="${e(k)}" value="${e(sayValue(k))}" maxlength="400" placeholder="Spoken: read exactly as shown" title="What the voice says">
+          ${costly ? `<small class="muted">Says amounts aloud, so each different amount is a new paid line.</small>` : ""}</td>
+        <td><span class="cv-reader"><span class="chip" style="background:${who ? e(C()[who].color) : "transparent"}"></span><select data-cvline="${e(k)}" aria-label="Who reads ${e(k)}">${opts(k)}</select></span></td>
+        <td>${who ? playBtn(who, sample(said), "Hear") : ""}</td></tr>`;
+    }).join("")}</tbody></table></div>`;
+  }
+  function lineOptions(key) {
+    const cur = speaker(key), def = defaultSpeaker(key);
+    return `<option value="" ${cur === "" ? "selected" : ""}>Silent</option>` + Object.keys(C()).map(cid =>
+      `<option value="${e(cid)}" ${cur === cid ? "selected" : ""}>${e(shown(cid))}${cid === def ? " (default)" : ""}</option>`).join("");
+  }
+  function relines() { const el = document.getElementById("cvlines"); if (el) el.innerHTML = lineGroups(Object.keys(S().groups), lineOptions); }
 
+  const VIEWS = [["people", "The characters"], ["lines", "Who reads what"], ["key", "Voice service"]];
+  const folder = (attr, list, now) => list.map(([id, label]) =>
+    `<button type="button" ${attr}="${id}" class="ftab${now === id ? " on" : ""}"${now === id ? ' aria-current="page"' : ""}>${label}</button>`).join("");
   function overview() {
-    return head("Cast", "The characters who read the game aloud. Each has an Inworld voice and a profile card. " +
-      "Pick a card to edit it; Save & apply when you are done. Auditions use your current, unsaved choices.") +
-      `<nav class="chips cv-views" aria-label="Cast views">${[["people", "The characters"], ["lines", "Who reads what"], ["key", "Voice service"]].map(([id, label]) =>
-        `<button type="button" data-cvview="${id}" class="chipbtn${st.view === id ? " on" : ""}">${label}</button>`).join("")}</nav>` +
+    return head("Cast", "The characters who read the game aloud. Pick one to edit her; Save & apply when you are done.", "",
+        { tabs: folder("data-cvview", VIEWS, st.view) }) +
       (st.view === "key" ? keyCard() : st.view === "lines" ? whoReads() : (S().key.has_key ? "" : keyCard()) + grid());
   }
 
@@ -387,20 +395,23 @@
     const lineOpts = mine.map(([k, t]) => { const said = sample(spokenTpl(k, t));
       return `<option value="${e(said)}">${e(said.slice(0, 90))}</option>`; }).join("");
     const steer = !V().model_id.startsWith("inworld-tts-2") || V().model_id.includes("flash");
-    return `<div class="head"><h1>${e(shown(cid))}</h1><button type="button" data-cvback="1">← All characters</button></div>
-      <p class="intro">${e(c.title)}${c.origin ? " · from " + e(c.origin) : ""}. Changes apply with Save &amp; apply.</p>
-      <div class="cv-detail" style="--cv:${e(c.color)}">
-        <aside>${portrait(cid, true)}
-          <div class="row"><button type="button" class="pick cv-pick" data-cvgallery="${e(cid)}" title="Pick from ${e(shown(cid))}'s pictures in the Media Gallery">Choose portrait</button>
-            <button type="button" data-cvmost="${e(cid)}" title="Her 3:4 picture the game has shown most (the counts on the Pictures page)">Use her most-shown</button>
-            ${c.portrait || c.portrait_video ? `<button type="button" class="link" data-cvnoimg="1">remove</button>` : ""}</div>
-          <p class="help">Pick from her pictures or video clips in the Media Gallery (3:4 works best), or make a new picture from her look below. A clip plays muted and loops; its picture stays her still wherever a picture is needed.</p>
-          ${bars(c)}
-          <div class="cv-stats-edit">${S().stat_keys.map(k => `<label><span>${e(S().stat_labels[k])}</span>
-            <input type="range" min="0" max="10" step="1" value="${c.stats[k]}" data-cs="${k}"></label>`).join("")}</div>
-        </aside>
-        <div class="cv-main">
-          <section class="card"><h2>Who they are</h2><div class="fields">
+    const parts = [["who", "Who they are"], ["voice", "Voice"], ["look", "Her look & portrait"], ["lines", "Lines (" + mine.length + ")"]];
+    const body = st.part === "voice" ? `<section class="card"><h2>Voice</h2><div class="fields">
+            ${voicePicker(c)}
+            <div class="f"><label><span>Speaking speed</span><b>${Number(c.speaking_rate).toFixed(2)}×</b></label><input type="range" min="0.5" max="1.5" step="0.02" value="${c.speaking_rate}" data-cf="speaking_rate"></div>
+            <div class="f"><label><span>Delivery note</span></label><input type="text" data-cf="delivery" value="${e(c.delivery)}" maxlength="200">
+              <small>${steer ? "Only full TTS-2 follows this; the current model ignores it." : "Sent with every line, in square brackets, to steer the performance."}</small></div>
+            <div class="f wide cv-audition"><label><span>Audition</span></label>
+              <textarea id="cvtry" rows="3">${e(c.catchphrase)}</textarea>
+              <div class="row"><button type="button" class="cv-play primary" data-cvtry="${e(cid)}">${st.playing === cid + "|try" ? "■ Stop" : "▶ Play this"}</button>
+                ${mine.length ? `<select id="cvline" aria-label="One of her lines">${lineOpts}</select><button type="button" data-cvtryline="${e(cid)}">▶ Play their line</button>` : ""}</div></div>
+          </div></section>`
+      : st.part === "look" ? lookCard(cid, c)
+      : st.part === "lines" ? `<section class="card"><h2>Lines ${e(shown(cid))} reads</h2>
+            ${mine.length ? `<ul class="cv-mylines">${mine.map(([k, t]) => `<li>${e(sample(t))} <code>${e(k)}</code></li>`).join("")}</ul>`
+              : `<p class="muted">None yet. Give them lines under Who reads what.</p>`}
+            <p class="help">Change who reads a line on the Cast page, under Who reads what.</p></section>`
+      : `<section class="card"><h2>Who they are</h2><div class="fields">
             ${fld("name", "Name", 'maxlength="60"', c.brand_link ? "Shown as the Brand name while linked." : "")}
             ${fld("title", "Title", 'maxlength="80"')}
             <div class="f"><label><span>Name comes from</span></label><select data-cf="brand_link">${links.map(([v, l]) => `<option value="${v}" ${c.brand_link === v ? "selected" : ""}>${e(l)}</option>`).join("")}</select></div>
@@ -409,28 +420,25 @@
             <div class="f"><label><span>Home port</span></label><select data-cf="home_port">${ports}</select></div>
             <div class="f"><label><span>Colour</span></label><div class="color"><input type="color" data-cf="color" value="${e(c.color)}"></div><small>Used for their speech badge.</small></div>
           </div></section>
-          <section class="card"><h2>Voice</h2><div class="fields">
-            ${voicePicker(c)}
-            <div class="f"><label><span>Speaking speed</span><b>${Number(c.speaking_rate).toFixed(2)}×</b></label><input type="range" min="0.5" max="1.5" step="0.02" value="${c.speaking_rate}" data-cf="speaking_rate"></div>
-            <div class="f"><label><span>Delivery note</span></label><input type="text" data-cf="delivery" value="${e(c.delivery)}" maxlength="200">
-              <small>${steer ? "Only full TTS-2 follows this; the current model ignores it." : "Sent with every line, in square brackets, to steer the performance."}</small></div>
-            <div class="f wide cv-audition"><label><span>Audition</span></label>
-              <textarea id="cvtry" rows="2">${e(c.catchphrase)}</textarea>
-              <div class="row"><button type="button" class="cv-play" data-cvtry="${e(cid)}">${st.playing === cid + "|try" ? "■ Stop" : "▶ Play this"}</button>
-                ${mine.length ? `<select id="cvline">${lineOpts}</select><button type="button" data-cvtryline="${e(cid)}">▶ Play their line</button>` : ""}</div></div>
-          </div></section>
           <section class="card"><h2>Profile</h2><div class="fields">
             ${area("catchphrase", "Catchphrase", 2, "Also the default audition line.")}
             ${area("bio", "Story", 5)}
             ${area("quirk", "Quirk", 2)}${area("vice", "Weakness", 2)}${area("secret", "Secret", 2, "Shown only here, on the Admin page.")}
           </div></section>
-          ${lookCard(cid, c)}
-          <section class="card"><h2>Lines ${e(shown(cid))} reads</h2>
-            ${mine.length ? `<ul class="cv-mylines">${mine.map(([k, t]) => `<li><code>${e(k)}</code> ${e(sample(t))}</li>`).join("")}</ul>`
-              : `<p class="muted">None yet. Give them lines under Who reads what.</p>`}
-            <p class="help">Change who reads a line on the main Cast &amp; Voices page.</p></section>
-          <div class="row"><button type="button" class="danger" data-cvdel="${e(cid)}">Remove from the cast</button></div>
-        </div></div>`;
+          <div class="row"><button type="button" class="danger" data-cvdel="${e(cid)}">Remove from the cast</button></div>`;
+    const right = `<button type="button" data-cvstep="-1" title="Previous character">‹ Previous</button><button type="button" data-cvstep="1" title="Next character">Next ›</button>
+      <button type="button" data-cvback="1">All characters</button>`;
+    return head(shown(cid), c.title + (c.origin ? " · from " + c.origin : "") + ". Changes apply with Save & apply.", right, { tabs: folder("data-cvpart", parts, st.part) }) + `
+      <div class="cv-detail" style="--cv:${e(c.color)}">
+        <aside>${portrait(cid, true)}
+          <div class="row"><button type="button" class="primary" data-cvgallery="${e(cid)}" title="Pick from ${e(shown(cid))}'s pictures in the Media Gallery">Choose portrait</button>
+            <button type="button" data-cvmost="${e(cid)}" title="Her 3:4 picture the game has shown most (the counts on the Pictures page)">Use her most-shown</button>
+            ${c.portrait || c.portrait_video ? `<button type="button" class="link" data-cvnoimg="1">remove</button>` : ""}</div>
+          <div class="cv-stats-edit">${S().stat_keys.map(k => `<label><span>${e(S().stat_labels[k])}</span>
+            <input type="range" min="0" max="10" step="1" value="${c.stats[k]}" data-cs="${k}"><b>${c.stats[k]}</b></label>`).join("")}</div>
+          <p class="help">Pick from her pictures or clips in the Media Gallery (3:4 works best), or make a new one under Her look &amp; portrait.</p>
+        </aside>
+        <div class="cv-main">${body}</div></div>`;
   }
 
   function render() {
@@ -657,6 +665,13 @@
       return redraw();
     }
     if (d.cvview) { st.view = d.cvview; stop(); return redraw(); }
+    if (d.cvpart) { st.part = d.cvpart; stop(); redraw(); return window.scrollTo(0, 0); }
+    if (d.cvstep && st.open) {
+      const order = S().card_groups.flatMap(([g]) => Object.keys(C()).filter(cid => groupOf(cid) === g));
+      Object.keys(C()).forEach(cid => { if (!order.includes(cid)) order.push(cid); });
+      st.open = order[(order.indexOf(st.open) + Number(d.cvstep) + order.length) % order.length];
+      stop(); redraw(); return window.scrollTo(0, 0);
+    }
     if (d.cvgroup !== undefined) { st.filter.group = d.cvgroup; return redraw(); }
     if (d.cvface && !ev.target.closest("button, input")) { st.face = d.cvface; stop(); redraw(); return window.scrollTo(0, 0); }
     if (d.cvback) { st.open = null; st.face = null; stop(); redraw(); return window.scrollTo(0, 0); }
@@ -729,6 +744,7 @@
         portrait: "", voice_id: "", speaking_rate: 1.0, delivery: "", catchphrase: "", bio: "", quirk: "", vice: "", secret: "",
         stats: { cunning: 5, nerve: 5, charm: 5, greed: 5 }, portrait_prompt: "", look: {} };
       st.open = key;
+      st.part = "who";
       changed();
       redraw();
       return window.scrollTo(0, 0);
@@ -752,6 +768,14 @@
     m.addEventListener("input", onInput);
     m.addEventListener("change", onInput);
     m.addEventListener("click", onClick);
+    // the line search, and remembering which groups of lines are open
+    m.addEventListener("input", ev => { if (ev.target.id === "cvlineq") { st.lineq = ev.target.value; relines(); } });
+    m.addEventListener("toggle", ev => {
+      const box = ev.target.closest && ev.target.closest("[data-cvlg]");
+      if (!box || st.lineq.trim() || !!st.opened[box.dataset.cvlg] === box.open) return;
+      st.opened[box.dataset.cvlg] = box.open;
+      relines();
+    }, true);
     m.addEventListener("keydown", ev => {
       const card = ev.target.closest && ev.target.closest("[data-cvopen]");
       if (card && ev.target === card && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); card.click(); }

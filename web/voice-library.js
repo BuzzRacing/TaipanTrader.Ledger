@@ -123,14 +123,14 @@
       <div class="vl-status-top"><div><h2>The saved list</h2>${top}</div>
         <button type="button" class="${lib.refreshed_at ? "" : "primary"}" data-vlcheck="1" ${st.checking || !hasKey ? "disabled" : ""}>
           ${st.checking ? "Asking Inworld…" : lib.refreshed_at ? "Check Inworld for changes" : "Fetch the voice list"}</button></div>
-      ${hasKey ? "" : `<p class="err">No Inworld key yet. Add it under Cast &amp; Voices first.</p>`}
+      ${hasKey ? "" : `<p class="err">No Inworld key yet. Add it on the Cast page, under Voice service.</p>`}
       <p class="help">This list only changes when you press the button. A voice ID always sounds the same, so a persona keeps her voice
         for as long as Inworld offers it. Checking shows what is new and flags any persona whose voice has gone.</p>
-      <div class="f vl-sample"><label><span>The line every voice reads</span></label>
-        <textarea id="vlsample" rows="2" maxlength="300">${e(lib.sample_text)}</textarea>
+      <details class="vl-sample" ${st.sampleOpen || !lib.refreshed_at ? "open" : ""}><summary>The line every voice reads</summary><div class="f">
+        <textarea aria-label="The line every voice reads" id="vlsample" rows="2" maxlength="300">${e(lib.sample_text)}</textarea>
         <div class="row"><button type="button" data-vlsample="save">Save line</button>
           ${lib.sample_text !== lib.default_sample ? `<button type="button" class="link" data-vlsample="stock">back to the stock line</button>` : ""}
-          <span class="help">Each voice's first reading is paid for once (${lib.sample_text.length} characters), then replays for free.</span></div></div>
+          <span class="help">Each voice's first reading is paid for once (${lib.sample_text.length} characters), then replays for free.</span></div></div></details>
     </section>`;
   }
 
@@ -221,11 +221,11 @@
     return list.length ? list.map(voiceRow).join("") : `<p class="muted">No voices match. Loosen the filters.</p>`;
   }
 
+  document.addEventListener("toggle", ev => { if (ev.target.classList && ev.target.classList.contains("vl-sample")) st.sampleOpen = ev.target.open; }, true);
   function render() { return (typeof voiceTabs === "function" ? voiceTabs("voices") : "") + renderPage(); }
   function renderPage() {
     if (!st.lib && !st.loading && !st.err && !st.off) load();
-    const intro = "Every Inworld voice you can use, on one page, with the personas who speak with each one. Listen, mark the ones you like, " +
-      "and assign a persona to a voice. Assignments are kept with Save & apply; marks and notes are saved as you go.";
+    const intro = "Listen, mark the ones you like and give a persona a voice. Assignments wait for Save & apply; marks and notes are saved as you go.";
     if (st.off) return head("Voice Library", intro) + `<section class="card"><h2>Restart the game server</h2>
       <p>The Voice Library needs the newer game server. Stop and start the game once on this machine, then come back to this page.</p></section>`;
     if (!st.lib) return head("Voice Library", intro) + `<section class="card"><p class="${st.err ? "err" : "muted"}">${e(st.err || "Opening the saved list…")}</p></section>`;

@@ -1706,8 +1706,9 @@ class Handler(BaseHTTPRequestHandler):
         except imagegen.ImageGenError as e:
             journal.log("ERROR", "admin", "Art Bible example failed for {}: {}".format(slot, e), **self._via())
             return self._send(200, {"ok": False, "error": str(e)})
+        data, ext = media.compact_picture(data)
         os.makedirs(config.UPLOAD_DIR, exist_ok=True)
-        fname = "artbible-{}-{}.png".format(slot.replace("_", "-"), secrets.token_hex(4))
+        fname = "artbible-{}-{}{}".format(slot.replace("_", "-"), secrets.token_hex(4), ext)
         with open(os.path.join(config.UPLOAD_DIR, fname), "wb") as f:
             f.write(data)
         entry = {"url": "/uploads/" + fname, "prompt": prompt.strip(), "seed": seed, "aspect": aspect,
@@ -1961,8 +1962,9 @@ class Handler(BaseHTTPRequestHandler):
                 journal.log("ERROR", "admin", "Portrait generation failed for {}: {}".format(character, e),
                             **self._via())
                 return self._send(200, {"ok": False, "error": str(e)})
+            data, ext = media.compact_picture(data)
             os.makedirs(config.UPLOAD_DIR, exist_ok=True)
-            fname = "portrait-{}-{}.png".format(character, secrets.token_hex(4))
+            fname = "portrait-{}-{}{}".format(character, secrets.token_hex(4), ext)
             with open(os.path.join(config.UPLOAD_DIR, fname), "wb") as f:
                 f.write(data)
             journal.log("INFO", "admin", "Generated a new portrait for {} ({:,} bytes)".format(

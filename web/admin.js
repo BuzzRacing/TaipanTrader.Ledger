@@ -407,7 +407,7 @@ function themeSection() {
   return head("Look & Style", sec.intro, reset) + `<div class="theme-split"><div>${(sec.groups || []).map(groupHtml).join("")}${(sec.tables || []).map(tableHtml).join("")}</div>${preview}</div>`;
 }
 
-const head = (title, intro, right) => OF.head(title, intro, right);
+const head = (title, intro, right, more) => OF.head(title, intro, right, more);
 
 /* ---------------------------------------------------------------- draw -- */
 function draw() {
