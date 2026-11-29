@@ -233,7 +233,7 @@ DEFAULTS = {
                    # boom_eat_depths x the cargo's depth ends it, a smaller one shrinks it in proportion.
                    "stack_booms": False, "boom_eat_depths": 3.0},
         "contraband": {"seize_chance": 0.15, "seize_banned": 0.85, "seize_rep_relief": 0.002,
-                       "fine_per_unit": 300, "rep_penalty": 15},
+                       "fine_share": 0.2, "rep_penalty": 15},
         "weather": {"forecast_accuracy": 0.8, "storm_chance": [0.0, 0.02, 0.10, 0.30],
                     "storm_dmg_min": 5, "storm_dmg_max": 20, "typhoon_dmg_min": 20,
                     "typhoon_dmg_max": 60, "fast_dmg_mult": 0.8, "offcourse": 0.15,
@@ -1997,7 +1997,8 @@ SECTIONS = [
              _pct("rules.contraband.seize_chance", "Chance of seizure in an ordinary port", "Multiplied by the difficulty level."),
              _pct("rules.contraband.seize_banned", "Chance of seizure where it is banned"),
              _pct("rules.contraband.seize_rep_relief", "Reduction per point of standing", "", 0, 0.1),
-             F("rules.contraband.fine_per_unit", "Fine per unit seized", "int", min=0, max=10**7),
+             _pct("rules.contraband.fine_share", "Fine, as a share of the seized cargo's usual value",
+                  "Taken from silver, then the bank; anything still short goes on the debt.", 0, 5),
              F("rules.contraband.rep_penalty", "Standing lost when caught (Standing swings off)", "num", min=0, max=100, step=1)]},
          {"title": "Market news and bans", "fields": [
              _pct("rules.events.shock_chance", "Chance of a glut or shortage each month"),

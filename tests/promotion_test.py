@@ -165,3 +165,19 @@ def test_server_adds_only_the_captains_award_history_without_mutating_save(capta
     assert view["me"]["promotion"]["achievements"] == history
     assert calls == [(game.s["game_id"], captain["id"], original["id"])]
     assert captain["promotions"][0] == original
+
+
+def test_the_final_bell_awards_the_rank_earned_away_from_home(captain_game):
+    game, captain = captain_game
+    events = []
+    game.on_event = events.append
+    captain["port"] = "shanghai"
+    captain["cash"] = 240000
+    game._finish()
+    assert captain["rank_id"] == "senior_merchant"
+    assert captain["promotions"][-1]["port"] == captain["home"]
+    over = next(e for e in events if e["type"] == "game_over")
+    assert over["standings"][0]["rank"] == "Senior Merchant"
+    award = captain["promotions"][-1]
+    game.act(captain["id"], {"type": "promotion_ack", "id": award["id"]})
+    assert game.view(captain["id"])["me"]["promotion"] is None

@@ -1626,9 +1626,12 @@ class Game:
                 self._promote(captain)
                 self._check_tier(captain)
 
-    def _promote(self, p):
-        if self.s["phase"] != "port" or p["port"] != home_of(p) or p.get("voy") or self._customs_pending(p):
+    def _promote(self, p, final=False):
+        """final: the books are closing, so the rank is awarded wherever the fleet is, by the home Mayor."""
+        if not final and (self.s["phase"] != "port" or p["port"] != home_of(p) or p.get("voy")
+                          or self._customs_pending(p)):
             return
+        port = home_of(p)
         ranks = CFG["ranks"]
         current = ranks.index(self.commissioned_rank(p))
         qualified = rank_index(int(self.worth(p)), self.s.get("years"))
@@ -1656,18 +1659,18 @@ class Game:
         # record (stats.py, the Voyage Chronicle and the career) with no ceremony. Only the highest has the story.
         for passed in ranks[current + 1:qualified]:
             self._ev("players", "promotion_passed", "{} was entered as {} in {}, without ceremony, on the way to {}".format(
-                p["name"], passed["title"], PORTS[p["port"]]["name"], rank["title"]), p, rank=passed["title"],
-                     port=p["port"])
+                p["name"], passed["title"], PORTS[port]["name"], rank["title"]), p, rank=passed["title"],
+                     port=port)
         # The Mayor's words (m.promote.N), one of a bank drawn from this house's own deck.
         # The ranks above Taipan have their own, grander bank (m.promote_top.N, 19 Nov 2026).
         say = self._draw(p, "m.promote_top" if rank.get("scales") and self._bank("m.promote_top") else "m.promote")
         p.setdefault("promotions", []).append(
-            {"id": serial, "rank_id": rank["id"], "title": rank["title"], "port": p["port"],
+            {"id": serial, "rank_id": rank["id"], "title": rank["title"], "port": port,
              "record": record,
              "text": tx(say, name=p["name"], rank=rank["title"], firm=p["firm"],
-                        port=PORTS[p["port"]]["name"] if p["port"] in PORTS else "") if say else ""})
+                        port=PORTS[port]["name"]) if say else ""})
         self._ev("players", "promotion", "{} was commissioned as {} in {}".format(
-            p["name"], rank["title"], PORTS[p["port"]]["name"]), p, rank=rank["title"], port=p["port"],
+            p["name"], rank["title"], PORTS[port]["name"]), p, rank=rank["title"], port=port,
                  promotion_id=serial)
 
     # ---- Cargo Tiers, phase 4: the step (25 Nov 2026) --------------------------------------------------------
@@ -6002,6 +6005,8 @@ class Game:
         s["phase"] = "ended"
         s["ended_at"] = time.time()
         s.pop("free_play", None)
+        for q in s["players"].values():
+            self._promote(q, final=True)
         ranked = sorted(s["players"].values(), key=self.worth, reverse=True)
         s["final_winner"] = ranked[0]["id"] if ranked else None
         if ranked:
@@ -6327,20 +6332,22 @@ class Game:
                         found = sum(taken.values())
                         search = {"port": dest, "taken": taken, "hid": hid, "fine": 0, "plea": False}
                         if found:
-                            fine = int(min(p["cash"], found * cb["fine_per_unit"]))
+                            fine = int(math.ceil(cb["fine_share"] * sum(normal_price(g) * q for g, q in taken.items())))
                             search["fine"] = fine
                             self._book(p, "seized", -self._cost_of(p, taken))
-                            self._book(p, "fines", -fine)
                             for g, q in taken.items():
                                 p["cargo"][g] -= q
                                 if p["cargo"][g] <= 0:
                                     del p["cargo"][g]
                             what = names_of(list(taken))
                             if jail.offer_plea(self, p, fine, "contraband", dest, "fines"):
-                                self._book(p, "fines", fine)       # charged when the plea is answered
-                                p["plea"]["search"] = search
+                                p["plea"]["search"] = search        # charged when the plea is answered
                             else:
-                                p["cash"] -= fine
+                                self._collect(p, fine)              # silver, then the bank, then the debt
+                                self._book(p, "fines", -fine)
+                                if self._last_drawn:
+                                    log.append(tx("l.bank_drawn", port=PORTS[dest]["name"],
+                                                  drawn=money(self._last_drawn)))
                             if self.standing_on():
                                 self._standing(p, dest, -float(R["standing"]["seized"]), "seized", travel=True)
                             else:
