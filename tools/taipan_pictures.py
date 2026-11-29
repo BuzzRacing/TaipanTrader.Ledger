@@ -33,6 +33,13 @@ Sets (the .bat that runs each is in brackets):
     masthead      Madame Anahit and Celeste across the Dashboard masthead      [Queue_Masthead_Pictures.bat]
     crier         the first mate crying the port's news                        [Queue_Roxana_Crier_Pictures.bat]
     shipyard      the master shipwright at work                                [Queue_Tang_Shipyard_Pictures.bat]
+    finale        the Voyage Chronicle's poster, wide and tall (cast via --who) [Queue_Chronicle_Poster.bat]
+    chronicle     the Chronicle's twelve places, each facing into the page     [Queue_Chronicle_Pictures.bat]
+    commission    each port's Mayor asking for help (Mayor's commissions)      [Queue_New_Screen_Pictures.bat]
+    rot           the First Mate with spoiled cargo (the rotten-cargo warning)  [Queue_New_Screen_Pictures.bat]
+    pick          Powder pointing / thumbs up on the sea-battle pick button     [Queue_New_Screen_Pictures.bat]
+    sad           the Port Authority's sad face (Pay Less, the Manual's desk)   [Queue_New_Screen_Pictures.bat]
+    hungry        each warden's hungry face (the jail screens)                 [Queue_New_Screen_Pictures.bat]
     all           every set above, in that order                               [Queue_All_Pictures.bat]
 
 Only what is missing is painted: each picture is counted against what the library already has and what is
@@ -628,6 +635,7 @@ class World:
             self.cfg = call(server, "all", timeout=30)["config"]
             lib = call(server, "media/library", timeout=90)
             self.items, self.jobs, self.scene_prompts = lib.get("items") or [], lib.get("jobs") or [], lib.get("scene_prompts") or {}
+            self.kinds, self.aspects = lib.get("kinds") or {}, lib.get("aspects") or {}
             self.online = True
         except Exception as e:
             if not dry:
@@ -639,6 +647,8 @@ class World:
             except (OSError, ValueError):
                 self.cfg = {"characters": {k: dict(v) for k, v in cast.CHARACTERS.items()}}
             self.online = False
+        if not self.online:
+            self.kinds, self.aspects = {}, {}
         self.cast = self.cfg.get("characters") or {k: dict(v) for k, v in cast.CHARACTERS.items()}
         self.ports = [p for p in (self.cfg.get("ports") or PORTS) if p in PORTS]
 
@@ -993,11 +1003,144 @@ def s_shipyard(w, a):
             if "shipwright" in w.cast]
 
 
+# ---------------------------------------------------- the Crimson Ledger merge of 29 Nov 2026: the new screens --
+# The Voyage Chronicle's poster (group_shot.py): the game writes the prompt from the cast and paints each one from
+# their own picture, so only the cast is sent. Wide for screens, tall for phones.
+FINALE_CAST = ["narrator", "bosun", "comprador", "banker"]
+FINALE_SHAPES = {"finale": "30:17", "finale_tall": "13:28"}
+
+# The Chronicle's twelve places (web/chronicle.js SLOTS and SIDES): who stands there, their tag, the side of the
+# page, and the moment. Each looks into the page, reading, on the last evening of the voyage.
+CHRONICLE = {
+    "breath": ("narrator", "chronicle-breath", "left", "seated at the great cabin's chart table closing {their} crimson "
+               "logbook, quill resting on the last page, a ship at anchor beyond the stern windows"),
+    "race": ("bookmaker", "chronicle-race", "right", "standing beside {their} tall odds board with the chalk still in "
+             "{their} fingers and the last line written, a wax-sealed betting slip in the other hand"),
+    "golden": ("comprador", "chronicle-golden", "left", "holding one bright silver dollar up to the lamp above an open "
+               "ledger, the last chest of silk beside {them} in the quiet godown"),
+    "night": ("lender", "chronicle-night", "right", "beside a rain-streaked window after the storm, a brass lamp at "
+              "{their} shoulder and a worn sea chart spread under {their} hand"),
+    "guns": ("bosun", "chronicle-guns", "left", "sitting on a cooling deck cannon on a quiet deck, the slow match burnt "
+             "low, a powder-stained sea chart across {their} knee"),
+    "crown": ("customs", "chronicle-crown", "right", "seated on a sealed crate in an emptying customs shed, pressing a "
+              "red wax seal onto the last manifest"),
+    "beat_start": ("lender", "chronicle-beat-purse", "right", "at {their} rosewood desk weighing a small first purse of "
+                   "silver in {their} palm beside an open ledger"),
+    "beat_debt_free": ("banker", "chronicle-beat-debt", "right", "at the brass teller's grille pressing a red wax seal "
+                       "onto a paid account"),
+    "beat_night": ("narrator", "chronicle-beat-night", "right", "alone in the great cabin by a single swinging lamp, "
+                   "writing a black entry in the crimson logbook, rain on the stern windows"),
+    "beat_sale": ("comprador", "chronicle-beat-sale", "right", "sliding the last bead across {their} abacus beside an "
+                  "open ledger while the sold chests go out into the dusk"),
+    "beat_peak": ("bookmaker", "chronicle-beat-crest", "right", "leaning on a balcony rail above the harbour with a cup "
+                  "of tea, a sea chart under {their} elbow and the whole fleet glittering below"),
+    "beat_end": ("taxlady", "chronicle-beat-home", "right", "holding the harbour-office door open onto a foggy lamplit "
+                 "quay, the register under {their} arm, watching a ship come home"),
+}
+CHRONICLE_VIBE = ("the last evening of a long voyage, one low amber lamp against the dusk, a palette of deep oxblood, "
+                  "aged brass and lacquer black, soft glowing painterly finish like a fond memory, tall composition, "
+                  "the face in the upper third, the background soft and shadowed towards both side edges")
+OUTWARD = re.compile(r"\b(camera|viewer|gaze|eye contact|look|looking|glance|glancing|wink|you)\b", re.I)
+
+# The First Mate's rotten-cargo warning (web/player.js rotPicture): Roxana dealing with a spoiled lot, by cargo.
+ROT = {
+    "general": "holding a mouldy, split sack at arm's length on the deck, nose wrinkled in disgust, flies over a "
+               "stack of spoiled crates behind {them}",
+    "rice": "tipping a sack of black, weevil-ridden rice over the ship's rail into the sea, grimacing",
+    "tea": "lifting the lid of a damp tea chest and recoiling from the grey mould inside, one hand over {their} nose",
+    "spices": "emptying a sodden, rotten bale of spices over the side into a grey sea, scowling at it",
+}
+
+# Powder's pick on the sea-battle buttons (web/battle.js pickPicture): wide, the figure on the right, the left plain
+# and dark because the button fades it into its own colour.
+PICK = {
+    "pick_point": "pointing straight ahead with one arm outstretched, fierce grin, ready to give the order",
+    "pick_thumbs": "giving a big thumbs up with one hand, a broad delighted grin",
+}
+PICK_FRAME = ("wide 3:2 composition, the figure in the right third of the frame from the waist up, the whole left half "
+              "of the picture plain dark smoky shadow with nothing in it")
+
+# Faces the new screens ask for by tag. Port Authority officers "sad" (Pay Less at the desk, and the Manual's desk
+# lesson); wardens "hungry", which stands where "happy" used to (no jailer is happy).
+SAD = "crestfallen and disappointed, mouth turned down, shoulders slumped over the desk, the stamp left lying"
+HUNGRY = "a keen, hungry look, leaning forward with narrowed eyes as if a fine or a bribe is in the air"
+
+
+def s_finale(w, a):
+    import group_shot          # the game's own prompt, so --dry shows what the farm will be sent
+    cast_keys = [x.strip() for x in a.who.split(",") if x.strip()] if a.who else FINALE_CAST
+    out = []
+    for subject, aspect in FINALE_SHAPES.items():
+        try:
+            prompt = group_shot.prompt(w.cfg, cast_keys, True, tall=subject == group_shot.TALL)
+        except group_shot.CastError as e:
+            raise SystemExit("The Chronicle poster: {} Nothing was queued.".format(e))
+        j = job("Chronicle poster " + ("tall" if subject == "finale_tall" else "wide"), "scene", subject, ["event"],
+                prompt, aspect, a.count or 2, "tp-finale", "chronicle, chronicle-finale")
+        j["send"] = {"cast": cast_keys, "prompt": "", "require_clean": True}
+        out.append(j)
+    return out
+
+
+def s_chronicle(w, a):
+    out = []
+    for place, (key, tag, side, scene) in CHRONICLE.items():
+        if key not in w.cast or (a.who and key not in keys(w, a, [key])):
+            continue
+        desc, tail = split(person(w, key))
+        desc = ", ".join(c for c in desc.split(", ") if "(age " in c or not OUTWARD.search(c))
+        tail = ", ".join(c for c in tail.split(", ") if not OUTWARD.search(c))
+        to = "right" if side == "left" else "left"
+        facing = ("placed a little {} of centre and turned in three-quarter profile to face the {} side of the picture, "
+                  "eyes lowered towards the {}, quietly reading a page just beyond the {} edge of the frame"
+                  ).format(side, to, to, to)
+        out.append(job("Chronicle " + place + " (" + key + ")", "persona", key, ["portrait"],
+                       ", ".join([desc, facing, fit(scene, key), CHRONICLE_VIBE]) + tail, "3:4", a.count or 2,
+                       "tp-chronicle-" + place, "chronicle, voyage-end, " + tag))
+    return out
+
+
+def s_commission(w, a):
+    return s_portpeople(w, a, {"mayor_ask": ("mayor", "earnestly asking a captain for help across a lacquered desk, "
+                                                      "both hands resting on a sealed commission with a red ribbon")})
+
+
+def s_rot(w, a):
+    if "narrator" not in w.cast:
+        return []
+    return [job("rotten " + good, "persona", "narrator", ["rot"], person(w, "narrator", scene), "3:4", a.count or 2,
+                "tp-rot-" + good, "rot, rot-" + good) for good, scene in ROT.items()]
+
+
+def s_pick(w, a):
+    if "bosun" not in w.cast:
+        return []
+    out = []
+    for role, pose in PICK.items():
+        desc, tail = split(person(w, "bosun", pose))
+        out.append(job("Powder " + role, "persona", "bosun", [role], desc + ", " + PICK_FRAME +
+                       tail.replace("3:4 portrait", "3:2 wide frame"), "3:2", a.count or 3, "tp-" + role, "pick"))
+    return out
+
+
+def s_sad(w, a):
+    default = [k for k in w.cast if k.startswith("officer_")] + ["taxlady"]
+    return [job(k + " sad", "persona", k, ["idle"], person(w, k, SAD), "3:4", a.count or 2, "tp-sad", "sad")
+            for k in keys(w, a, default)]
+
+
+def s_hungry(w, a):
+    return [job(k + " hungry", "persona", k, ["idle"], person(w, k, HUNGRY), "3:4", a.count or 2, "tp-hungry", "hungry")
+            for k in keys(w, a, [k for k in w.cast if k.startswith("warden_")])]
+
+
 SETS = {"moods": s_moods, "wallpapers": s_wallpapers, "desk": s_desk, "tax": s_tax, "weather": s_weather,
         "regions": s_regions, "storm": s_storm, "jail": s_jail, "legends": s_legends, "certificate": s_certificate,
         "battles": s_battles, "fights": s_fights, "asleep": s_asleep, "seafights": s_seafights, "table": s_table, "ports": s_ports,
         "portpeople": s_portpeople, "promotions": s_promotions, "fleet": s_fleet, "scenes": s_scenes,
-        "services": s_services, "ranks": s_ranks, "masthead": s_masthead, "crier": s_crier, "shipyard": s_shipyard}
+        "services": s_services, "ranks": s_ranks, "masthead": s_masthead, "crier": s_crier, "shipyard": s_shipyard,
+        "finale": s_finale, "chronicle": s_chronicle, "commission": s_commission, "rot": s_rot, "pick": s_pick,
+        "sad": s_sad, "hungry": s_hungry}
 
 
 # ------------------------------------------------------------------------------------------------- the run --
@@ -1037,6 +1180,15 @@ def main():
     if wrong:
         print("\nNothing was queued. Fix the wording above (or that Cast card) and run this again.")
         return 1
+    # An older game drops a picture use it does not know and refuses a shape it does not know, so a picture would be
+    # filed where no screen looks for it. Deploy_To_Pi.bat brings the game up to date first.
+    old = sorted({"{} '{}'".format(j["kind"], r) for _n, j, s, _d, _w in plan if s and w.kinds.get(j["kind"])
+                  for r in j["roles"] if r not in {x[0] for x in w.kinds[j["kind"]].get("roles") or []}}
+                 | {"shape " + j["aspect"] for _n, j, s, _d, _w in plan if s and w.aspects and j["aspect"] not in w.aspects})
+    if old and not (a.list or a.dry):
+        print("The game at {} does not know: {}.".format(w.server, ", ".join(old)))
+        print("It is older than this folder. Run Deploy_To_Pi.bat first, then run this again. Nothing was queued.")
+        return 1
     short = sum(s for _n, _j, s, _d, _w in plan)
     print("Checks passed: {} prompt(s) clean, dressed, in period, the men painted as men.".format(len(plan)))
 
@@ -1057,6 +1209,7 @@ def main():
             continue
         body = {k: j[k] for k in ("kind", "subject", "roles", "prompt", "aspect", "tags")}
         body.update(count=min(8, s), nsfw="no")          # the farm takes at most 8 in one job
+        body.update(j.get("send") or {})                  # the Chronicle poster sends its cast; the game writes it
         try:
             res = call(w.server, "media/generate", body)
         except Exception as e:

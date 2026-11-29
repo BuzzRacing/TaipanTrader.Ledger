@@ -140,7 +140,7 @@ def test_the_group_shot_is_painted_from_its_cast():
             assert "exactly four people" in text and "<image 4>" in text and "<image 5>" not in text
             assert "the man from <image 2>" in text and "fully dressed" in text      # Taipan: mixed cast, clean only
             assert text.count(group_shot.pp.ADULT) == 4 and text.count("(age ") == 4 and "gun battle" in text
-            assert ("phone poster" in text) == tall
+            assert ("upright poster" in text) == tall
     import imagegen
     assert imagegen.ASPECTS["30:17"] == (1920, 1088) and imagegen.ASPECTS["13:28"] == (832, 1792)
     assert set(group_shot.SHAPES) <= {k for k, _name in media.SCENES}

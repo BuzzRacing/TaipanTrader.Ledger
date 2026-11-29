@@ -48,7 +48,7 @@ def _composition(n, tall):
         rows = ("arranged in two rows as a compact pyramid: {} standing behind with their heads near the middle of the "
                 "picture, {} in front of them crouching low on powder kegs").format(WORDS.get(back, "two"),
                                                                                     WORDS.get(n - back, "one"))
-    return ("a very narrow tall phone poster, all {} heroes completely inside the frame with space at both side edges, "
+    return ("a very narrow tall upright poster, all {} heroes completely inside the frame with space at both side edges, "
             "{}, their boots at the bottom edge, the top 40 percent of the frame only sky, smoke, masts and fire"
             ).format(WORDS[n], rows)
 

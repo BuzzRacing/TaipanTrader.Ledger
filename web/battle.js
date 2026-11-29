@@ -391,13 +391,14 @@ const Battle = (() => {
   function pickPicture() {
     const family = D.rating === "family" || (typeof Media !== "undefined" && Media.family && Media.family());
     const filed = typeof Media !== "undefined" && Media.items ? Media.items("persona", "bosun", "", false, "pick") : [];
-    const bundled = POSES.map(pose => `/assets/battle/powder-${pose}${family ? "-clean" : ""}.webp`);
-    const pool = POSES.flatMap((pose, n) => {
+    // Taipan Trader: the pictures Crimson Ledger bundled are of its own bosun, so only filed ones are used.
+    const bundled = [];
+    const pool = POSES.flatMap(pose => {
       const all = filed.filter(i => i.r.includes("pick_" + pose));
       const open = family ? [] : all.filter(i => !(i.g || []).includes("clean"));
-      const urls = (open.length ? open : all).map(i => i.u);
-      return urls.length ? urls : [bundled[n]];
+      return (open.length ? open : all).map(i => i.u);
     });
+    if (!pool.length) return null;      // none painted yet: the button is marked without a face
     const key = [S.me.id, S.turn, (S.me.fights || []).length].join(":");    // a battle joins fights when it is over
     if (!pickHeld) {
       try { pickHeld = JSON.parse(sessionStorage.getItem("sfPickFace")); } catch (e) { /* private window */ }
@@ -414,9 +415,9 @@ const Battle = (() => {
   }
   function picked(html) {
     const p = pickPicture();
-    const pic = `<img${p.wide ? ' class="sf-wide"' : ""} src="${a(p.url)}" alt="">`;
+    const face = p ? `<i class="sf-pick-face" aria-hidden="true"><img${p.wide ? ' class="sf-wide"' : ""} src="${a(p.url)}" alt=""></i>` : "";
     return html.replace('class="sf-btn ', 'class="sf-btn sf-picked ')
-      .replace("</button>", `<i class="sf-pick">${te("battle.pick")}</i><i class="sf-pick-face" aria-hidden="true">${pic}</i></button>`);
+      .replace("</button>", `<i class="sf-pick">${te("battle.pick")}</i>${face}</button>`);
   }
   function actsHtml(b, silver = money) {
     const o = b.odds, exact = b.view === "exact", bar = b.view === "bar";
