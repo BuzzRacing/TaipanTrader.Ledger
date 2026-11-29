@@ -2,7 +2,8 @@
 rem Brings the latest Crimson Ledger code (GitHub BuzzRacing/SeaTrader, branch main) into Taipan Trader,
 rem then checks Taipan Trader's own rules: family-friendly only, no NSFW pictures, a mixed cast.
 rem Push Crimson Ledger to GitHub first (D:\SeaTrader), or its newest work will not be included.
-rem Taipan Trader's settings and picture library (config\settings.json, config\media.json) are kept as they are.
+rem Taipan Trader's settings and picture library (config\settings.json, config\media.json) are kept as they
+rem are -- for the gameplay balance numbers inside settings.json, run Sync_Gameplay_Settings.bat instead.
 setlocal
 cd /d "%~dp0"
 git config merge.ours.driver true
