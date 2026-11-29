@@ -27,6 +27,14 @@ import sys
 import urllib.request
 
 WHO = "narrator"
+# The recipe can paint anyone else too (persona_looks.py describes her). This command line and the game's pop-up
+# stay Roxana's.
+OTHER_WEAR = {
+    "nsfw": "wearing {}, open and slipping from one shoulder over a deeply unlaced ivory corset, a long slit in her "
+            "skirt showing her thigh",
+    "clean": "wearing {}, buttoned up over a high-collared ivory blouse, long dark skirt",
+}
+FRAMING = "standing in the centre of the frame with her face in the upper third of the picture"
 
 # Who she is, the same in every picture. Framed for the pop-up: a tall picture, her face in the upper third.
 HEAD = ("An unmistakably adult Parsi woman (age 41), Roxana Cama, pirate first mate of a China Seas trading "
@@ -73,10 +81,14 @@ TAIL = {
 }
 
 
-def prompts(good, ver):
-    """The three prompts for one cargo, ver "nsfw" or "clean" (recipe_scenes.py paints from these too)."""
+def prompts(good, ver, look=None):
+    """The three prompts for one cargo, ver "nsfw" or "clean" (recipe_scenes.py paints from these too). look is
+    persona_looks.look() for anyone but Roxana."""
     place, poses = SCENES[good]
-    return [", ".join((HEAD, place, pose, WEAR[ver])) + TAIL[ver] for pose in poses]
+    head, wear = HEAD, WEAR[ver]
+    if look is not None:
+        head, wear = look[0] + ", " + FRAMING, OTHER_WEAR[ver].format(look[1])
+    return [", ".join((head, place, pose, wear)) + TAIL[ver] for pose in poses]
 
 
 def options(argv):

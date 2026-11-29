@@ -300,12 +300,15 @@
     list.forEach(i => new Set(tagNames(i)).forEach(t => { if (known.has(t)) count[t] = (count[t] || 0) + 1; }));
     return count;
   }
-  // Every tag in the whole library (not just the current scope's top few), for the Tag filter in the toolbar.
+  // Every tag in the whole library (not just the current scope's top few), as a datalist for the toolbar Tag box.
   function tagOptions() {
     const count = tagCounts(items());
     return Object.entries(count).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-      .map(([t, n]) => `<option value="${e(t)}"${t === M.tag ? " selected" : ""}>${e(t)} (${n})</option>`).join("");
+      .map(([t, n]) => `<option value="${e(t)}">${e(t)} (${n})</option>`).join("");
   }
+  // The Tag filter and bulk-tag box both take a comma-separated list now, so several tags (or roles, since a tag
+  // search also matches role names) can be required at once.
+  const tagList = s => String(s || "").split(",").map(x => x.trim()).filter(Boolean);
   // Wallpapers, weather pictures and storm pictures belong to a woman's scenery, not to her port. With a Port or Job
   // chosen and no Role picked, they stay out of the way; pick the Role (Wallpaper, Weather, Storm) to see them.
   const SCENERY = ["wallpaper", "weather", "storm", "tax_good", "tax_bad", "rot", "pick_point", "pick_thumbs"];
@@ -335,7 +338,7 @@
       if (M.nsfw === "nsfw" && !i.nsfw) return false;
       if (M.nsfw === "off" && i.enabled) return false;
       if (M.review && i.reviewed) return false;
-      if (M.tag && !tagNames(i).includes(M.tag)) return false;
+      if (M.tag) { const need = tagList(M.tag), have = tagNames(i); if (!need.every(n => have.includes(n))) return false; }
       if (M.motion && motionKeyOf(i) !== M.motion) return false;
       if (q && ![i.title, i.subject, i.url, i.tags.join(" "), i.prompt, i.motion || "", i.model || "", i.roles.map(r => roleName(i.kind, r)).join(" ")].join(" ").toLowerCase().includes(q)) return false;
       return true;
@@ -491,7 +494,7 @@
         <button type="button" data-mlreview="1" class="${M.review ? "on" : ""}"><span>Needs review</span><i>${nReview}</i></button>
         <button type="button" data-mlstatus="hasvid" class="${M.type === "hasvid" ? "on" : ""}"><span>Has clips</span><i>${nClips}</i></button></div></div>
       ${mkeys.length ? `<div class="ml-rail-sec"><h3>Movement</h3><div class="ml-list ml-scroll">${mkeys.map(k => `<button type="button" data-mlmotion="${M.motion === k ? "" : e(k)}" class="${M.motion === k ? "on" : ""}"><span>${e(motionLabel(k))}${MOTIONS[k] && MOTIONS[k][2] === "nsfw" ? ' <em class="nsfw">NSFW</em>' : ""}</span><i>${mcount[k] || 0}</i></button>`).join("")}</div></div>` : ""}
-      ${tags.length ? `<div class="ml-rail-sec"><h3>Tags</h3><div class="ml-tagcloud">${tags.map(([t, n]) => `<button type="button" data-mltag="${e(M.tag === t ? "" : t)}" class="${M.tag === t ? "on" : ""}">${e(t)} <i>${n}</i></button>`).join("")}</div></div>` : ""}
+      ${tags.length ? `<div class="ml-rail-sec"><h3>Tags <small>pick several to require all</small></h3><div class="ml-tagcloud">${tags.map(([t, n]) => `<button type="button" data-mltag="${e(t)}" class="${tagList(M.tag).includes(t) ? "on" : ""}">${e(t)} <i>${n}</i></button>`).join("")}</div></div>` : ""}
     </aside>`;
   }
 
@@ -514,7 +517,7 @@
     if (M.type === "hasvid") add("type", "Has clips");
     if (M.nsfw) add("nsfw", (RATINGS.find(r => r[0] === M.nsfw) || [0, M.nsfw])[1]);
     if (M.review) add("review", "Needs review");
-    if (M.tag) add("tag", "#" + M.tag);
+    tagList(M.tag).forEach(t => out.push(`<button type="button" class="ml-chip" data-mltagx="${e(t)}" title="Remove this tag">#${e(t)} <b>×</b></button>`));
     if (M.motion) add("motion", "Movement: " + motionLabel(M.motion));
     if (M.q.trim()) add("q", "“" + M.q.trim() + "”");
     return out.length ? `<div class="ml-chips">${out.join("")}<button type="button" class="link" data-mlpreset="clear">clear all</button></div>` : "";
@@ -525,7 +528,8 @@
       <button type="button" data-mlrailtoggle="1" class="${M.railOpen ? "on" : ""}" title="Show or hide the filter rail">☰ Filters</button>
       ${viewToggle()}
       <label class="ml-mini" title="Some pictures are filed by Role, not Tag — this catches those too">Role<select data-mlf="role"><option value="">Any</option>${roleOptions()}</select></label>
-      <label class="ml-mini">Tag<select data-mlf="tag"><option value="">Any</option>${tagOptions()}</select></label>
+      <label class="ml-mini" title="Comma separated — a picture must carry all of them, as a tag or a role">Tag<input type="text" id="mltag" list="mltaglist" class="ml-tagf" data-mlf="tag" value="${e(M.tag)}" placeholder="any, comma for several"></label>
+      <datalist id="mltaglist">${tagOptions()}</datalist>
       <input type="search" id="mlq" class="ml-search" data-mlf="q" value="${e(M.q)}" placeholder="Search tag, title, prompt, movement…">
       <label class="ml-mini">Sort<select data-mlf="sort">${SORT_NAMES.map(([k, n]) => `<option value="${k}"${k === M.sort ? " selected" : ""}>${n}</option>`).join("")}</select></label>
       <div class="ml-seg ml-dens" title="Tile size">${[["s", "S"], ["m", "M"], ["l", "L"]].map(([k, t]) => `<button type="button" data-mldens="${k}" class="${M.density === k ? "on" : ""}">${t}</button>`).join("")}</div>
@@ -1279,7 +1283,7 @@
       <button type="button" data-mlbulk="nsfw">Tag NSFW</button><button type="button" data-mlbulk="sfw">Family-friendly</button>
       <button type="button" data-mlbulk="on">In rotation</button><button type="button" data-mlbulk="off">Switch off</button>
       <button type="button" data-mlbulk="reviewed">Mark reviewed</button>
-      <input type="text" id="mlbulktag" placeholder="tag">
+      <input type="text" id="mlbulktag" list="mltaglist" placeholder="tag, or tag, tag for several">
       <button type="button" data-mlbulk="addtag">Add tag</button><button type="button" data-mlbulk="deltag">Remove tag</button>
       ${K && K.roles.length ? `<select id="mlbulkrole">${K.roles.map(([k, n]) => `<option value="${k}">${e(shortRole(M.kind, n))}</option>`).join("")}</select>
         <button type="button" data-mlbulk="addrole">Add role</button><button type="button" data-mlbulk="delrole">Remove role</button>` : ""}
@@ -1398,7 +1402,13 @@
     if (d.mlrating !== undefined) { M.nsfw = d.mlrating; M.sel.clear(); return redraw(); }
     if (d.mlstatus) { M.type = M.type === d.mlstatus ? "" : d.mlstatus; M.sel.clear(); return redraw(); }
     if (d.mlmotion !== undefined) { M.motion = d.mlmotion; if (M.motion && M.type !== "video" && M.type !== "pair") M.type = "video"; M.sel.clear(); return redraw(); }
-    if (d.mltag !== undefined) { M.tag = d.mltag; M.sel.clear(); return redraw(); }
+    if (d.mltag !== undefined) {
+      const list = tagList(M.tag), ix = list.indexOf(d.mltag);
+      if (ix >= 0) list.splice(ix, 1); else list.push(d.mltag);
+      M.tag = list.join(", ");
+      M.sel.clear(); return redraw();
+    }
+    if (d.mltagx !== undefined) { M.tag = tagList(M.tag).filter(t => t !== d.mltagx).join(", "); M.sel.clear(); return redraw(); }
     if (d.mlchipx) {
       const f = d.mlchipx;
       if (f === "port") M.port = ""; else if (f === "job") M.job = "";
@@ -1675,7 +1685,7 @@
       }
       const map = {
         nsfw: [{ nsfw: true }], sfw: [{ nsfw: false }], on: [{ enabled: true }], off: [{ enabled: false }], reviewed: [{ reviewed: true }],
-        addtag: [{}, { add_tags: [tag] }], deltag: [{}, { remove_tags: [tag] }],
+        addtag: [{}, { add_tags: tagList(tag) }], deltag: [{}, { remove_tags: tagList(tag) }],
         addrole: [{}, { add_roles: [role] }], delrole: [{}, { remove_roles: [role] }],
         move: [{ kind: M.kind, subject: move }],
       }[op];
@@ -1700,6 +1710,7 @@
       if (d.mlf === "subject") { M.role = ""; }
       M.sel.clear();
       if (d.mlf === "q") { clearTimeout(M.timers.q); M.timers.q = setTimeout(redraw, 220); return; }
+      if (d.mlf === "tag" && ev.type === "input") { clearTimeout(M.timers.tag); M.timers.tag = setTimeout(redraw, 220); return; }
       return redraw();
     }
     if (d.mlupload && ev.type === "change") { upload(el.files); el.value = ""; return; }

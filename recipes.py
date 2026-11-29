@@ -50,10 +50,10 @@ STARTERS = [
     {"id": "exact_count", "name": "Exact count: make exactly N clean + N NSFW (no gap fill)", "kind": "persona",
      "subjects": [], "roles": [], "by": "subject", "mode": "pairs", "clean": 1, "nsfw": 1, "count": 1, "mood": "",
      "pose": True, "tag": "exact-count", "exact": True},
-    {"id": "rot_cargo_looks", "name": "Rotten cargo: First Mate, 2 clean + 2 NSFW each cargo", "kind": "persona",
+    {"id": "rot_cargo_looks", "name": "Rotten cargo (choose who): 2 clean + 2 NSFW each cargo", "kind": "persona",
      "subjects": ["narrator"], "roles": recipe_scenes.ROT_ROLES, "by": "role", "mode": "pairs", "clean": 2, "nsfw": 2,
      "count": 1, "mood": "", "pose": True, "tag": "rot"},
-    {"id": "powder_pick_looks", "name": "Powder's pick button: 3 clean + 3 NSFW each pose", "kind": "persona",
+    {"id": "powder_pick_looks", "name": "Pick button poses (choose who): 3 clean + 3 NSFW each", "kind": "persona",
      "subjects": ["bosun"], "roles": recipe_scenes.PICK_ROLES, "by": "role", "mode": "pairs", "clean": 3, "nsfw": 3,
      "count": 1, "mood": "", "pose": True, "tag": "pick-button"},
     # The Voyage Chronicle's own look (28 Nov 2026): what Queue_Voyage_End_Pictures.bat paints.
@@ -66,6 +66,10 @@ STARTERS = [
      "subjects": ["finale", "finale_tall"], "roles": ["event"], "by": "subject", "mode": "pairs", "exact": True, "clean": 1,
      "nsfw": 1, "count": 1, "mood": "", "pose": False, "tag": "chronicle-finale",
      "cast": ["narrator", "bosun", "comprador", "banker"]},
+    # The Manual's empty mood slots (28 Nov 2026), word for word. Exact count: every run paints this many again.
+    {"id": "manual_mood_looks", "name": "Manual mood pictures: 1 clean + 1 NSFW each mood", "kind": "persona",
+     "subjects": [], "roles": recipe_scenes.MOOD_ROLES, "by": "role", "mode": "pairs", "exact": True, "clean": 1,
+     "nsfw": 1, "count": 1, "mood": "", "pose": True, "tag": "manual-moods"},
     {"id": "starter_persona", "name": "Cast top-up: 2 clean + 2 NSFW each", "kind": "persona", "subjects": [],
      "roles": [], "by": "subject", "mode": "pairs", "clean": 2, "nsfw": 2, "count": 3, "mood": "", "pose": True,
      "tag": "cast-topup"},
@@ -73,7 +77,13 @@ STARTERS = [
 
 # Starters added after a game's recipes were first saved. load() appends each one once; a recipe the user deletes later
 # stays deleted (the file keeps a "seeded" list of the ones already offered).
-ADDED = ["exact_count", "rot_cargo_looks", "powder_pick_looks", "voyage_end_looks", "finale_group_shot"]
+ADDED = ["exact_count", "rot_cargo_looks", "powder_pick_looks", "voyage_end_looks", "finale_group_shot",
+         "manual_mood_looks"]
+
+
+# Starter names that changed when these recipes learned to paint anyone. A name the user typed is left alone.
+RENAMED = {"rot_cargo_looks": "Rotten cargo: First Mate, 2 clean + 2 NSFW each cargo",
+           "powder_pick_looks": "Powder's pick button: 3 clean + 3 NSFW each pose"}
 
 
 def _num(v, lo, hi, dflt):
@@ -140,6 +150,9 @@ def load():
             for r in out:           # the group shot became two paintings, wide and phone (28 Nov 2026)
                 if r["id"] == "finale_group_shot" and r["subjects"] == ["finale"]:
                     r["subjects"] = ["finale", "finale_tall"]
+                    r["name"] = next(s["name"] for s in STARTERS if s["id"] == r["id"])
+            for r in out:
+                if r["name"] == RENAMED.get(r["id"]):
                     r["name"] = next(s["name"] for s in STARTERS if s["id"] == r["id"])
             if any(x not in seeded for x in ADDED):
                 have = {r["id"] for r in out}

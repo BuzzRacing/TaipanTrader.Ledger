@@ -1,5 +1,8 @@
 """Prompts for Powder's pick button (28 Nov 2026): her pictures built into the picked button of a sea fight.
 
+Any woman can be painted: choose her under Subjects in the recipe. Powder's wording is written out here; everyone
+else is described by persona_looks.py. The game's button still shows only Powder's pictures.
+
 Two poses, pointing and thumbs up, each as a pair: the open-necked look (tagged NSFW, so family-friendly screens
 never show it) and the buttoned-up clean one. The button fades the left side of the picture into itself, so every
 prompt keeps her to the right with plain dark space on the left. Painted from Admin > Media Library > Recipes
@@ -28,9 +31,16 @@ POSES = {
         "holding a thumbs up beside her cheek on the left of the picture, a cool satisfied smirk, one eyebrow raised",
     ],
 }
-LABELS = {"point": "Powder's pick button, pointing", "thumbs": "Powder's pick button, thumbs up"}
+LABELS = {"point": "Pick button, pointing", "thumbs": "Pick button, thumbs up"}
+# Everyone else: the same two looks, around her own outer garment, and lantern light instead of Powder's gun flash.
+OTHER_WEAR = {"nsfw": "voluptuous, wearing {}, open over a low-cut laced corset, ",
+              "clean": "wearing {}, buttoned up over a high closed collar, fully dressed, no cleavage, "}
 
 
-def prompts(pose, version):
-    """One prompt per pose variation; version is "nsfw" or "clean"."""
-    return [HEAD + WEAR[version] + action + TAIL for action in POSES[pose]]
+def prompts(pose, version, look=None):
+    """One prompt per pose variation; version is "nsfw" or "clean". look is persona_looks.look() for anyone but
+    Powder."""
+    if look is None:
+        return [HEAD + WEAR[version] + action + TAIL for action in POSES[pose]]
+    head = look[0] + ", " + OTHER_WEAR[version].format(look[1])
+    return [head + action + TAIL.replace("gun-flash", "lantern") for action in POSES[pose]]

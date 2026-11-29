@@ -249,8 +249,17 @@ class Merchant(Bot):
     orders = "run"
 
     def turn(self):
-        p = self.p
+        p, s = self.p, self.g.s
         self.customs()
+        here = p["port"]
+        # EXPERIMENT (28 Nov 2026, balance gap dig): a boom at the current port is sold into like any
+        # other captain would notice it; this is the one piece of Cy's windfall-chasing lifted onto Ada,
+        # to isolate whether that mechanic (not leverage) is what drives the win-rate gap.
+        for w in s.get("windfalls", []):
+            if w["port"] == here and w["kind"] == "boom":
+                for g, q in list(p["cargo"].items()):
+                    if g == w["good"] and g in self.g.s["prices"][here]:
+                        self.act({"type": "sell", "good": g, "qty": q - self.g.sealed(p, g)})
         self.sell_all_good()
         self.repair()
         if self.at_home():
@@ -266,6 +275,18 @@ class Merchant(Bot):
             gv = self.g.gift_view(p)
             if not gv["given"] and gv["max"] >= gv["min"]:
                 self.act({"type": "gift", "amount": max(gv["min"], int(gv["max"] * 0.3) // 50 * 50)})
+        target = None
+        for w in s.get("windfalls", []):
+            if w["kind"] == "boom" and w["port"] != here and w["turns"] >= 2:
+                target = w
+        if target:
+            g = target["good"]
+            if not GOODS[g].get("contraband"):
+                qty = self.g.capacity(p) - self.g.used(p)
+                if g not in self.g.banned(target["port"]) and engine.sold_here(here, g):
+                    self.buy(g, min(qty, int(GOODS[g]["depth"])))
+                self.sail(target["port"])
+                return
         plan = self.plan(goods_ok=[g for g in GOODS if not GOODS[g].get("contraband")])
         if plan:
             _, g, dest, qty = plan
@@ -307,21 +328,19 @@ class Smuggler(Bot):
         return self.rng.choice([1, 1, 3])           # time over a fine: fines on contraband run high
 
     def turn(self):
-        p, s = self.p, self.g.s
+        p = self.p
         self.customs()
         self.sell_all_good(threshold=0.95)
         self.repair()
         if self.at_home():
-            if p["debt"] > 0 and p["cash"] > 25000:
-                self.act({"type": "loan", "op": "repay", "amount": int(min(p["debt"] + 1, p["cash"] - 15000))})
-            elif p["cash"] < 50000 and s["turn"] < 100:
-                self.act({"type": "loan", "op": "borrow", "amount": 35000})
+            if p["debt"] > 0 and p["cash"] > 15000:
+                self.act({"type": "loan", "op": "repay", "amount": int(min(p["debt"] + 1, p["cash"] - 10000))})
             if p["protect"] <= 1 and p["cash"] > 5 * self.g.protection_cost(p):
                 self.act({"type": "protection"})
-        self.maybe_ship(["clipper", "lorcha"], keep=25000)
-        self.guns_up(keep=20000, max_per_ship=6)
-        self.banking(keep=20000)
-        plan = self.plan(goods_ok=["opium", "gold", "silk"], budget_share=0.97) or self.plan(budget_share=0.97)
+        self.maybe_ship(["clipper", "lorcha"], keep=40000)
+        self.guns_up(keep=30000, max_per_ship=6)
+        self.banking(keep=40000)
+        plan = self.plan(goods_ok=["opium", "gold", "silk"]) or self.plan()
         if plan:
             _, g, dest, qty = plan
             self.buy(g, qty)
@@ -418,19 +437,19 @@ class Admiral(Bot):
         return 0.9
 
     def turn(self):
-        p, s = self.p, self.g.s
+        p = self.p
         self.customs()
         self.sell_all_good()
         self.repair()
         if self.at_home():
             if p["debt"] > 0 and p["cash"] > 8000:
                 self.act({"type": "loan", "op": "repay", "amount": int(min(p["debt"] + 1, p["cash"] - 6000))})
-            elif p["cash"] < 45000 and s["turn"] < 100:
-                self.act({"type": "loan", "op": "borrow", "amount": 35000})
+            if self.g.s["turn"] < 6 and p["debt"] < 15000:
+                self.act({"type": "loan", "op": "borrow", "amount": 10000})
         self.guns_up(keep=8000)
         self.maybe_ship(["barque", "lorcha"], keep=15000)
         self.banking(keep=50000)
-        plan = self.plan(budget_share=0.97)
+        plan = self.plan()
         if plan:
             _, g, dest, qty = plan
             self.buy(g, qty)

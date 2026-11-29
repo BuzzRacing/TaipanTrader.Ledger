@@ -22,8 +22,11 @@ virtual_roles ({key: label}) and notes (anything skipped, for example an officer
     tax_entry_sly, _hungry, _curious, _bored   the Port Authority officer's desk tells (3:4, role sly / idle)
     chron_<place>                              the Voyage Chronicle's voyage's-end pictures, one per place (3:4,
                                                role portrait; tools/queue_voyage_end_pictures.py)
-    pick_pose_point, pick_pose_thumbs          Powder's pick button, pointing and thumbs up (3:2, roles pick_point /
-                                               pick_thumbs; three prompts each for nsfw and clean)
+    pick_pose_point, pick_pose_thumbs          pick-button poses, pointing and thumbs up, for any woman (3:2, roles
+                                               pick_point / pick_thumbs; three prompts each for nsfw and clean)
+    mood_sly, mood_happy, mood_angry           the Manual's mood pictures, for the women painted on 28 Nov 2026
+                                               (3:4, role sly / happy / angry; tools/manual_mood_prompts.py)
+    rot_<cargo>                                rotten-cargo pictures, for any woman (3:4, role rot)
     weather_nude_<kind>, weather_topless_<kind>, weather_clean_<kind>
                                                Tilly Marsh's weather pictures for calm, fair, squalls and typhoon
                                                (3:4, role weather); one prompt per pose, four nude, five topless, five clean
@@ -48,6 +51,7 @@ WEATHER_TOPLESS_ROLES = ["weather_topless_" + k for k in WEATHERS]
 WEATHER_CLEAN_ROLES = ["weather_clean_" + k for k in WEATHERS]
 WEATHER_ROLES = WEATHER_NUDE_ROLES + WEATHER_TOPLESS_ROLES + WEATHER_CLEAN_ROLES
 ROT_ROLES = ["rot_" + k for k in ("general", "marijuana", "rice", "tea", "spices")]
+MOOD_ROLES = ["mood_sly", "mood_happy", "mood_angry"]
 PICK_ROLES = ["pick_pose_point", "pick_pose_thumbs"]
 CHRON_LABELS = {"breath": "Chronicle, in one breath", "race": "Chronicle, the race", "golden": "Chronicle, Golden Sale",
                 "night": "Chronicle, worst month", "guns": "Chronicle, sea battles",
@@ -144,40 +148,53 @@ def weather_prompts(cfg, notes):
     return {w.WHO: found}
 
 
+def _anyone(cfg, notes, own, what):
+    """(cast key, her look) for everyone who can be painted. The woman whose wording is hand-written gets None."""
+    if TOOLS not in sys.path:
+        sys.path.append(TOOLS)
+    import persona_looks
+    for who, c in (cfg.get("characters") or {}).items():
+        if who == own:
+            yield who, None
+            continue
+        look = persona_looks.look(who, (c or {}).get("portrait_prompt"))
+        if look:
+            yield who, look
+        else:
+            notes.append("{} has no portrait prompt describing an adult, so no {} for her.".format(who, what))
+
+
 def rot_prompts(cfg, notes):
-    """{narrator: {virtual role: entry}} for the First Mate's rotten-cargo pictures: what Queue_Rot_Pictures.bat
-    makes, from tools/queue_rot_pictures.py."""
+    """{persona: {virtual role: entry}} for the rotten-cargo pictures: the First Mate's are what
+    Queue_Rot_Pictures.bat makes (tools/queue_rot_pictures.py); anyone else gets the same scenes in her own look."""
     if TOOLS not in sys.path:
         sys.path.append(TOOLS)
     import queue_rot_pictures as r
-    if r.WHO not in (cfg.get("characters") or {}):
-        notes.append("There is no First Mate in the cast, so no rotten-cargo pictures.")
-        return {}
-    found = {}
-    for good in r.SCENES:
-        nsfw, clean = r.prompts(good, "nsfw"), r.prompts(good, "clean")
-        found["rot_" + good] = {
-            "nsfw": nsfw[0], "clean": clean[0], "aspect": "3:4", "role": "rot", "need": ["rot-" + good], "not": [],
-            "tags": ["rot", "rot-" + good], "variants": {"nsfw": nsfw, "clean": clean},
-            "label": "Rotten cargo, {}".format(good)}
-    return {r.WHO: found}
+    out = {}
+    for who, look in _anyone(cfg, notes, r.WHO, "rotten-cargo pictures"):
+        for good in r.SCENES:
+            nsfw, clean = r.prompts(good, "nsfw", look), r.prompts(good, "clean", look)
+            out.setdefault(who, {})["rot_" + good] = {
+                "nsfw": nsfw[0], "clean": clean[0], "aspect": "3:4", "role": "rot", "need": ["rot-" + good],
+                "not": [], "tags": ["rot", "rot-" + good], "variants": {"nsfw": nsfw, "clean": clean},
+                "label": "Rotten cargo, {}".format(good)}
+    return out
 
 
 def pick_prompts(cfg, notes):
-    """{bosun: {virtual role: entry}} for the pictures on Powder's pick button (tools/pick_pose_prompts.py)."""
+    """{persona: {virtual role: entry}} for the pick-button poses (tools/pick_pose_prompts.py). Only Powder's show
+    on the sea battle button."""
     if TOOLS not in sys.path:
         sys.path.append(TOOLS)
     import pick_pose_prompts as q
-    if q.WHO not in (cfg.get("characters") or {}):
-        notes.append("There is no bosun in the cast, so no pick-button pictures.")
-        return {}
-    found = {}
-    for pose in q.POSES:
-        nsfw, clean = q.prompts(pose, "nsfw"), q.prompts(pose, "clean")
-        found["pick_pose_" + pose] = {
-            "nsfw": nsfw[0], "clean": clean[0], "aspect": "3:2", "role": "pick_" + pose, "need": [], "not": [],
-            "tags": ["pick-button"], "variants": {"nsfw": nsfw, "clean": clean}, "label": q.LABELS[pose]}
-    return {q.WHO: found}
+    out = {}
+    for who, look in _anyone(cfg, notes, q.WHO, "pick-button poses"):
+        for pose in q.POSES:
+            nsfw, clean = q.prompts(pose, "nsfw", look), q.prompts(pose, "clean", look)
+            out.setdefault(who, {})["pick_pose_" + pose] = {
+                "nsfw": nsfw[0], "clean": clean[0], "aspect": "3:2", "role": "pick_" + pose, "need": [], "not": [],
+                "tags": ["pick-button"], "variants": {"nsfw": nsfw, "clean": clean}, "label": q.LABELS[pose]}
+    return out
 
 
 def chronicle_prompts(cfg, notes):
@@ -200,11 +217,27 @@ def chronicle_prompts(cfg, notes):
     return out
 
 
+def mood_prompts():
+    """{persona: {virtual role: entry}} for the Manual's mood pictures (tools/manual_mood_prompts.py): only the women
+    and moods painted there. The wording is stored whole, so the cast is not consulted."""
+    if TOOLS not in sys.path:
+        sys.path.append(TOOLS)
+    import manual_mood_prompts as q
+    out = {}
+    for who, mood in q.LOOKS:
+        nsfw, clean = q.prompts(who, mood, "nsfw"), q.prompts(who, mood, "clean")
+        out.setdefault(who, {})["mood_" + mood] = {
+            "nsfw": nsfw[0], "clean": clean[0], "aspect": "3:4", "role": mood, "need": [], "not": [], "tags": [q.TAG],
+            "variants": {"nsfw": nsfw, "clean": clean}, "label": "Manual mood, " + mood}
+    return out
+
+
 def all_prompts(cfg):
     """(scene prompts, virtual role labels, notes) for Admin > Media Library."""
     notes, prompts = [], {}
     for part in (tax_entry_prompts(cfg, notes), weather_prompts(cfg, notes), rot_prompts(cfg, notes),
-                 pick_prompts(cfg, notes), chronicle_prompts(cfg, notes)):
+                 pick_prompts(cfg, notes), chronicle_prompts(cfg, notes),
+                 mood_prompts()):
         for subject, entries in part.items():
             prompts.setdefault(subject, {}).update(entries)
     labels = {}

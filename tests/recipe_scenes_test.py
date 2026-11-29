@@ -25,8 +25,9 @@ class RecipeScenesTest(unittest.TestCase):
         officers = recipe_scenes.officers(cfg)
         self.assertEqual(len(officers), 10)
         for cid in officers:
-            self.assertEqual(sorted(k for k in prompts[cid]), sorted(recipe_scenes.TAX_ENTRY_ROLES), cid)
-            for key, e in prompts[cid].items():
+            mine = {k: e for k, e in prompts[cid].items() if k.startswith("tax_entry_")}
+            self.assertEqual(sorted(mine), sorted(recipe_scenes.TAX_ENTRY_ROLES), cid)
+            for key, e in mine.items():
                 self.assertTrue(e["nsfw"] and e["clean"] and e["nsfw"] != e["clean"], (cid, key))
                 self.assertEqual(e["aspect"], "3:4")
                 self.assertEqual(e["need"], e["tags"])                       # the mood is the tag the desk looks for
@@ -46,7 +47,7 @@ class RecipeScenesTest(unittest.TestCase):
 
     def test_the_weather_set_is_twelve_looks_with_one_prompt_per_pose(self):
         prompts, labels, _notes = recipe_scenes.all_prompts(settings())
-        wet = prompts["crier"]
+        wet = {k: e for k, e in prompts["crier"].items() if k.startswith("weather_")}
         self.assertEqual(sorted(wet), sorted(recipe_scenes.WEATHER_ROLES))
         self.assertEqual(len(wet), 12)
         for kind in recipe_scenes.WEATHERS:
@@ -59,7 +60,7 @@ class RecipeScenesTest(unittest.TestCase):
             for e in (nude, top, clean):
                 for text in e["variants"]["nsfw"] + e["variants"]["clean"]:
                     self.assertEqual(theme_guard.leaks(text), [], e["label"])
-        self.assertEqual(len(labels), 12 + 4 + 5 + 2 + 12)    # weather, desk tells, rotten cargo, pick button, Chronicle
+        self.assertEqual(len(labels), 12 + 4 + 5 + 2 + 12 + 3)    # weather, desk tells, rotten cargo, pick button, Chronicle, Manual moods
 
     def test_the_weather_prompts_match_the_two_weather_bats(self):
         import queue_weather_pictures as q
@@ -87,12 +88,30 @@ class RecipeScenesTest(unittest.TestCase):
                     json.dump({"recipes": [{"id": "mine", "name": "Mine"}]}, f)
                 self.assertEqual([r["id"] for r in recipes.load()], ["mine", "exact_count", "rot_cargo_looks",
                                                                      "powder_pick_looks", "voyage_end_looks",
-                                                                     "finale_group_shot"])
+                                                                     "finale_group_shot", "manual_mood_looks"])
                 self.assertTrue(recipes.load()[1]["exact"])
                 recipes.save([r for r in recipes.load() if r["id"] == "mine"])
                 self.assertEqual([r["id"] for r in recipes.load()], ["mine"])   # deleted stays deleted
             finally:
                 recipes.PATH = old
+
+    def test_the_manual_mood_recipe(self):
+        import media
+        prompts, _labels, _notes = recipe_scenes.all_prompts(settings())
+        got = sorted((who, key) for who, mine in prompts.items() for key in mine if key.startswith("mood_"))
+        self.assertEqual(got, sorted([("lender", "mood_sly"), ("bookkeeper", "mood_sly"), ("bookmaker", "mood_sly"),
+                                      ("bookmaker", "mood_happy"), ("taxlady", "mood_sly"), ("mayor", "mood_happy"),
+                                      ("mayor", "mood_sly"), ("mayor", "mood_angry")]))
+        for who, key in got:
+            e = prompts[who][key]
+            self.assertEqual((e["role"], e["aspect"], e["tags"]), (key[5:], "3:4", ["manual-moods"]))
+            for text in e["variants"]["clean"]:
+                self.assertIsNone(media.NSFW_WORDS.search(text), (who, key, text))
+            for text in e["variants"]["clean"] + e["variants"]["nsfw"]:
+                self.assertTrue(text.startswith("An unmistakably adult "), (who, key))
+                self.assertEqual(theme_guard.leaks(text), [], (who, key))
+        saved = recipes.clean_one({r["id"]: r for r in recipes.STARTERS}["manual_mood_looks"])
+        self.assertEqual((saved["roles"], saved["exact"]), (recipe_scenes.MOOD_ROLES, True))
 
     def test_the_pick_button_recipe(self):
         prompts, _labels, _notes = recipe_scenes.all_prompts(settings())
@@ -105,6 +124,35 @@ class RecipeScenesTest(unittest.TestCase):
                 self.assertEqual(theme_guard.leaks(text), [], key)
         saved = recipes.clean_one({r["id"]: r for r in recipes.STARTERS}["powder_pick_looks"])
         self.assertEqual((saved["subjects"], saved["roles"]), (["bosun"], recipe_scenes.PICK_ROLES))
+
+    def test_anyone_can_be_painted_for_the_pose_and_rot_recipes(self):
+        import media
+        import pick_pose_prompts
+        import queue_rot_pictures
+        cfg = settings()
+        prompts, _labels, notes = recipe_scenes.all_prompts(cfg)
+        self.assertEqual(notes, [])
+        for who in cfg["characters"]:
+            for key in recipe_scenes.PICK_ROLES + recipe_scenes.ROT_ROLES:
+                e = prompts[who][key]
+                for ver in ("nsfw", "clean"):
+                    for text in e["variants"][ver]:
+                        self.assertTrue(text.startswith("An unmistakably adult "), (who, key))
+                        self.assertEqual(theme_guard.leaks(text), [], (who, key))
+                for text in e["variants"]["clean"]:           # a clean prompt the panel would hold is no use
+                    self.assertIsNone(media.NSFW_WORDS.search(text), (who, key, text))
+        # Powder and Roxana keep their own hand-written wording
+        self.assertEqual(prompts["bosun"]["pick_pose_point"]["variants"]["nsfw"], pick_pose_prompts.prompts("point", "nsfw"))
+        self.assertEqual(prompts["narrator"]["rot_tea"]["variants"]["clean"], queue_rot_pictures.prompts("tea", "clean"))
+        banker = prompts["banker"]["pick_pose_point"]["nsfw"]
+        self.assertIn("Scottish", banker)
+        self.assertNotIn("gun-flash", banker)
+
+    def test_a_woman_added_in_admin_is_described_from_her_portrait(self):
+        import persona_looks
+        got = persona_looks.look("new_one", "An unmistakably adult Greek woman (age 30), curly black hair, topless")
+        self.assertEqual(got[0], "An unmistakably adult Greek woman (age 30), curly black hair")
+        self.assertIsNone(persona_looks.look("new_one", "a lighthouse"))
 
     def test_the_voyage_end_recipe_paints_what_the_bat_paints(self):
         import media
