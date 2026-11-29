@@ -18,6 +18,7 @@ import jail_cast
 import jail_text
 import legend_cast
 import legend_text
+import persona_sheet as _ps
 import strings
 import table_chatter
 import robbery_text
@@ -564,6 +565,36 @@ if _pp:
             _c["portrait_prompt"] = _pp.build(_cid, PORTRAIT_TIER)
 
 
+# Persona Sheets (28 Nov 2026): her look is the "look" on her card, one small field per piece (persona_sheet.FIELDS).
+# Her portrait prompt is no longer typed: clean() composes it from her sheet at PORTRAIT_TIER.
+for _cid, _c in CHARACTERS.items():
+    _c["look"] = _ps.tidy(None, _ps.DEFAULTS.get(_cid))
+_OLD_IDENTITY = re.compile(r"^" + _ADULT + r" (.+?) \(age \d+\), (.+)$")
+
+
+def sheets(cfg):
+    """Every character's sheet with her card's age, for persona_sheet.apply()."""
+    return {cid: dict(c.get("look") or {}, age=c.get("age")) for cid, c in cfg["characters"].items()}
+
+
+def _look(cid, c, kept):
+    """Her saved sheet. A card saved before sheets existed has no "look": it takes the shipped sheet, and an
+    identity edited in the old prompt box is carried over. An old prompt that cannot be read that way is put in
+    kept, so hand-written wording is never thrown away."""
+    default = _ps.DEFAULTS.get(cid)
+    if isinstance(c.get("look"), dict):
+        return _ps.tidy(c["look"], default)
+    look = _ps.tidy(None, default)
+    old = str(c.get("portrait_prompt") or "").strip()
+    if old and old != CHARACTERS.get(cid, {}).get("portrait_prompt") and not (_pp and _STYLE in old):
+        m = _OLD_IDENTITY.match((_pp.identity_from_prompt(cid, old) if _pp else None) or "")
+        if m:
+            look["heritage"], look["home"] = m.group(1)[:_ps.MAX], m.group(2)[:_ps.MAX]
+        else:
+            kept.append(old)
+    return look
+
+
 def tier_prompt(cid, tier, mood=None, saved=None):
     """Her prompt at one look (sultry, boudoir, topless, nude, clean) from persona_prompts_v2, else her default.
     saved is her portrait prompt as edited on her Cast & Voices card (cfg["characters"][cid]["portrait_prompt"]):
@@ -1057,7 +1088,15 @@ def clean(cfg, url_re, errors):
             "secret": _text(c.get("secret"), 300),
             "stats": {},
             "portrait_prompt": _saved_prompt(c.get("portrait_prompt"), base.get("portrait_prompt"))[:2000],
+            "prompt_before_sheet": str(c.get("prompt_before_sheet") or "").strip()[:2000],
         }
+        kept = []
+        d["look"] = _look(cid, c, kept)
+        if kept:
+            d["prompt_before_sheet"] = kept[0][:2000]
+        sheet = dict(d["look"], age=d["age"])
+        if not _ps.missing(sheet):      # a persona without a full sheet keeps her typed prompt
+            d["portrait_prompt"] = _ps.compose(sheet, PORTRAIT_TIER)
         if not d["name"] and not d["brand_link"]:
             errors.append("Cast & Voices / {}: give the character a name".format(cid))
         if d["voice_id"] and not VOICE_RE.match(d["voice_id"]):

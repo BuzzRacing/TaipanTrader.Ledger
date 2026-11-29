@@ -46,7 +46,7 @@ Session continuity (21 November 2026): Study B approved and implemented locally.
 
 | Page | What you control |
 |---|---|
-| Scene Theatre | Plays any storm, jail story, promotion or Legend on the real game screen, with a list of its lines. See Scene Theatre below. |
+| Scene Theatre | Plays any storm, jail story, promotion, Legend, robbery, Mayor's commission, standing move or share earned on the real game screen, with a list of its lines. See Scene Theatre below. |
 | Live Game | The game in progress with nothing hidden: every house's silver, debt, fleet and cargo; every price in every port; weather and bans. Start, end the turn, finish, start a new game, restore an earlier one, post news, correct a player's money or position. |
 | Brand | Game title, tagline, currency symbol, and the names of the moneylender, pirate lord, bank and winner's title. |
 | Look & Style | Every colour, the four fonts (game title, name headers, general text, special text), the web fonts to download, text size, corner roundness, the eight house colours and your own CSS, with a live preview. |
@@ -74,12 +74,16 @@ The admin header has its own **Graphics > Main artwork > Command Center banner**
 | Jail | Port and warden; charge; the arrest, a month inside, walking out or the plea deal; sentence. |
 | Promotion | New rank; home port and its Mayor. The voyage count on the commission card is a sample. |
 | Legend | Tale, chapter, storyteller, earlier choice and port. **Next chapter** carries the choices forward. |
+| Robbery | Robbed in the street or the warehouse broken into; port. |
+| Mayor's Commission | Yearly goal or contract; home port and its Mayor. **Replay** rolls her another offer. |
+| Standing | Port and its Mayor; the band it was in and the band it is in now; why it moved. It opens after a few quiet seconds, as in the game, and plays even while the band-change card is switched off for players (the stage says so). |
+| Share earned | Li Yue's Flag, or a Legend's share with its tale and storyteller. |
 
 Each scene runs on a throwaway game: the live game, its journal, the dialogue counts and the picture counts are untouched. It uses the settings in force, so save admin changes first. Voices can be switched off; a line with no recording yet is recorded with Inworld as it plays, which uses credit (the stage says how many before it starts). The address bar keeps the picks, so a scene can be bookmarked.
 
 **Lines in this scene**, below the stage, shows each line with its speaker, recording status and the pictures on screen with it. A wording key opens Language & Text; a picture opens it in the Media Library.
 
-Implementation: `theatre.py` (scenes, built by `jail.py`, `legend.py`, `storm.py` and the engine's own promotion check), `web/theatre-stage.html` with the `web/theatre-*.js` files around the real story screens, and `web/theatre-admin.js`. Check: `python -m pytest tests/theatre_test.py`.
+Implementation: `theatre.py` (scenes, built by `jail.py`, `legend.py`, `storm.py`, `robbery.py`, `mayor_commission.py`, `honour.py` and the engine's own promotion check and standing bands), `web/theatre-stage.html` with the `web/theatre-*.js` files around the real story screens, and `web/theatre-admin.js`. Check: `python -m pytest tests/theatre_test.py`.
 
 ## Captain's Report
 

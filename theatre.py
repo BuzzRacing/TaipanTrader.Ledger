@@ -300,6 +300,13 @@ def _promotion(g, p, spec):
             ranks[at]["title"]))
 
 
+def _fresh_deck(p, *banks):
+    """A house's lines come round in an order set by its name, and every scene's Captain has the same name:
+    start these banks somewhere new, so Replay brings another of her lines."""
+    for bank in banks:
+        p.setdefault("decks", {})[bank] = {"n": random.randrange(10000)}
+
+
 def _robbery(g, p, spec):
     """Magpie's month: the mugging as the month's end does it, or the engine's own warehouse break-in with the
     odds set aside. robbery.settle then tells it, as it does when the month has no other story."""
@@ -310,6 +317,7 @@ def _robbery(g, p, spec):
     b = engine.R["bank"]
     p["home"] = p["port"] = port
     p["log"] = []
+    _fresh_deck(p, "l.robbed", "l.wh_robbed")
     if what == "street":
         lost = int(p["cash"] * g.rng.uniform(b["mug_min"], b["mug_max"]))
         p["cash"] -= lost
@@ -333,6 +341,7 @@ def _commission(g, p, spec):
         raise TheatreError("The Mayor's Commission Notification is switched off in the rules.")
     p["home"] = p["port"] = _port(spec)
     p["contracts"], p["log"], p["bank"], p["debt"] = [], [], 0.0, 0.0
+    _fresh_deck(p, mayor_commission.BANK)
     for n in range(OFFER_TRIES):
         g.s["seed"] = secrets.randbits(62)
         p["cash"] = float(HOUSE_SILVER[n % len(HOUSE_SILVER)])

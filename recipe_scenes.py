@@ -124,7 +124,7 @@ def weather_prompts(cfg, notes):
 
     def one(kind, pose, wear, tail):
         sky, _poses = w.SCENES[kind]
-        return ", ".join((w.HEAD, sky, pose, wear)) + tail
+        return ", ".join((w.head(), sky, pose, wear)) + tail
 
     found = {}
     for kind in w.KINDS:
@@ -219,12 +219,14 @@ def chronicle_prompts(cfg, notes):
 
 def mood_prompts():
     """{persona: {virtual role: entry}} for the Manual's mood pictures (tools/manual_mood_prompts.py): only the women
-    and moods painted there. The wording is stored whole, so the cast is not consulted."""
+    and moods the Manual has slots for. Her wording comes from her Persona Sheet."""
     if TOOLS not in sys.path:
         sys.path.append(TOOLS)
     import manual_mood_prompts as q
     out = {}
     for who, mood in q.LOOKS:
+        if not q.persona_sheet.has_home(who):      # removed from the cast, or her look is not filled in
+            continue
         nsfw, clean = q.prompts(who, mood, "nsfw"), q.prompts(who, mood, "clean")
         out.setdefault(who, {})["mood_" + mood] = {
             "nsfw": nsfw[0], "clean": clean[0], "aspect": "3:4", "role": mood, "need": [], "not": [], "tags": [q.TAG],

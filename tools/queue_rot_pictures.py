@@ -23,8 +23,14 @@ at all, and they would turn up everywhere Roxana does. The tool checks the serve
 The Media Library recipe "Rotten cargo" paints from the same prompts and only fills what is missing.
 """
 import json
-import sys
 import urllib.request
+import os
+import sys
+
+_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _ROOT not in sys.path:      # a tool run from tools/ does not have the game folder on its path
+    sys.path.append(_ROOT)
+import persona_sheet  # noqa: E402
 
 WHO = "narrator"
 # The recipe can paint anyone else too (persona_looks.py describes her). This command line and the game's pop-up
@@ -36,10 +42,11 @@ OTHER_WEAR = {
 }
 FRAMING = "standing in the centre of the frame with her face in the upper third of the picture"
 
-# Who she is, the same in every picture. Framed for the pop-up: a tall picture, her face in the upper third.
-HEAD = ("An unmistakably adult Parsi woman (age 41), Roxana Cama, pirate first mate of a China Seas trading "
-        "schooner, black hair under a black Parsi topi, standing in the centre of the frame with her face in the "
-        "upper third of the picture")
+def head():
+    """Who she is, the same in every picture: her face from her Persona Sheet. Framed for the pop-up: a tall picture,
+    her face in the upper third."""
+    return persona_sheet.scene_who(WHO) + ", pirate first mate of a China Seas trading schooner, " + FRAMING
+
 
 # Each cargo: (where it is and what has gone wrong with it, [three things she is doing about it]).
 SCENES = {
@@ -85,10 +92,10 @@ def prompts(good, ver, look=None):
     """The three prompts for one cargo, ver "nsfw" or "clean" (recipe_scenes.py paints from these too). look is
     persona_looks.look() for anyone but Roxana."""
     place, poses = SCENES[good]
-    head, wear = HEAD, WEAR[ver]
+    who, wear = head(), WEAR[ver]
     if look is not None:
-        head, wear = look[0] + ", " + FRAMING, OTHER_WEAR[ver].format(look[1])
-    return [", ".join((head, place, pose, wear)) + TAIL[ver] for pose in poses]
+        who, wear = look[0] + ", " + FRAMING, OTHER_WEAR[ver].format(look[1])
+    return [", ".join((who, place, pose, wear)) + TAIL[ver] for pose in poses]
 
 
 def options(argv):

@@ -1,0 +1,82 @@
+"""persona_sheet.py (28 Nov 2026): the Persona Sheets give word for word the prompts the old tables gave.
+
+tests/fixtures/persona_prompts_golden.json was written from persona_prompts_v2.py and tools/persona_looks.py
+before their tables moved into the sheets. When a sheet is reworded on purpose, this test will say so; write the
+fixture again from the new wording once the change has been looked at.
+"""
+import json
+from pathlib import Path
+import sys
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "tools"))
+import persona_looks  # noqa: E402
+import persona_prompts_v2 as pp  # noqa: E402
+import persona_sheet as ps  # noqa: E402
+
+GOLD = json.loads((ROOT / "tests" / "fixtures" / "persona_prompts_golden.json").read_text(encoding="utf-8"))
+
+
+def args(spec):
+    key, look, *mood = spec.split("|")
+    return key, look, (mood[0] if mood else None)
+
+
+class PersonaSheetTest(unittest.TestCase):
+    def test_portraits_are_word_for_word(self):
+        for spec, want in GOLD["build"].items():
+            key, look, mood = args(spec)
+            self.assertEqual(ps.compose(key, look, "portrait", mood), want, spec)
+            self.assertEqual(pp.build(key, look, mood), want, spec)
+
+    def test_wide_shots_are_word_for_word(self):
+        for spec, want in GOLD["master"].items():
+            key, look, mood = args(spec)
+            self.assertEqual(ps.compose(key, look, "wide", mood), want, spec)
+            self.assertEqual(pp.build_master(key, look, mood), want, spec)
+
+    def test_an_identity_edited_on_the_cast_card_still_reaches_every_look(self):
+        for key, want in GOLD["saved"].items():
+            edited = pp.build(key, "topless").replace(" (age ", " from the far side of the moon (age ", 1)
+            self.assertEqual(pp.identity_from_prompt(key, edited), want["identity"], key)
+            self.assertEqual(pp.build(key, "clean", saved=edited), want["clean"], key)
+            self.assertEqual(pp.build_master(key, "nude", saved=edited), want["master_nude"], key)
+
+    def test_the_old_tables_read_the_same(self):
+        self.assertEqual(pp.LOOKS, GOLD["looks"])
+        self.assertEqual(pp.MASTER, GOLD["master_scene"])
+        self.assertEqual({k: pp.motion(k) for k in pp.LOOKS}, GOLD["motion"])
+        self.assertEqual({k: list(persona_looks.look(k)) for k in ps.SHEETS}, GOLD["portable"])
+        self.assertEqual({"TAIL": pp.TAIL, "MASTER_TAIL": pp.MASTER_TAIL, "SPICE_MOODS": pp.SPICE_MOODS}, GOLD["tails"])
+
+    def test_every_prompt_carries_the_adult_anchor(self):
+        for key in ps.SHEETS:
+            self.assertGreaterEqual(ps.SHEETS[key]["age"], 18, key)
+            self.assertIn(ps.ADULT, ps.portable(key)[0], key)
+            if not ps.has_home(key):
+                continue
+            for shot in ps.SHOTS:
+                for look in ps.LOOKS:
+                    prompt = ps.compose(key, look, shot)
+                    self.assertIn(ps.ADULT, prompt, (key, look, shot))
+                    self.assertIn("(age {})".format(ps.SHEETS[key]["age"]), prompt, (key, look, shot))
+
+    def test_every_home_sheet_is_complete(self):
+        fields = {"heritage", "age", "face", "home", "light", "clean", "sultry", "sultry_plain", "boudoir",
+                  "topless", "nude", "garment", "pose", "wide", "motion"}
+        for key, sheet in ps.SHEETS.items():
+            if ps.has_home(key):
+                self.assertEqual(set(sheet), fields, key)
+                self.assertTrue(all(sheet[f] for f in fields - {"face"}), key)
+
+    def test_a_wrong_look_or_shot_is_refused(self):
+        with self.assertRaises(ValueError):
+            ps.compose("narrator", "risque")
+        with self.assertRaises(ValueError):
+            ps.compose("narrator", "clean", "billboard")
+
+
+if __name__ == "__main__":
+    unittest.main()

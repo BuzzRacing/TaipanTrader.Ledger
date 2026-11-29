@@ -1,5 +1,5 @@
-"""Scene Theatre (theatre.py, Admin > Scene Theatre): every storm, jail story, promotion and Legend plays to its
-end on a throwaway game, voiced and listed as the stage shows it, and the live game and the dialogue counts are left
+"""Scene Theatre (theatre.py, Admin > Scene Theatre): every storm, jail story, promotion, Legend, robbery, Mayor's
+commission, standing move and share earned plays to its end on a throwaway game, voiced and listed as the stage shows it, and the live game and the dialogue counts are left
 exactly as they were.
 
 Run from the project folder:  python -m pytest tests/theatre_test.py
@@ -167,6 +167,73 @@ def test_every_promotion_plays_to_the_card_and_is_accepted(rank):
     assert not tap(sid, {"type": "promotion_ack", "id": promo["id"]})["state"]["me"]["promotion"]
 
 
+@pytest.mark.parametrize("port", ["hongkong", "calcutta"])
+@pytest.mark.parametrize("what", [k for k, _name in theatre.ROBBERIES])
+def test_every_robbery_is_told_by_magpie_and_closed(what, port):
+    sid, res = scene({"kind": "robbery", "what": what, "port": port})
+    story = res["state"]["me"]["robbery"]
+    assert story["kind"] == what and story["port"] == port and story["value"] > 0
+    assert (story["goods"] and story["qty"]) if what == "house" else story["silver"]
+    said = res["state"]["voice"]["robbery"]
+    assert said["clip"]["c"] == "thieves"
+    row = res["lines"][0]
+    assert row["key"].startswith("l.wh_robbed" if what == "house" else "l.robbed") and row["clip"] and row["text"] == said["text"]
+    assert tap(sid, {"type": "robbery_ack"})["state"]["me"]["robbery"] is None
+
+
+@pytest.mark.parametrize("port", ["shanghai", "batavia"])
+@pytest.mark.parametrize("slot,answer", [("year", "accept"), ("year", "later"), ("short", "decline"), ("short", "accept")])
+def test_every_mayors_commission_is_offered_at_home_and_answered(slot, answer, port):
+    sid, res = scene({"kind": "commission", "slot": slot, "port": port})
+    me = res["state"]["me"]
+    call = me["mayor_commission"]
+    assert call["slot"] == slot and call["port"] == port == me["port"] and call["job"]["fee"] > 0
+    assert res["state"]["voice"]["mayor_commission"]["clip"]
+    row = res["lines"][0]
+    assert row["key"].startswith("l.mayor_commission.") and row["text"] == call["say"] and row["clip"]
+    after = tap(sid, {"type": "mayor_commission_ack", "op": answer})["state"]["me"]
+    assert after["mayor_commission"] is None
+    assert [k["slot"] for k in after["commissions"]["active"]] == ([slot] if answer == "accept" else [])
+    assert (slot in after["commissions"]["offers"]) == (answer == "later")
+
+
+@pytest.mark.parametrize("was,now", [(2, 1), (1, 0), (2, 0), (2, 3), (3, 4), (0, 4)])
+def test_standing_moves_from_one_band_to_another(was, now, table):
+    assert not table["rules"]["standing"].get("popup")          # muted for players: the theatre shows it anyway
+    _sid, res = scene({"kind": "standing", "port": "manila", "from": was, "to": now, "why": "trade"})
+    assert res["muted"]
+    move, = res["state"]["me"]["bands"]
+    assert (move["port"], move["from"], move["to"], move["why"]) == ("manila", was, now, "trade")
+    assert engine.Game.band_of(move["rep"]) == now
+
+
+@pytest.mark.parametrize("tid", list(legend_tales.TALES))
+def test_a_legends_share_is_handed_over_by_its_storyteller(tid):
+    sid, res = scene({"kind": "share", "honour": "legend", "tale": tid, "teller": "teller_temple"})
+    gift = res["state"]["me"]["honour"]
+    assert gift["kind"] == "legend" and gift["tale"] == tid and gift["who"] == "teller_temple"
+    assert len(gift["rows"]) >= gift["need"] and all(r["head"] and r["text"] for r in gift["rows"])
+    row = res["lines"][0]
+    assert row["key"].startswith("legend.share.say.") and engine.TEXT[row["key"]] == gift["say"] and row["clip"]
+    assert tap(sid, {"type": "legend", "share_done": gift["id"]})["state"]["me"]["honour"] is None
+
+
+def test_li_yues_flag_is_earned_by_sinking_her_fleets():
+    sid, res = scene({"kind": "share", "honour": "flag", "port": "saigon"})
+    gift = res["state"]["me"]["honour"]
+    assert gift["kind"] == "flag" and gift["who"] == "pirate" and len(gift["rows"]) == gift["need"]
+    assert res["lines"][0]["key"].startswith("legend.share.say.flag.") and res["state"]["voice"]["honour"][0]
+    assert tap(sid, {"type": "legend", "share_done": gift["id"]})["state"]["me"]["honour"] is None
+
+
+def test_the_catalog_offers_the_newer_stories():
+    cat = theatre.catalog()
+    assert [k["id"] for k in cat["robbery"]["kinds"]] == ["street", "house"]
+    assert [s["id"] for s in cat["commission"]["slots"]] == ["year", "short"]
+    assert [b["id"] for b in cat["standing"]["bands"]] == [0, 1, 2, 3, 4] and cat["standing"]["whys"]
+    assert {t["id"] for t in cat["share"]["tales"]} <= set(legend_tales.TALES) and cat["share"]["tales"]
+
+
 def test_the_line_list_names_every_line_of_a_legend():
     _sid, res = scene({"kind": "legend", "tale": "palace"})
     L = res["state"]["me"]["legend"]
@@ -185,7 +252,12 @@ def test_the_line_list_names_the_jail_lines():
                                   {"kind": "storm", "port": "atlantis"}, {"kind": "promotion", "rank": "debtor"},
                                   {"kind": "jail", "charge": "loitering"}, {"kind": "legend", "tale": "none"},
                                   {"kind": "legend", "tale": "palace", "chapter": 9},
-                                  {"kind": "legend", "tale": "palace", "chapter": -1}])
+                                  {"kind": "legend", "tale": "palace", "chapter": -1},
+                                  {"kind": "robbery", "what": "piracy"}, {"kind": "robbery", "port": "atlantis"},
+                                  {"kind": "commission", "slot": "decade"}, {"kind": "standing", "from": 2, "to": 2},
+                                  {"kind": "standing", "from": 2, "to": 7}, {"kind": "standing", "why": "weather"},
+                                  {"kind": "share", "honour": "medal"},
+                                  {"kind": "share", "honour": "legend", "tale": "none"}])
 def test_a_scene_that_does_not_exist_is_refused(spec):
     with pytest.raises(theatre.TheatreError):
         theatre.play(spec)
@@ -207,6 +279,13 @@ def test_the_live_game_and_the_counts_are_untouched(table):
     sid, res = scene({"kind": "storm", "band": "savage"})
     tap(sid, {"type": "storm_ack"})
     scene({"kind": "promotion", "rank": "taipan"})
+    sid, res = scene({"kind": "robbery", "what": "house"})
+    tap(sid, {"type": "robbery_ack"})
+    sid, res = scene({"kind": "commission", "slot": "year"})
+    tap(sid, {"type": "mayor_commission_ack", "op": "accept"})
+    scene({"kind": "standing", "from": 2, "to": 0})
+    sid, res = scene({"kind": "share", "honour": "flag"})
+    tap(sid, {"type": "legend", "share_done": res["state"]["me"]["honour"]["id"]})
     assert live.s == state and live.rng.getstate() == dice and not events
     assert json.dumps(engine.CFG, sort_keys=True) == settings
     assert json.dumps(usage._data, sort_keys=True) == counted and not usage._pending

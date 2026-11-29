@@ -44,6 +44,8 @@ import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import theme_guard  # noqa: E402
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import persona_sheet  # noqa: E402
 
 ARGV = sys.argv[1:]
 ARGS, OPT, i = [], {}, 0
@@ -71,11 +73,13 @@ def _n(key, default):
         return default
 
 
-# Who she is, the same in every picture. {place} is the sea's own shore. Framed for the column: she stands in the
-# middle with her face in the middle of the picture, the sea and sky filling both sides.
-HEAD = ("An unmistakably adult English woman (age 29), Tilly Marsh, the Harbour Gazette's crier, auburn hair, a brass "
-        "handbell on a lanyard, ink on her fingers, reporting the weather live from {place}, standing in the centre "
-        "of the frame with her face in the middle of the picture, the sea and sky filling both sides")
+def head(place):
+    """Who she is, the same in every picture: her face from her Persona Sheet, then where she stands (place is the
+    sea's own shore). Framed for the column: she stands in the middle, the sea and sky filling both sides."""
+    return (persona_sheet.scene_who(WHO) + ", the Harbour Gazette's crier, a brass handbell on a lanyard, ink on her "
+            "fingers, reporting the weather live from {}, standing in the centre of the frame with her face in the "
+            "middle of the picture, the sea and sky filling both sides".format(place))
+
 
 # The four seas: (name, where she stands, what is behind her).
 REGIONS = {
@@ -211,7 +215,7 @@ def jobs():
                 for k, pose in enumerate(poses[start:start + n], start + 1):
                     wear, tail = (NUDE_WEAR[kind], NUDE_TAIL) if ver == "nsfw" else (CLEAN_WEAR[kind], CLEAN_TAIL)
                     tags = "weather, weather-{}, region-{}".format(kind, region) + ("" if ver == "nsfw" else ", clean")
-                    prompt = ", ".join((HEAD.format(place=place), sky, backdrop, pose, wear)) + tail
+                    prompt = ", ".join((head(place), sky, backdrop, pose, wear)) + tail
                     out.append(("{} {} {} #{}".format(region, kind, ver, k), tags,
                                 {"kind": "persona", "subject": WHO, "roles": ["weather"], "prompt": prompt,
                                  "aspect": "3:4", "count": 1, "nsfw": "yes" if ver == "nsfw" else "no", "tags": tags}))

@@ -12,8 +12,11 @@ const TheatreLines = (() => {
     "#storm-screen": ".st-say, .st-line p, .sf-rreason, .st-notes li span, .st-net span",
     ".st-banner": ".st-bsay",
     "#promo-screen": ".sf-cap, .pm-say span, .pm-c-note p, .pm-c-cite, .pm-c-key small, .pm-c-order",
+    "#robbery-screen": ".rb-quote p, .rb-reason, .rb-tip, .rb-cargo li.none span",
+    "#mayor-commission-screen": ".mcn-quote p, .mcn-tip",
+    "#standing-screen": "#st-title, .st-why, .st-effect",
   };
-  const WORDING = /^(jail|legend|storm|promo|freed|plea|fleet\.promotion|m\.promote|l)[._]/;
+  const WORDING = /^(jail|legend|storm|promo|freed|plea|fleet\.promotion|m\.promote|l|rob|mcn|band)[._]/;
   const SETTLE_MS = 1000;       // pictures are noted once the last screen's have faded out
   const rows = [];
   let library = new Map(), patterns = null, sent = "";

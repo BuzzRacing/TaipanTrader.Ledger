@@ -386,7 +386,7 @@
   async function fetchLibrary(quiet) {
     const res = await api("media/library");
     if (!res.ok) { if (!quiet) toast(res.error || "Could not read the media library.", true); return; }
-    M.lib = res;
+    M.lib = res; useLib(res);
     M.jobs = res.jobs || [];
     M.queue = res.queue || M.queue;
     if (res.recipes) M.recipes = res.recipes;
@@ -678,13 +678,14 @@
     return `Ship portrait of ${look}, 1860s China Seas, the whole ship side-on and filling the frame, detailed rigging and weathered hull, calm harbour water, ${SHIP_WOMEN}, ${style}`;
   }
 
-  const PERSONA_MOODS = {
-    speaking: "talking with one hand raised",
-    happy: "big smile, bright eyes",
-    angry: "narrowed eyes, clenched jaw, pointing angrily",
-    sly: "smirking and winking, finger to her lips",
-    idle: "relaxed, looking to the side"
-  };
+  // Mood wording and her looks come from the server (persona_sheet.py): this page writes none of her look itself.
+  const PERSONA_MOODS = {};
+  const useLib = res => { Object.keys(PERSONA_MOODS).forEach(k => delete PERSONA_MOODS[k]); Object.assign(PERSONA_MOODS, (res && res.role_moods) || {}); };
+  // Her prompt at one look (clean, nude ...) from her Persona Sheet, "" when she has no full sheet.
+  function lookPrompt(subject, look, mood) {
+    const lp = ((((M.lib || {}).look_prompts) || {})[subject] || {})[look];
+    return lp ? lp[0] + (mood ? ", " + mood : "") + lp[1] : "";
+  }
   function personaPrompt(subject, mood) {
     const base = (CFG.characters[subject] || {}).portrait_prompt || "";
     const clause = PERSONA_MOODS[mood];
@@ -890,7 +891,7 @@
     let mood = r.mood;
     if (persona && !mood && t.role && PERSONA_MOODS[t.role]) mood = PERSONA_MOODS[t.role];
     let nsfwP, cleanP, plainP;
-    if (persona) { nsfwP = nsfwText(persona, mood); cleanP = cleanText(persona, mood); plainP = persona + (mood ? ", " + mood : ""); }
+    if (persona) { nsfwP = lookPrompt(t.s, "nude", mood) || nsfwText(persona, mood); cleanP = lookPrompt(t.s, "clean", mood) || cleanText(persona, mood); plainP = persona + (mood ? ", " + mood : ""); }
     else {
       const nPic = loose.find(i => i.nsfw) || loose[0], cPic = loose.find(isClean);
       const nBase = stripPose((nPic && nPic.prompt) || rs.prompt);
@@ -1879,7 +1880,7 @@
   async function refresh() {
     const res = await api("media/library");
     if (!res.ok) throw new Error(res.error || "Could not read the media library.");
-    M.lib = res; M.jobs = res.jobs || []; M.queue = res.queue || M.queue;
+    M.lib = res; useLib(res); M.jobs = res.jobs || []; M.queue = res.queue || M.queue;
     if (res.recipes) M.recipes = res.recipes;
     if (!M.rulesDraft) M.rulesDraft = { rules: clone(res.rules), options: clone(res.options) };
   }
@@ -1911,7 +1912,7 @@
       if (M.jobs.some(j => j.type !== "video" && ACTIVE.includes(j.status) && j.kind === kind && j.subject === subject && j.nsfw === "no")) { out.waiting++; return; }
       const base = kind === "persona" && (CFG.characters[subject] || {}).portrait_prompt;
       const src = g.slice().sort(byAdded)[0], mood = src.roles.map(r => PERSONA_MOODS[r]).find(Boolean) || "";
-      const prompt = base ? cleanText(base, mood) : "";
+      const prompt = base ? (lookPrompt(subject, "clean", mood) || cleanText(base, mood)) : "";
       if (!prompt || !rude || rude.test(prompt)) { out.byHand++; return; }
       out.ready.push({ label: subjectName(kind, subject), body: { kind, subject, roles: src.roles.slice(), prompt,
         aspect: "3:4", count: 1, nsfw: "no", tags: "clean-twin, clean", require_clean: true } });

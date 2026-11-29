@@ -40,6 +40,7 @@ import time
 
 import config
 import group_shot
+import persona_sheet
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 WEB = os.path.join(ROOT, "web")
@@ -1211,7 +1212,11 @@ def admin_view(cfg):
             scene_prompts.setdefault(subject, {}).update(entries)
     except Exception as exc:
         scene_notes = ["The tax and weather recipes could not be prepared: {}".format(exc)]
-    return {"group_max": group_shot.MAX, "scene_prompts": scene_prompts, "virtual_roles": virtual_roles, "scene_notes": scene_notes, "items": items, "rules": lib["rules"], "options": lib["options"], "kinds": KINDS, "modes": MODES,
+    # Her looks, composed from her Persona Sheet: [up to where a mood goes, the style line]. The page only joins them.
+    look_prompts = {k: {look: persona_sheet.parts(k, look) for look in persona_sheet.LOOKS}
+                    for k in persona_sheet.SHEETS if persona_sheet.has_home(k)}
+    return {"look_prompts": look_prompts, "role_moods": persona_sheet.ROLE_MOODS,
+            "group_max": group_shot.MAX, "scene_prompts": scene_prompts, "virtual_roles": virtual_roles, "scene_notes": scene_notes, "items": items, "rules": lib["rules"], "options": lib["options"], "kinds": KINDS, "modes": MODES,
             "prompts": prompts, "promotion_styles": config.promotion_styles(),
             "subjects": subjects(cfg), "in_use": sorted(in_use), "counts": counts, "family": family(cfg),
             "rule_defaults": RULE_DEFAULTS, "slots": slot_status(cfg), "nsfw_words": NSFW_WORDS.pattern}

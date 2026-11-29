@@ -25,6 +25,8 @@ import secrets
 import time
 
 import config as _config
+import cast as _cast
+import persona_sheet
 import strings as _strings
 
 import counter
@@ -180,6 +182,7 @@ def configure(cfg=None, text=None):
     global CFG, HOME
     cfg = cfg or _config.defaults()
     CFG = cfg
+    persona_sheet.apply(_cast.sheets(cfg))      # every picture prompt now follows the cast cards as saved
     family = cfg["content"]["rating"] == "family"
     GOODS.clear()
     for key, g in cfg["goods"].items():

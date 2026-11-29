@@ -28,8 +28,14 @@ server without them would file these pictures with no role at all, and they woul
 The tool checks the server and stops if it is not ready.
 """
 import json
-import sys
 import urllib.request
+import os
+import sys
+
+_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _ROOT not in sys.path:      # a tool run from tools/ does not have the game folder on its path
+    sys.path.append(_ROOT)
+import persona_sheet  # noqa: E402
 
 ARGV = sys.argv[1:]
 ARGS, OPT, i = [], {}, 0
@@ -57,11 +63,13 @@ def _n(key, default):
         return default
 
 
-# Who she is, the same in every picture. Framed for the column: she stands in the middle, the weather either side.
-HEAD = ("An unmistakably adult English woman (age 29), Tilly Marsh, the Harbour Gazette's crier, reporting the "
-        "weather from the end of a stone quay in Hong Kong harbour, auburn hair, a brass handbell on a "
-        "lanyard, ink on her fingers, standing in the centre of the frame with her face in the middle of the "
-        "picture, the sea and sky filling both sides")
+def head():
+    """Who she is, the same in every picture: her face from her Persona Sheet, then where she stands. Framed for the
+    column: she stands in the middle, the weather either side."""
+    return (persona_sheet.scene_who(WHO) + ", the Harbour Gazette's crier, reporting the weather from the end of a "
+            "stone quay in Hong Kong harbour, a brass handbell on a lanyard, ink on her fingers, standing in the "
+            "centre of the frame with her face in the middle of the picture, the sea and sky filling both sides")
+
 
 # Each kind of weather: (the sky and sea behind her, [four poses, each plainly at the mercy of it]).
 SCENES = {
@@ -164,7 +172,7 @@ def jobs():
                 wear, tail = (NUDE_WEAR[kind], NUDE_TAIL) if ver == "nsfw" else (CLEAN_WEAR[kind], CLEAN_TAIL)
                 tags = "weather, weather-" + kind + ("" if ver == "nsfw" else ", clean")
                 out.append((kind, ver, {"kind": "persona", "subject": WHO, "roles": ["weather"],
-                                        "prompt": ", ".join((HEAD, sky, pose, wear)) + tail, "aspect": "3:4",
+                                        "prompt": ", ".join((head(), sky, pose, wear)) + tail, "aspect": "3:4",
                                         "count": 1, "nsfw": "yes" if ver == "nsfw" else "no", "tags": tags}))
     return out
 

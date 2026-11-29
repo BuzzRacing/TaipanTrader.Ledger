@@ -115,7 +115,11 @@ portrait and master). The composer must reproduce them word for word before anyt
 `persona_prompts_v2`. `cast.tier_prompt` and `pp.build` call the composer. Phase 0 test stays green.
 
 **Phase 2. Cast card.** The single prompt box becomes the fields above, with a live assembled prompt
-underneath and look / shot / mood pickers beside the Generate button. Delete `identity_from_prompt`.
+underneath and look / mood pickers beside the Generate button. *Built 28 Nov.* Saved sheets go live
+when settings load (`engine.configure`), so every prompt the server composes follows the card.
+`identity_from_prompt` stays until Phase 4: the Queue tools run on the dev box and only see her
+composed prompt from the live game, so they still read her identity out of it (costume edits do not
+reach those tools yet).
 
 **Phase 3. Everyone on the list.** Cast list grouped and filterable: Crew, Port Authority, Wardens,
 Storytellers and Legends, House, Port faces, Guests. A "picture only" card type for people who never
@@ -190,9 +194,11 @@ game working.
 
 ## Decisions needed
 
-1. **Where sheets live.** Recommend a dedicated `config/personas.json`, saved through the normal
-   Save & apply and deployed with the game, so dev and Pi cannot drift. Alternative: inside
-   `settings.json` with the rest of the cast (simpler, drifts).
+1. **Where sheets live.** Settled by how the deploy works: `Deploy_To_Pi.bat` never copies `config/`,
+   so a `config/personas.json` would not reach the Pi. The default sheets live in code
+   (`persona_sheet.py`, built in phases 0-1). Admin edits will be saved with the rest of the cast in
+   `settings.json`, the same way every other Cast field works. To stop drift, Phase 2 adds a "copy my
+   edits back into the defaults" export.
 2. **The 40 port women.** `cast.py` retired them on 23 Nov; the Media Gallery still paints them.
    Recommend: the per-port Mayors become picture-only cards (their rank pictures are in active use),
    and keepers, ship masters and per-port tax ladies are removed unless their pictures still show.

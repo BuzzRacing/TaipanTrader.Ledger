@@ -8,10 +8,21 @@ never show it) and the buttoned-up clean one. The button fades the left side of 
 prompt keeps her to the right with plain dark space on the left. Painted from Admin > Media Library > Recipes
 (recipe_scenes.py).
 """
+import os
+import sys
+
+_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _ROOT not in sys.path:      # a tool run from tools/ does not have the game folder on its path
+    sys.path.append(_ROOT)
+import persona_sheet  # noqa: E402
+
 WHO = "bosun"
 
-HEAD = ("An unmistakably adult Irish woman (age 34), pirate bosun and master gunner, long loose copper-red hair, "
-        "powder smudges on her cheek, ")
+def head():
+    """Who Powder is: her face from her Persona Sheet."""
+    return persona_sheet.scene_who(WHO) + ", pirate bosun and master gunner, "
+
+
 WEAR = {"nsfw": "voluptuous, tobacco-leather waistcoat laced over a low-cut cream linen shirt, oxblood sash, ",
         "clean": "tobacco-leather waistcoat buttoned over a cream linen shirt with a high closed collar, fully dressed, "
                  "no cleavage, oxblood sash, "}
@@ -41,6 +52,6 @@ def prompts(pose, version, look=None):
     """One prompt per pose variation; version is "nsfw" or "clean". look is persona_looks.look() for anyone but
     Powder."""
     if look is None:
-        return [HEAD + WEAR[version] + action + TAIL for action in POSES[pose]]
-    head = look[0] + ", " + OTHER_WEAR[version].format(look[1])
-    return [head + action + TAIL.replace("gun-flash", "lantern") for action in POSES[pose]]
+        return [head() + WEAR[version] + action + TAIL for action in POSES[pose]]
+    who = look[0] + ", " + OTHER_WEAR[version].format(look[1])
+    return [who + action + TAIL.replace("gun-flash", "lantern") for action in POSES[pose]]

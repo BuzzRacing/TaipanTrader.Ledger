@@ -18,7 +18,7 @@ already in the Media Library is repeated.
 import json
 import sys
 
-import queue_weather_pictures as q   # its HEAD, SCENES, CLEAN_WEAR, CLEAN_TAIL, fetch(), ready() and option parsing
+import queue_weather_pictures as q   # its head(), SCENES, CLEAN_WEAR, CLEAN_TAIL, fetch(), ready() and option parsing
 
 OPT = q.OPT
 
@@ -70,7 +70,7 @@ def jobs():
                 wear, tail = (TOPLESS_WEAR[kind], TOPLESS_TAIL) if ver == "topless" else (q.CLEAN_WEAR[kind], q.CLEAN_TAIL)
                 tags = "weather, weather-" + kind + (", clean" if ver == "clean" else ", topless")
                 out.append((kind, ver, {"kind": "persona", "subject": q.WHO, "roles": ["weather"],
-                                        "prompt": ", ".join((q.HEAD, sky, pose, wear)) + tail, "aspect": "3:4",
+                                        "prompt": ", ".join((q.head(), sky, pose, wear)) + tail, "aspect": "3:4",
                                         "count": 1, "nsfw": "no" if ver == "clean" else "yes", "tags": tags}))
     return out
 

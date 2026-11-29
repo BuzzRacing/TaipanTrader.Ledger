@@ -8,6 +8,8 @@
     sessionStorage.removeItem("seatrader_jail_told");
     sessionStorage.removeItem("seatrader_legend_told");
     sessionStorage.removeItem("seatrader_promo_told");
+    // the Standing Story keeps what it has told for each game: the throwaway games' notes are swept out
+    Object.keys(localStorage).filter(k => k.startsWith("ct.bands.theatre-")).forEach(k => localStorage.removeItem(k));
   } catch (e) { /* private mode: nothing was remembered */ }
 
   // The stage never takes the speaking turn from a real screen, and its plays are not counted as heard.

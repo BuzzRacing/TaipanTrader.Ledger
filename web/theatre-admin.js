@@ -6,6 +6,10 @@
      #theatre/legend/<tale>/<chapter number>/<teller>/<earlier choice or ->/<port or ->
      #theatre/storm/<band>/<ship>/<ships>/<port or ->
      #theatre/promotion/<rank>/<port>
+     #theatre/robbery/<street or house>/<port>
+     #theatre/commission/<year or short>/<port>
+     #theatre/standing/<port>/<band it was, 0-4>/<band it is now, 0-4>/<why>
+     #theatre/share/<flag or legend>/<tale or ->/<teller or ->
      #theatre/chronicle/<game id or ->/<poster 1-4 or ->/<poster or top>
    The Chronicle is not played: the stage opens that finished game's own page (chronicle.html).
    Below the stage, the line list: what the stage reports of every line (theatre-lines.js). */
@@ -17,12 +21,17 @@ const SeaTraderTheatre = (() => {
     legend: { tale: "", chapter: 0, teller: "", flag: "", port: "" },
     storm: { band: "heavy", ship: "lorcha", fleet: 3, port: "" },
     promotion: { rank: "", port: "hongkong" },
+    robbery: { what: "street", port: "hongkong" },
+    commission: { slot: "year", port: "hongkong" },
+    standing: { port: "hongkong", from: 2, to: 1, why: "" },
+    share: { honour: "flag", tale: "", teller: "" },
     chronicle: { game: "", poster: "", start: "poster" },
   };
   const POSTERS = [{ id: "", name: "Random, as a player gets it" }, { id: "1", name: "1. The blockbuster" },
     { id: "2", name: "2. Names in lights" }, { id: "3", name: "3. The magazine cover" }, { id: "4", name: "4. The premiere banner" }];
   const STARTS = [{ id: "poster", name: "The poster (last page)" }, { id: "top", name: "The cover (first page)" }];
-  const KINDS = [["storm", "Storm"], ["jail", "Jail"], ["promotion", "Promotion"], ["legend", "Legend"], ["chronicle", "Chronicle"]];
+  const KINDS = [["storm", "Storm"], ["jail", "Jail"], ["promotion", "Promotion"], ["legend", "Legend"], ["robbery", "Robbery"],
+    ["commission", "Mayor's Commission"], ["standing", "Standing"], ["share", "Share earned"], ["chronicle", "Chronicle"]];
   let cat = null, fromHash = false, onStage = "", watching = null;
 
   function readHash() {
@@ -46,6 +55,22 @@ const SeaTraderTheatre = (() => {
       const [rank, port] = rest;
       pick.kind = kind;
       Object.assign(pick.promotion, rank && { rank }, port && { port });
+    } else if (kind === "robbery") {
+      const [what, port] = rest;
+      pick.kind = kind;
+      Object.assign(pick.robbery, what && { what }, port && { port });
+    } else if (kind === "commission") {
+      const [slot, port] = rest;
+      pick.kind = kind;
+      Object.assign(pick.commission, slot && { slot }, port && { port });
+    } else if (kind === "standing") {
+      const [port, from, to, why] = rest;
+      pick.kind = kind;
+      Object.assign(pick.standing, port && { port }, from && { from: Number(from) || 0 }, to && { to: Number(to) || 0 }, why && { why });
+    } else if (kind === "share") {
+      const [honour, tale, teller] = rest;
+      pick.kind = kind;
+      Object.assign(pick.share, honour && { honour }, { tale: tale && tale !== "-" ? tale : "", teller: teller && teller !== "-" ? teller : "" });
     } else if (kind === "chronicle") {
       const [game, poster, start] = rest;
       pick.kind = kind;
@@ -55,7 +80,10 @@ const SeaTraderTheatre = (() => {
   }
   function writeHash() {
     const j = pick.jail, l = pick.legend, s = pick.storm, p = pick.promotion, ch = pick.chronicle;
+    const r = pick.robbery, mc = pick.commission, st = pick.standing, sh = pick.share;
     const parts = { jail: [j.port, j.charge, j.stage, j.months],
+      robbery: [r.what, r.port], commission: [mc.slot, mc.port], standing: [st.port, st.from, st.to, st.why],
+      share: [sh.honour, sh.honour === "legend" ? sh.tale : "-", sh.honour === "legend" ? sh.teller : "-"],
       legend: [l.tale, l.chapter + 1, l.teller, l.flag || "-", l.port || "-"],
       storm: [s.band, s.ship, s.fleet, s.port || "-"], promotion: [p.rank, p.port],
       chronicle: [ch.game || "-", ch.poster || "-", ch.start] }[pick.kind];
@@ -84,6 +112,20 @@ const SeaTraderTheatre = (() => {
     if (s.port && !c.ports.some(p => p.id === s.port)) s.port = "";
     pr.rank = first(cat.promotion.ranks, pr.rank);
     pr.port = first(cat.promotion.ports, pr.port);
+    const r = pick.robbery, mc = pick.commission, st = pick.standing, sh = pick.share;
+    r.what = first(cat.robbery.kinds, r.what);
+    r.port = first(cat.robbery.ports, r.port);
+    mc.slot = first(cat.commission.slots, mc.slot);
+    mc.port = first(cat.commission.ports, mc.port);
+    st.port = first(cat.standing.ports, st.port);
+    st.from = first(cat.standing.bands, st.from);
+    st.to = first(cat.standing.bands.filter(b => b.id !== st.from), st.to);      // it has to move
+    st.why = first(cat.standing.whys, st.why);
+    sh.honour = first(cat.share.kinds, sh.honour);
+    if (cat.share.tales.length) {
+      sh.tale = first(cat.share.tales, sh.tale);
+      sh.teller = first(cat.share.tellers, sh.teller || cat.share.tales.find(t => t.id === sh.tale).teller);
+    } else sh.honour = "flag";                                                    // no Legend can earn one under these rules
     const ch = pick.chronicle, games = cat.chronicle.games;
     if (!games.some(g => g.id === ch.game)) ch.game = games.length ? games[0].id : "";
     ch.poster = first(POSTERS, ch.poster);
@@ -130,6 +172,30 @@ const SeaTraderTheatre = (() => {
     return select("rank", "New rank", options(c.ranks, p.rank)) + select("port", "Home port (and its Mayor)", options(c.ports, p.port));
   }
 
+  function robberyFields() {
+    const r = pick.robbery, c = cat.robbery;
+    return select("what", "Robbery", options(c.kinds, r.what)) + select("port", "Port", options(c.ports, r.port));
+  }
+  function commissionFields() {
+    const mc = pick.commission, c = cat.commission;
+    return select("slot", "Commission", options(c.slots, mc.slot)) + select("port", "Home port (and its Mayor)", options(c.ports, mc.port))
+      + `<p class="muted">Replay rolls her another offer.</p>`;
+  }
+  function standingFields() {
+    const st = pick.standing, c = cat.standing;
+    return select("port", "Port (and its Mayor)", options(c.ports, st.port))
+      + select("from", "Standing was", options(c.bands, st.from))
+      + select("to", "Standing is now", options(c.bands.filter(b => b.id !== st.from), st.to))
+      + select("why", "Why it moved", options(c.whys, st.why));
+  }
+  function shareFields() {
+    const sh = pick.share, c = cat.share;
+    const kinds = c.kinds.filter(k => k.id !== "legend" || c.tales.length);
+    return select("honour", "Share", options(kinds, sh.honour))
+      + (sh.honour === "legend" ? select("tale", "Legend", options(c.tales, sh.tale, t => t.title))
+        + select("teller", "Storyteller", options(c.tellers, sh.teller)) : "");
+  }
+
   function chronicleFields() {
     const ch = pick.chronicle, games = cat.chronicle.games;
     if (!games.length) return `<p class="muted">No finished game is recorded here yet. The Chronicle opens when a game's books are closed.</p>`;
@@ -142,11 +208,12 @@ const SeaTraderTheatre = (() => {
   function controls() {
     const tab = (id, label) => `<button type="button" data-kind="${id}" class="${pick.kind === id ? "on" : ""}" aria-pressed="${pick.kind === id}">${label}</button>`;
     const check = (key, label) => `<label class="th-check"><input type="checkbox" data-th="${key}"${pick[key] ? " checked" : ""}> ${label}</label>`;
-    const fields = { jail: jailFields, legend: legendFields, storm: stormFields, promotion: promotionFields, chronicle: chronicleFields };
+    const fields = { jail: jailFields, legend: legendFields, storm: stormFields, promotion: promotionFields, robbery: robberyFields,
+      commission: commissionFields, standing: standingFields, share: shareFields, chronicle: chronicleFields };
     const quiet = pick.kind === "chronicle", none = quiet && !cat.chronicle.games.length;
     return `<div class="th-tabs" role="group" aria-label="Kind of scene">${KINDS.map(([id, label]) => tab(id, label)).join("")}</div>
       ${fields[pick.kind]()}
-      ${quiet ? "" : check("voice", "Voices")}${check("family", "Family-friendly wording")}
+      ${quiet || pick.kind === "standing" ? "" : check("voice", "Voices")}${check("family", "Family-friendly wording")}
       <button type="button" class="primary th-go" data-go="1"${none ? " disabled" : ""}>${onStage ? "Replay scene" : "Set the stage"}</button>
       ${quiet && !none ? `<a class="th-full" href="${esc(chronicleAddress(false))}" target="_blank" rel="noopener">Open the whole Chronicle in a new window</a>` : ""}`;
   }
@@ -262,8 +329,9 @@ const SeaTraderTheatre = (() => {
       if (key === "voice" || key === "family") pick[key] = e.target.checked;
       else {
         const into = pick[pick.kind];
-        into[key] = ["months", "chapter", "fleet"].includes(key) ? Number(e.target.value) : e.target.value;
-        if (key === "tale") Object.assign(into, { chapter: 0, teller: "", flag: "", port: "" });
+        into[key] = ["months", "chapter", "fleet", "from", "to"].includes(key) ? Number(e.target.value) : e.target.value;
+        if (key === "tale" && pick.kind === "share") into.teller = "";
+        else if (key === "tale") Object.assign(into, { chapter: 0, teller: "", flag: "", port: "" });
         if (key === "chapter") into.flag = "";
       }
       paint();

@@ -45,6 +45,7 @@ import balance_lab
 import coverage
 import captains
 import cast
+import persona_sheet
 import certificate
 import chronicle
 import config
@@ -1926,6 +1927,15 @@ class Handler(BaseHTTPRequestHandler):
             return self._captains_post(what[len("captains/"):], body)
         if what.startswith("media/"):
             return self._media_post(what[len("media/"):], body)
+        if what == "cast/prompt":        # the Cast card's live preview: her sheet as typed, not yet saved
+            sheet = persona_sheet.tidy(body.get("look"))
+            sheet["age"] = body.get("age") if isinstance(body.get("age"), int) else 0
+            try:
+                prompt = persona_sheet.compose(sheet, str(body.get("pick") or ""), "portrait",
+                                               str(body.get("mood") or "")[:200] or None)
+            except ValueError as e:
+                return self._send(200, {"ok": False, "error": str(e)})
+            return self._send(200, {"ok": True, "prompt": prompt, "words": len(prompt.split())})
         if what == "imagegen/portrait":
             character = str(body.get("character") or "").strip().lower()
             if not re.match(r"^[a-z][a-z0-9_]{0,23}$", character):
@@ -2514,7 +2524,9 @@ class Handler(BaseHTTPRequestHandler):
         return dict(self._cast_status(), models=cast.MODELS, stat_keys=cast.STAT_KEYS, stat_labels=cast.STAT_LABELS,
                     groups=cast.SPOKEN_GROUPS, line_defaults=cast.LINE_DEFAULTS, prefix_defaults=cast.PREFIX_DEFAULTS,
                     say_defaults={k: cast.say_default(text, k) for k in cast.spoken_keys(text) if cast.say_default(text, k)},
-                    lines=[[k, text[k]] for k in cast.spoken_keys(text)], defaults=cast.CHARACTERS)
+                    lines=[[k, text[k]] for k in cast.spoken_keys(text)], defaults=cast.CHARACTERS,
+                    look_fields=persona_sheet.FIELDS, looks=persona_sheet.LOOKS, moods=sorted(persona_sheet.MOODS),
+                    portrait_look=cast.PORTRAIT_TIER, look_needed=persona_sheet.NEEDED)
 
     def _voice_admin(self, what, body):
         if what == "key":

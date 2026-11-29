@@ -192,6 +192,64 @@
         <div class="row"><button type="button" data-cvlib="1">Change her voice in the Voice Library</button></div></div>`;
   }
 
+  /* ---- Her look: the Persona Sheet. The server composes every prompt (persona_sheet.py); none is built here. */
+  const pv = { key: "", prompt: "", error: "", words: 0, timer: 0 };
+  function lookPick() { if (!st.lookPick) st.lookPick = { look: S().portrait_look, mood: "" }; return st.lookPick; }
+  function pvKey(cid) { const c = C()[cid]; return JSON.stringify([cid, c.age, c.look, lookPick()]); }
+  function lookFull(c) { return S().look_needed.every(k => String(c.look[k] || "").trim()); }
+  function showPreview() {
+    const box = document.getElementById("cvprompt"), note = document.getElementById("cvpromptnote");
+    if (!box || !note) return;
+    box.value = pv.prompt;
+    note.textContent = pv.error || pv.words + " words. Sent to the AI farm on .213 exactly as shown.";
+    note.style.color = pv.error ? "var(--bad, #e2674f)" : "";
+  }
+  async function preview(cid) {
+    if (!C()[cid]) return;
+    const key = pvKey(cid), c = C()[cid];
+    const res = await post("cast/prompt", { age: c.age, look: c.look, pick: lookPick().look, mood: lookPick().mood });
+    if (!C()[cid] || key !== pvKey(cid)) return;      // she was edited again while this was on its way
+    Object.assign(pv, { key, prompt: res.ok ? res.prompt : "", error: res.ok ? "" : (res.error || "Could not compose her prompt."), words: res.words || 0 });
+    showPreview();
+  }
+  function previewSoon(cid) { clearTimeout(pv.timer); pv.timer = setTimeout(() => preview(cid), 350); }
+
+  function lookCard(cid, c) {
+    if (!c.look) c.look = {};
+    const fresh = pv.key === pvKey(cid);
+    if (!fresh) previewSoon(cid);
+    const groups = [];
+    S().look_fields.forEach(([k, label, group, help]) => {
+      let g = groups.find(x => x[0] === group);
+      if (!g) groups.push(g = [group, []]);
+      const v = e(c.look[k] || ""), need = S().look_needed.includes(k) && !String(c.look[k] || "").trim();
+      g[1].push(`<div class="f ${k === "heritage" ? "" : "wide"}"><label><span>${e(label)}</span>${need ? `<b class="muted">needed</b>` : ""}</label>
+        ${k === "heritage" ? `<input type="text" data-cl="${k}" value="${v}" maxlength="600">` : `<textarea data-cl="${k}" rows="2" maxlength="600">${v}</textarea>`}
+        ${help ? `<small>${e(help)}</small>` : ""}</div>`);
+    });
+    const opt = (v, label, cur) => `<option value="${e(v)}" ${v === cur ? "selected" : ""}>${e(label)}</option>`;
+    const cap = s => s.charAt(0).toUpperCase() + s.slice(1).replace(/_/g, " ");
+    const full = st.lookFull = lookFull(c);      // as drawn: a field emptied or filled since then redraws the card
+    return `<section class="card"><h2>Her look</h2>
+      <p class="help">This is the one place her look is written. Every picture of her is put together from these pieces: her portrait, her clean and adult looks, her wallpaper, and the scene pictures. Her age comes from Age above. The words "unmistakably adult" and her age are always added for you. Build shared-release art with the Family-friendly rating active.</p>
+      ${groups.map(([name, rows]) => `<h3>${e(name)}</h3><div class="fields">${rows.join("")}</div>`).join("")}
+      ${c.prompt_before_sheet ? `<details><summary>Your earlier hand-written prompt (kept for reference, not used)</summary><p class="small">${e(c.prompt_before_sheet)}</p></details>` : ""}
+      <h3>Make a portrait</h3>
+      ${full ? `<div class="fields">
+          <div class="f"><label><span>Look</span></label><select data-cvpick="look">${S().looks.map(l => opt(l, cap(l), lookPick().look)).join("")}</select></div>
+          <div class="f"><label><span>Mood</span></label><select data-cvpick="mood">${opt("", "Her usual expression", lookPick().mood)}${S().moods.map(m => opt(m, cap(m), lookPick().mood)).join("")}</select></div>
+          <div class="f wide"><label><span>The prompt this makes</span></label>
+            <textarea id="cvprompt" rows="6" class="code" readonly>${fresh ? e(pv.prompt) : ""}</textarea>
+            <small id="cvpromptnote">${fresh ? e(pv.error || pv.words + " words. Sent to the AI farm on .213 exactly as shown.") : "Putting it together…"}</small></div>
+        </div>`
+        : `<div class="fields"><div class="f wide"><label><span>Typed prompt</span></label>
+            <textarea data-cf="portrait_prompt" rows="5" class="code">${e(c.portrait_prompt)}</textarea>
+            <small>Used until every field marked "needed" is filled in. After that her prompt is put together from her look.</small></div></div>`}
+      <div class="row"><button type="button" class="cv-generate" data-cvgenerate="1" ${st.generating ? "disabled" : ""}>
+        ${st.generating === cid ? "Painting portrait…" : "Generate new portrait"}</button>
+        <span class="help">The finished image becomes this character's portrait. Save &amp; apply to keep it.</span></div></section>`;
+  }
+
   function detail(cid) {
     const c = C()[cid];
     const fld = (k, label, attrs, help) => `<div class="f"><label><span>${e(label)}</span></label><input type="text" data-cf="${k}" value="${e(c[k])}" ${attrs || ""}>${help ? `<small>${e(help)}</small>` : ""}</div>`;
@@ -210,7 +268,7 @@
         <aside>${portrait(cid, true)}
           <div class="row"><button type="button" class="pick cv-pick" data-cvgallery="${e(cid)}" title="Pick from ${e(shown(cid))}'s pictures in the Media Gallery">Choose portrait</button>
             ${c.portrait || c.portrait_video ? `<button type="button" class="link" data-cvnoimg="1">remove</button>` : ""}</div>
-          <p class="help">Pick from her pictures or video clips in the Media Gallery (3:4 works best), or make a new picture with the prompt below. A clip plays muted and loops; its picture stays her still wherever a picture is needed.</p>
+          <p class="help">Pick from her pictures or video clips in the Media Gallery (3:4 works best), or make a new picture from her look below. A clip plays muted and loops; its picture stays her still wherever a picture is needed.</p>
           ${bars(c)}
           <div class="cv-stats-edit">${S().stat_keys.map(k => `<label><span>${e(S().stat_labels[k])}</span>
             <input type="range" min="0" max="10" step="1" value="${c.stats[k]}" data-cs="${k}"></label>`).join("")}</div>
@@ -240,12 +298,7 @@
             ${area("bio", "Story", 5)}
             ${area("quirk", "Quirk", 2)}${area("vice", "Weakness", 2)}${area("secret", "Secret", 2, "Shown only here, on the Admin page.")}
           </div></section>
-          <section class="card"><h2>Portrait prompt</h2>
-            <p class="help">This is the one place her look is edited. It is sent directly to the AI farm on .213, and her identity (everything before her costume: face, age, origin, setting) also carries into her clean, nude, boudoir and wallpaper pictures. The Art Bible only displays it. Historical prompts may use adult nudity and consensual period-grounded kink; build shared-release art with the Family-friendly rating active.</p>
-            <textarea data-cf="portrait_prompt" rows="5" class="code">${e(c.portrait_prompt)}</textarea>
-            <div class="row"><button type="button" class="cv-generate" data-cvgenerate="1" ${st.generating ? "disabled" : ""}>
-              ${st.generating === cid ? "Painting portrait…" : "Generate new portrait"}</button>
-              <span class="help">The finished image becomes this character's portrait. Save &amp; apply to keep it.</span></div></section>
+          ${lookCard(cid, c)}
           <section class="card"><h2>Lines ${e(shown(cid))} reads</h2>
             ${mine.length ? `<ul class="cv-mylines">${mine.map(([k, t]) => `<li><code>${e(k)}</code> ${e(sample(t))}</li>`).join("")}</ul>`
               : `<p class="muted">None yet. Give them lines under Who reads what.</p>`}
@@ -412,9 +465,17 @@
       if (d.cf === "age") { v = parseInt(v, 10); el.classList.toggle("bad", !(v >= 18 && v <= 150)); if (!(v >= 18 && v <= 150)) return; }
       if (d.cf === "speaking_rate") { v = Number(v); const b = el.parentNode.querySelector("label b"); if (b) b.textContent = v.toFixed(2) + "×"; }
       c[d.cf] = v;
+      if (d.cf === "age") previewSoon(st.open);
       if (["name", "brand_link", "color"].includes(d.cf) && ev.type === "change") redraw();
       return changed();
     }
+    if (d.cl && st.open) {
+      const c = C()[st.open];
+      c.look[d.cl] = el.value;
+      if (ev.type === "change" && st.lookFull !== lookFull(c)) redraw(); else previewSoon(st.open);
+      return changed();
+    }
+    if (d.cvpick && st.open) { lookPick()[d.cvpick] = el.value; return previewSoon(st.open); }
     if (d.cs && st.open) { C()[st.open].stats[d.cs] = parseInt(el.value, 10); if (ev.type === "change") redraw(); return changed(); }
     if (d.cvv) {
       const k = d.cvv;
@@ -454,8 +515,11 @@
     if (d.cvgallery) return openGallery(d.cvgallery);
     if (d.cvnoimg) { C()[st.open].portrait = ""; C()[st.open].portrait_video = ""; changed(); return redraw(); }
     if (d.cvgenerate) {
-      const cid = st.open, prompt = (C()[cid].portrait_prompt || "").trim();
-      if (!prompt) return toast("Write a portrait prompt first.", true);
+      const cid = st.open, full = lookFull(C()[cid]);
+      if (full && pv.key !== pvKey(cid)) { clearTimeout(pv.timer); await preview(cid); }
+      if (full && pv.error) return toast(pv.error, true);
+      const prompt = (full ? pv.prompt : C()[cid].portrait_prompt || "").trim();
+      if (!prompt) return toast("Fill in her look first.", true);
       st.generating = cid;
       redraw();
       const res = await post("imagegen/portrait", { character: cid, prompt });
@@ -489,7 +553,7 @@
       C()[key] = { name: key.charAt(0).toUpperCase() + key.slice(1).replace(/_/g, " "), title: "", brand_link: "", age: 35,
         origin: "", home_port: "", color: "#" + Math.floor(0x404040 + Math.random() * 0x9f9f9f).toString(16).padStart(6, "0").slice(0, 6),
         portrait: "", voice_id: "", speaking_rate: 1.0, delivery: "", catchphrase: "", bio: "", quirk: "", vice: "", secret: "",
-        stats: { cunning: 5, nerve: 5, charm: 5, greed: 5 }, portrait_prompt: "" };
+        stats: { cunning: 5, nerve: 5, charm: 5, greed: 5 }, portrait_prompt: "", look: {} };
       st.open = key;
       changed();
       redraw();
