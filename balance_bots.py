@@ -307,19 +307,21 @@ class Smuggler(Bot):
         return self.rng.choice([1, 1, 3])           # time over a fine: fines on contraband run high
 
     def turn(self):
-        p = self.p
+        p, s = self.p, self.g.s
         self.customs()
         self.sell_all_good(threshold=0.95)
         self.repair()
         if self.at_home():
-            if p["debt"] > 0 and p["cash"] > 15000:
-                self.act({"type": "loan", "op": "repay", "amount": int(min(p["debt"] + 1, p["cash"] - 10000))})
+            if p["debt"] > 0 and p["cash"] > 25000:
+                self.act({"type": "loan", "op": "repay", "amount": int(min(p["debt"] + 1, p["cash"] - 15000))})
+            elif p["cash"] < 50000 and s["turn"] < 100:
+                self.act({"type": "loan", "op": "borrow", "amount": 35000})
             if p["protect"] <= 1 and p["cash"] > 5 * self.g.protection_cost(p):
                 self.act({"type": "protection"})
-        self.maybe_ship(["clipper", "lorcha"], keep=40000)
-        self.guns_up(keep=30000, max_per_ship=6)
-        self.banking(keep=40000)
-        plan = self.plan(goods_ok=["opium", "gold", "silk"]) or self.plan()
+        self.maybe_ship(["clipper", "lorcha"], keep=25000)
+        self.guns_up(keep=20000, max_per_ship=6)
+        self.banking(keep=20000)
+        plan = self.plan(goods_ok=["opium", "gold", "silk"], budget_share=0.97) or self.plan(budget_share=0.97)
         if plan:
             _, g, dest, qty = plan
             self.buy(g, qty)
@@ -416,19 +418,19 @@ class Admiral(Bot):
         return 0.9
 
     def turn(self):
-        p = self.p
+        p, s = self.p, self.g.s
         self.customs()
         self.sell_all_good()
         self.repair()
         if self.at_home():
             if p["debt"] > 0 and p["cash"] > 8000:
                 self.act({"type": "loan", "op": "repay", "amount": int(min(p["debt"] + 1, p["cash"] - 6000))})
-            if self.g.s["turn"] < 6 and p["debt"] < 15000:
-                self.act({"type": "loan", "op": "borrow", "amount": 10000})
+            elif p["cash"] < 45000 and s["turn"] < 100:
+                self.act({"type": "loan", "op": "borrow", "amount": 35000})
         self.guns_up(keep=8000)
         self.maybe_ship(["barque", "lorcha"], keep=15000)
         self.banking(keep=50000)
-        plan = self.plan()
+        plan = self.plan(budget_share=0.97)
         if plan:
             _, g, dest, qty = plan
             self.buy(g, qty)
