@@ -271,7 +271,17 @@ const OF = (() => {
       `<button type="button" role="radio" data-seg="${esc(o[0])}" aria-checked="${o[0] === v}">${esc(o[1])}</button>`).join("")}
       <select data-path="${esc(f.path)}" hidden>${options.map(o => `<option value="${esc(o[0])}"${o[0] === v ? " selected" : ""}>${esc(o[1])}</option>`).join("")}</select></span>`;
   }
+  /* Content rating: the one family-friendly switch. It applies at once, so it has no default or reset of its own. */
+  function familyRow(f) {
+    const v = get(CFG, f.path);
+    return `<div class="f frow" data-f="${f.path}"><div class="fl"><label>${esc(f.label)}</label>${f.help ? `<small>${esc(f.help)}</small>` : ""}
+        <small><b>Takes effect at once</b>, on every screen, without Save &amp; apply.</small></div>
+      <div class="fc"><span class="seg" role="radiogroup" aria-label="${esc(f.label)}">${f.options.map(o =>
+        `<button type="button" role="radio" data-family="${o[0] === "family" ? "1" : "0"}" aria-checked="${o[0] === v}">${esc(o[1])}</button>`).join("")}</span></div>
+      <span class="fd">Applies at once</span></div>`;
+  }
   function row(f) {
+    if (f.path === "content.rating") return familyRow(f);
     const v = get(CFG, f.path), d = get(A.defaults, f.path);
     const wide = ["code", "lines", "colorlist"].includes(f.type);
     let body;
@@ -322,7 +332,7 @@ const OF = (() => {
     return head(labelOf(page), L.intro) +
       `<div class="ledger${tables ? " has-tables" : ""}"><div class="ledger-main">${cards || '<section class="card"><p class="muted">Nothing on this tab matches that filter.</p></section>'}${preview}</div>${aside}</div>`;
   }
-  const tabPaths = () => pathsOf(tabOf(section, subtab));
+  const tabPaths = () => pathsOf(tabOf(section, subtab)).filter(p => p !== "content.rating");
 
   /* ------------------------------------------------------ search ----- */
   function index() {
@@ -377,7 +387,11 @@ const OF = (() => {
       const b = e.target.closest("button");
       if (!b) return;
       const d = b.dataset;
-      if (d.step) {
+      if (d.family !== undefined) {
+        if (b.getAttribute("aria-checked") === "true") return;
+        b.disabled = true;
+        SeaTraderMedia.setFamily(d.family === "1").then(ok => { if (ok) { refreshDirty(); draw(); } else b.disabled = false; });
+      } else if (d.step) {
         const input = b.parentNode.querySelector("input");
         const by = stepFor(input), places = (String(by).split(".")[1] || "").length;
         let n = (Number(input.value) || 0) + Number(d.step) * by;

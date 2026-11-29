@@ -422,6 +422,7 @@
     if (section !== "media") return;
     const y = window.scrollY;
     const m = document.getElementById("main");
+    if (subtab === "used" && m.querySelector("iframe.ml-used")) return;      // redrawing would reload it
     const focus = document.activeElement && document.activeElement.id;
     m.innerHTML = render();
     window.scrollTo(0, y);
@@ -438,11 +439,20 @@
       : `<img class="${cls}" src="${e(i.url)}" alt="" loading="lazy">`;
   }
 
+  /* The one family-friendly switch is on The Voyage > Ratings; this page says how it stands and leads there. */
   function familySwitch() {
     const fam = CFG.content.rating === "family";
-    return `<button type="button" class="ml-safe${fam ? " on" : ""}" data-mlsafe="${fam ? "0" : "1"}" title="Switch the whole game between the private adult release and family-friendly">
-      <span class="ml-safe-knob"></span><span><b>${fam ? "Family-friendly ON" : "Family-friendly OFF"}</b>
-      <small>${fam ? "NSFW is hidden on every screen" : "NSFW pictures and clips can show"}</small></span></button>`;
+    return `<a class="famchip${fam ? " on" : ""}" href="#voyage/ranks" data-vtab="voyage/ranks" title="Change it under The Voyage, Ratings &amp; ranks">
+      Family-friendly <b>${fam ? "ON" : "OFF"}</b> · change</a>`;
+  }
+  // It takes effect at once, for the whole game, without waiting for Save & apply.
+  async function setFamily(family) {
+    const res = await api("media/safe", { family });
+    if (!res.ok) { toast(res.error, true); return false; }
+    patchSaved(c => { c.content.rating = res.rating; });
+    toast(res.msg);
+    if (M.lib) await load(true);
+    return true;
   }
 
 
@@ -1262,10 +1272,17 @@
       if (!M.loading) setTimeout(() => load(), 0);
       return head("Media Library", "Loading the library…");
     }
+    const folders = [["media", "Library"], ["media/used", "Most used"]].map(([to, label]) =>
+      `<a href="#${to}" data-vtab="${to}" class="ftab${(to === "media/used") === (subtab === "used") ? " on" : ""}">${label}</a>`).join("");
+    if (subtab === "used") {
+      document.body.classList.remove("ml-active", "ml-navmin");
+      return head("Media Library", "How often the game has shown each picture and clip. Click one to open it in the library.", "", { tabs: folders }) +
+        `<iframe class="ml-used" src="/pictures?embed=1" title="Most-used pictures and videos"></iframe>`;
+    }
     document.body.classList.add("ml-active");
     document.body.classList.toggle("ml-navmin", M.navMin);
     const c = M.lib.counts, list = filtered();
-    return head("Media Library", "", familySwitch()) +
+    return head("Media Library", "", familySwitch(), { tabs: folders }) +
       `<div class="ml-stats"><span><b>${c.total}</b> items</span><span><b>${c.video}</b> video</span><span><b>${c.nsfw}</b> NSFW</span>
         ${c.review ? `<button type="button" class="link ml-stat-review" data-mlreviewall="1" title="Show every item that needs review"><b>${c.review}</b> need review</button>` : `<span><b>0</b> need review</span>`}<span><b>${fmtBytes(c.bytes)}</b> on disk</span>
         <span class="ml-showing">showing <b>${list.length}</b></span></div>
@@ -1548,16 +1565,6 @@
       M.last = id;
       return redraw();
     }
-    if (d.mlsafe !== undefined) {
-      const fam = d.mlsafe === "1";
-      el.disabled = true;
-      const res = await api("media/safe", { family: fam });
-      if (!res.ok) { el.disabled = false; return toast(res.error, true); }
-      patchSaved(c => { c.content.rating = res.rating; });
-      toast(res.msg);
-      return load(true);
-    }
-
     if (d.mljobs) { M.jobsOpen = !M.jobsOpen; M.jobsFailed = false; try { localStorage.setItem("ml.jobsOpen", M.jobsOpen ? "1" : "0"); } catch (_) {} return redraw(); }
     if (d.mlrules) { M.rulesOpen = !M.rulesOpen; return redraw(); }
     if (d.mlscan) {
@@ -1940,6 +1947,8 @@
   }
 
   window.SeaTraderMedia = {
+    setFamily,
+    openItem(id) { show({ item: id }); go("media"); },     // from the Most used tab
     render, recPlan, recPrompts, gaps, fill, twins, queueTwins, fresh, paintFresh, show, _state: M,   // recPlan and recPrompts are read by tests/tax_weather_recipe_test.cjs
     enter() { if (M.lib) load(true); },
     leave() { document.body.classList.remove("ml-active", "ml-navmin"); if (M.poll) { clearInterval(M.poll); M.poll = null; } },

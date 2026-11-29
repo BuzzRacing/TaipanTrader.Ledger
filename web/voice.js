@@ -27,6 +27,7 @@ const Voice = (() => {
   const SID = "s" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
   const tableScreen = document.body.classList.contains("harbor-view");
   let leading = true;
+  const peek = /[?&]peek=1\b/.test(location.search);      // a miniature on the Signal Tower: silent
 
   const brief = () => store(KEY_BRIEF) === "1";
   let cast = {}, enabled = false, muted = store("seatrader_mute") === "1";
@@ -88,6 +89,7 @@ const Voice = (() => {
 
   /* ---- the turn, shared with the other screens through the server ---- */
   async function floor(op, item) {
+    if (peek) return { granted: false };
     if (!floorOk && Date.now() < floorRetryAt) return { granted: true };
     const body = { id: SID, op, role: tableScreen ? "table" : "player" };
     if (op === "table") body.channels = leading && typeof SeaAudio !== "undefined" && SeaAudio.running()
@@ -107,7 +109,7 @@ const Voice = (() => {
   function freeFloor() { holding = false; floor("free"); if (mixed) SeaAudio.duck("voice", false); }
   function clipId(u) { const m = /\/voice\/([^/?#]+)\.mp3/.exec(String(u || "")); return m ? m[1] : String(u || ""); }
   window.addEventListener("pagehide", () => {
-    if (!navigator.sendBeacon) return;
+    if (!navigator.sendBeacon || peek) return;
     try { navigator.sendBeacon("/api/voice/floor", JSON.stringify({ id: SID, op: "free" })); } catch (e) { /* closing anyway */ }
     if (tableScreen) navigator.sendBeacon("/api/voice/floor", JSON.stringify({ id: SID, op: "leave_table", role: "table" }));
   });
@@ -254,7 +256,7 @@ const Voice = (() => {
     /* Settings from /api/info. */
     setup(v) {
       v = v || {};
-      enabled = !!v.enabled;
+      enabled = !!v.enabled && !peek;
       cast = v.cast || {};
       if (!enabled) stop();
       drawMute();

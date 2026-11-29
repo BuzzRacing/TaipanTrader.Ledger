@@ -724,6 +724,7 @@ async function pollLive() {
     $("#status").innerHTML = gauge("The game", `<i class="lamp${res.phase === "ended" ? " off" : ""}"></i><span class="st-phase">${esc(phase === "In progress" ? "Under way" : phase)}</span>`) +
       (res.phase === "lobby" ? "" : gauge("Date", esc(res.date)) + gauge("Months left", `${esc(res.turns_left)} <small>of ${total}</small><span class="glass"><i style="width:${gone}%"></i></span>`, "hide-s")) +
       gauge("Houses aboard", `${res.players.slice(0, 8).map(p => `<i class="lamp${p.present ? "" : " off"}"></i>`).join("")} ${on} of ${res.players.length}`, "hide-s");
+    if (section === "screens") SeaTraderTower.update();
     const focused = document.activeElement;
     const editing = focused?.matches("input, select, textarea, .deck-controls button, .house-adjustments button") && main.contains(focused);
     const live = $(".live", main);

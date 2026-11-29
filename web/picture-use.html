@@ -60,6 +60,7 @@
   .day button { padding:.4rem .7rem; font-size:.95rem; }
   .day button.d { text-align:left; }
   .day button:disabled { opacity:.3; cursor:default; border-color:var(--line); }
+body.embed header h1 { display: none; }
 </style>
 </head>
 <body>
@@ -201,6 +202,8 @@ $("alldates").onclick = $("chip").onclick = () => { F.day = ""; draw(); };
 
 $("grid").addEventListener("click", e => {
   const el = e.target.closest(".thumb"); if (!el) return;
+  // inside the Media Library, open the item there without reloading the page and losing unsaved settings
+  if (el.dataset.id && window.parent !== window && window.parent.SeaTraderMedia) { window.parent.SeaTraderMedia.openItem(el.dataset.id); return; }
   if (el.dataset.id) { location.href = "/admin?item=" + encodeURIComponent(el.dataset.id) + "#media"; return; }
   const u = nocount(el.dataset.full);
   $("big").innerHTML = el.dataset.type === "video" ? `<video src="${esc(u)}" controls autoplay loop muted playsinline></video>` : `<img src="${esc(u)}" alt="">`;
@@ -209,6 +212,7 @@ $("grid").addEventListener("click", e => {
 $("big").addEventListener("click", () => { $("big").style.display = "none"; $("big").innerHTML = ""; });
 document.addEventListener("keydown", e => { if (e.key !== "Escape") return; if (document.body.classList.contains("fly")) fly(false); else $("big").click(); });
 $("refresh").onclick = load; $("n").onchange = draw; $("blur").onchange = draw;
+if (window.parent !== window) document.body.classList.add("embed");
 load();
 </script>
 </body>

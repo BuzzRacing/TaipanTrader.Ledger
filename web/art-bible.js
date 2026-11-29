@@ -504,7 +504,8 @@
     SLOTS = {};
     defineSlots({ cfg, G, goods, ports, ships, familyMode, recipeStyle, heatList, subjectList: SUBJECTS });
 
-    return `<div id="art-bible" data-family="${familyMode ? "true" : "false"}">
+    // one section is on show at a time; the strip of tabs picks it, and an #ab- address opens its section
+    return showSection(`<div id="art-bible" data-family="${familyMode ? "true" : "false"}" data-sec="ab-hero-image">
       <section class="ab-hero" style="--ab-mobile-image:url('${heroUrl()}');background-image:${HERO_SHADE},url('${heroUrl()}')">
         <div class="ab-hero-copy"><span class="ab-kicker">Historical mode · visual canon v1.1</span>
           <h1>Silk, salt<br><em>&amp; dangerous money.</em></h1>
@@ -652,7 +653,7 @@
         </div>
         <div class="ab-final"><b>Fast rejection rule</b><p>If it looks like cosplay, a travel poster, a pin-up pasted onto a harbor, or a fantasy pirate from the wrong century, reject it before polishing. Expensive wrong is still wrong.</p></div>
       </section>
-    </div>`;
+    </div>`);
   }
 
   function recipe(title, text) {
@@ -736,6 +737,36 @@
   document.addEventListener("change", event => {
     if (event.target.closest("#art-bible [data-ab-field]")) buildPrompt();
   });
+
+  function wanted() { return location.hash.startsWith("#ab-") ? location.hash.slice(1) : "ab-hero-image"; }
+  // "Cargo, ports & ships" sits inside the Asset specs section: it opens that section and goes down to its part.
+  const INSIDE = { "ab-library": "ab-surfaces" };
+  function showSection(html) {
+    const id = html.includes(`id="${wanted()}"`) ? wanted() : "ab-hero-image", section = INSIDE[id] || id;
+    return html.replace(`data-sec="ab-hero-image"`, `data-sec="${section}"`).replace(`class="card ab-section" id="${section}"`, `class="card ab-section on" id="${section}"`)
+      .replace(`<a href="#${id}">`, `<a href="#${id}" class="on" aria-current="page">`);
+  }
+  function turnTo(id) {
+    const book = document.getElementById("art-bible"), target = document.getElementById(id);
+    const section = target && target.closest(".ab-section");
+    if (!book || !section) return false;
+    book.dataset.sec = section.id;
+    book.querySelectorAll(".ab-section").forEach(el => el.classList.toggle("on", el === section));
+    book.querySelectorAll(".ab-jump a").forEach(a => {
+      const on = a.getAttribute("href") === "#" + id;
+      a.classList.toggle("on", on);
+      if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+    });
+    if (target === section) window.scrollTo(0, 0); else target.scrollIntoView();
+    return true;
+  }
+  document.addEventListener("click", event => {
+    const a = event.target.closest && event.target.closest('#art-bible a[href^="#ab-"]');
+    if (!a || !turnTo(a.getAttribute("href").slice(1))) return;
+    event.preventDefault();
+    history.replaceState(null, "", a.getAttribute("href"));
+  });
+  window.addEventListener("hashchange", () => { if (location.hash.startsWith("#ab-")) turnTo(location.hash.slice(1)); });
 
   function hydrate() {
     buildPrompt();

@@ -1186,6 +1186,7 @@ function render(force = false) {
    server counts a delivery from this, not from sending the line: scenes are dropped when the Table falls behind. */
 const toldShown = new Set();
 function reportShown(view) {
+  if (/[?&]peek=1\b/.test(location.search)) return;      // a Signal Tower miniature counts nothing
   if (scene && !['host','departure','landfall','return','voyage'].includes(scene.kind)) return;
   const tag = scene ? scene.key : 'idle:' + TV.turn;
   if (!view.text || toldShown.has(tag + view.text)) return;

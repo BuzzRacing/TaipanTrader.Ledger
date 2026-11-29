@@ -280,6 +280,10 @@ def backfill_market(game):
         journal.log("WARNING", "server", "Could not fill in the market price book: {!r}".format(e))
 
 
+SHARED_SCREENS = ("/board", "/table", "/dashboard")
+SCREEN_QUIET_SECONDS = 20     # a polling screen not heard from for this long has been closed
+
+
 class Hub:
     """Holds the one running game and wakes every screen when it changes."""
 
@@ -291,8 +295,29 @@ class Hub:
         self.cfg_version = 1  # goes up whenever settings change; screens then reload them
         self.conns = {}       # player id -> open stream count
         self.last_seen = {}   # player id -> time the last stream closed
+        self.screens = {}     # (shared screen's page, device address) -> [open streams, last heard from]
         self.clock = {}       # player id -> (which step of which fight, deadline, seconds given)
         self.storm_seen = {}  # player id -> (storm id, when its card was first held in front of a fight)
+
+    # ------------------------------------------------ the shared screens --
+    def screen_seen(self, page, address, streams=0):
+        """A shared screen asked for the game: streams is +1 as its stream opens, -1 as it closes, 0 for a poll."""
+        with self.cond:
+            entry = self.screens.setdefault((page, address), [0, 0.0])
+            entry[0] = max(0, entry[0] + streams)
+            entry[1] = time.time()
+
+    def screen_counts(self, now=None):
+        """How many devices are showing each shared screen: a stream open now, or heard from just lately."""
+        now = now or time.time()
+        with self.cond:
+            for key, (streams, heard) in list(self.screens.items()):
+                if not streams and now - heard > SCREEN_QUIET_SECONDS:
+                    del self.screens[key]
+            counts = {page: 0 for page in SHARED_SCREENS}
+            for page, _ in self.screens:
+                counts[page] += 1
+            return counts
 
     # ------------------------------------------------- the sea battle's clock --
     def _deadline(self, pid, p, now):
@@ -1116,6 +1141,14 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 pass
 
+    def _screen_page(self):
+        """Which shared screen is asking, from the page it came from; None for anything else. The Command
+        Center's own miniatures (?peek=1) are not counted."""
+        came = urlparse((getattr(self, "headers", None) or {}).get("Referer", ""))
+        if came.path in SHARED_SCREENS and "peek" not in parse_qs(came.query):
+            return came.path
+        return None
+
     def _admin_ok(self):
         if self._trusted():
             return True
@@ -1186,6 +1219,8 @@ class Handler(BaseHTTPRequestHandler):
             cfg = engine.CFG
             return self._send(200, {"ok": True, "captains": captains.public_list(cfg),
                                     "typed": bool(engine.R.get("captains", {}).get("typed"))})
+        if path in ("/api/dashboard", "/api/table") and self._screen_page():
+            HUB.screen_seen(self._screen_page(), self._addr())
         if path in ("/api/dashboard", "/api/dashboard/brief"):
             with HUB.cond:
                 feed = dashboard_feed.view(HUB.game, HUB.present())
@@ -1816,6 +1851,7 @@ class Handler(BaseHTTPRequestHandler):
         if what == "state":
             with HUB.cond:
                 v = HUB.game.admin_view(HUB.present())
+                v["screens"] = dict(HUB.screen_counts(), **{"/": len(HUB.present())})
                 v.update({"ok": True, "saves": list_saves(), "cfg": HUB.cfg_version, "join_url": HUB.join_url,
                           "start_at": HUB.game.s.get("start_at"),
                           "uptime": int(time.time() - STARTED)})
@@ -2610,6 +2646,7 @@ class Handler(BaseHTTPRequestHandler):
         return self._send(404, {"ok": False, "error": "Not found"})
 
     def _events(self, token, family=False):
+        page = self._screen_page()
         with HUB.cond:
             pid = HUB.game.pid_for_token(token) if token else None
             if pid:
@@ -2623,6 +2660,8 @@ class Handler(BaseHTTPRequestHandler):
                     via=self._via(), screens=HUB.conns[pid])
             elif token:
                 journal.log("WARN", "players", "A screen connected with a seat that is not in this game", **self._via())
+        if page:
+            HUB.screen_seen(page, self._addr(), 1)
         try:
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream")
@@ -2653,6 +2692,8 @@ class Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionError, OSError):
             pass
         finally:
+            if page:
+                HUB.screen_seen(page, self._addr(), -1)
             if pid:
                 with HUB.cond:
                     HUB.conns[pid] = max(0, HUB.conns.get(pid, 1) - 1)

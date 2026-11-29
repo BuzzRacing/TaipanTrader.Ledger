@@ -279,11 +279,10 @@
         <p class="help">The files are plain text. Copy the <code>journal</code> folder along with <code>saves</code> to take the records to another machine. From a terminal, <code>python replay.py</code> runs the replay check without the Admin page.</p></section>`;
   }
   function render() {
-    const tabs = TABS.map(([id, label]) => `<button type="button" class="cr-tab${st.tab === id ? " on" : ""}" data-crtab="${id}" role="tab" aria-selected="${st.tab === id}">${label}</button>`).join("");
+    const tabs = TABS.map(([id, label]) => `<button type="button" class="ftab${st.tab === id ? " on" : ""}" data-crtab="${id}" role="tab" aria-selected="${st.tab === id}">${label}</button>`).join("");
     const body = st.tab === "live" ? liveTab() : st.tab === "captain" ? captainTab() : st.tab === "review" ? reviewTab() : st.tab === "server" ? serverTab() : recordsTab();
     return head("Captain's Report", "Everything that happens is written down: every action, every roll of the dice with its odds, every month's standings, every admin change and every error. Read it live, review any game month by month, and replay a month to check it.",
-        '<button type="button" data-crrefresh="1">Refresh</button>') +
-      `<div class="cr-tabs" role="tablist">${tabs}</div>${body}`;
+        '<button type="button" data-crrefresh="1">Refresh</button>', { tabs }) + body;
   }
   function redraw() {
     if (!here()) return;
