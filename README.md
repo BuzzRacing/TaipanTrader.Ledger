@@ -46,7 +46,7 @@ Session continuity (21 November 2026): Study B approved and implemented locally.
 
 | Page | What you control |
 |---|---|
-| Scene Theatre | Plays any sea battle, Port Authority desk, storm, jail story, promotion, Legend, robbery, Mayor's commission, standing move or share earned on the real game screen, with a list of its lines. See Scene Theatre below. |
+| Scene Theatre | Plays the opening, a finished game's finale, any sea battle, Port Authority desk, storm, jail story, promotion, Legend, robbery, Mayor's commission, standing move or share earned on the real game screen, with a list of its lines. See Scene Theatre below. |
 | Live Game | The game in progress with nothing hidden: every house's silver, debt, fleet and cargo; every price in every port; weather and bans. Start, end the turn, finish, start a new game, restore an earlier one, post news, correct a player's money or position. |
 | Brand | Game title, tagline, currency symbol, and the names of the moneylender, pirate lord, bank and winner's title. |
 | Look & Style | Every colour, the four fonts (game title, name headers, general text, special text), the web fonts to download, text size, corner roundness, the eight house colours and your own CSS, with a live preview. |
@@ -80,6 +80,8 @@ The admin header has its own **Graphics > Main artwork > Command Center banner**
 | Mayor's Commission | Yearly goal or contract; home port and its Mayor. **Replay** rolls her another offer. |
 | Standing | Port and its Mayor; the band it was in and the band it is in now; why it moved. It opens after a few quiet seconds, as in the game, and plays even while the band-change card is switched off for players (the stage says so). |
 | Share earned | Li Yue's Flag, or a Legend's share with its tale and storyteller. |
+| Opening | No choices: the eleven-second countdown every screen shows when the host presses Start. |
+| Finale | A finished game. The winner's reveal with her portrait and epithet, then the final standings, as the harbor board shows it. Like the Chronicle it reads a recorded game. A seated Captain goes on to the Voyage Certificate and the Chronicle instead; those are not part of this scene. |
 
 Each scene runs on a throwaway game: the live game, its journal, the dialogue counts and the picture counts are untouched. It uses the settings in force, so save admin changes first. Voices can be switched off; a line with no recording yet is recorded with Inworld as it plays, which uses credit (the stage says how many before it starts). The address bar keeps the picks, so a scene can be bookmarked.
 

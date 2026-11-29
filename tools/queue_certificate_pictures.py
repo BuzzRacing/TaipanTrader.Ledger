@@ -55,6 +55,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, ROOT)
 sys.path.insert(0, HERE)
 import persona_prompts_v2 as pp  # noqa: E402
+import live_sheets  # noqa: E402
 
 _argv, sys.argv = sys.argv, sys.argv[:1]          # queue_mayor_pictures reads argv[1] as the server at import
 from queue_mayor_pictures import PROMPTS as MAYORS  # noqa: E402  (each port's Mayor, as the Media Library writes her)
@@ -214,6 +215,7 @@ def main():
     ap.add_argument("--dry", action="store_true")
     a = ap.parse_args()
     server = a.server.rstrip("/")
+    live_sheets.use(server)
     split = lambda s: [x.strip().lower() for x in s.split(",") if x.strip()]  # noqa: E731
     sets, tiers = split(a.sets), split(a.tiers)
     ports = split(a.ports) or list(PORTS)

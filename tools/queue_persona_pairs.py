@@ -33,6 +33,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LOCAL_SETTINGS = os.path.join(ROOT, "config", "settings.json")
 sys.path.insert(0, ROOT)
 import persona_pairs
+import live_sheets
 from persona_pairs import nsfw_prompt, clean_prompt, split, NUDE, CLEAN_STYLE, DECENT  # noqa: F401  (kept for older callers)
 try:
     import persona_prompts_v2 as pp
@@ -67,12 +68,14 @@ MOODS.update({
 PERSONA_ROLES = ("portrait", "speaking", "idle", "happy", "angry", "sly")
 
 def cast_prompts(server):
-    """Every cast member's portrait prompt: the live game's own, then config/settings.json, then this folder's cast.py."""
+    """Every cast member's portrait prompt: the live game's own, then config/settings.json, then this folder's cast.py.
+    Reading the cast also puts its Persona Sheets in force (live_sheets.py), so prompts composed after this follow
+    the cards as edited in Admin."""
     try:
         req = urllib.request.Request(server + "/api/admin/all", headers={"X-SeaTrader": "admin"})
         with urllib.request.urlopen(req, timeout=20) as r:
-            chars = json.loads(r.read().decode("utf-8"))["config"]["characters"]
-        print("Prompts from the live game at", server)
+            chars = live_sheets.apply(json.loads(r.read().decode("utf-8"))["config"])["characters"]
+        print("Cast cards from the live game at", server)
         prompts = {k: v.get("portrait_prompt") or "" for k, v in chars.items()}
         names = {k: v.get("name", k) for k, v in chars.items()}
         # Someone new in this folder's cast.py (the bookkeeper, say) that the live game has not seeded yet.
@@ -85,7 +88,7 @@ def cast_prompts(server):
     except Exception as e:
         try:                                    # the Pi is off: this folder's own saved settings come next
             with open(LOCAL_SETTINGS, encoding="utf-8") as f:
-                chars = json.load(f)["characters"]
+                chars = live_sheets.apply(json.load(f))["characters"]
             print("Could not read the live game's cast ({}); using config/settings.json".format(e))
             return ({k: v.get("portrait_prompt") or "" for k, v in chars.items()},
                     {k: v.get("name", k) for k, v in chars.items()})
@@ -131,8 +134,7 @@ def main():
             total += 1
             prompt = nsfw_prompt(base, mood) if kind == "nsfw" else clean_prompt(base, mood)
             if pp and cid in pp.LOOKS:      # v2 (21 Nov 2026): her own nude and clean looks, no regex swapping
-                # Her identity comes from her Cast & Voices prompt (the live game's), the costume from v2.
-                prompt = pp.build(cid, "nude" if kind == "nsfw" else "clean", mood, saved=base)
+                prompt = pp.build(cid, "nude" if kind == "nsfw" else "clean", mood)
             job = {"kind": "persona", "subject": cid, "roles": roles, "prompt": prompt[:6000], "aspect": "3:4",
                    "count": max(1, min(8, a.count)), "nsfw": "yes" if kind == "nsfw" else "no",
                    "tags": tag if kind == "nsfw" else tag + ", clean"}

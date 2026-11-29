@@ -1201,7 +1201,7 @@ def admin_view(cfg):
         prompts = {"captain": {}, "house": {}}
     try:
         import tax_results                    # the tax ladies' wide result pictures: prompts for the Recipe
-        scene_prompts = tax_results.all_prompts(cfg.get("characters"))
+        scene_prompts = tax_results.all_prompts()
     except Exception:
         scene_prompts = {}
     virtual_roles, scene_notes = {}, []

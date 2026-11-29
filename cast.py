@@ -586,6 +586,19 @@ def sheets(cfg):
     return {cid: dict(c.get("look") or {}, age=c.get("age")) for cid, c in cfg["characters"].items()}
 
 
+def _old_identity(cid, old):
+    """(heritage, home) from a prompt typed in the old single box, which read "An <identity>, <topless costume>,
+    <light><style>". None when it was rewritten beyond that shape."""
+    topless = (_ps.DEFAULTS.get(cid) or {}).get("topless")
+    if not topless or not old.startswith("An "):
+        return None
+    cut = old.find(", " + topless)
+    if cut < 0:
+        cut = old.find(", completely topless")
+    m = _OLD_IDENTITY.match(old[3:cut].strip()) if cut > 0 else None
+    return m.groups() if m else None
+
+
 def _look(cid, c, kept):
     """Her saved sheet. A card saved before sheets existed has no "look": it takes the shipped sheet, and an
     identity edited in the old prompt box is carried over. An old prompt that cannot be read that way is put in
@@ -596,21 +609,13 @@ def _look(cid, c, kept):
     look = _ps.tidy(None, default)
     old = str(c.get("portrait_prompt") or "").strip()
     if old and old != CHARACTERS.get(cid, {}).get("portrait_prompt") and not (_pp and _STYLE in old):
-        m = _OLD_IDENTITY.match((_pp.identity_from_prompt(cid, old) if _pp else None) or "")
+        m = _old_identity(cid, old)
         if m:
-            look["heritage"], look["home"] = m.group(1)[:_ps.MAX], m.group(2)[:_ps.MAX]
+            look["heritage"], look["home"] = m[0][:_ps.MAX], m[1][:_ps.MAX]
         else:
             kept.append(old)
     return look
 
-
-def tier_prompt(cid, tier, mood=None, saved=None):
-    """Her prompt at one look (sultry, boudoir, topless, nude, clean) from persona_prompts_v2, else her default.
-    saved is her portrait prompt as edited on her Cast & Voices card (cfg["characters"][cid]["portrait_prompt"]):
-    her identity is taken from it, so an edit on the card reaches every look. The costume wording stays in code."""
-    if _pp and cid in _pp.LOOKS:
-        return _pp.build(cid, tier, mood, saved=saved)
-    return CHARACTERS.get(cid, {}).get("portrait_prompt", "")
 
 LINE_DEFAULTS = {}
 for _who, _keys in {

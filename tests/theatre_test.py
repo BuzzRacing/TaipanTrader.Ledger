@@ -1,6 +1,7 @@
 """Scene Theatre (theatre.py, Admin > Scene Theatre): every storm, jail story, promotion, Legend, robbery, Mayor's
-commission, standing move, share earned, sea battle and Port Authority desk plays to its end on a throwaway game, voiced and listed as the stage shows it, and the live game and the dialogue counts are left
-exactly as they were.
+commission, standing move, share earned, sea battle and Port Authority desk plays to its end on a throwaway game,
+voiced and listed as the stage shows it; the opening and a finished game's finale are set for the stage; and the
+live game and the dialogue counts are left exactly as they were.
 
 Run from the project folder:  python -m pytest tests/theatre_test.py
 """
@@ -278,6 +279,48 @@ def test_every_answer_at_the_port_authority_desk_is_ruled_on(choice, hold, port)
     if res["state"]["me"]["customs"]:
         res = tap(sid, {"type": "customs_done"})
     assert res["state"]["me"]["customs"] is None
+
+
+def test_the_opening_is_a_captain_in_the_lobby_with_nothing_to_act_on():
+    sid, res = scene({"kind": "opening"})
+    state = res["state"]
+    assert state["phase"] == "lobby" and state["me"] and res["opening_secs"] == theatre.OPENING_SECS
+    assert res["lines"] == [] and res["book"] is None
+    with pytest.raises(theatre.TheatreError):
+        tap(sid, {"type": "start"})
+
+
+def test_the_finale_is_read_from_a_finished_game(tmp_path):
+    from certificate_test import play_some
+    from stats_test import use_folder
+    import finale
+    import journal
+    import stats
+    kept = journal.DIR, journal.GAMES, journal.SERVER
+    books = (finale._books, stats._cache, stats._results)
+    try:
+        use_folder(str(tmp_path))
+        finale._books.clear()
+        gid, game = play_some(range(1, 13), years=5)
+        journal.close_game("test over")
+        running, _game = play_some(range(21, 33), years=5, stop_at=5)
+        assert gid in [g["id"] for g in theatre.catalog()["finale"]["games"]]
+        _sid, res = scene({"kind": "finale", "game": gid})
+        state, book = res["state"], res["book"]
+        first = book["houses"][0]
+        assert state["phase"] == "ended" and state["game_id"] == gid and state["me"] is None
+        assert state["voyage_story"]["id"] == first["id"] and state["voyage_story"]["port"] in engine.PORTS
+        assert [(p["id"], p["worth"]) for p in state["players"]] == [(h["id"], h["final_worth"]) for h in book["houses"]]
+        assert max(state["players"], key=lambda p: p["worth"])["id"] == first["id"]
+        for missing in (running, "no-such-game", ""):
+            with pytest.raises(theatre.TheatreError):
+                theatre.play({"kind": "finale", "game": missing})
+    finally:
+        journal.close_game("test over")
+        journal.DIR, journal.GAMES, journal.SERVER = kept
+        journal._index_cache.clear()
+        for b in books:
+            b.clear()
 
 
 def test_the_catalog_offers_the_newer_stories():

@@ -42,7 +42,7 @@ class RecipeScenesTest(unittest.TestCase):
         cfg = settings()
         base = cfg["characters"]["officer_hongkong"]["portrait_prompt"]
         e = recipe_scenes.all_prompts(cfg)[0]["officer_hongkong"]["tax_entry_hungry"]
-        want = pairs.pp.build("officer_hongkong", "nude", pairs.MOODS["hungry"], saved=base)
+        want = pairs.pp.build("officer_hongkong", "nude", pairs.MOODS["hungry"])
         self.assertEqual(e["nsfw"], want[:6000])
 
     def test_the_weather_set_is_twelve_looks_with_one_prompt_per_pose(self):
@@ -163,8 +163,7 @@ class RecipeScenesTest(unittest.TestCase):
         self.assertEqual(sorted(mine), sorted(recipe_scenes.CHRON_ROLES))
         for key, (who, e) in mine.items():
             place = key[len("chron_"):]
-            saved = cfg["characters"][who].get("portrait_prompt")
-            bat = {t: v.job_for(place, t, 1, saved) for t in ("sultry", "clean")}
+            bat = {t: v.job_for(place, t, 1) for t in ("sultry", "clean")}
             self.assertEqual((e["nsfw"], e["clean"]), (bat["sultry"]["prompt"], bat["clean"]["prompt"]), key)
             self.assertEqual(sorted(e["tags"] + ["clean"]), sorted(bat["clean"]["tags"].split(", ")), key)
             self.assertEqual((e["role"], e["aspect"], e["need"]), ("portrait", "3:4", [v.TAG, v.base.PLACES[place][1]]))

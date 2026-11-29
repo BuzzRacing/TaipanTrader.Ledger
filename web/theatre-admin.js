@@ -12,6 +12,8 @@
      #theatre/share/<flag or legend>/<tale or ->/<teller or ->
      #theatre/battle/<pirates or lord>/<ship>/<ships>/<port sailed for or ->
      #theatre/desk/<port>/<legal or contraband>
+     #theatre/opening
+     #theatre/finale/<game id or ->
      #theatre/chronicle/<game id or ->/<poster 1-4 or ->/<poster or top>
    The Chronicle is not played: the stage opens that finished game's own page (chronicle.html).
    Below the stage, the line list: what the stage reports of every line (theatre-lines.js). */
@@ -29,13 +31,16 @@ const SeaTraderTheatre = (() => {
     share: { honour: "flag", tale: "", teller: "" },
     battle: { enemy: "pirates", ship: "lorcha", fleet: 3, port: "" },
     desk: { port: "shanghai", hold: "legal" },
+    opening: {},
+    finale: { game: "" },
     chronicle: { game: "", poster: "", start: "poster" },
   };
   const POSTERS = [{ id: "", name: "Random, as a player gets it" }, { id: "1", name: "1. The blockbuster" },
     { id: "2", name: "2. Names in lights" }, { id: "3", name: "3. The magazine cover" }, { id: "4", name: "4. The premiere banner" }];
   const STARTS = [{ id: "poster", name: "The poster (last page)" }, { id: "top", name: "The cover (first page)" }];
   const KINDS = [["battle", "Sea Battle"], ["desk", "Port Authority"], ["storm", "Storm"], ["jail", "Jail"], ["promotion", "Promotion"], ["legend", "Legend"], ["robbery", "Robbery"],
-    ["commission", "Mayor's Commission"], ["standing", "Standing"], ["share", "Share earned"], ["chronicle", "Chronicle"]];
+    ["commission", "Mayor's Commission"], ["standing", "Standing"], ["share", "Share earned"], ["opening", "Opening"],
+    ["finale", "Finale"], ["chronicle", "Chronicle"]];
   let cat = null, fromHash = false, onStage = "", watching = null;
 
   function readHash() {
@@ -64,6 +69,11 @@ const SeaTraderTheatre = (() => {
       pick.kind = kind;
       Object.assign(pick.battle, enemy && { enemy }, ship && { ship }, fleet && { fleet: Number(fleet) || 3 },
         { port: port && port !== "-" ? port : "" });
+    } else if (kind === "opening") {
+      pick.kind = kind;
+    } else if (kind === "finale") {
+      pick.kind = kind;
+      pick.finale.game = rest[0] && rest[0] !== "-" ? rest[0] : "";
     } else if (kind === "desk") {
       const [port, hold] = rest;
       pick.kind = kind;
@@ -95,6 +105,7 @@ const SeaTraderTheatre = (() => {
     const j = pick.jail, l = pick.legend, s = pick.storm, p = pick.promotion, ch = pick.chronicle;
     const r = pick.robbery, mc = pick.commission, st = pick.standing, sh = pick.share;
     const parts = { jail: [j.port, j.charge, j.stage, j.months],
+      opening: [], finale: [pick.finale.game || "-"],
       battle: [pick.battle.enemy, pick.battle.ship, pick.battle.fleet, pick.battle.port || "-"], desk: [pick.desk.port, pick.desk.hold],
       robbery: [r.what, r.port], commission: [mc.slot, mc.port], standing: [st.port, st.from, st.to, st.why],
       share: [sh.honour, sh.honour === "legend" ? sh.tale : "-", sh.honour === "legend" ? sh.teller : "-"],
@@ -149,6 +160,7 @@ const SeaTraderTheatre = (() => {
     } else sh.honour = "flag";                                                    // no Legend can earn one under these rules
     const ch = pick.chronicle, games = cat.chronicle.games;
     if (!games.some(g => g.id === ch.game)) ch.game = games.length ? games[0].id : "";
+    if (!games.some(g => g.id === pick.finale.game)) pick.finale.game = games.length ? games[0].id : "";
     ch.poster = first(POSTERS, ch.poster);
     ch.start = first(STARTS, ch.start);
   }
@@ -231,6 +243,16 @@ const SeaTraderTheatre = (() => {
         + select("teller", "Storyteller", options(c.tellers, sh.teller)) : "");
   }
 
+  function openingFields() {
+    return `<p class="muted">The countdown every screen shows when the host presses Start.</p>`;
+  }
+  function finaleFields() {
+    const games = cat.finale.games;
+    if (!games.length) return `<p class="muted">No finished game is recorded here yet. The finale is read from a game whose books are closed.</p>`;
+    return select("game", "Finished game", options(games, pick.finale.game))
+      + `<p class="muted">The winner's reveal and the standings, as on the harbor board. The Certificate and the Chronicle follow for a seated Captain.</p>`;
+  }
+
   function chronicleFields() {
     const ch = pick.chronicle, games = cat.chronicle.games;
     if (!games.length) return `<p class="muted">No finished game is recorded here yet. The Chronicle opens when a game's books are closed.</p>`;
@@ -243,12 +265,13 @@ const SeaTraderTheatre = (() => {
   function controls() {
     const tab = (id, label) => `<button type="button" data-kind="${id}" class="${pick.kind === id ? "on" : ""}" aria-pressed="${pick.kind === id}">${label}</button>`;
     const check = (key, label) => `<label class="th-check"><input type="checkbox" data-th="${key}"${pick[key] ? " checked" : ""}> ${label}</label>`;
-    const fields = { battle: battleFields, desk: deskFields, jail: jailFields, legend: legendFields, storm: stormFields, promotion: promotionFields, robbery: robberyFields,
+    const fields = { opening: openingFields, finale: finaleFields, battle: battleFields, desk: deskFields, jail: jailFields, legend: legendFields, storm: stormFields, promotion: promotionFields, robbery: robberyFields,
       commission: commissionFields, standing: standingFields, share: shareFields, chronicle: chronicleFields };
-    const quiet = pick.kind === "chronicle", none = quiet && !cat.chronicle.games.length;
+    const quiet = pick.kind === "chronicle", none = (quiet || pick.kind === "finale") && !cat.chronicle.games.length;
+    const silent = quiet || ["standing", "opening", "finale"].includes(pick.kind);      // nothing in it is spoken
     return `<div class="th-tabs" role="group" aria-label="Kind of scene">${KINDS.map(([id, label]) => tab(id, label)).join("")}</div>
       ${fields[pick.kind]()}
-      ${quiet || pick.kind === "standing" ? "" : check("voice", "Voices")}${check("family", "Family-friendly wording")}
+      ${silent ? "" : check("voice", "Voices")}${check("family", "Family-friendly wording")}
       <button type="button" class="primary th-go" data-go="1"${none ? " disabled" : ""}>${onStage ? "Replay scene" : "Set the stage"}</button>
       ${quiet && !none ? `<a class="th-full" href="${esc(chronicleAddress(false))}" target="_blank" rel="noopener">Open the whole Chronicle in a new window</a>` : ""}`;
   }

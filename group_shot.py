@@ -90,8 +90,7 @@ def _identity(cfg, key):
     """Her age and origin in a few words; the reference picture carries her face. Adults only."""
     c = cfg["characters"][key]
     if key in pp.LOOKS:
-        ident = pp.identity_from_prompt(key, c.get("portrait_prompt")) or pp.LOOKS[key]["who"].format(adult=pp.ADULT)
-        ident = ident.split(", ")[0]
+        ident = pp.LOOKS[key]["who"].format(adult=pp.ADULT).split(", ")[0]
     else:
         age = c.get("age")
         if not isinstance(age, int) or age < 18:

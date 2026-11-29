@@ -17,8 +17,9 @@ const TheatreLines = (() => {
     "#standing-screen": "#st-title, .st-why, .st-effect",
     "#seafight": ".sf-cap, .sf-tell, .sf-rline p, .sf-rreason",
     ".cx-desk": ".cx-say > div, .cx-tip-say, [data-cx=tell], [data-cx=warn]",
+    ".ceremony": ".place, .cue, .winner > p, .lg-win-epithet, .ledger h2, .story-facts li, .ledger section > p",
   };
-  const WORDING = /^(jail|legend|storm|promo|freed|plea|fleet\.promotion|m\.promote|l|rob|mcn|band|battle|customs)[._]/;
+  const WORDING = /^(jail|legend|storm|promo|freed|plea|fleet\.promotion|m\.promote|l|rob|mcn|band|battle|customs|ceremony|fin)[._]/;
   const SETTLE_MS = 1000;       // pictures are noted once the last screen's have faded out
   const rows = [];
   let library = new Map(), patterns = null, sent = "";

@@ -16,6 +16,7 @@ from collections import OrderedDict
 
 import cast
 import engine
+import finale
 import honour
 import jail
 import journal
@@ -46,6 +47,8 @@ OFFER_TRIES = 400               # the Mayor's dice rolled while looking for an o
 HOUSE_SILVER = (250000, 60000, 20000, 6000)     # the houses she is tried on: what is excellent depends on its worth
 SHARES = (("flag", "Li Yue's Flag"), ("legend", "A Legend's share"))
 FLAG_FLEET = 6                  # war junks in each of Li Yue's fleets sunk for her flag
+SHOWS = ("opening", "finale")   # the two ceremonies (web/ceremony.js)
+OPENING_SECS = 11               # the countdown server.py gives a game when the host presses Start
 ENEMIES = (("pirates", "Pirate junks"), ("lord", "The pirate lord's war fleet"))
 SEA_ROLLS = {"pirates": "pirates", "lord": "pirate_lord"}       # the engine's roll (engine._chance) for each enemy
 SEA_ROLLS_OFF = ("storm", "protection")                           # and the rolls that would spoil the meeting
@@ -95,6 +98,7 @@ def catalog():
                        "ships": [{"id": k, "name": s["name"]} for k, s in engine.SHIPS.items()],
                        "fleets": list(FLEETS), "ports": ports},
             "desk": {"holds": [{"id": k, "name": n} for k, n in HOLDS], "ports": ports},
+            "finale": {"games": _chronicles()},
             "chronicle": {"games": _chronicles()}}
 
 
@@ -469,12 +473,47 @@ def _desk(g, p, spec):
             engine.PORTS[port]["name"]))
 
 
+def _opening():
+    """The countdown before a game sails: a Captain seated in the lobby. The stage starts the clock when Play is
+    pressed (the server starts a real one as the host presses Start)."""
+    g = engine.Game()
+    g.s["game_id"] = "theatre-" + secrets.token_hex(6)
+    g.join(CAPTAIN, "")
+    return g.view(PID, {PID})
+
+
+def _finale(spec):
+    """The winner's reveal of a recorded game, as the harbor board saw it: (the screen's state, the finale's own
+    book of that game). Nothing is played: like the Chronicle, the finale reads a game that has closed."""
+    gid = spec.get("game") or ""
+    read = finale.read_closed(gid) if gid else None
+    book = finale.book(gid) if read else None
+    if not book or not book.get("houses"):
+        raise TheatreError("That game's books are not closed, so it has no finale.")
+    houses = book["houses"]
+    first = houses[0]
+    # What engine.Game.voyage_story tells of the winner, read from her last passage in the journal.
+    last = next((e for e in reversed(read[1]) if e.get("type") == "sailed" and e.get("pid") == first["id"]), None)
+    story = {"id": first["id"], "name": first["name"], "firm": first["firm"],
+             "port": (last or {}).get("dest") or first.get("home"), "ships": len((last or {}).get("ships") or ()),
+             "route": last and {"date": engine.date_label(int(last.get("turn", 0))), "from": last["origin"],
+                                "to": last["dest"]}}
+    when = next((g.get("date") for g in journal.games() if g["id"] == gid), None) or book.get("last") or ""
+    view = {"phase": "ended", "game_id": gid, "date": when, "voyage_story": story, "me": None,
+            "players": [{"id": h["id"], "name": h["name"], "firm": h["firm"], "color": h["color"],
+                         "worth": h["worth"], "rank_id": h.get("rank_id")} for h in houses]}
+    return view, book
+
+
 BUILD = {"jail": _jail, "legend": _legend, "storm": _storm, "promotion": _promotion, "robbery": _robbery,
          "commission": _commission, "standing": _standing, "share": _share, "battle": _battle, "desk": _desk}
 
 
 def play(spec):
     """A new scene. Returns its session id."""
+    if spec.get("kind") in SHOWS:           # the opening and the finale are shown, not played: no game to act on
+        view, book = (_opening(), None) if spec["kind"] == "opening" else _finale(spec)
+        return _keep({"game": None, "kind": spec["kind"], "view": view, "book": book})
     build = BUILD.get(spec.get("kind"))
     if not build:
         raise TheatreError("The theatre cannot play that yet.")
@@ -483,9 +522,13 @@ def play(spec):
         build(g, p, spec)
     except engine.GameError as e:
         raise TheatreError(str(e))
+    return _keep({"game": g, "kind": spec["kind"]})
+
+
+def _keep(scene):
     sid = secrets.token_urlsafe(9)
     with _lock:
-        _sessions[sid] = {"game": g, "kind": spec["kind"]}
+        _sessions[sid] = scene
         while len(_sessions) > KEEP:
             _sessions.popitem(last=False)
     return sid
@@ -504,6 +547,8 @@ def act(sid, a):
     """What the Captain tapped on the stage."""
     s = _session(sid)
     g = s["game"]
+    if g is None:
+        raise TheatreError("The theatre cannot do that.")
     p = g.s["players"][PID]
     kind = a.get("type")
     try:
@@ -562,6 +607,9 @@ def state(sid):
     """(what the stage's screens read as S, what the theatre itself needs to know)."""
     s = _session(sid)
     g = s["game"]
+    if g is None:
+        return copy.deepcopy(s["view"]), {"next_chapter": None, "beat_keys": [], "honour_key": "", "book": s["book"],
+                                          "opening_secs": OPENING_SECS}
     p = g.s["players"][PID]
     view = g.view(PID, {PID})
     view["game_id"] = g.s["game_id"]

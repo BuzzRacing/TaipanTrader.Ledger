@@ -105,7 +105,7 @@ def main():
             continue
         prompt = pairs.nsfw_prompt(base, mood) if version == "nsfw" else pairs.clean_prompt(base, mood)
         if pairs.pp and cid in pairs.pp.LOOKS:
-            prompt = pairs.pp.build(cid, "nude" if version == "nsfw" else "clean", mood, saved=base)
+            prompt = pairs.pp.build(cid, "nude" if version == "nsfw" else "clean", mood)
         job = {"kind": "persona", "subject": cid, "roles": ["idle" if look == "hungry" else look],
                "prompt": prompt[:6000], "aspect": "3:4", "count": 1, "nsfw": "yes" if version == "nsfw" else "no",
                "tags": "jail warden, " + look + (", clean" if version == "clean" else "")}

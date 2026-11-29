@@ -121,13 +121,13 @@ def missing(sheet):
     return out
 
 
-def who(sheet, look="", identity=None):
-    """Her identity line for a home picture. identity replaces the sheet's own (an edit not yet on the sheet)."""
+def who(sheet, look=""):
+    """Her identity line for a home picture."""
     s = _sheet(sheet)
-    return soften(identity or "{} {} (age {}), {}".format(ADULT, s["heritage"], s["age"], s["home"]), look)
+    return soften("{} {} (age {}), {}".format(ADULT, s["heritage"], s["age"], s["home"]), look)
 
 
-def parts(sheet, look="boudoir", shot="portrait", identity=None):
+def parts(sheet, look="boudoir", shot="portrait"):
     """(her picture up to where a mood goes, the style line). sheet is her key or a sheet (with her age) not yet
     saved. compose() is the two joined with the mood between them."""
     if look not in LOOKS:
@@ -138,7 +138,7 @@ def parts(sheet, look="boudoir", shot="portrait", identity=None):
     gaps = missing(s)
     if gaps:
         raise ValueError("Her look still needs: " + ", ".join(gaps))
-    her = who(s, look, identity)
+    her = who(s, look)
     if shot == "wide":
         parts = ["An " + her] + ([s["pose"]] if look == "sultry" else []) + [s[look], s["wide"], s["light"]]
     elif look == "sultry":      # pose-first: genre, her, her pose, her costume coming undone, then light
@@ -148,9 +148,9 @@ def parts(sheet, look="boudoir", shot="portrait", identity=None):
     return ", ".join(parts), STYLE[shot][look]
 
 
-def compose(sheet, look="boudoir", shot="portrait", mood=None, identity=None):
+def compose(sheet, look="boudoir", shot="portrait", mood=None):
     """The full prompt for one picture of her at home. mood is a key of MOODS or ROLE_MOODS, or your own words."""
-    head, style = parts(sheet, look, shot, identity)
+    head, style = parts(sheet, look, shot)
     return head + (", " + (MOODS.get(mood) or ROLE_MOODS.get(mood) or mood) if mood else "") + style
 
 

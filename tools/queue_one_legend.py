@@ -79,7 +79,7 @@ def looks_for(cid, base):
         text = pairs_tool.MOODS.get(mood, mood)
         v2 = pairs_tool.pp
         if v2 and cid in v2.LOOKS:
-            prompt = v2.build(cid, "clean", text, saved=base)
+            prompt = v2.build(cid, "clean", text)
         else:
             prompt = persona_pairs.clean_prompt(base, text)
         leaked.update(m.lower() for m in NOT_MODEST.findall(persona_pairs.split(prompt)[0]))

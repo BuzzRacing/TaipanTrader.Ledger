@@ -54,7 +54,7 @@ def main():
         for version, tier in VERSIONS:
             if a.only and version != a.only:
                 continue
-            prompt = pp.build(WHO, tier, mood, saved=saved)
+            prompt = pp.build(WHO, tier, mood)
             job = {"kind": "persona", "subject": WHO, "roles": [role], "prompt": prompt[:6000], "aspect": "3:4",
                    "count": count, "nsfw": "yes" if version == "nsfw" else "no",
                    "tags": "manual, " + role + (", clean" if version == "clean" else "")}

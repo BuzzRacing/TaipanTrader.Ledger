@@ -104,7 +104,7 @@ def tax_entry_prompts(cfg, notes):
         for mood in ENTRY_MOODS:
             expr = pairs.MOODS[mood]
             if pp and cid in pp.LOOKS:           # her own nude and clean looks from persona_prompts_v2
-                nsfw, clean = pp.build(cid, "nude", expr, saved=base), pp.build(cid, "clean", expr, saved=base)
+                nsfw, clean = pp.build(cid, "nude", expr), pp.build(cid, "clean", expr)
             else:
                 nsfw, clean = pairs.nsfw_prompt(base, expr), pairs.clean_prompt(base, expr)
             found["tax_entry_" + mood] = {
@@ -209,9 +209,8 @@ def chronicle_prompts(cfg, notes):
         if who not in chars:
             notes.append("{} is not in the cast, so no Chronicle picture for {}.".format(who, place))
             continue
-        saved = chars[who].get("portrait_prompt")
         out.setdefault(who, {})["chron_" + place] = {
-            "nsfw": v.prompt_for(place, "sultry", saved), "clean": v.prompt_for(place, "clean", saved),
+            "nsfw": v.prompt_for(place, "sultry"), "clean": v.prompt_for(place, "clean"),
             "aspect": "3:4", "role": "portrait", "need": [v.TAG, tag], "not": [], "tags": v.tags_for(place),
             "label": CHRON_LABELS[place]}
     return out

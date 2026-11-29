@@ -51,42 +51,19 @@ LOOKS = _Sheets(lambda s: dict(
 MASTER = _Sheets(lambda s: s["wide"])
 
 
-def _who(look, tier, identity=None):
-    """Her identity line. In the clean tier a body-emphasis phrase is softened so a modest costume stays modest.
-    identity is her identity as edited in Cast & Voices (see identity_from_prompt); without it the sheet's own is used."""
-    return ps.soften(identity or look["who"].format(adult=ADULT), tier)
+def _who(look, tier):
+    """Her identity line. In the clean tier a body-emphasis phrase is softened so a modest costume stays modest."""
+    return ps.soften(look["who"].format(adult=ADULT), tier)
 
 
-def identity_from_prompt(key, saved):
-    """Her identity as written in her Cast & Voices portrait prompt (25 Nov 2026: the Cast card is the one place a
-    persona is edited). The saved prompt is her default look: "An <identity>, <topless costume>, <light><tail>".
-    Everything between the leading "An " and her costume is her identity, so editing her face, age, origin or
-    setting on the Cast card carries into every look (nude, clean, boudoir, master shots). Returns None, and the
-    sheet's own identity is used, when the prompt has been rewritten beyond recognition (no costume boundary found,
-    or the adult anchor and age are missing), so a look can never lose its adult anchor."""
-    text = str(saved or "").strip()
-    if key not in LOOKS or not text.startswith("An "):
-        return None
-    cut = text.find(", " + LOOKS[key]["topless"])
-    if cut < 0:
-        cut = text.find(", completely topless")
-    if cut < 0:
-        return None
-    ident = text[3:cut].strip()
-    if len(ident) < 40 or ADULT not in ident or "(age " not in ident:
-        return None
-    return ident
+def build(key, tier="boudoir", mood=None):
+    """A full 3:4 prompt for one persona. mood is a key of SPICE_MOODS or your own words for her expression."""
+    return ps.compose(key, tier, "portrait", mood)
 
 
-def build(key, tier="boudoir", mood=None, saved=None):
-    """A full 3:4 prompt for one persona. mood is a key of SPICE_MOODS or your own words for her expression.
-    saved is her Cast & Voices portrait prompt; her identity is taken from it (identity_from_prompt)."""
-    return ps.compose(key, tier, "portrait", mood, identity_from_prompt(key, saved) if saved else None)
-
-
-def build_master(key, tier="boudoir", mood=None, saved=None):
+def build_master(key, tier="boudoir", mood=None):
     """A wide 16:9 wallpaper master shot of one persona: her look + her own epic scene."""
-    return ps.compose(key, tier, "wide", mood, identity_from_prompt(key, saved) if saved else None)
+    return ps.compose(key, tier, "wide", mood)
 
 
 def motion(key):

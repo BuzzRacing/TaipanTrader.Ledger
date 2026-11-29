@@ -1,16 +1,18 @@
 "use strict";
 
 /* Scene Theatre stage (Admin > Scene Theatre, theatre.py): plays one scene on the real story screens (jail.js,
-   legend.js, storm.js, promotion.js, robbery.js, mayor-commission.js, standing.js, battle.js) and the Port
-   Authority desk (customs.js) with the art and voices in force. The story screens read S, D, VS and call act(),
+   legend.js, storm.js, promotion.js, robbery.js, mayor-commission.js, standing.js, battle.js), the Port
+   Authority desk (customs.js) and the two ceremonies (ceremony.js) with the art and voices in force. The story screens read S, D, VS and call act(),
    as on the player screen; here act() goes to the throwaway game. */
 let S = null, D = null, VS = {};
 const app = document.getElementById("app");
 let session = "", nextChapter = null, newClips = 0, playing = false, muted = false, standingTold = false, refused = "";
 const KIND = STAGE.get("kind");
+const SHOW = KIND === "opening" || KIND === "finale";       // a ceremony: shown, with nothing to act on
+let openingSecs = 11, showOver = false;
 
 const SCENE_KEYS = ["kind", "port", "charge", "stage", "months", "tale", "chapter", "teller", "flag",
-  "band", "ship", "fleet", "rank", "what", "slot", "from", "to", "why", "honour", "enemy", "hold"];
+  "band", "ship", "fleet", "rank", "what", "slot", "from", "to", "why", "honour", "enemy", "hold", "game"];
 
 /* What the story screens borrow from the player screen (player.js): the Promotion Story's wording, the heat of a
    standing band, what a Mayor's cargo job still needs bought, and the desk's buttons, port names, percentages and
@@ -74,6 +76,8 @@ function take(res) {
   nextChapter = res.next_chapter;
   newClips = res.new_clips;
   muted = !!res.muted;
+  if (res.opening_secs) openingSecs = res.opening_secs;
+  window.theatreBook = res.book || null;        // what the finale's own request is answered with (theatre-quiet.js)
   TheatreLines.take(res.lines);
 }
 
@@ -126,8 +130,27 @@ function drawDesk() {
   return true;
 }
 
+/* The opening and the finale run on the clock in the state: the server starts it for a real game, the stage
+   starts it when Play is pressed. The opening ends with its countdown; the finale ends, as on the harbor board,
+   when the standings are closed. */
+function startShow() {
+  const now = S.server_time || Date.now() / 1000;
+  S = Object.assign({}, S, { server_time: now }, KIND === "opening" ? { start_at: now + openingSecs } : { ended_at: now });
+  const over = () => { showOver = true; draw(); };
+  if (KIND === "opening") return setTimeout(over, (openingSecs + 1.5) * 1000);
+  app.classList.add("board-room");              // the finale as the harbor board shows it: no seat, so no certificate
+  const watch = setInterval(() => { if (!document.querySelector(".ceremony")) { clearInterval(watch); over(); } }, 400);
+}
+function drawShow() {
+  if (showOver) S = Object.assign({}, S, { start_at: null, ended_at: null });
+  Ceremony.sync(S, D, app);
+  if (showOver) card("Scene over", ["That is the end of this ceremony."], [["replay", "Replay"]]);
+  else app.innerHTML = "";
+}
+
 /* When no story screen has anything left, the scene is over. */
 function draw() {
+  if (SHOW) return drawShow();
   const desk = drawDesk();
   if (!desk) app.innerHTML = "";
   syncAll();
@@ -173,7 +196,7 @@ app.addEventListener("click", e => {
   if (!b) return;
   if (b.dataset.th === "replay") location.reload();
   else if (b.dataset.th === "next") { b.disabled = true; act("next_chapter", {}); }
-  else if (b.dataset.th === "play" && !playing) { playing = true; draw(); }
+  else if (b.dataset.th === "play" && !playing) { playing = true; if (SHOW) startShow(); draw(); }
 });
 
 async function boot() {
@@ -192,12 +215,14 @@ async function boot() {
   TheatreLines.start(info.media);
   take(res);
   const lines = [];
-  if (!voiced) lines.push("Text only.");
+  if (SHOW) lines.push(KIND === "opening" ? `The ${openingSecs} seconds before a game sails.`
+    : "The winner's reveal as the harbor board shows it, then the final standings. A seated Captain goes on to the Voyage Certificate and the Chronicle instead.");
+  else if (!voiced) lines.push("Text only.");
   else if (!info.voice.enabled) lines.push("Voices are off for the game (Voices > Cast & Voices), so this plays as text.");
   else if (newClips) {
     lines.push(`${newClips} opening ${newClips === 1 ? "line has" : "lines have"} no recording yet. Playing ${newClips === 1 ? "it" : "them"} records with Inworld, which uses credit.`);
   } else lines.push("The opening lines are already recorded.");
-  if (S.me.promotion) lines.push("The voyage count on the commission card is a sample.");
+  if (S.me && S.me.promotion) lines.push("The voyage count on the commission card is a sample.");
   if (muted) lines.push("The Standing Story is switched off for players (Rules > Standing > Band-change popup card). The theatre shows it anyway.");
   card("The stage is set", lines, [["play", "Play scene"]]);
 }

@@ -19,6 +19,10 @@
     if (path === "/api/voice/floor" || path === "/api/voice/heard") {
       return Promise.resolve(new Response('{"ok":true,"granted":true}', { headers: { "Content-Type": "application/json" } }));
     }
+    // The finale asks for the live game's book: it gets the book of the game on the stage (theatre-stage.js).
+    if (path === "/api/finale") {
+      return Promise.resolve(new Response(JSON.stringify(window.theatreBook || { ok: false }), { headers: { "Content-Type": "application/json" } }));
+    }
     return real(url, opts);
   };
   navigator.sendBeacon = () => true;

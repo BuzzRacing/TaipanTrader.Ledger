@@ -48,26 +48,22 @@ def _tail(tier):
     return pp.MASTER_TAIL[tier].replace("epic cinematic wallpaper master shot", FRAME)
 
 
-def build(key, result, tier="clean", saved=None):
-    """One full prompt. result is tax_good or tax_bad; tier is a persona_prompts_v2 look (nude, topless, clean...).
-    saved is her Cast & Voices portrait prompt, so an edited face carries over."""
+def build(key, result, tier="clean"):
+    """One full prompt. result is tax_good or tax_bad; tier is one of her looks (nude, topless, clean...)."""
     if result not in SCENES:
         raise ValueError("result must be tax_good or tax_bad")
     if tier not in pp.ALL_TIERS:
         raise ValueError("tier must be one of " + ", ".join(pp.ALL_TIERS))
     look = pp.LOOKS[key]
-    ident = pp.identity_from_prompt(key, saved) if saved else None
-    parts = ["An " + pp._who(look, tier, ident), look[tier], pp.MASTER[key], SCENES[result], look["light"]]
+    parts = ["An " + pp._who(look, tier), look[tier], pp.MASTER[key], SCENES[result], look["light"]]
     return ", ".join(parts) + _tail(tier)
 
 
-def all_prompts(characters=None, nsfw_tier="nude"):
+def all_prompts(nsfw_tier="nude"):
     """{persona: {role: {"nsfw": prompt, "clean": prompt, "aspect": "16:9"}}} for Admin > Media Library."""
-    chars = characters or {}
     out = {}
     for key in who():
-        saved = (chars.get(key) or {}).get("portrait_prompt") or None
-        out[key] = {r: {"nsfw": build(key, r, nsfw_tier, saved), "clean": build(key, r, "clean", saved),
+        out[key] = {r: {"nsfw": build(key, r, nsfw_tier), "clean": build(key, r, "clean"),
                         "aspect": ASPECT} for r in ROLES}
     return out
 

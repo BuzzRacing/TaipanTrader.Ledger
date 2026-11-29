@@ -20,6 +20,7 @@ import urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 import persona_prompts_v2 as pp  # noqa: E402
+import live_sheets  # noqa: E402
 
 DEFAULT_WHO = "gamemaster,bookkeeper"
 
@@ -68,6 +69,7 @@ def main():
     ap.add_argument("--dry", action="store_true")
     a = ap.parse_args()
     server = a.server.rstrip("/")
+    live_sheets.use(server)
     who = [w.strip() for w in a.who.split(",") if w.strip()]
     scenes = list(SCENES) if a.scenes.strip().lower() == "all" else [s.strip() for s in a.scenes.split(",") if s.strip()]
     bad = [w for w in who if w not in pp.LOOKS] + [s for s in scenes if s not in SCENES]

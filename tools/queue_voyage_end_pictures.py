@@ -74,12 +74,11 @@ def gaze(side):
             "frame").format(side=side, to=to)
 
 
-def prompt_for(place, tier, saved=None):
+def prompt_for(place, tier):
     who = base.PLACES[place][0]
     look = pp.LOOKS[who]
-    ident = pp.identity_from_prompt(who, saved) if saved else None
     costume = look["sultry_v1"] if tier == "sultry" else look[tier]
-    parts = [("Vintage glamour photograph of an " if tier == "sultry" else "An ") + inward(pp._who(look, tier, ident)),
+    parts = [("Vintage glamour photograph of an " if tier == "sultry" else "An ") + inward(pp._who(look, tier)),
              gaze(SIDES[place]), SCENES[place], inward(costume), VIBE,
              "tall composition, her face in the upper third, the background soft and shadowed towards both side edges"]
     return (", ".join(parts) + inward(pp.TAIL[tier]))[:6000]
@@ -89,10 +88,10 @@ def tags_for(place):
     return ["chronicle", TAG, base.PLACES[place][1]]
 
 
-def job_for(place, tier, count, saved=None):
+def job_for(place, tier, count):
     tags = tags_for(place) + [tier]
     return {"kind": "persona", "subject": base.PLACES[place][0], "roles": ["portrait"],
-            "prompt": prompt_for(place, tier, saved), "aspect": "3:4", "count": count,
+            "prompt": prompt_for(place, tier), "aspect": "3:4", "count": count,
             "nsfw": "no" if tier == "clean" else "yes", "tags": ", ".join(tags)}
 
 

@@ -37,12 +37,33 @@ class PersonaSheetTest(unittest.TestCase):
             self.assertEqual(ps.compose(key, look, "wide", mood), want, spec)
             self.assertEqual(pp.build_master(key, look, mood), want, spec)
 
-    def test_an_identity_edited_on_the_cast_card_still_reaches_every_look(self):
+    def test_a_card_saved_before_sheets_keeps_an_identity_edited_in_its_old_prompt_box(self):
+        import cast
+        import config
+        cfg = config.defaults()
         for key, want in GOLD["saved"].items():
-            edited = pp.build(key, "topless").replace(" (age ", " from the far side of the moon (age ", 1)
-            self.assertEqual(pp.identity_from_prompt(key, edited), want["identity"], key)
-            self.assertEqual(pp.build(key, "clean", saved=edited), want["clean"], key)
-            self.assertEqual(pp.build_master(key, "nude", saved=edited), want["master_nude"], key)
+            card = cfg["characters"][key]
+            del card["look"]
+            card["portrait_prompt"] = pp.build(key, "topless").replace(" (age ", " from the far side of the moon (age ", 1)
+        cfg, problems = config.validate(cfg)
+        self.assertEqual(problems, [])
+        try:
+            ps.apply(cast.sheets(cfg))
+            for key, want in GOLD["saved"].items():
+                self.assertEqual(pp.build(key, "clean"), want["clean"], key)
+                self.assertEqual(pp.build_master(key, "nude"), want["master_nude"], key)
+        finally:
+            ps.apply({k: dict(s) for k, s in ps.DEFAULTS.items()})
+
+    def test_a_reworked_old_prompt_is_kept_for_reference_not_lost(self):
+        import config
+        cfg = config.defaults()
+        card = cfg["characters"]["crier"]
+        del card["look"]
+        card["portrait_prompt"] = "A hand-written prompt nobody could parse, auburn hair"
+        cfg, _problems = config.validate(cfg)
+        self.assertEqual(cfg["characters"]["crier"]["prompt_before_sheet"], "A hand-written prompt nobody could parse, auburn hair")
+        self.assertEqual(cfg["characters"]["crier"]["portrait_prompt"], GOLD["build"]["crier|topless"])
 
     def test_the_old_tables_read_the_same(self):
         self.assertEqual(pp.LOOKS, GOLD["looks"])

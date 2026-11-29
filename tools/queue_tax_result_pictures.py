@@ -34,6 +34,7 @@ import urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 import tax_results  # noqa: E402
+import live_sheets  # noqa: E402
 
 HEAD = {"Content-Type": "application/json", "X-SeaTrader": "admin"}
 
@@ -72,13 +73,12 @@ def main():
         return 1
     roles = [r for r in tax_results.ROLES if not a.result or r == "tax_" + a.result]
 
-    # Her identity as edited in Cast & Voices, and what the live game knows.
-    saved, names, lib = {}, {}, None
+    # Her cast card as edited in Admin, and what the live game knows.
+    names, lib = {}, None
     try:
-        chars = get(server, "all")["config"]["characters"]
-        saved = {k: v.get("portrait_prompt") or "" for k, v in chars.items()}
+        chars = live_sheets.apply(get(server, "all")["config"])["characters"]
         names = {k: v.get("name", k) for k, v in chars.items()}
-        print("Cast prompts from the live game at", server)
+        print("Cast cards from the live game at", server)
     except Exception as e:
         print("Could not read the live game's cast ({}); using this folder's prompts".format(e))
     if not a.dry:
@@ -100,7 +100,7 @@ def main():
                 if a.only and kind != a.only:
                     continue
                 total += 1
-                prompt = tax_results.build(cid, role, a.nsfw_tier if kind == "nsfw" else "clean", saved.get(cid) or None)
+                prompt = tax_results.build(cid, role, a.nsfw_tier if kind == "nsfw" else "clean")
                 if a.dry:
                     print("\n== {} ({}) {} {}\n{}".format(cid, names.get(cid, ""), role, kind.upper(), prompt))
                     ok += 1

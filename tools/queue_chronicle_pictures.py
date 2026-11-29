@@ -80,25 +80,24 @@ FRAMING = ("tall composition with her in the middle of the frame, her face in th
            "and shadowed towards both side edges")
 
 
-def prompt_for(place, tier, saved=None):
+def prompt_for(place, tier):
     who, _tag, scene = PLACES[place]
     look = pp.LOOKS[who]
-    ident = pp.identity_from_prompt(who, saved) if saved else None
     # sultry_v1 is her costume alone; the newer "sultry" brings a pose of its own, which would fight the scene
-    parts = [("Vintage glamour photograph of an " if tier == "sultry" else "An ") + pp._who(look, tier, ident),
+    parts = [("Vintage glamour photograph of an " if tier == "sultry" else "An ") + pp._who(look, tier),
              scene, look["sultry_v1"] if tier == "sultry" else look[tier], look["light"], FRAMING]
     return (", ".join(parts) + pp.TAIL[tier])[:6000]
 
 
-def job_for(place, tier, count, saved=None):
+def job_for(place, tier, count):
     who, tag, _scene = PLACES[place]
     tags = "chronicle, " + tag + (", clean" if tier == "clean" else ", " + tier)
-    return {"kind": "persona", "subject": who, "roles": ["portrait"], "prompt": prompt_for(place, tier, saved),
+    return {"kind": "persona", "subject": who, "roles": ["portrait"], "prompt": prompt_for(place, tier),
             "aspect": "3:4", "count": count, "nsfw": "no" if tier == "clean" else "yes", "tags": tags}
 
 
 def main(make=job_for, about="Queue the Voyage Chronicle's persona pictures on the live game."):
-    """make(place, tier, count, saved prompt) -> the job; queue_voyage_end_pictures.py passes its own."""
+    """make(place, tier, count) -> the job; queue_voyage_end_pictures.py passes its own."""
     ap = argparse.ArgumentParser(description=about)
     ap.add_argument("--places", default="")
     ap.add_argument("--tiers", default=DEFAULT_TIERS)
@@ -120,8 +119,8 @@ def main(make=job_for, about="Queue the Voyage Chronicle's persona pictures on t
         print("  looks:", ", ".join(pp.ALL_TIERS))
         return 1
     count = max(1, min(8, a.count))
-    saved, names = cast_prompts(server)
-    jobs = [(p, t, make(p, t, count, saved.get(PLACES[p][0]))) for p in places for t in tiers]
+    _prompts, names = cast_prompts(server)      # also puts the live game's cast cards in force
+    jobs = [(p, t, make(p, t, count)) for p in places for t in tiers]
 
     lost = [p for p, t, j in jobs if pp.ADULT not in j["prompt"] or "(age " not in j["prompt"]]
     if lost:                                                  # never queue a woman's picture without it
