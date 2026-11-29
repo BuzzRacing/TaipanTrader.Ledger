@@ -32,6 +32,11 @@
   const kinds = () => (M.lib ? M.lib.kinds : {});
   const items = () => (M.lib ? M.lib.items : []);
   const byId = id => items().find(i => i.id === id);
+  /* Held subjects (media.HELD, "Holding NSFW"): parked pictures. Shown only when that subject is picked, and left
+     out of every count, coverage grid, clean-twin list and recipe. */
+  const heldSub = (kind, subject) => ((M.lib && M.lib.held) || []).includes(kind + ":" + subject);
+  const parked = i => heldSub(i.kind, i.subject) && !(M.kind === i.kind && M.subject === i.subject);
+  const counted = () => items().filter(i => !heldSub(i.kind, i.subject));
   function subjectsFor(kind) {
     const known = ((M.lib && M.lib.subjects[kind]) || []).map(x => x.slice());
     const seen = new Set(known.map(x => x[0]));
@@ -332,7 +337,7 @@
   function filtered() {
     const q = M.q.trim().toLowerCase();
     return items().filter(i => {
-      if (!inFind(i)) return false;
+      if (!inFind(i) || parked(i)) return false;
       if (M.kind && i.kind !== M.kind) return false;
       if (M.subject && i.subject !== M.subject) return false;
       // A role also takes in its moods and variants (Anthony, 19 Nov 2026): "mayor" picks up mayor_congrats and
@@ -453,7 +458,7 @@
   }
 
   /* ---- Gallery 2: filter rail, view toggle, chips ---- */
-  const scopeItems = () => items().filter(i => inFind(i) && (!M.kind || i.kind === M.kind) && (!M.subject || i.subject === M.subject));
+  const scopeItems = () => items().filter(i => inFind(i) && !parked(i) && (!M.kind || i.kind === M.kind) && (!M.subject || i.subject === M.subject));
   const RATINGS = [["", "All"], ["sfw", "Family-friendly"], ["nsfw", "NSFW"], ["off", "Switched off"]];
 
   function findBox() {
@@ -474,7 +479,7 @@
   function rail() {
     const all = items();
     const kindBtns = KIND_ORDER.filter(k => kinds()[k]).map(k =>
-      `<button type="button" data-mlkind="${k}" class="${M.kind === k ? "on" : ""}"><span>${e(kinds()[k].label)}</span><i>${all.filter(i => i.kind === k).length}</i></button>`).join("");
+      `<button type="button" data-mlkind="${k}" class="${M.kind === k ? "on" : ""}"><span>${e(kinds()[k].label)}</span><i>${all.filter(i => i.kind === k && !heldSub(i.kind, i.subject)).length}</i></button>`).join("");
     const subs = M.kind ? subjectsFor(M.kind) : [];
     const subBtns = subs.map(([k, n]) => `<button type="button" data-mlsubject="${M.subject === k ? "" : e(k)}" class="${M.subject === k ? "on" : ""}"><span>${e(n)}</span><i>${all.filter(i => i.kind === M.kind && i.subject === k).length}</i></button>`).join("");
     const K = kinds()[M.kind];
@@ -690,8 +695,8 @@
     let grid;
     if (!K) grid = `<p class="help">Pick a kind in the rail (Personas, Ports, Scenes…) to see its subject × role grid.</p>`;
     else {
-      const subs = subjectsFor(kind), roles = K.roles;
-      const pics = items().filter(i => i.kind === kind && i.type === "image" && !i.missing);
+      const subs = subjectsFor(kind).filter(([s]) => !heldSub(kind, s)), roles = K.roles;
+      const pics = counted().filter(i => i.kind === kind && i.type === "image" && !i.missing);
       const cell = (s, r, list) => {
         const n = list.length, c = list.filter(isClean).length;
         const cls = n === 0 ? "c0" : c === 0 ? "cnsfw" : n < 2 ? "c1" : "c2";
@@ -705,7 +710,7 @@
     }
     // Subjects with NSFW pictures but no family-friendly one: invisible to player screens while family-friendly is on.
     const groups = {};
-    items().filter(i => i.type === "image" && !i.missing).forEach(i => { const k = i.kind + ":" + i.subject; (groups[k] = groups[k] || []).push(i); });
+    counted().filter(i => i.type === "image" && !i.missing).forEach(i => { const k = i.kind + ":" + i.subject; (groups[k] = groups[k] || []).push(i); });
     const gaps = Object.values(groups).filter(g => g[0].subject && g.some(i => i.nsfw) && !g.some(isClean))
       .sort((a, b) => b.length - a.length).slice(0, 40);
     const twins = gaps.length ? `<h3>No family-friendly picture yet <small>${gaps.length}${gaps.length === 40 ? "+" : ""} subject${gaps.length === 1 ? "" : "s"}</small></h3>
@@ -765,7 +770,7 @@
 
   function recTargets(r) {
     const K = kinds()[r.kind]; if (!K) return [];
-    const subs = r.subjects.length ? r.subjects : subjectsFor(r.kind).map(x => x[0]);
+    const subs = r.subjects.length ? r.subjects : subjectsFor(r.kind).map(x => x[0]).filter(s => !heldSub(r.kind, s));
     const roles = r.by === "role" ? (r.roles.length ? r.roles : K.roles.map(x => x[0])) : [""];
     const out = [];
     subs.forEach(s => roles.forEach(role => {
@@ -1868,7 +1873,7 @@
   // by the same rule the recipes use. Anything else needs its prompt reworded by hand (Coverage & gaps).
   function twins() {
     const groups = {};
-    items().filter(i => i.type === "image" && !i.missing && i.subject).forEach(i => { const k = i.kind + ":" + i.subject; (groups[k] = groups[k] || []).push(i); });
+    counted().filter(i => i.type === "image" && !i.missing && i.subject).forEach(i => { const k = i.kind + ":" + i.subject; (groups[k] = groups[k] || []).push(i); });
     const out = { ready: [], waiting: 0, byHand: 0 };
     // The server refuses a prompt that still reads as NSFW, so those are not offered. Same word list (media.py).
     const rude = rudeWords();

@@ -1377,8 +1377,9 @@ class Handler(BaseHTTPRequestHandler):
                         msg = HUB.game.act(pid, body, present)
                         HUB.changed()
                     usage.seen_by([msg], actor, at_port)
-                    said = voice.PLAN.msg(msg, port=HUB.game.s["players"].get(pid, {}).get("port") or at_port,
-                                          officer=at_desk)
+                    now_at = HUB.game.s["players"].get(pid, {}).get("port") or at_port
+                    said = voice.PLAN.msg(msg, port=now_at, officer=at_desk,
+                                          visit=(HUB.game.s.get("game_id"), pid, HUB.game.s.get("turn", 0), now_at))
                 return self._send(200, {"ok": True, "msg": msg, "voice": said})
             if path == "/api/shutdown":
                 if not self._local():

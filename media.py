@@ -1032,6 +1032,15 @@ def family(cfg):
     return ((cfg or {}).get("content") or {}).get("rating") == "family"
 
 
+# Parked pictures (29 Nov 2026, Anthony): kept in the library and nowhere else. Never sent to a screen or served to
+# one, and left out of every count, gap, review queue and report. No clean version is wanted.
+HELD = frozenset({("scene", "holding_nsfw")})
+
+
+def is_held(it):
+    return (it.get("kind"), it.get("subject")) in HELD
+
+
 def is_family_pic(it):
     """A cargo picture filed with the "family" role: a family-friendly stand-in for that cargo."""
     return it.get("kind") == "cargo" and "family" in (it.get("roles") or [])
@@ -1062,13 +1071,15 @@ def hidden_now(it, fam, have_family, have_nsfw):
 
 def blocked_urls(cfg):
     """Files that must not be shown right now (NSFW, and cargo pictures of a cargo's other name, while
-    family-friendly is on)."""
-    if not family(cfg):
-        return frozenset()
+    family-friendly is on), and held pictures always."""
     lib = load(cfg)
+    fam = family(cfg)
     have_family, have_nsfw = _family_rules(lib, cfg)
-    shown = {i["url"] for i in lib["items"] if not hidden_now(i, True, have_family, have_nsfw)}
-    return frozenset(i["url"] for i in lib["items"] if hidden_now(i, True, have_family, have_nsfw) and i["url"] not in shown)
+
+    def hide(i):
+        return is_held(i) or (fam and hidden_now(i, True, have_family, have_nsfw))
+    shown = {i["url"] for i in lib["items"] if not hide(i)}
+    return frozenset(i["url"] for i in lib["items"] if hide(i) and i["url"] not in shown)
 
 
 def is_blocked(url, cfg):
@@ -1097,7 +1108,7 @@ def public(cfg):
         return _public_cache[key]
     items = {}
     for it in lib["items"]:
-        if not it["enabled"] or it["kind"] in ("reference", "other") or not it["subject"]:
+        if not it["enabled"] or it["kind"] in ("reference", "other") or not it["subject"] or is_held(it):
             continue
         if hidden_now(it, fam, have_family, have_nsfw) or not _exists(it["url"]):
             continue
@@ -1147,9 +1158,9 @@ def safe_url(url, kind, subject, cfg, role=None):
     for it in lib["items"]:
         if it["kind"] != kind or it["subject"] != subject or not it["enabled"] or it["type"] != "image":
             continue
-        if hidden_now(it, True, have_family, have_nsfw) or not _exists(it["url"]):
+        if is_held(it) or hidden_now(it, True, have_family, have_nsfw) or not _exists(it["url"]):
             continue
-        score = (is_family_pic(it) or role in it["roles"] or not it["roles"], it["primary"], it["weight"])
+        score =(is_family_pic(it) or role in it["roles"] or not it["roles"], it["primary"], it["weight"])
         if best is None or score > best[0]:
             best = (score, it["url"])
     return best[1] if best else ""
@@ -1188,12 +1199,14 @@ def admin_view(cfg):
     for it in lib["items"]:
         d = dict(it)
         d["missing"] = not _exists(it["url"])
+        d["held"] = is_held(it)
         items.append(d)
     in_use = {u for u, *_ in _config_refs(cfg)}
-    counts = {"total": len(items), "nsfw": sum(1 for i in items if i["nsfw"]),
-              "video": sum(1 for i in items if i["type"] == "video"),
-              "review": sum(1 for i in items if not i["reviewed"]),
-              "bytes": sum(i["bytes"] for i in items)}
+    live = [i for i in items if not i["held"]]
+    counts = {"total": len(live), "nsfw": sum(1 for i in live if i["nsfw"]),
+              "video": sum(1 for i in live if i["type"] == "video"),
+              "review": sum(1 for i in live if not i["reviewed"]),
+              "bytes": sum(i["bytes"] for i in live), "held": len(items) - len(live)}
     try:
         import captains                       # base prompts for Captains and Houses (Admin > Captains)
         prompts = captains.base_prompts()
@@ -1219,7 +1232,8 @@ def admin_view(cfg):
             "group_max": group_shot.MAX, "scene_prompts": scene_prompts, "virtual_roles": virtual_roles, "scene_notes": scene_notes, "items": items, "rules": lib["rules"], "options": lib["options"], "kinds": KINDS, "modes": MODES,
             "prompts": prompts, "promotion_styles": config.promotion_styles(),
             "subjects": subjects(cfg), "in_use": sorted(in_use), "counts": counts, "family": family(cfg),
-            "rule_defaults": RULE_DEFAULTS, "slots": slot_status(cfg), "nsfw_words": NSFW_WORDS.pattern}
+            "rule_defaults": RULE_DEFAULTS, "slots": slot_status(cfg), "nsfw_words": NSFW_WORDS.pattern,
+            "held": sorted(":".join(k) for k in HELD)}
 
 
 # ------------------------------------------------------------ generation --

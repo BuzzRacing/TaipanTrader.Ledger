@@ -4185,7 +4185,7 @@ class Game:
         if p["lot"]["qty"] <= 0:
             p.pop("lot", None)
         self._detail = {"good": g, "qty": q, "total": cost, "unit": unit, "lot": True}
-        return tx("m.bought_lot", qty=q, good=GOODS[g]["name"], cost=money(cost))
+        return tx(self._trade_say(p, "m.bought_lot"), qty=q, good=GOODS[g]["name"], cost=money(cost))
 
     def _dumped(self, p, g, q, gain, mid):
         """Selling a lot far below the posted price (a lot so big it sinks the price, or dealers out of silver) spoils the market (rules.standing): standing lost,
@@ -5078,7 +5078,7 @@ class Game:
             p["year_goal"] = self.s["turn"] // 12
         self._ev("players", "contract_taken", "{} took the Mayor's {} ({}), due {}".format(
             p["name"], slot, self._contract_text(o), date_label(o["due"])), p, contract=o)
-        return tx("m.contract_taken", what=self._contract_text(o), due=date_label(o["due"]), fee=money(o["fee"]))
+        return tx(self._trade_say(p, "m.contract_taken"), what=self._contract_text(o), due=date_label(o["due"]), fee=money(o["fee"]))
 
     def contracts_view(self, p):
         if self._contract_rules() is None:
@@ -5549,7 +5549,7 @@ class Game:
         self._tally(p, "yard", cost)
         n = sum(n for _i, n in plan)
         self._detail = {"cannons": n, "price": cost, "ships": [p["ships"][i]["name"] for i, _n in plan]}
-        return tx("m.cannons_filled", n=n, cost=money(cost), ships=len(plan))
+        return tx(self._trade_say(p, "m.cannons_filled"), n=n, cost=money(cost), ships=len(plan))
 
     def _act_sell_gun(self, p, a):
         sh = self._ship(p, a)
@@ -5593,7 +5593,7 @@ class Game:
         self._tally(p, "repair", spent)
         self._book(p, "repairs", -spent)
         self._detail = {"points": fixed, "cost": spent, "note": "{} hull points".format(fixed)}
-        return tx("m.repaired", cost=money(spent))
+        return tx(self._trade_say(p, "m.repaired"), cost=money(spent))
 
     def _act_protection(self, p, a):
         self._home_only(p, tx("w.the_agent"))
@@ -5606,7 +5606,7 @@ class Game:
         self._book(p, "protection", -cost)
         p["protect"] = R["liyuen"]["protect_months"]
         p["protect_buys"] = int(p.get("protect_buys", 0)) + 1
-        return tx("m.protected", cost=money(cost), months=p["protect"])
+        return tx(self._trade_say(p, "m.protected"), cost=money(cost), months=p["protect"])
 
     def _act_sail(self, p, a):
         dest = a.get("dest")
@@ -5949,7 +5949,7 @@ class Game:
                     p["log"].append(tx("l.protect_lapsed"))
                     self._ev("finance", "protect_lapsed", "{}: protection has run out".format(p["name"]), p)
                 elif p["protect"] == R["liyuen"]["renew_at"]:
-                    p["log"].append(tx("l.protect_low", months=p["protect"], s="" if p["protect"] == 1 else "s",
+                    p["log"].append(tx(self._trade_say(p, "l.protect_low"), months=p["protect"], s="" if p["protect"] == 1 else "s",
                                        home=PORTS[home_of(p)]["name"]))
                     self._ev("finance", "protect_low", "{}: protection runs out in {} month(s); warned".format(
                         p["name"], p["protect"]), p)

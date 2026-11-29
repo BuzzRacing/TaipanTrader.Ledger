@@ -36,6 +36,7 @@ from collections import OrderedDict
 
 import cast
 import house_voice
+import receipt_ration
 import usage
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -779,8 +780,12 @@ class Planner:
         texts = list(texts or [])[:limit] if limit else list(texts or [])
         return [self.line(t, kind, port, officer) for t in texts]
 
-    def msg(self, text, port=None, officer=None):
+    def msg(self, text, port=None, officer=None, visit=None):
+        """visit: (game id, captain id, month, port) for a receipt of the player's own action, so it is
+        rationed (receipt_ration.py); None reads it."""
         if not self.ready():
+            return None
+        if visit and not receipt_ration.allow(self.cfg, self.text, self.matcher.key(text), visit):
             return None
         return self.line(text, "msg", port, officer)
 
@@ -890,7 +895,8 @@ class Planner:
             most = LOG_MAX
         ranked = []
         for i, (text, key, fields) in enumerate(shown):
-            rank = LOG_RANK.get(key, 10) if key else 0
+            # A banked line (l.robbed.8) ranks as its bank (l.robbed).
+            rank = LOG_RANK.get(key, LOG_RANK.get(receipt_ration.bank_of(key), 10)) if key else 0
             if key and key.startswith("l.jail_"):
                 rank = max(rank, JAIL_RANK.get(key, 10))
             if rank < VOICE_FLOOR or (key in ROUTINE_LOG and not v.get("read_routine_log")):

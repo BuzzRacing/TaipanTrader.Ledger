@@ -19,6 +19,8 @@ import jail_text
 import legend_cast
 import legend_text
 import persona_sheet as _ps
+import receipt_ration
+import single_text
 import strings
 import table_chatter
 import robbery_text
@@ -774,6 +776,10 @@ for _k, _stem in spice_text.STEMS.items():
     LINE_DEFAULTS[_k] = LINE_DEFAULTS[_first]
     OFFICER_KEYS = OFFICER_KEYS | {_k} if _first in OFFICER_KEYS else OFFICER_KEYS - {_k}
     MAYOR_KEYS = MAYOR_KEYS | {_k} if _first in MAYOR_KEYS else MAYOR_KEYS - {_k}
+# The banks of once-single lines (single_text.py): each read by whoever reads the plain line.
+for _k, _stem in single_text.STEMS.items():
+    if _stem in LINE_DEFAULTS:
+        LINE_DEFAULTS[_k] = LINE_DEFAULTS[_stem]
 
 # Short spoken versions of lines with amounts in them. The screen still shows the
 # full wording; the voice says this instead, so a line sounds the same however
@@ -914,6 +920,7 @@ SAY.update(trade_text.SAY)
 SAY.update(robbery_text.SAY)
 # The second helping of banked lines (spice_text.py).
 SAY.update(spice_text.SAY)
+SAY.update(single_text.SAY)
 # The same, for lines whose family-friendly wording differs.
 SAY_FAMILY = {
     "e.counter_cost": "My price is more than you're carrying, Captain. I don't do favours on credit.",
@@ -952,6 +959,7 @@ SAY_FAMILY.update(trade_text.SAY_FAMILY)
 SAY_FAMILY.update(jail_text.SAY_FAMILY)
 SAY_FAMILY.update(robbery_text.SAY_FAMILY)
 SAY_FAMILY.update(spice_text.SAY_FAMILY)
+SAY_FAMILY.update(single_text.SAY_FAMILY)
 house_voice.apply_say(SAY, SAY_FAMILY)
 for _k, _v in house_voice.family_gift_say(strings.FAMILY).items():
     SAY_FAMILY.setdefault(_k, _v)
@@ -989,6 +997,7 @@ VOICE_DEFAULTS = {
     "lines": {},
     "say": {},    # key -> spoken version ("" = read the line exactly as shown)
     "table_routine": copy.deepcopy(table_chatter.DEFAULTS),   # how often the Table's routine voyage lines are said
+    "receipts": copy.deepcopy(receipt_ration.DEFAULTS),       # how often receipts are read aloud
 }
 
 ID_RE = re.compile(r"^[a-z][a-z0-9_]{0,23}$")
@@ -1188,4 +1197,5 @@ def clean(cfg, url_re, errors):
             say[key] = _text(txt, 400)
     nv["say"] = say
     nv["table_routine"] = table_chatter.rules(v.get("table_routine"))
+    nv["receipts"] = receipt_ration.rules(v.get("receipts"))
     cfg["voice"] = nv

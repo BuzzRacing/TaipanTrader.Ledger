@@ -78,7 +78,7 @@ def test_commission_keeps_award_figures_when_captain_changes(captain_game):
     assert award["record"]["ships"] == len(captain["ships"])
     assert award["record"]["next"]["id"] == "senior_merchant"
     assert award["record"]["ranks"][3]["id"] == "merchant"
-    captain["cash"] = 2000000
+    captain["cash"] = 10 ** 11                   # past Hong Master, the top of the ladder, in a game of any length
     captain["name"] = "Changed name"
     game.s["turn"] += 3
     game._check_promotions()
@@ -142,7 +142,7 @@ def test_rank_styles_and_portrait_roles_cover_every_commission():
     for rank in config.defaults()["ranks"][1:]:
         assert rank["id"] in styles
         assert "mayor_" + rank["id"] in roles
-    assert len({tuple(styles[r][k] for k in ("tone", "paper", "metal")) for r in styles if r != "debtor"}) == 6
+    assert len({tuple(styles[r][k] for k in ("tone", "paper", "metal")) for r in styles if r != "debtor"}) == len(styles) - 1     # every rank its own look
 
 
 def test_server_adds_only_the_captains_award_history_without_mutating_save(captain_game, monkeypatch):

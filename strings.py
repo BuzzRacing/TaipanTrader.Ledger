@@ -2608,6 +2608,11 @@ import spice_text as _spice_text  # noqa: E402
 EN.update(_spice_text.EN)
 FAMILY.update(_spice_text.FAMILY)
 
+# Banks for the lines that had only one wording (single_text.py, 29 Nov 2026).
+import single_text as _single_text  # noqa: E402
+EN.update(_single_text.EN)
+FAMILY.update(_single_text.FAMILY)
+
 # The house voice (19 Nov 2026): every spoken line in Madam Shek Yu-lan's style (house_voice.py). The
 # wording it replaces becomes the family-friendly wording. Keep this after every other EN/FAMILY update.
 import house_voice as _house_voice  # noqa: E402
