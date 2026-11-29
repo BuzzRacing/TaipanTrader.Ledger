@@ -119,7 +119,7 @@ const Tutor = (() => {
       shown[cid] = (shown[cid] || []).filter(id => !pool.some(i => i.id === id));
       left = pool.filter(i => pool.length < 2 || i.id !== last);
     }
-    const fitting = strict || plain ? left : left.filter(i => i.r.includes(mood));
+    const fitting = strict || plain ? left : left.filter(i => Media.inRole(i, mood));
     const item = Media.pickFace(fitting.length ? fitting : left, cid, { profile: plain });
     shown[cid] = (shown[cid] || []).concat(item.id);
     return item;

@@ -147,7 +147,7 @@ const Battle = (() => {
     const c = clip && typeof VS !== "undefined" && VS.cast ? VS.cast[clip.c] : null;
     if (!c) { who.hidden = true; return; }
     const all = typeof Media !== "undefined" ? Media.items("persona", clip.c, "", false) : [];
-    const moody = mood ? all.filter(i => (i.r || []).includes(mood)) : [];
+    const moody = mood ? all.filter(i => Media.inRole(i, mood)) : [];
     let urls = (moody.length ? moody : all).map(i => i.u);
     urls = Array.from(new Set(urls));
     if (!urls.length && c.portrait) urls = [c.portrait];

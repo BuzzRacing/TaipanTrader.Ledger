@@ -1522,7 +1522,7 @@ class Handler(BaseHTTPRequestHandler):
 
     # ------------------------------------------------------------- stats --
     def _finale_get(self, work=finale.book, what="finale's ledger"):
-        """The finale's Ledger of the Voyage (finale.py), or the Voyage Chronicle (chronicle.py): every
+        """The finale's figures (finale.py), or the Voyage Chronicle (chronicle.py): every
         house's story, worked out from the journal up to the close. Only once the game has ended (or is
         in free play after the end)."""
         with HUB.cond:

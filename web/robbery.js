@@ -47,7 +47,7 @@ const Robbery = (() => {
   }
 
   /* ---- pictures ---------------------------------------------------------------------------------------- */
-  const hasRole = (i, r) => (i.r || []).includes(r);
+  const hasRole = (i, r) => Media.inRole(i, r);       // a mood counts as a role or a tag
   const clean = i => (i.g || []).includes("clean");
   const shuffle = a => { const r = a.slice(); for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; };
   /* Everything she has in the Media Library, dealt round-robin across her moods so two faces in a row are never the

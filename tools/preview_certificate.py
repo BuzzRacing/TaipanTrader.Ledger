@@ -120,7 +120,7 @@ const S = { game_id: "preview", players: [{ id: "p1", name: "Anthony", firm: "Si
 function open() {
   Certificate.use(certFacts, "preview");
   Certificate.show({ state: S, data: D, quick: QUICK, onDone: () => { document.getElementById("app").innerHTML =
-    '<p style="color:#f3e6c8;padding:2rem;font:1.2rem Georgia,serif">The Ledger of the Voyage would open here. <button onclick="open()">Open the certificate again</button></p>'; } });
+    '<p style="color:#f3e6c8;padding:2rem;font:1.2rem Georgia,serif">The Voyage Chronicle would open here. <button onclick="open()">Open the certificate again</button></p>'; } });
 }
 open();
 </script></body></html>'''

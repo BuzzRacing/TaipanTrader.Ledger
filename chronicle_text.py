@@ -9,7 +9,7 @@ its mood guarantees. The moneylender never names herself: Admin > Brand can cast
 """
 
 EN = {
-    "chron.open": "Voyage Chronicle (preview)",
+    "chron.open": "Read your Voyage Chronicle",
     "chron.title": "The Voyage Chronicle",
     "chron.cover_name": "{name} {epithet}",
     "chron.cover_house": "House of {firm}",

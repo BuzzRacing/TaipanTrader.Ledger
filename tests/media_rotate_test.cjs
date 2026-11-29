@@ -23,3 +23,15 @@ const faces = opts => new Set(Array.from({ length: 300 }, () => M.pickFace(list,
 assert.equal(faces({ profile: true }).size, 5, 'a story face for her profile takes turns');
 assert.deepEqual([...faces({})].sort(), ['c', 'e'], 'a story face otherwise keeps to clips');
 console.log('Persona rotation: profile pictures take turns, emotions keep their clips');
+
+// A feeling counts as a role or a tag (28 Nov 2026); other roles are matched as roles alone.
+M.setup({ items: { persona: { amy: [Object.assign(item('r', 'image', ['sly']), {}), Object.assign(item('t', 'image', ['idle']), { g: ['Hungry'] }),
+  Object.assign(item('w', 'image', ['idle']), { g: ['speaking', 'wallpaper'] }), item('i', 'image', ['idle']), Object.assign(item('s', 'image', ['speaking']), { g: [] })] } },
+  rules: { defaults: { persona: { mode: 'random', seconds: 7 } }, subjects: {} } });
+const ids = role => M.items('persona', 'amy', role).map(i => i.id).sort().join();
+assert.equal(ids('hungry'), 't', 'a feeling carried only as a tag');
+assert.equal(ids('sly'), 'r', 'a feeling carried as a role');
+assert.equal(ids('speaking'), 's', 'speaking is a role, not a feeling');
+assert.equal(M.has('persona', 'amy', 'hungry', { strict: true }), true);
+assert.equal(M.choose('persona', 'amy', 'hungry', { strict: true, slot: 'h' }).id, 't');
+console.log('Feelings: found by role or tag');

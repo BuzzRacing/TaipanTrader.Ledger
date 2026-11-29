@@ -82,11 +82,17 @@ const Media = (() => {
   const PROFILE = ["", "portrait", "help", "speaking", "idle"];
   const profile = (kind, role, opts) => kind === "persona" && !(opts && opts.scene) && PROFILE.includes(role || "");
 
+  /* A feeling is filed on some pictures as a role and on others only as a tag ("sly" is a role, "hungry" a tag),
+     so a request for one looks at both (28 Nov 2026). Every other role is matched as a role alone. */
+  const FEELINGS = ["happy", "angry", "sly", "sad", "hungry", "bored", "curious", "asleep"];
+  const inRole = (i, r) => (i.r || []).includes(r) ||
+    (FEELINGS.includes(r) && (i.g || []).some(t => String(t).toLowerCase() === r));
+
   /* Items for one subject (or several) in one role. An item with no roles fits any role.
      Without a match the kind's usual role is tried, then a persona's profile pictures. */
   function pool(kind, subjects, role, opts) {
     const all = [].concat(...[].concat(subjects).map(s => ((L.items[kind] || {})[s] || []))).filter(i => sceneOk(i, opts.scene));
-    const fits = r => all.filter(i => !r || !i.r.length || i.r.includes(r) || (opts.scene && sceneOf(i) === opts.scene));
+    const fits = r => all.filter(i => !r || !i.r.length || inRole(i, r) || (opts.scene && sceneOf(i) === opts.scene));
     let list = fits(role);
     if (!list.length && !opts.strict && !opts.scene) {
       if (role !== L.fallback[kind]) list = fits(L.fallback[kind]);
@@ -249,7 +255,7 @@ const Media = (() => {
         if (item) swap(el, item); else el.remove();
       });
     },
-    html, has, choose, fallback,
+    html, has, choose, fallback, inRole,
     /* Only this subject's pictures and clips carrying a tag set in the Media Library, and nothing else: the
        Voyage Chronicle's persona slots (chronicle-*). Tagged pictures still show everywhere else too. */
     tagged(kind, subject, tag) {
@@ -260,7 +266,7 @@ const Media = (() => {
     items(kind, subjects, role, video, scene) {
       const out = [];
       [].concat(subjects).forEach(s => ((L.items[kind] || {})[s] || []).forEach(i => {
-        if (sceneOk(i, scene || "") && (!role || !i.r.length || i.r.includes(role) || (scene && sceneOf(i) === scene)) && ((video && !imagesOnly) || i.t === "image")) out.push(i);
+        if (sceneOk(i, scene || "") && (!role || !i.r.length || inRole(i, role) || (scene && sceneOf(i) === scene)) && ((video && !imagesOnly) || i.t === "image")) out.push(i);
       }));
       return out;
     },

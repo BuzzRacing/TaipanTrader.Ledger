@@ -268,9 +268,10 @@ body.player .vc-map .chart .port .label-leader { stroke: color-mix(in srgb, var(
 
 /* 3: the magazine cover */
 .p3 .vc-shade { background: linear-gradient(180deg, rgba(10,7,5,.72), transparent 22%), linear-gradient(0deg, rgba(10,7,5,.92), rgba(10,7,5,.5) 22%, transparent 44%); }
-.p3 .vc-mast { top: .4cqh; left: 0; right: 0; text-align: center; pointer-events: none; } .p3 .vc-mark { font-size: min(12.6cqw, 17cqh); }
-.p3 .vc-strap { top: min(15.4cqw, 20.5cqh); left: 2.4cqw; right: 2.4cqw; display: flex; justify-content: space-between; gap: 1rem; font: 700 clamp(.65rem, 1.15cqw, 1.1rem) var(--special); letter-spacing: .24em; text-transform: uppercase; text-shadow: 0 2px 8px #000; border-top: 2px solid rgba(255,231,171,.7); padding-top: .5em; }
-.p3 .vc-code { top: min(19.5cqw, 27cqh); right: 2.4cqw; background: #fff; color: #000; padding: .35rem .45rem .15rem; font: 700 .6rem var(--special); letter-spacing: .18em; text-align: center; }
+/* on a wide screen the masthead stays inside the top sixth, clear of the faces */
+.p3 .vc-mast { top: 4.2cqh; left: 0; right: 0; text-align: center; pointer-events: none; } .p3 .vc-mark { font-size: min(8cqw, 10.5cqh); }
+.p3 .vc-strap { top: .9cqh; left: 2.4cqw; right: 2.4cqw; display: flex; justify-content: space-between; gap: 1rem; font: 700 clamp(.65rem, 1.15cqw, 1.1rem) var(--special); letter-spacing: .24em; text-transform: uppercase; text-shadow: 0 2px 8px #000; border-bottom: 1px solid rgba(255,231,171,.6); padding-bottom: .35em; }
+.p3 .vc-code { top: 17cqh; right: 2.4cqw; background: #fff; color: #000; padding: .35rem .45rem .15rem; font: 700 .6rem var(--special); letter-spacing: .18em; text-align: center; }
 .p3 .vc-code i { display: block; width: 92px; height: 34px; margin: 0 auto; background: repeating-linear-gradient(90deg, #000 0 2px, #fff 2px 3px, #000 3px 4px, #fff 4px 7px, #000 7px 10px, #fff 10px 12px); }
 .p3 .vc-col-l, .p3 .vc-col-r { bottom: 3cqh; width: 28cqw; text-shadow: 0 2px 12px #000, 0 0 3px #000; } .p3 .vc-col-l { left: 2.4cqw; } .p3 .vc-col-r { right: 2.4cqw; text-align: right; }
 #vc .p3 h3 { font: 900 min(3.5cqw, 5.2cqh) / .98 var(--serif); text-transform: uppercase; color: var(--brass-hi); }
@@ -306,7 +307,7 @@ body.player .vc-map .chart .port .label-leader { stroke: color-mix(in srgb, var(
   .p1 .vc-acts { left: 0; right: 0; bottom: 1.4cqh; flex-direction: row; justify-content: center; }
   .p2 .vc-names, .p2 .vc-names.many { left: 4cqw; right: 4cqw; grid-template-columns: repeat(2, 1fr); row-gap: .6cqh; } .p2 .vc-names div { font-size: 9cqw; } .p2 .vc-names small { font-size: 3cqw; }
   .p2 .vc-low { bottom: 8cqh; } .p2 .vc-glow { font-size: 10.2cqw; } #vc .p2 h2 { font-size: 5cqw; } .p2 .vc-when { font-size: 3.4cqw; } .p2 .vc-acts { justify-content: center; gap: .6rem; }
-  .p3 .vc-mark { font-size: 10.8cqw; } .p3 .vc-strap { top: 13.6cqw; font-size: 2.4cqw; letter-spacing: .1em; } .p3 .vc-code { display: none; }
+  .p3 .vc-mast { top: .4cqh; } .p3 .vc-mark { font-size: 10.8cqw; } .p3 .vc-strap { top: 13.6cqw; font-size: 2.4cqw; letter-spacing: .1em; border: 0; border-top: 2px solid rgba(255,231,171,.7); padding: .5em 0 0; } .p3 .vc-code { display: none; }
   .p3 .vc-col-l, .p3 .vc-col-r { width: 46cqw; bottom: 19cqh; } #vc .p3 h3 { font-size: 6.4cqw; } .p3 .vc-col-l p, .p3 .vc-col-r p { font-size: 3.2cqw; }
   .p3 .vc-col-r hr, .p3 q, .p3 cite, .p3 .vc-col-l hr, .p3 .vc-col-l hr ~ * { display: none; }
   .p3 .vc-centre { left: 3cqw; right: 3cqw; } #vc .p3 .vc-centre h2 { font-size: 8.4cqw; } .p3 .vc-centre h2 span { font-size: 2.8cqw; }

@@ -56,7 +56,7 @@ const choose=source.slice(source.indexOf('function chooseArt('),source.indexOf('
 const dedicated={t:'image',u:'table-host.jpg',g:['table-host'],r:['wallpaper','speaking']};
 const wide={t:'image',u:'ledger.jpg',g:['master-shot'],r:['wallpaper','host']};
 const portrait={t:'image',u:'portrait.jpg',g:[],r:['portrait'],p:true};
-const context=vm.createContext({Media:{items:()=>[wide,dedicated,portrait]},tableArt:{personas:{gamemaster:{host:'bundled.webp'}}}});
+const context=vm.createContext({Media:{items:()=>[wide,dedicated,portrait],inRole:(i,role)=>(i.r||[]).includes(role)},tableArt:{personas:{gamemaster:{host:'bundled.webp'}}}});
 vm.runInContext(choose,context);
 assert.equal(context.chooseArt('gamemaster','host','one'),dedicated,'explicit Table host art survives its shared wallpaper role');
 assert.equal(context.chooseArt('gamemaster','unknown','one'),portrait,'unrelated wide paintings stay out of the figure slot');

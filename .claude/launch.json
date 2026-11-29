@@ -20,16 +20,6 @@
       "port": 8791
     },
     {
-      "name": "chronicle-test",
-      "runtimeExecutable": "python",
-      "runtimeArgs": [
-        "C:/Users/madli/AppData/Local/Temp/claude/ecb25ea07d140ac8/3f3fa1d2-f284-4ff1-8e06-d7bfe186d1b0/scratchpad/run/server.py",
-        "--port",
-        "8793"
-      ],
-      "port": 8793
-    },
-    {
       "name": "crimson-ledger-dev2",
       "runtimeExecutable": "python",
       "runtimeArgs": [

@@ -3698,15 +3698,11 @@ app.addEventListener("click", async e => {
     case "newgame_no": ui.confirmNew = false; return render();
     case "newgame": ui.confirmNew = false; ui.meOpen = false; return act("new_game");
     case "free_play": return act("free_play");
-    case "ledger": return Ceremony.openLedger(S, D, app);
     case "chronicle": return location.assign("/chronicle?house=" + encodeURIComponent(S.me.id));
     case "certificate": return typeof Certificate !== "undefined" ? Certificate.open(S, D) : null;   // the Voyage Certificate, again
     default: if (d.act.startsWith("cx_")) return Customs.click(d);
   }
 });
-
-// The finale's "Continue free play" button (ceremony.js) carries the whole world on past the last month.
-window.addEventListener("ceremony:free-play", () => { if (S && S.me) act("free_play"); });
 
 /* ------------------------------------------------------------ the Tally Book -- */
 /* The Tally Book (stats.js at /stats?embed=1) opens inside this same window, never a new one,

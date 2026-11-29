@@ -415,7 +415,7 @@ function chooseArt(who, mood, key, port, story) {
   const dedicated = catalog.filter(i => i.t === 'image' && (i.g || []).includes('table-' + mood));
   const bundled = tableArt.personas[who]?.[mood];
   if (!dedicated.length && bundled) return { u: '/assets/table/' + bundled, t: 'image' };
-  const pick = dedicated.length ? dedicated : list.filter(i => (i.r || []).includes(mood));
+  const pick = dedicated.length ? dedicated : list.filter(i => Media.inRole(i, mood));
   if (pick.length) {
     let hash = 0;
     for (const c of String(key)) hash = ((hash << 5) - hash + c.charCodeAt(0)) | 0;

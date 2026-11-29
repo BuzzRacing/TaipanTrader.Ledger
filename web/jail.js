@@ -81,8 +81,7 @@ const Jail = (() => {
     plea:   ["sly", "speaking", "angry", "idle", "happy"]
   };
   const shuffle = a => { const r = a.slice(); for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; };
-  /* "hungry" is a tag, not a library role (as at the Port Authority's desk). */
-  const hasRole = (i, r) => r === "hungry" ? (i.g || []).includes(r) : (i.r || []).includes(r);
+  const hasRole = (i, r) => Media.inRole(i, r);       // a mood counts as a role or a tag ("hungry" is only a tag)
   function faceDeck(cid, port, kind, shift, avoidId) {
     // no jailer is ever happy (owner's decision, 27 Nov 2026): a warden looks hungry in that place
     const moods = MOODS[kind] || MOODS.month;
