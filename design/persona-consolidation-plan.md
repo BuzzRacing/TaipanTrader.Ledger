@@ -121,6 +121,12 @@ when settings load (`engine.configure`), so every prompt the server composes fol
 composed prompt from the live game, so they still read her identity out of it (costume edits do not
 reach those tools yet).
 
+*Phase 3 built 28 Nov:* the Cast list is grouped with a filter; the 40 port women turned out to be in
+use (stage, tab rail, promotion certificates), so all 40 are picture-only cards ("Port faces") written
+in `port_faces.py` and saved as `port_faces` in settings; `mayor_cast.py` and `port_cast.py` are
+deleted. Not done: guest captains (they have their own Admin > Captains page), and a clean dress field
+for port faces (their clean twin is still reworded in the browser).
+
 **Phase 3. Everyone on the list.** Cast list grouped and filterable: Crew, Port Authority, Wardens,
 Storytellers and Legends, House, Port faces, Guests. A "picture only" card type for people who never
 speak. Decide the port women (see Decisions). Delete `mayor_cast.py` and `port_cast.py`.
