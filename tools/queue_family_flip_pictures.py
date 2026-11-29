@@ -10,8 +10,8 @@ flips it between the two (Safe = Family Friendly on, Unsafe = off). Which pictur
 so the unsafe ones must be filed NSFW (this tool does that), and anything you tag "nsfw-or-safe" by hand in the
 Media Library joins the rotation.
 
-Each prompt starts from the persona's OWN cast prompt (the live game's, else this folder's cast.py), exactly like
-queue_persona_pairs.py, so her face stays close to her profile picture.
+Each prompt is put together from the persona's Persona Sheet as her card reads on the live game: her clean look
+for the safe picture, her boudoir look for the unsafe one.
 
 Usage (run on BIGBOX; the Pi trusts its Admin requests):
     python tools/queue_family_flip_pictures.py                      the four default personas, one picture per state
@@ -64,6 +64,17 @@ PROPER = [
 ]
 
 
+def sheet_prompt(cid, kind):
+    """Her flip picture from her Persona Sheet: her clean look for the safe one, her boudoir look (dressed, coming
+    undone) for the unsafe one. None when she has no full sheet; the old rewording of her portrait prompt is used."""
+    ps = qpp.live_sheets.persona_sheet
+    if not ps.has_home(cid):
+        return None
+    if kind == "safe":
+        return "{}, {}, {}, {}".format(ps.parts(cid, "clean")[0], SAFE_STATE, FRAME, SAFE_STYLE)
+    return "{}, {}, {}, {}".format(ps.parts(cid, "boudoir")[0], UNSAFE_STATE, FRAME, UNSAFE_STYLE)
+
+
 def safe_prompt(base):
     desc, _tail = qpp.split(base)
     for pat, rep in qpp.DECENT + PROPER:
@@ -100,7 +111,7 @@ def main():
             if a.only and kind != a.only:
                 continue
             total += 1
-            prompt = safe_prompt(base) if kind == "safe" else unsafe_prompt(base)
+            prompt = sheet_prompt(cid, kind) or (safe_prompt(base) if kind == "safe" else unsafe_prompt(base))
             job = {"kind": "persona", "subject": cid, "roles": ROLES, "prompt": prompt[:6000], "aspect": "1:1",
                    "count": max(1, min(8, a.count)), "nsfw": "no" if kind == "safe" else "yes",
                    "tags": TAG_BOTH + (", safe, clean" if kind == "safe" else ", unsafe")}

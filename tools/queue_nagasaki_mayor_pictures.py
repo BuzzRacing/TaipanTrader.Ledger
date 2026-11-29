@@ -23,10 +23,20 @@ import argparse
 import json
 import sys
 import urllib.request
+import os
 
-WHO = ("An unmistakably adult Dutch-Japanese Eurasian woman (age 40) with hazel eyes and a slim, curvy figure, "
-       "honey-brown hair with a jade comb, a former pirate queen who is now the lady mayor of Nagasaki in 1860, "
-       "she is the only person in the picture")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import live_sheets  # noqa: E402  (also puts the game folder on the path)
+import port_faces  # noqa: E402
+
+FACE = dict(port_faces.FACES["nagasaki"]["mayor"])      # her card as shipped; main() swaps in the live game's
+
+
+def who():
+    """Who she is, from her card (Admin > Cast & Voices > Port faces > Mayor of Nagasaki)."""
+    return ("An unmistakably adult {who}, {hair}, a former pirate queen who is now the lady mayor of Nagasaki in "
+            "1860, she is the only person in the picture").format(**FACE)
+
 
 TAIL = {
     "topless": ", romanticized 1860 China Seas glamour photograph, completely topless, bold magazine-centerfold "
@@ -69,7 +79,7 @@ SCENES = [
 
 def prompt(i, aspect):
     name, tier, doing, light = SCENES[i]
-    return "{}, {}, {}{}".format(WHO, doing, light, TAIL[tier].format(aspect=aspect))[:6000]
+    return "{}, {}, {}{}".format(who(), doing, light, TAIL[tier].format(aspect=aspect))[:6000]
 
 
 def main():
@@ -81,6 +91,9 @@ def main():
     ap.add_argument("--dry", action="store_true")
     a = ap.parse_args()
     server = a.server.rstrip("/")
+    cfg = live_sheets.use(server)
+    if cfg:
+        FACE.update(cfg["port_faces"]["nagasaki"]["mayor"])
     count = max(1, min(8, a.count))
     picks = [int(x) for x in a.only.split(",") if x.strip().isdigit() and 1 <= int(x) <= len(SCENES)] or \
         list(range(1, len(SCENES) + 1))

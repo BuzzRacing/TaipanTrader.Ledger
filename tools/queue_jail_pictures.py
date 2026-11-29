@@ -1,7 +1,7 @@
 """Queue the jail pictures (19 Nov 2026) on the live game (the Pi): 20 pictures, one job each.
 
   Media Library > Personas > (warden)   one photo of each port's warden: roles "portrait" and "speaking"
-                                         (warden_<port>, prompts from jail_cast.py, the same as her cast card)
+                                         (warden_<port>, her nude look from her Persona Sheet)
   Media Library > Ports > (port)         one jail cell for each port: role "jail_cell" (16:9, behind her on
                                          the jail screen)
 
@@ -20,7 +20,9 @@ import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-import cast  # noqa: E402  (the wardens' own prompts, with {adult} and {style} filled in)
+import persona_sheet  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import live_sheets  # noqa: E402
 
 SERVER = (sys.argv[1] if len(sys.argv) > 1 else "http://192.168.1.69:8765").rstrip("/")
 ONLY = sys.argv[2].lower() if len(sys.argv) > 2 else ""
@@ -58,10 +60,10 @@ CELLS = {
 
 def jobs():
     out = []
-    for cid, ch in cast.CHARACTERS.items():
-        if cid.startswith("warden_"):
+    for cid in sorted(persona_sheet.SHEETS):
+        if cid.startswith("warden_") and persona_sheet.has_home(cid):
             out.append(("wardens", {"kind": "persona", "subject": cid, "roles": ["portrait", "speaking"],
-                                    "prompt": ch["portrait_prompt"], "aspect": "3:4", "count": 1, "nsfw": "auto",
+                                    "prompt": persona_sheet.compose(cid, "nude"), "aspect": "3:4", "count": 1, "nsfw": "yes",
                                     "tags": "jail warden"}))
     for port, scene in CELLS.items():
         out.append(("cells", {"kind": "port", "subject": port, "roles": ["jail_cell"], "prompt": scene + CELL_TAIL,
@@ -70,6 +72,7 @@ def jobs():
 
 
 def main():
+    live_sheets.use(SERVER)
     ok = total = 0
     for group, job in jobs():
         if ONLY and group != ONLY:

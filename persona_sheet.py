@@ -13,6 +13,7 @@ A sheet's fields:
   clean ... nude  what she wears at each look. sultry goes with her pose; sultry_plain is the same step
                   without a pose, for pictures that bring a scene of their own.
   garment         her outer garment in a few words, for scenes that dress everyone alike.
+  battle, battle_clean   her battle dress and weapon in the finale group poster (optional).
   pose            her pose in the sultry look.
   wide            her wide 16:9 scene (wallpaper, master shot).
   motion          what moves in a video clip of her.
@@ -92,6 +93,8 @@ FIELDS = (
     ("topless", "Wears: topless", "Wardrobe", "Say \"completely topless\"; \"bare\" does not render."),
     ("nude", "Wears: nude", "Wardrobe", "Say \"completely naked\"."),
     ("garment", "Outer garment", "Wardrobe", "A few words, for scenes that dress everyone alike."),
+    ("battle", "Wears: battle", "Wardrobe", "The finale group poster: her battle dress and her weapon. Left empty, she wears her sultry costume and is handed a spare weapon."),
+    ("battle_clean", "Wears: battle, clean", "Wardrobe", "The same, buttoned up, for the family poster."),
     ("motion", "Motion", "Video clips", "What moves. The look comes from the picture."),
 )
 TEXT = tuple(f[0] for f in FIELDS)
@@ -193,6 +196,8 @@ SHEETS = {
         "topless": "completely topless under the open frock coat, oxblood sash low on her hips, logbook and chronometer her only cover",
         "nude": "completely naked and unashamed at the rail, the open frock coat fallen behind her, oxblood sash trailing from one hand, turned three-quarters away with the chronometer held low",
         "garment": "her lacquer-black frock coat and oxblood sash",
+        "battle": "a long lacquer-black frock coat swept back by the blast over an ivory corset and oxblood sash, dark trousers and tall boots, a smoking flintlock pistol held low in one hand",
+        "battle_clean": "a long lacquer-black frock coat buttoned over an ivory high-collared blouse, oxblood sash, black tricorn, dark trousers and tall boots, a smoking flintlock pistol held low in one hand",
         "pose": "leaning back against the ship's rail with one hip cocked, chin tilted down and eyes up at the viewer, pulling a glove off with her teeth",
         "wide": "alone at the helm of the schooner as a typhoon front glows crimson behind her, brass instruments gleaming, the lights of Hong Kong spread far below",
         "motion": "coat tails and loose strands of hair stirring in the sea breeze, chronometer chain swinging, a slow knowing blink",
@@ -210,6 +215,8 @@ SHEETS = {
         "topless": "completely topless in an open leather waistcoat, powder-streaked, gun belt slung low on her hips, grinning like she dares you to say something",
         "nude": "completely naked except for the gun belt and powder-streaked skin, leaning back against a cannon with one knee raised, grinning like she dares you to say something",
         "garment": "a tobacco-leather waistcoat, cream linen shirt and oxblood sash",
+        "battle": "a tobacco-leather corset over an unlaced linen shirt with rolled sleeves, leather breeches and boots, a cutlass over her shoulder and a burning slow match in her fist, powder smudges",
+        "battle_clean": "a tobacco-leather waistcoat buttoned over a high-collared linen shirt with rolled sleeves, leather breeches and boots, a cutlass over her shoulder and a burning slow match in her fist, powder smudges",
         "pose": "straddling the cannon barrel and leaning toward the viewer with a wicked laugh, dragging the slow match slowly along her thigh",
         "wide": "alone in a smoke-filled gun deck framed by a blazing broadside, rows of brass cannon firing, sparks and embers drifting past her",
         "motion": "smoke curling off the cannon, hair whipping in the wind, the slow match glowing and swinging",
@@ -278,6 +285,8 @@ SHEETS = {
         "topless": "completely topless behind the grille, wearing only leather gloves, a velvet choker and her spectacles, the ledger resting open on the counter",
         "nude": "completely naked except for leather gloves, a velvet choker and her spectacles, seated sideways on the counter with the ledger open across her lap",
         "garment": "a charcoal banker's jacket, leather gloves and a velvet choker",
+        "battle": "a severe black leather greatcoat open over a burgundy silk corset, leather gloves, spectacles, dark trousers and boots, a pistol raised beside her shoulder",
+        "battle_clean": "a severe black leather greatcoat over a high-necked burgundy silk blouse, leather gloves, spectacles, dark trousers and boots, a pistol raised beside her shoulder",
         "pose": "leaning across the counter on both palms, chin down, eyes over her spectacles, pulling one leather glove off finger by finger",
         "wide": "alone at the heart of the great vault hall, walls of iron safes and brass grilles receding into shadow, shafts of gaslight falling on her",
         "motion": "slow fingertip tapping on the counter, a stack of silver dollars being counted, brass grille glinting",
@@ -295,6 +304,8 @@ SHEETS = {
         "topless": "completely topless and glowing in the heat, jacket open, trousers low on her hips, the abacus held to one side like a dare",
         "nude": "completely naked and glowing in the heat, stretched on a stack of silk bales with one leg bent, the abacus held to one side like a dare",
         "garment": "an imperial-jade silk jacket over dark trousers",
+        "battle": "a storm-blue Qing-era jacket with jade fastenings loosened at the neck, dark silk trousers and boots, a long musket held across her hips",
+        "battle_clean": "a storm-blue Qing-era jacket with jade fastenings buttoned to the collar, dark silk trousers and boots, a long musket held across her hips",
         "pose": "sprawled back against the silk bales with one leg stretched out, fanning herself lazily, sweat on her throat",
         "wide": "alone in a cathedral of silk bales and tea chests in a vast godown, shafts of golden light pouring through high shutters",
         "motion": "abacus beads clicking, dust motes drifting in the shutter light, a slow fan of her hand against the heat",

@@ -15,8 +15,8 @@ Two ways to count, asked on screen unless --by is given:
 What is counted: enabled pictures whose file exists. NSFW = filed NSFW; clean = not filed NSFW. Videos are not
 counted. A picture with several roles counts for each of them; one with no roles counts for all of them.
 
-Prompts: a cast member's come from her OWN cast prompt (the live game's, else this folder's cast.py), exactly as
-tools/queue_persona_pairs.py builds its pairs. A port woman's come from her own pictures already in the library.
+Prompts: a cast member's are put together from her Persona Sheet as her card reads on the live game (her nude
+look and her clean look). A port woman's come from her own pictures already in the library.
 New pictures are tagged "gap-fill" (clean ones "gap-fill, clean") so a batch is easy to find and undo.
 
 Run on BIGBOX (the Pi trusts its Admin requests): Queue_Port_Persona_Fill.bat hongkong, or
@@ -77,7 +77,7 @@ def load_cast(server):
     """{key: {name, home_port, prompt}} from the live game, topped up from this folder's cast.py."""
     out, ports = {}, {}
     try:
-        cfg = call(server, "/api/admin/all", timeout=20)["config"]
+        cfg = pairs.live_sheets.apply(call(server, "/api/admin/all", timeout=20)["config"])
         for k, v in (cfg.get("characters") or {}).items():
             out[k] = {"name": v.get("name", k), "home_port": v.get("home_port") or "",
                       "prompt": v.get("portrait_prompt") or ""}
@@ -97,18 +97,6 @@ def load_cast(server):
         if not out:
             print("Could not read cast.py either ({}).".format(e))
     return out, ports
-
-
-def warden_clean_prompts():
-    """The wardens' dressed prompts (their cast prompts are nude): each one's clean look from her Persona Sheet."""
-    argv, sys.argv = sys.argv, sys.argv[:1]
-    try:
-        import queue_jail_clean_pictures as j
-        return j.prompts()
-    except Exception:
-        return {}
-    finally:
-        sys.argv = argv
 
 
 # ---------------------------------------------------------------- prompts
@@ -131,15 +119,25 @@ def dressed(desc):
     return re.sub(r"\s+,", ",", re.sub(r"  +", " ", ", ".join(keep))).strip(" ,")
 
 
-def build(base, role, kind, take, clean_base=""):
-    """One prompt for a cast member: her cast prompt + the role's mood (none for a plain portrait) + a pose."""
+def sheet_prompt(subject, role, kind, take):
+    """One prompt for a cast member from her Persona Sheet: her nude or clean look + the role's mood (none for a
+    plain portrait) + a pose. None when she has no full sheet; build() then rewords her portrait prompt."""
+    ps = pairs.live_sheets.persona_sheet
+    if not ps.has_home(subject):
+        return None
+    mood = None if role in ("portrait", "") else pairs.MOODS.get(role, role)
+    return (ps.compose(subject, "nude" if kind == "nsfw" else "clean", mood=mood) + ", " + TAKES[take % len(TAKES)])[:6000]
+
+
+def build(base, role, kind, take):
+    """One prompt for a cast member with no full sheet: her portrait prompt + the role's mood + a pose."""
     mood = "" if role in ("portrait", "") else pairs.MOODS.get(role, role)
     extra = ", ".join(x for x in (mood, TAKES[take % len(TAKES)]) if x)
     desc, tail = split(base)
     if kind == "nsfw":
         body = ", ".join(x for x in (desc, extra, "" if re.search(r"nude|naked", desc.lower()) else pairs.NUDE) if x)
         return (body + (", " + tail if tail else ""))[:6000]
-    body = split(clean_base)[0] if clean_base else dressed(desc)
+    body = dressed(desc)
     return ", ".join(x for x in (body, extra, pairs.CLEAN_STYLE) if x)[:6000]
 
 
@@ -340,7 +338,6 @@ def main():
             print("Nothing queued.")
             return 0
 
-    clean_wardens = warden_clean_prompts()
     ok = total = 0
     for label, kind, subject, role, pic, n, have in plan:
         if kind == "port":
@@ -363,7 +360,7 @@ def main():
             total += 1
             take = have + k
             prompt = (build_port(sources, pic, take) if kind == "port"
-                      else build(base, role, pic, take, clean_wardens.get(subject, "")))
+                      else sheet_prompt(subject, role, pic, take) or build(base, role, pic, take))
             job = {"kind": kind, "subject": subject, "roles": [role], "prompt": prompt, "aspect": "3:4", "count": 1,
                    "nsfw": "yes" if pic == "nsfw" else "no", "tags": TAG if pic == "nsfw" else TAG + ", clean"}
             if a.dry:

@@ -218,8 +218,10 @@ box; the saved-prompt plumbing and `identity_from_prompt` are gone (the old-prom
 `cast.py`, for cards saved before sheets). The battle, crier, storm, shipyard, battle-seat and warden-clean
 tools read her face from her sheet. The Mayor tools follow each port Mayor's card (`follow_cards`).
 
-Still hand-written: `queue_nagasaki_mayor_pictures.py`, `queue_admin_persona_headers.py`,
-`queue_table_story_art.py`, the battle dress in `group_shot.py`, and the scene costumes and short role
-phrases inside each scene tool. `queue_port_persona_fill.py`, `queue_family_flip_pictures.py` and
-`queue_jail_pictures.py` still reword her composed portrait prompt with regex; the Recipes screen now does
-their job from the sheet. No `Queue_*.bat` file was removed.
+Leftovers finished 28 Nov: the Nagasaki Mayor, admin header and Table story-art tools read the cards; the
+group poster's battle dress is two sheet fields (Wears: battle, and its clean twin); the fill, flip and jail
+tools compose from the sheet; port faces have a "Dress: clean" field (empty until written).
+
+Still written in the tools, on purpose: each scene's own costume, pose and short role phrase ("the Harbour
+Gazette's crier"). Port-face role prompts (keeper, ship master, mayor, tax lady) are still templates inside
+`web/media-admin.js`, filled from her card. No `Queue_*.bat` file was removed.

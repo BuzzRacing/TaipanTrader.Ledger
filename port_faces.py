@@ -13,11 +13,13 @@ FIELDS = (
     ("who", "Who she is", "Her build, heritage and age in one phrase, ending with her age: \"... woman of 38\"."),
     ("hair", "Hair", ""),
     ("dress", "Dress", "What she wears."),
+    ("dress_clean", "Dress: clean", "The same outfit buttoned up, for family screens. Left empty, her dress is reworded for the clean picture."),
 )
 MAX = 400
 # A port added in Admin has no faces written for it yet: each starts as this.
 BLANK = {"who": "woman in her thirties", "hair": "glossy black hair pinned with jade and gold",
-         "dress": "a close-fitting embroidered oxblood silk jacket open very low exposing a lot of her skin"}
+         "dress": "a close-fitting embroidered oxblood silk jacket open very low exposing a lot of her skin",
+         "dress_clean": ""}
 
 FACES = {
     "hongkong": {
@@ -253,5 +255,5 @@ def clean(cfg):
         for role, _label in ROLES:
             face = mine.get(role) if isinstance(mine.get(role), dict) else {}
             default = FACES.get(port, {}).get(role, BLANK)
-            out[port][role] = {k: " ".join(str(face[k] if k in face else default[k]).split())[:MAX] for k, _l, _h in FIELDS}
+            out[port][role] = {k: " ".join(str(face[k] if k in face else default.get(k, "")).split())[:MAX] for k, _l, _h in FIELDS}
     cfg["port_faces"] = out

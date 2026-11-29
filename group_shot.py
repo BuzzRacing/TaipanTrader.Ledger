@@ -14,6 +14,7 @@ How many: in test paintings (28 Nov 2026) four and six women each came out thems
 the rest. MAX is six.
 """
 import persona_prompts_v2 as pp
+import persona_sheet
 
 SUBJECT, TALL = "finale", "finale_tall"
 SHAPES = {SUBJECT: "30:17", TALL: "13:28"}          # imagegen.ASPECTS: 1920 x 1088 and 832 x 1792
@@ -22,26 +23,8 @@ DEFAULT_CAST = ["narrator", "bosun", "comprador", "banker"]
 MIN, MAX = 2, 6
 WORDS = {2: "two", 3: "three", 4: "four", 5: "five", 6: "six"}
 
-# Each woman's battle dress and weapon: (sultry, clean). Anyone not listed wears her own costume from
-# persona_prompts_v2 and takes one of SPARE_ARMS.
-BATTLE_DRESS = {
-    "narrator": ("a long lacquer-black frock coat swept back by the blast over an ivory corset and oxblood sash, dark "
-                 "trousers and tall boots, a smoking flintlock pistol held low in one hand",
-                 "a long lacquer-black frock coat buttoned over an ivory high-collared blouse, oxblood sash, black tricorn, "
-                 "dark trousers and tall boots, a smoking flintlock pistol held low in one hand"),
-    "bosun": ("a tobacco-leather corset over an unlaced linen shirt with rolled sleeves, leather breeches and boots, a "
-              "cutlass over her shoulder and a burning slow match in her fist, powder smudges",
-              "a tobacco-leather waistcoat buttoned over a high-collared linen shirt with rolled sleeves, leather breeches "
-              "and boots, a cutlass over her shoulder and a burning slow match in her fist, powder smudges"),
-    "comprador": ("a storm-blue Qing-era jacket with jade fastenings loosened at the neck, dark silk trousers and boots, a "
-                  "long musket held across her hips",
-                  "a storm-blue Qing-era jacket with jade fastenings buttoned to the collar, dark silk trousers and boots, a "
-                  "long musket held across her hips"),
-    "banker": ("a severe black leather greatcoat open over a burgundy silk corset, leather gloves, spectacles, dark "
-               "trousers and boots, a pistol raised beside her shoulder",
-               "a severe black leather greatcoat over a high-necked burgundy silk blouse, leather gloves, spectacles, dark "
-               "trousers and boots, a pistol raised beside her shoulder"),
-}
+# Each woman's battle dress and weapon is on her Persona Sheet (fields battle and battle_clean). Anyone without one
+# wears her own costume and takes one of SPARE_ARMS.
 SPARE_ARMS = ("a flintlock pistol in her hand", "a cutlass resting on her shoulder", "a long musket across her hips",
               "a boarding axe at her side", "a brass spyglass and a pistol", "a lit slow match in her fist")
 BATTLE = ("behind them a ferocious port-to-ship gun battle at dusk: a great three-masted 1860s ship and a red-sailed war "
@@ -105,9 +88,8 @@ def prompt(cfg, cast, clean, mood="", tall=False):
     cast = _check(cfg, cast)
     women = []
     for n, key in enumerate(cast, 1):
-        if key in BATTLE_DRESS:
-            wear = BATTLE_DRESS[key][1 if clean else 0]
-        else:
+        wear = (persona_sheet.SHEETS.get(key) or {}).get("battle_clean" if clean else "battle")
+        if not wear:
             look = pp.LOOKS.get(key)
             costume = look["clean" if clean else "sultry_v1"] if look else "her own period costume"
             wear = "{}, trousers and boots, {}".format(costume, SPARE_ARMS[(n - 1) % len(SPARE_ARMS)])

@@ -581,9 +581,11 @@
   }
 
 
-  function portWoman(subject, role) {
+  function portWoman(subject, role, clean) {
     // Written on her card under Admin > Cast & Voices (port_faces.py); the server fills in every port and role.
-    return ((CFG.port_faces || {})[subject] || {})[role] || { who: "", hair: "", dress: "" };
+    // For a clean picture she wears her "Dress: clean" when the card has one.
+    const w = ((CFG.port_faces || {})[subject] || {})[role] || { who: "", hair: "", dress: "" };
+    return clean && w.dress_clean ? Object.assign({}, w, { dress: w.dress_clean }) : w;
   }
 
   // What each ship type looks like (18 Nov 2026: the fleet's three classes). The library lists a ship as
@@ -629,27 +631,27 @@
     return at > 0 ? base.slice(0, at) + ", " + clause + base.slice(at) : base + ", " + clause;
   }
 
-  function defaultPrompt(kind, subject, role) {
+  function defaultPrompt(kind, subject, role, clean) {
     if (kind === "persona" && CFG.characters[subject]) return CFG.characters[subject].portrait_prompt || "";
     // Captains and Houses (Admin > Captains): their own prompt, or the template filled in.
     if (kind === "captain" || kind === "house") return ((M.lib && M.lib.prompts && M.lib.prompts[kind]) || {})[subject] || "";
     const style = "romanticized cinematic historical realism, China Seas 1860, humid salt haze, weathered maritime materials, lacquer black, oxblood silk, antique brass, imperial jade, dramatic but plausible lighting, no text";
     const name = subjectName(kind, subject);
     if (kind === "port" && role === "mayor_congrats") {
-      const w = portWoman(subject, "mayor");
+      const w = portWoman(subject, "mayor", clean);
       return `Waist-up portrait of a breathtakingly beautiful, sultry ${w.who}, a former pirate queen who is now the lady mayor of ${name} in 1860, standing in her harbour-office parlour and congratulating the viewer on a hard-won promotion: both arms opened wide toward the camera in warm, generous gratitude and welcome, palms turned up, a radiant proud smile, eyes shining, direct eye contact, ${w.hair}, ${w.dress}, worn open exposing a lot of her skin, a gold mayor's chain of office across her bare décolletage, a sealed ivory letter of commission with a red wax seal on the teak desk behind her, a brass strongbox, a harbour window with masts beyond, warm candle and lantern glow, her head, both outstretched hands and her waist all inside the frame with room around them, shallow depth of field, sensual private-release erotic glamour, ${style}`;
     }
     if (kind === "port" && role && role.startsWith("mayor_")) {
       const rank = role.slice(6), title = (CFG.ranks.find(r => r.id === rank) || {}).title || rank;
       const audience = ((M.lib.promotion_styles || {})[rank] || {}).audience || "a formal harbour-office commission";
-      const w = portWoman(subject, "mayor");
+      const w = portWoman(subject, "mayor", clean);
       return `Bespoke ceremonial portrait of the lady mayor of ${name}, for the ${title} promotion certificate. Keep the same recognizable adult mayor as her other portraits: ${w.who}, ${w.hair}, her own civic gold chain. ${audience}. Proud warm acknowledgement, direct eye contact, waist-up composition with her face in the upper third, a period ivory commission on a teak desk, richly textured believable materials, no modern objects, no text, no frame, ${style}`;
     }
     if (kind === "scene" && BATTLE_ENEMY[subject]) return battlePrompt(subject, role, style);
-    if (kind === "port" && role === "keeper") { const w = portWoman(subject, role); return `Waist-up portrait of a breathtakingly beautiful, sultry ${w.who}, who runs a trading stall in the ${name} market in 1860, looking straight into the camera with a slow, knowing, inviting half-smile and heavy-lidded bedroom eyes, ${w.hair}, ${w.dress}, bare skin glowing with humid heat, brass scales, tea chests, silk bolts and porcelain behind her, warm lantern glow and soft humid haze, shallow depth of field, she is the centre of the frame, sensual private-release erotic glamour, ${style}`; }
-    if (kind === "port" && role === "shipmaster") { const w = portWoman(subject, role); return `Waist-up portrait of a breathtakingly beautiful, sultry, dangerous ${w.who}, the ship master who rules the ${name} shipyard in 1860, giving the viewer a cold, wicked evil eye: narrowed kohl-lined eyes, chin slightly lowered, a mean smirk with a smug look on her face, direct eye contact, ${w.hair}, ${w.dress}, sweat-sheened skin, a ship's hull on the slipway, rigging and coiled rope behind her, lantern glow and harbour haze, shallow depth of field, she is the centre of the frame, sensual private-release erotic glamour, ${style}`; }
-    if (kind === "port" && role === "mayor") { const w = portWoman(subject, role); return `Waist-up portrait of a breathtakingly beautiful, sultry ${w.who}, a former pirate queen who is now the lady mayor of ${name} in 1860 and keeps the town's ledger and collects its taxes, seated at a heavy teak desk and looking straight into the camera with a sly, appraising, seductive half-smile, as if she already knows what you owe her and how you will pay, direct eye contact, ${w.hair}, ${w.dress}, worn open exposing a lot of her skin, a gold mayor's chain of office across her bare décolletage, an open leather-bound ledger, a brass strongbox stacked with towers of silver coins and spilling silver dollars over her desk, tax seals and a cutlass hung on the wall behind her, warm candle and lantern glow, harbour window haze, shallow depth of field, she is the centre of the frame, sensual private-release erotic glamour, ${style}`; }
-    if (kind === "port" && role === "taxlady") { const w = portWoman(subject, role); return `Waist-up portrait of a breathtakingly beautiful, sultry ${w.who}, the tax collector who works the ${name} waterfront in 1860 and takes the town's cut of every cargo, standing at the foot of the gangway with an open tally book and a brass-bound strongbox, looking straight into the camera with a suspicious look on her face - she does not trust us, direct eye contact, ${w.hair}, ${w.dress}, a jade customs seal on a cord resting against her bare skin, sacks of silver dollar coins and towers of silver coins, stamped cargo chests, a ship's hull and rigging behind her, warm lantern glow and harbour haze, shallow depth of field, she is the centre of the frame, sensual private-release erotic glamour, ${style}`; }
+    if (kind === "port" && role === "keeper") { const w = portWoman(subject, role, clean); return `Waist-up portrait of a breathtakingly beautiful, sultry ${w.who}, who runs a trading stall in the ${name} market in 1860, looking straight into the camera with a slow, knowing, inviting half-smile and heavy-lidded bedroom eyes, ${w.hair}, ${w.dress}, bare skin glowing with humid heat, brass scales, tea chests, silk bolts and porcelain behind her, warm lantern glow and soft humid haze, shallow depth of field, she is the centre of the frame, sensual private-release erotic glamour, ${style}`; }
+    if (kind === "port" && role === "shipmaster") { const w = portWoman(subject, role, clean); return `Waist-up portrait of a breathtakingly beautiful, sultry, dangerous ${w.who}, the ship master who rules the ${name} shipyard in 1860, giving the viewer a cold, wicked evil eye: narrowed kohl-lined eyes, chin slightly lowered, a mean smirk with a smug look on her face, direct eye contact, ${w.hair}, ${w.dress}, sweat-sheened skin, a ship's hull on the slipway, rigging and coiled rope behind her, lantern glow and harbour haze, shallow depth of field, she is the centre of the frame, sensual private-release erotic glamour, ${style}`; }
+    if (kind === "port" && role === "mayor") { const w = portWoman(subject, role, clean); return `Waist-up portrait of a breathtakingly beautiful, sultry ${w.who}, a former pirate queen who is now the lady mayor of ${name} in 1860 and keeps the town's ledger and collects its taxes, seated at a heavy teak desk and looking straight into the camera with a sly, appraising, seductive half-smile, as if she already knows what you owe her and how you will pay, direct eye contact, ${w.hair}, ${w.dress}, worn open exposing a lot of her skin, a gold mayor's chain of office across her bare décolletage, an open leather-bound ledger, a brass strongbox stacked with towers of silver coins and spilling silver dollars over her desk, tax seals and a cutlass hung on the wall behind her, warm candle and lantern glow, harbour window haze, shallow depth of field, she is the centre of the frame, sensual private-release erotic glamour, ${style}`; }
+    if (kind === "port" && role === "taxlady") { const w = portWoman(subject, role, clean); return `Waist-up portrait of a breathtakingly beautiful, sultry ${w.who}, the tax collector who works the ${name} waterfront in 1860 and takes the town's cut of every cargo, standing at the foot of the gangway with an open tally book and a brass-bound strongbox, looking straight into the camera with a suspicious look on her face - she does not trust us, direct eye contact, ${w.hair}, ${w.dress}, a jade customs seal on a cord resting against her bare skin, sacks of silver dollar coins and towers of silver coins, stamped cargo chests, a ship's hull and rigging behind her, warm lantern glow and harbour haze, shallow depth of field, she is the centre of the frame, sensual private-release erotic glamour, ${style}`; }
     if (kind === "port") return `The port of ${name} in the 1860s seen from the water, busy trading harbour with junks, lorchas and clipper ships at anchor, waterfront godowns and hongs, ${style}`;
     if (kind === "ship") return shipPrompt(subject, role, style);
     // A family picture is of the cargo's family-friendly name (Opium -> Fireworks), not the cargo itself.
@@ -834,7 +836,9 @@
       const face = r.kind === "port" && ["keeper", "shipmaster", "mayor", "taxlady"].includes(t.role);
       const nBase = stripPose((!face && nPic && nPic.prompt) || rs.prompt);
       nsfwP = nBase + (r.mood ? ", " + r.mood : "");
-      cleanP = cPic ? stripPose(cPic.prompt) + (r.mood ? ", " + r.mood : "") : cleanText(nBase, r.mood);
+      const ownClean = face && portWoman(t.s, t.role).dress_clean;      // her card has a clean dress: paint that
+      cleanP = ownClean ? cleanText(stripPose(defaultPrompt(r.kind, t.s, t.role, true)), r.mood)
+        : cPic ? stripPose(cPic.prompt) + (r.mood ? ", " + r.mood : "") : cleanText(nBase, r.mood);
       plainP = stripPose((loose[0] && loose[0].prompt) || rs.prompt) + (r.mood ? ", " + r.mood : "");
     }
     const sample = loose[0];

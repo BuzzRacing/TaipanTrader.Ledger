@@ -89,7 +89,7 @@ class PersonaSheetTest(unittest.TestCase):
                   "topless", "nude", "garment", "pose", "wide", "motion"}
         for key, sheet in ps.SHEETS.items():
             if ps.has_home(key):
-                self.assertEqual(set(sheet), fields, key)
+                self.assertTrue(fields <= set(sheet) <= fields | {"battle", "battle_clean"}, key)
                 self.assertTrue(all(sheet[f] for f in fields - {"face"}), key)
 
     def test_a_wrong_look_or_shot_is_refused(self):

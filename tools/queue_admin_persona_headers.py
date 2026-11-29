@@ -8,31 +8,28 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import imagegen
+import persona_sheet
+sys.path.insert(0, str(ROOT / "tools"))
+import live_sheets
 
 OUTPUT = ROOT / "web" / "assets" / "branding"
+# deck: (who, what she is doing and where). Her face and her clean costume come from her Persona Sheet.
 SCENES = {
-    "game": (
-        "Mrs. Evelyn Marlowe, 36-year-old English registrar, dark pinned-up hair with spectacles pushed into it, "
-        "fully dressed in a fitted ivory high-collar blouse and tobacco-brown waistcoat. She looks up from "
-        "marking the harbour register with a jade-topped pencil. Hong Kong wharf office, amber oil lanterns "
-        "and red-sailed junks in cool blue dusk beyond the window."
-    ),
-    "identity": (
-        "Mademoiselle Celeste Vautrin, 38-year-old French-Indian bookkeeper from Pondicherry, dark hair and "
-        "gold wire spectacles. Fully dressed in an oxblood silk jacket, she reviews an open crimson ledger "
-        "and holds a quill in ink-stained fingers. Amber lamplight, purple dusk, a lacquer desk and jade seal."
-    ),
-    "rules": (
-        "Inspector Arabella Vane, 39-year-old English customs inspector, tall and muscular, strawberry-blonde "
-        "hair in a tight braid. Fully dressed in a midnight-blue uniform coat with aged brass buttons, "
-        "she inspects a ship's manifest beside a sealing press in the Shanghai customs office, rain outside."
-    ),
-    "system": (
-        "Tang Wai-lin, 56-year-old Cantonese master shipwright from Whampoa, muscular build, silver-streaked "
-        "hair tied back, weathered hands. Fully dressed in a linen work shirt and dark leather apron, "
-        "she checks a teak half-hull model with brass dividers in the yard office, golden sawdust in the light."
-    ),
+    "game": ("taxlady", "She looks up from marking the harbour register with a jade-topped pencil. Hong Kong wharf "
+                        "office, amber oil lanterns and red-sailed junks in cool blue dusk beyond the window."),
+    "identity": ("bookkeeper", "She reviews an open crimson ledger and holds a quill in ink-stained fingers. Amber "
+                               "lamplight, purple dusk, a lacquer desk and jade seal."),
+    "rules": ("customs", "She inspects a ship's manifest beside a sealing press in the Shanghai customs office, rain "
+                         "outside."),
+    "system": ("shipwright", "She checks a teak half-hull model with brass dividers in the yard office, golden "
+                             "sawdust in the light."),
 }
+
+
+def scene(deck):
+    key, doing = SCENES[deck]
+    return "{}. Fully dressed in {}. {}".format(persona_sheet.scene_who(key), persona_sheet.SHEETS[key]["clean"], doing)
+
 
 STYLE = (
     " Wide 16:9 cinematic environment portrait, China Seas circa 1860. The single woman fills the right half "
@@ -48,7 +45,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--deck", choices=SCENES, help="Render just this deck. Defaults to all four.")
     parser.add_argument("--dry", action="store_true", help="Print the planned outputs and prompts.")
+    parser.add_argument("--server", default="", help="Read the cast cards from this game (e.g. the Pi). "
+                                                     "Left out, the sheets in this folder are used.")
     args = parser.parse_args()
+    if args.server:
+        live_sheets.use(args.server)
     decks = [args.deck] if args.deck else SCENES
     if not args.dry:
         try:
@@ -60,7 +61,7 @@ def main():
     for deck in decks:
         stem = f"admin-persona-{deck}-v01"
         path = OUTPUT / f"{stem}.webp"
-        prompt = SCENES[deck] + STYLE
+        prompt = scene(deck) + STYLE
         if args.dry:
             print(f"{path.name}\n{prompt}\n")
             continue

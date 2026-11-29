@@ -6,7 +6,7 @@
 (function () {
   "use strict";
 
-  const st = { face: null, filter: { q: "", group: "" }, lib: null, libLoading: false, open: null, voices: null, voicesErr: "", loading: false, audio: null, playing: "", generating: "" };
+  const st = { use: null, face: null, filter: { q: "", group: "" }, lib: null, libLoading: false, open: null, voices: null, voicesErr: "", loading: false, audio: null, playing: "", generating: "" };
   const $m = () => document.getElementById("main");
   const e = s => esc(s);
   const PLACE = {
@@ -152,10 +152,28 @@
   const faceRole = role => (S().face_roles.find(r => r[0] === role) || [])[1] || role;
   const portName = port => (CFG.ports[port] || {}).name || port;
   const faceName = (port, role) => faceRole(role) + " of " + portName(port);
+  /* How often the game has shown each picture (picture_use.py, the /pictures page): {url: times}. */
+  const shownTimes = i => (st.use || {})[i.url] || 0;
+  const is34 = i => i.width > 0 && i.height > 0 && Math.abs(i.width / i.height - 0.75) < 0.03;
+  /* Her most-shown 3:4 picture that is still in use, or null when the game has not shown one yet. */
+  function mostShown(cid) {
+    const best = (st.lib || []).filter(i => i.kind === "persona" && i.subject === cid && i.type === "image"
+      && i.enabled !== false && !i.missing && is34(i) && shownTimes(i) > 0)
+      .sort((a, b) => shownTimes(b) - shownTimes(a) || String(b.added || "").localeCompare(String(a.added || "")))[0];
+    return best || null;
+  }
+  function useMostShown(cid) {
+    const best = mostShown(cid), c = C()[cid];
+    if (!best || !c || (c.portrait === best.url && !c.portrait_video)) return false;
+    c.portrait = best.url;
+    c.portrait_video = "";
+    return true;
+  }
+  /* A port face shows her most-shown picture (3:4 first), then her newest. */
   function facePics(port, role) {
     return (st.lib || []).filter(i => i.kind === "port" && i.subject === port && (i.roles || []).includes(role)
       && i.type === "image" && i.enabled !== false && !i.missing)
-      .sort((a, b) => String(b.added || "").localeCompare(String(a.added || "")));
+      .sort((a, b) => (is34(b) - is34(a)) || shownTimes(b) - shownTimes(a) || String(b.added || "").localeCompare(String(a.added || "")));
   }
   function facePortrait(port, role, big) {
     const pic = facePics(port, role)[0];
@@ -171,8 +189,10 @@
   }
   async function loadLib() {
     st.libLoading = true;
-    const res = await api("media/library");
+    const [res, use] = await Promise.all([api("media/library"), api("picture-use?n=0")]);
     st.lib = res && res.ok ? (res.items || []) : [];
+    st.use = {};
+    ((use && use.ok && use.top) || []).forEach(r => { st.use[r.url] = r.n; });
     st.libLoading = false;
     if (section !== "cast" || st.open) return;
     if (st.face) redraw(); else relist();
@@ -195,7 +215,9 @@
     const chip = (g, label) => `<button type="button" data-cvgroup="${e(g)}" class="${st.filter.group === g ? "primary" : ""}">${e(label)}</button>`;
     return `<section class="card cv-filter"><div class="row">
         <input type="search" id="cvfilter" placeholder="Find by name, title or place" value="${e(st.filter.q)}">
-        ${chip("", "Everyone")}${S().card_groups.map(([g, label]) => chip(g, label)).join("")}${chip("faces", "Port faces")}</div></section>
+        ${chip("", "Everyone")}${S().card_groups.map(([g, label]) => chip(g, label)).join("")}${chip("faces", "Port faces")}</div>
+        <div class="row"><button type="button" data-cvmostall="1" title="For each character: her 3:4 picture the game has shown most (the counts on the Pictures page)">Set every portrait to her most-shown picture</button>
+          <span class="help">Uses the counts on the <a href="/pictures" target="_blank" rel="noopener">Pictures page</a>. Only 3:4 pictures still in use. Save &amp; apply to keep them.</span></div></section>
       <div id="cvlist">${listing()}</div>
       <section class="cv-grid">
         <article class="cv-card cv-new"><div><h3>New character</h3><p class="help">A short key: lower-case letters, digits and _.</p>
@@ -337,6 +359,7 @@
       <div class="cv-detail" style="--cv:${e(c.color)}">
         <aside>${portrait(cid, true)}
           <div class="row"><button type="button" class="pick cv-pick" data-cvgallery="${e(cid)}" title="Pick from ${e(shown(cid))}'s pictures in the Media Gallery">Choose portrait</button>
+            <button type="button" data-cvmost="${e(cid)}" title="Her 3:4 picture the game has shown most (the counts on the Pictures page)">Use her most-shown</button>
             ${c.portrait || c.portrait_video ? `<button type="button" class="link" data-cvnoimg="1">remove</button>` : ""}</div>
           <p class="help">Pick from her pictures or video clips in the Media Gallery (3:4 works best), or make a new picture from her look below. A clip plays muted and loops; its picture stays her still wherever a picture is needed.</p>
           ${bars(c)}
@@ -587,6 +610,24 @@
     if (d.cvtry) return play(d.cvtry, document.getElementById("cvtry").value, d.cvtry + "|try");
     if (d.cvtryline) return play(d.cvtryline, document.getElementById("cvline").value, d.cvtryline + "|line");
     if (d.cvgallery) return openGallery(d.cvgallery);
+    if (d.cvmost || d.cvmostall) {
+      if (!st.lib) { if (!st.libLoading) loadLib(); return toast("Still reading the Media Gallery. Try again in a moment.", true); }
+      if (d.cvmost) {
+        const best = mostShown(d.cvmost);
+        if (!best) return toast("The game has not shown a 3:4 picture of her yet.", true);
+        const set = useMostShown(d.cvmost);
+        if (set) changed();
+        redraw();
+        const times = shownTimes(best) === 1 ? "once" : shownTimes(best) + " times";
+        return toast(set ? "Portrait set to her most-shown picture (shown " + times + "). Save & apply to keep it."
+          : "That is already her portrait (shown " + times + ").");
+      }
+      const ids = Object.keys(C()), set = ids.filter(useMostShown).length, none = ids.filter(cid => !mostShown(cid)).length;
+      if (set) changed();
+      redraw();
+      return toast(set + (set === 1 ? " portrait" : " portraits") + " changed" + (none ? ", " + none + " with no shown 3:4 picture left as they were" : "")
+        + (set ? ". Save & apply to keep them." : "."));
+    }
     if (d.cvnoimg) { C()[st.open].portrait = ""; C()[st.open].portrait_video = ""; changed(); return redraw(); }
     if (d.cvgenerate) {
       const cid = st.open, full = lookFull(C()[cid]);
