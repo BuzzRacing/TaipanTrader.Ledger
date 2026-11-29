@@ -229,7 +229,7 @@
     const [port, role] = key.split("|"), f = (F()[port] || {})[role];
     if (!f) { st.face = null; return overview(); }
     if (!st.lib && !st.libLoading) loadLib();
-    const n = facePics(port, role).length;
+    const n = facePics(port, role).length, was = ((S().face_defaults || {})[port] || {})[role] || null;
     return `<div class="head"><h1>${e(faceName(port, role))}</h1><button type="button" data-cvback="1">← All characters</button></div>
       <p class="intro">Picture only. She has no voice or lines of her own: the cast speaks over her picture while the house is in ${e(portName(port))}. Changes apply with Save &amp; apply.</p>
       <div class="cv-detail" style="--cv:${FACE_COLOR}">
@@ -237,8 +237,12 @@
           <p class="help">${st.lib ? (n === 1 ? "1 picture" : n + " pictures") + " in the Media Gallery." : ""} Her pictures are filed under Ports, ${e(portName(port))}, with the use "${e(faceRole(role))}". Paint or pick them there.</p></aside>
         <div class="cv-main"><section class="card"><h2>Her look</h2>
           <p class="help">This is the one place her look is written. The Media Gallery puts her prompt together from these three pieces and adds the props and setting of her role.</p>
+          ${was ? `<p class="help"><b>Left:</b> her wording now. <b>Right:</b> the original she shipped with. Copy from it, or use "put back".</p>` : ""}
           <div class="fields">${S().face_fields.map(([k, label, help]) => `<div class="f wide"><label><span>${e(label)}</span></label>
-            <textarea data-pf="${e(k)}" rows="2" maxlength="400">${e(f[k])}</textarea>${help ? `<small>${e(help)}</small>` : ""}</div>`).join("")}</div>
+            <div class="${was ? "cv-pair" : ""}"><textarea data-pf="${e(k)}" rows="2" maxlength="400">${e(f[k])}</textarea>
+              ${was ? `<div class="cv-orig"><textarea rows="2" readonly tabindex="-1" aria-label="Original wording of ${e(label)}">${e(was[k] || "")}</textarea>
+                <button type="button" class="link" data-cvfaceorig="${e(k)}" title="Put the original wording back in the box on the left">put back</button></div>` : ""}</div>
+            ${help ? `<small>${e(help)}</small>` : ""}</div>`).join("")}</div>
         </section></div></div>`;
   }
 
@@ -286,7 +290,9 @@
 
   /* ---- Her look: the Persona Sheet. The server composes every prompt (persona_sheet.py); none is built here. */
   const pv = { key: "", prompt: "", error: "", words: 0, timer: 0 };
-  function lookPick() { if (!st.lookPick) st.lookPick = { look: S().portrait_look, mood: "" }; return st.lookPick; }
+  function lookPick() { if (!st.lookPick) st.lookPick = { shot: "portrait", look: S().portrait_look, mood: "", own: "" }; return st.lookPick; }
+  /* The mood sent to the composer: your own words when written, else the one picked from the list. */
+  const moodNow = () => lookPick().own.trim() || lookPick().mood;
   function pvKey(cid) { const c = C()[cid]; return JSON.stringify([cid, c.age, c.look, lookPick()]); }
   function lookFull(c) { return S().look_needed.every(k => String(c.look[k] || "").trim()); }
   function showPreview() {
@@ -299,7 +305,7 @@
   async function preview(cid) {
     if (!C()[cid]) return;
     const key = pvKey(cid), c = C()[cid];
-    const res = await post("cast/prompt", { age: c.age, look: c.look, pick: lookPick().look, mood: lookPick().mood });
+    const res = await post("cast/prompt", { age: c.age, look: c.look, pick: lookPick().look, shot: lookPick().shot, mood: moodNow() });
     if (!C()[cid] || key !== pvKey(cid)) return;      // she was edited again while this was on its way
     Object.assign(pv, { key, prompt: res.ok ? res.prompt : "", error: res.ok ? "" : (res.error || "Could not compose her prompt."), words: res.words || 0 });
     showPreview();
@@ -311,25 +317,37 @@
     const fresh = pv.key === pvKey(cid);
     if (!fresh) previewSoon(cid);
     const groups = [];
+    // The wording she shipped with, shown read-only beside each box so it can always be copied back.
+    const shipped = (S().defaults[cid] || {}).look || null;
     S().look_fields.forEach(([k, label, group, help]) => {
       let g = groups.find(x => x[0] === group);
       if (!g) groups.push(g = [group, []]);
       const v = e(c.look[k] || ""), need = S().look_needed.includes(k) && !String(c.look[k] || "").trim();
-      g[1].push(`<div class="f ${k === "heritage" ? "" : "wide"}"><label><span>${e(label)}</span>${need ? `<b class="muted">needed</b>` : ""}</label>
-        ${k === "heritage" ? `<input type="text" data-cl="${k}" value="${v}" maxlength="600">` : `<textarea data-cl="${k}" rows="2" maxlength="600">${v}</textarea>`}
+      const orig = shipped ? String(shipped[k] || "") : null;
+      g[1].push(`<div class="f wide"><label><span>${e(label)}</span>${need ? `<b class="muted">needed</b>` : ""}</label>
+        <div class="${orig === null ? "" : "cv-pair"}">
+          ${k === "heritage" ? `<input type="text" data-cl="${k}" value="${v}" maxlength="600">` : `<textarea data-cl="${k}" rows="2" maxlength="600">${v}</textarea>`}
+          ${orig === null ? "" : `<div class="cv-orig"><textarea rows="2" readonly tabindex="-1" aria-label="Original wording of ${e(label)}">${e(orig)}</textarea>
+            <button type="button" class="link" data-cvorig="${k}" title="Put the original wording back in the box on the left">put back</button></div>`}
+        </div>
         ${help ? `<small>${e(help)}</small>` : ""}</div>`);
     });
     const opt = (v, label, cur) => `<option value="${e(v)}" ${v === cur ? "selected" : ""}>${e(label)}</option>`;
     const cap = s => s.charAt(0).toUpperCase() + s.slice(1).replace(/_/g, " ");
     const full = st.lookFull = lookFull(c);      // as drawn: a field emptied or filled since then redraws the card
     return `<section class="card"><h2>Her look</h2>
+      ${shipped ? `<p class="help"><b>Left:</b> her wording now, yours to change. <b>Right:</b> the original she shipped with, which never changes. Copy from it, or use "put back". You can generate from changed wording without saving it.</p>` : ""}
       <p class="help">This is the one place her look is written. Every picture of her is put together from these pieces: her portrait, her clean and adult looks, her wallpaper, and the scene pictures. Her age comes from Age above. The words "unmistakably adult" and her age are always added for you. Build shared-release art with the Family-friendly rating active.</p>
       ${groups.map(([name, rows]) => `<h3>${e(name)}</h3><div class="fields">${rows.join("")}</div>`).join("")}
       ${c.prompt_before_sheet ? `<details><summary>Your earlier hand-written prompt (kept for reference, not used)</summary><p class="small">${e(c.prompt_before_sheet)}</p></details>` : ""}
       <h3>Make a portrait</h3>
       ${full ? `<div class="fields">
+          <div class="f"><label><span>Shot</span></label><select data-cvpick="shot">${opt("portrait", "Portrait, 3:4", lookPick().shot)}${opt("wide", "Wide scene, 16:9 wallpaper", lookPick().shot)}</select></div>
           <div class="f"><label><span>Look</span></label><select data-cvpick="look">${S().looks.map(l => opt(l, cap(l), lookPick().look)).join("")}</select></div>
           <div class="f"><label><span>Mood</span></label><select data-cvpick="mood">${opt("", "Her usual expression", lookPick().mood)}${S().moods.map(m => opt(m, cap(m), lookPick().mood)).join("")}</select></div>
+          <div class="f wide"><label><span>Or a mood in your own words</span></label>
+            <input type="text" data-cvpick="own" value="${e(lookPick().own)}" maxlength="200" placeholder="e.g. laughing with her head thrown back, one hand shading her eyes">
+            <small>Used instead of the Mood above while this has anything in it. It goes into the prompt just before the style line.</small></div>
           <div class="f wide"><label><span>The prompt this makes</span></label>
             <textarea id="cvprompt" rows="6" class="code" readonly>${fresh ? e(pv.prompt) : ""}</textarea>
             <small id="cvpromptnote">${fresh ? e(pv.error || pv.words + " words. Sent to the AI farm on .213 exactly as shown.") : "Putting it together…"}</small></div>
@@ -338,8 +356,9 @@
             <textarea data-cf="portrait_prompt" rows="5" class="code">${e(c.portrait_prompt)}</textarea>
             <small>Used until every field marked "needed" is filled in. After that her prompt is put together from her look.</small></div></div>`}
       <div class="row"><button type="button" class="cv-generate" data-cvgenerate="1" ${st.generating ? "disabled" : ""}>
-        ${st.generating === cid ? "Painting portrait…" : "Generate new portrait"}</button>
-        <span class="help">The finished image becomes this character's portrait. Save &amp; apply to keep it.</span></div></section>`;
+        ${st.generating === cid ? "Painting portrait…" : full && lookPick().shot === "wide" ? "Paint this wide scene" : "Generate new portrait"}</button>
+        <span class="help">${full && lookPick().shot === "wide" ? "Queued on the AI farm and filed in the Media Gallery as her wallpaper. Her portrait is not changed."
+          : "The finished image becomes this character's portrait. Save &amp; apply to keep it."}</span></div></section>`;
   }
 
   function detail(cid) {
@@ -570,7 +589,11 @@
       if (ev.type === "change" && st.lookFull !== lookFull(c)) redraw(); else previewSoon(st.open);
       return changed();
     }
-    if (d.cvpick && st.open) { lookPick()[d.cvpick] = el.value; return previewSoon(st.open); }
+    if (d.cvpick && st.open) {
+      lookPick()[d.cvpick] = el.value;
+      if (d.cvpick === "shot" && ev.type === "change") return redraw();      // the button under it says what it will paint
+      return previewSoon(st.open);
+    }
     if (d.cs && st.open) { C()[st.open].stats[d.cs] = parseInt(el.value, 10); if (ev.type === "change") redraw(); return changed(); }
     if (d.cvv) {
       const k = d.cvv;
@@ -604,6 +627,20 @@
     }
     if (d.cvopen && !ev.target.closest("button, input")) { st.open = d.cvopen; stop(); redraw(); return window.scrollTo(0, 0); }
     if (d.cvlib) { stop(); return go("voices"); }
+    if (d.cvorig && st.open) {
+      const c = C()[st.open], orig = ((S().defaults[st.open] || {}).look || {})[d.cvorig];
+      if (orig === undefined || c.look[d.cvorig] === orig) return;
+      c.look[d.cvorig] = orig;
+      changed();
+      return redraw();
+    }
+    if (d.cvfaceorig && st.face) {
+      const [port, role] = st.face.split("|"), was = ((S().face_defaults || {})[port] || {})[role];
+      if (!was) return;
+      F()[port][role][d.cvfaceorig] = was[d.cvfaceorig] || "";
+      changed();
+      return redraw();
+    }
     if (d.cvgroup !== undefined) { st.filter.group = d.cvgroup; return redraw(); }
     if (d.cvface && !ev.target.closest("button, input")) { st.face = d.cvface; stop(); redraw(); return window.scrollTo(0, 0); }
     if (d.cvback) { st.open = null; st.face = null; stop(); redraw(); return window.scrollTo(0, 0); }
@@ -635,6 +672,12 @@
       if (full && pv.error) return toast(pv.error, true);
       const prompt = (full ? pv.prompt : C()[cid].portrait_prompt || "").trim();
       if (!prompt) return toast("Fill in her look first.", true);
+      if (full && lookPick().shot === "wide") {      // her wide scene: a wallpaper job, as tools/queue_master_shots.py files it
+        const look = lookPick().look, clean = look === "clean";
+        const job = await post("media/generate", { kind: "persona", subject: cid, roles: ["wallpaper"], prompt, aspect: "16:9", count: 1,
+          nsfw: clean ? "no" : "yes", tags: "master-shot, wallpaper, " + look + (clean ? ", clean" : "") });
+        return toast(job.ok ? (job.msg || "Queued.") + " Find it in the Media Gallery under her wallpaper pictures." : job.error, !job.ok);
+      }
       st.generating = cid;
       redraw();
       const res = await post("imagegen/portrait", { character: cid, prompt });

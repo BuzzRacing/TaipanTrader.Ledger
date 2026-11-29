@@ -562,6 +562,11 @@ input[type=range] { padding: 0; accent-color: var(--brass); }
 .f label b { color: var(--brass); font-variant-numeric: tabular-nums; }
 
 .cv-group { margin: 1.4rem 0 .6rem; }
+.cv-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .6rem; align-items: start; }
+.cv-pair > textarea, .cv-pair > input { width: 100%; }
+.cv-orig { display: grid; gap: .15rem; justify-items: end; }
+.cv-orig textarea { width: 100%; opacity: .62; border-style: dashed; resize: vertical; }
+@media (max-width: 1100px) { .cv-pair { grid-template-columns: 1fr; } }
 .cv-filter .row { flex-wrap: wrap; gap: .5rem; }
 #cvfilter { flex: 1 1 16rem; min-width: 12rem; }
 .cv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(255px, 1fr)); gap: 1rem; margin-bottom: 1rem; }

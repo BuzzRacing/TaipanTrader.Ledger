@@ -1943,7 +1943,7 @@ class Handler(BaseHTTPRequestHandler):
             sheet = persona_sheet.tidy(body.get("look"))
             sheet["age"] = body.get("age") if isinstance(body.get("age"), int) else 0
             try:
-                prompt = persona_sheet.compose(sheet, str(body.get("pick") or ""), "portrait",
+                prompt = persona_sheet.compose(sheet, str(body.get("pick") or ""), str(body.get("shot") or "portrait"),
                                                str(body.get("mood") or "")[:200] or None)
             except ValueError as e:
                 return self._send(200, {"ok": False, "error": str(e)})
@@ -2540,7 +2540,7 @@ class Handler(BaseHTTPRequestHandler):
                     look_fields=persona_sheet.FIELDS, looks=persona_sheet.LOOKS, moods=sorted(persona_sheet.MOODS),
                     portrait_look=cast.PORTRAIT_TIER, look_needed=persona_sheet.NEEDED,
                     card_groups=cast.GROUPS, card_group_of=cast.GROUP_OF,
-                    face_roles=port_faces.ROLES, face_fields=port_faces.FIELDS)
+                    face_roles=port_faces.ROLES, face_fields=port_faces.FIELDS, face_defaults=port_faces.FACES)
 
     def _voice_admin(self, what, body):
         if what == "key":
