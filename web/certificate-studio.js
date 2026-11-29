@@ -40,7 +40,7 @@
   /* -------------------------------------------------------- the page -- */
   function render() {
     return head("Certificates", "") + `<div class="cs">
-      <section class="card cs-intro"><h2>Certificate Studio</h2>
+      <section class="card cs-intro">
         <p class="help">Make a Voyage Certificate wallpaper from any finished game. Choose the game and Captain, change anything you like,
         then tick <b>Approved</b> on each section. Save as wallpaper unlocks once every section is approved.</p>
         <div class="row" id="cs-pick"><span class="muted">Opening the books…</span></div></section>

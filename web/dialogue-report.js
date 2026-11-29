@@ -534,7 +534,8 @@
   function render() {
     people = new Map();
     const tabs = typeof voiceTabs === "function" ? voiceTabs("dreport") : "";
-    const top = head("Dialogue Results", "What every line has done in play: put on a screen, heard from one, and recorded. A Table's own lines count when it shows them, not when they are sent.");
+    const folders = st.data ? VIEWS.map(([id, n]) => `<button type="button" data-dr="view" data-v="${id}" class="ftab${st.view === id ? " on" : ""}"${st.view === id ? ' aria-current="page"' : ""}>${n}</button>`).join("") : "";
+    const top = head("Dialogue Results", "What every line has done in play: put on a screen, heard from one, and recorded. A Table's own lines count when it shows them, not when they are sent.", "", { tabs: folders });
     if (!st.data) return top + tabs + `<section class="card">${st.err ? `<p class="dr-err">${e(st.err)}</p><button type="button" data-dr="refresh">Try again</button>` : '<p class="muted">Reading the results…</p>'}</section>`;
     return `<div id="dr" class="${st.quiet ? "quiet" : ""}">${CLIPS}${top}${tabs}
       <div class="dr-top"><div class="dr-seg" role="group" aria-label="Count">${MEASURES.map(([id, n]) => `<button type="button" data-dr="measure" data-v="${id}" class="${st.measure === id ? "on" : ""}" aria-pressed="${st.measure === id}">${n}</button>`).join("")}</div>
@@ -543,7 +544,6 @@
         <button type="button" class="dr-mini sample${st.sample ? " on" : ""}" data-dr="sample">${st.sample ? "Back to real data" : "Preview with sample data"}</button></div>
       ${st.sample ? '<div class="dr-sample" role="status"><b>Sample data.</b> Invented in this browser to show the charts. None of it happened and none of it is saved.</div>' : ""}
       ${st.err ? `<p class="dr-err">${e(st.err)}</p>` : ""}${filters()}${roster()}${spotlight()}
-      <nav class="dr-views" aria-label="Report views">${VIEWS.map(([id, n]) => `<button type="button" data-dr="view" data-v="${id}" class="${st.view === id ? "on" : ""}"${st.view === id ? ' aria-current="page"' : ""}>${n}</button>`).join("")}</nav>
       <div id="dr-body">${body()}</div></div>`;
   }
   function countUp() {

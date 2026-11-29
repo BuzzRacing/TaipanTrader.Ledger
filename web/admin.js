@@ -461,6 +461,12 @@ function previewTheme() {
 /* Admin > Graphics lives in graphics-admin.js (SeaTraderGraphics): large pictures, each linked to the
    Media Library item it comes from, with its history and the newer pictures waiting for that slot. */
 
+/* folder tabs for a page this file draws: [["", "Wording"], ["setup", "Languages"]] */
+const pageFolders = (page, list) => ({ tabs: list.map(([id, label]) => {
+  const on = (subtab || "") === id, to = page + (id ? "/" + id : "");
+  return `<a href="#${to}" data-vtab="${to}" class="ftab${on ? " on" : ""}"${on ? ' aria-current="page"' : ""}>${label}</a>`;
+}).join("") });
+
 /* ------------------------------------------------------------ language -- */
 function languageSection() {
   const L = LANGS[lv.code];
@@ -485,9 +491,11 @@ function languageSection() {
       <td><textarea rows="1" data-lang="${esc(k)}" placeholder="${esc(base)}">${esc(L[part][k] || "")}</textarea></td></tr>`;
   }).join("") || '<tr><td colspan="3" class="muted">Nothing matches.</td></tr>';
   const langOpts = sel => Object.keys(LANGS).map(c => `<option value="${c}" ${c === sel ? "selected" : ""}>${esc(LANGS[c].name)} (${c})</option>`).join("");
-  return head("Script", "Every line the game shows. Reword English to taste, or add a whole new language. " +
-      "Leave a box empty to keep the wording shown beside it. The game runs in one language for everyone.") +
-    langTabs("language") + `<section class="card"><h2>Languages</h2><div class="fields">
+  const setup = subtab === "setup";
+  const top = head("Script", setup ? "The game runs in one language for everyone."
+    : "Every line the game shows. Reword it to taste; leave a box empty to keep the wording beside it.", "",
+    pageFolders("language", [["", "Wording"], ["setup", "Languages"]]));
+  const languages = `<section class="card"><h2>Languages</h2><div class="fields">
         <div class="f"><label><span>Language the game uses</span></label><select data-langactive="1">${langOpts(CFG.language.active)}</select></div>
         <div class="f"><label><span>Language you are editing</span></label><select data-langedit="1">${langOpts(lv.code)}</select></div>
         <div class="f"><label><span>Its name</span></label><input type="text" data-langname="1" value="${esc(L.name)}" maxlength="40"></div>
@@ -497,8 +505,10 @@ function languageSection() {
         <button type="button" data-langadd="1">Add language</button>
         ${lv.code !== "en" ? '<button type="button" class="danger confirm" data-langdel="1">Delete this language</button>' : ""}</div>
       <p class="help">Words in {braces} are filled in by the game; keep them as they are. These work in every line:
-        <code>{lender}</code> <code>{pirate}</code> <code>{bank}</code> <code>{winner}</code> <code>{home}</code> <code>{title}</code> <code>{contraband}</code> <code>{Contraband}</code>.</p></section>
-    <section class="card"><div class="row" style="margin:0 0 .7rem">
+        <code>{lender}</code> <code>{pirate}</code> <code>{bank}</code> <code>{winner}</code> <code>{home}</code> <code>{title}</code> <code>{contraband}</code> <code>{Contraband}</code>.</p></section>`;
+  if (setup) return top + languages;
+  return top + `<p class="lang-note">Editing <b>${esc(L.name)}</b>. Words in {braces} are filled in by the game; keep them as they are.</p>
+    <section class="card lang-filters"><div class="row">
         <input type="search" data-langq="1" placeholder="Search wording or key…" value="${esc(lv.q)}" style="flex:1 1 16rem">
         <select data-langgroup="1"><option value="">All parts of the game</option>${A.string_groups.map(g => `<option value="${g[0]}" ${g[0] === lv.group ? "selected" : ""}>${esc(g[1])}</option>`).join("")}</select>
         <label><input type="checkbox" data-langchanged="1" ${lv.changed ? "checked" : ""}> only lines I changed</label>
@@ -517,23 +527,26 @@ function backupSection() {
       ${kind === "preset" ? `<button type="button" class="danger confirm" data-presetdel="${esc(p.name)}">Delete</button>` : ""}</td></tr>`).join("") + "</tbody></table>"
     : '<p class="muted">None yet.</p>';
   const host = A.join_url.replace(/^https?:\/\//, "");
-  return head("Backup & Access", "Save or restore settings and manage admin access.") +
-    `<div class="deck-folios"><section class="card"><h2>Presets</h2><p class="help">A preset is a named copy of every setting (not languages or images). Loading one fills the editor; nothing changes until you save.</p>
+  const part = ["move", "access"].includes(subtab) ? subtab : "";
+  const cards = {};
+  cards[""] = `<section class="card"><h2>Presets</h2><p class="help">A preset is a named copy of every setting (not languages or images). Loading one fills the editor; nothing changes until you save.</p>
       <div class="row"><input type="text" id="presetname" placeholder="Preset name, e.g. Family night" maxlength="40"><button type="button" data-presetsave="1">Save current settings as a preset</button></div>
       <div style="margin-top:.7rem">${list(A.presets, "preset")}</div></section>
-    <section class="card"><h2>Automatic backups</h2><p class="help">Each save keeps the settings it replaced. The newest 30 are kept in config/backups.</p>${list(A.backups.slice(0, 12), "backup")}</section>
-    <section class="card"><h2>Export, import and reset</h2>
+    <section class="card"><h2>Automatic backups</h2><p class="help">Each save keeps the settings it replaced. The newest 30 are kept in config/backups.</p>${list(A.backups.slice(0, 12), "backup")}</section>`;
+  cards.move = `<section class="card"><h2>Export, import and reset</h2>
       <div class="row"><a href="/api/admin/export" download="seatrader-settings.json"><button type="button">Download settings file</button></a>
         <label class="pick" style="border:1px solid var(--line);border-radius:6px;padding:.42rem .8rem;cursor:pointer;font-weight:600">Load a settings file<input type="file" accept=".json,application/json" data-import="1" hidden></label>
         <button type="button" class="danger confirm" data-resetall="1">Reset every setting to the defaults</button></div>
-      <p class="help">To move the game to another computer, copy the whole game folder: settings are in <code>config</code>, images in <code>web/uploads</code>, games in <code>saves</code>.</p></section>
-    <section class="card"><h2>Who can open this page</h2>
+      <p class="help">To move the game to another computer, copy the whole game folder: settings are in <code>config</code>, images in <code>web/uploads</code>, games in <code>saves</code>.</p></section>`;
+  cards.access = `<section class="card"><h2>Who can open this page</h2>
       <p>${A.local ? "You are on the computer running the game, which never needs a password." : "You are signed in from another device."}
         ${A.has_password ? '<b class="ok">A password is set</b>, so other devices can sign in at' : '<b class="warn">No password is set</b>, so other devices cannot open this page. Once set, they sign in at'}
         <code>http://${esc(host)}/admin</code>.</p>
       <div class="row">${A.local ? "" : '<input type="password" id="pwcur" placeholder="Current password" autocomplete="current-password">'}
         <input type="password" id="pwnew" placeholder="New password (blank removes it)" autocomplete="new-password">
-        <button type="button" data-password="1">Set password</button></div></section></div>`;
+        <button type="button" data-password="1">Set password</button></div></section>`;
+  return head("Backup & Access", "Save or restore settings and manage admin access.", "",
+    pageFolders("backup", [["", "Presets & backups"], ["move", "Move & reset"], ["access", "Access"]])) + `<div class="deck-folios backup">${cards[part]}</div>`;
 }
 
 function serverCard() {
