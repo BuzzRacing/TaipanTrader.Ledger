@@ -147,17 +147,21 @@ const SeaTraderTheatre = (() => {
     return `<div class="th-tabs" role="group" aria-label="Kind of scene">${KINDS.map(([id, label]) => tab(id, label)).join("")}</div>
       ${fields[pick.kind]()}
       ${quiet ? "" : check("voice", "Voices")}${check("family", "Family-friendly wording")}
-      <button type="button" class="primary th-go" data-go="1"${none ? " disabled" : ""}>${onStage ? "Replay scene" : "Set the stage"}</button>`;
+      <button type="button" class="primary th-go" data-go="1"${none ? " disabled" : ""}>${onStage ? "Replay scene" : "Set the stage"}</button>
+      ${quiet && !none ? `<a class="th-full" href="${esc(chronicleAddress(false))}" target="_blank" rel="noopener">Open the whole Chronicle in a new window</a>` : ""}`;
+  }
+
+  /* The picked game's Chronicle page: at the cover, or jumped to the poster on the stage when that is asked for. */
+  function chronicleAddress(toPoster) {
+    const ch = pick.chronicle, c = new URLSearchParams({ game: ch.game, theatre: "1" });
+    if (ch.poster) c.set("poster", ch.poster);
+    if (toPoster) c.set("open", "poster");
+    if (pick.family) c.set("family", "1");
+    return "/chronicle?" + c;
   }
 
   function sceneAddress() {
-    if (pick.kind === "chronicle") {
-      const ch = pick.chronicle, c = new URLSearchParams({ game: ch.game, theatre: "1" });
-      if (ch.poster) c.set("poster", ch.poster);
-      if (ch.start === "poster") c.set("open", "poster");
-      if (pick.family) c.set("family", "1");
-      return "/chronicle?" + c;
-    }
+    if (pick.kind === "chronicle") return chronicleAddress(pick.chronicle.start === "poster");
     const q = new URLSearchParams(Object.assign({ kind: pick.kind }, pick[pick.kind]));
     if (pick.family) q.set("family", "1");
     if (!pick.voice) q.set("voice", "0");

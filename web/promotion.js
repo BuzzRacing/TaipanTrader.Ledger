@@ -70,13 +70,15 @@ const Promotion = (() => {
   };
 
   /* ---- pictures ----------------------------------------------------------------------------------- */
-  /* The Mayor's picture, best first: this rank's own portrait, then her congratulations pictures (Media Library >
-     Ports > "Mayor congratulations": a new one each ceremony), then her everyday mayor portrait. Only pictures
-     ticked for the role count (no untagged harbour views). A clip of her is chosen as often as the persona rule's
-     video chance allows (Media.pickFace, as the Captain screen does); "Images only" leaves the clips out. */
+  /* The Mayor's picture, best first: this rank's own portrait (Media Library > Ports > "Mayor {rank}": a new one
+     each ceremony when more than one is tagged, so the standing certificate shot and an epic alternate both get
+     a turn), then her congratulations pictures (a new one each ceremony), then her everyday mayor portrait. Only
+     pictures ticked for the role count (no untagged harbour views). A clip of her is chosen as often as the
+     persona rule's video chance allows (Media.pickFace, as the Captain screen does); "Images only" leaves the
+     clips out. */
   function mayorItem(port, rank) {
     const tagged = role => Media.items("port", port, role, true).filter(i => i.r.includes(role));
-    return Media.pickFace(tagged("mayor_" + rank), "mayor", { primary: true })
+    return Media.pickFace(tagged("mayor_" + rank), "mayor")
       || Media.pickFace(tagged("mayor_congrats"), "mayor")
       || Media.choose("port", port, "mayor", { mode: "fixed", strict: true, slot: "promo-mayor" });
   }
