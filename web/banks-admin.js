@@ -385,7 +385,7 @@
   }
   function render() {
     const tabs = typeof langTabs === "function" ? langTabs("banks") : "";
-    const top = head("Language & Text", "Every bank of dialogue each persona or story pulls into the game, the Dashboard, the Table and the Manual. " +
+    const top = head("Dialogue Banks", "Every bank of dialogue each persona or story pulls into the game, the Dashboard, the Table and the Manual. " +
       "Each line is a spicy and a clean (Family-friendly) pair. Changes are saved to the game as soon as you press Save on a line.");
     if (st.off) return top + tabs + '<section class="card"><p>The game server needs a restart before this page can read the banks.</p></section>';
     if (st.err) return top + tabs + `<section class="card"><p class="bk-none">${e(st.err)}</p><button type="button" data-bk="retry">Try again</button></section>`;

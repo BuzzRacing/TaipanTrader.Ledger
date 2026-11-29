@@ -6,7 +6,7 @@
 (function () {
   "use strict";
 
-  const st = { use: null, face: null, filter: { q: "", group: "" }, lib: null, libLoading: false, open: null, voices: null, voicesErr: "", loading: false, audio: null, playing: "", generating: "" };
+  const st = { view: "people", use: null, face: null, filter: { q: "", group: "" }, lib: null, libLoading: false, open: null, voices: null, voicesErr: "", loading: false, audio: null, playing: "", generating: "" };
   const $m = () => document.getElementById("main");
   const e = s => esc(s);
   const PLACE = {
@@ -275,9 +275,11 @@
   }
 
   function overview() {
-    return head("Cast & Voices", "The characters who read the game aloud. Each has an Inworld voice and a profile card. " +
+    return head("Cast", "The characters who read the game aloud. Each has an Inworld voice and a profile card. " +
       "Pick a card to edit it; Save & apply when you are done. Auditions use your current, unsaved choices.") +
-      keyCard() + grid() + whoReads();
+      `<nav class="chips cv-views" aria-label="Cast views">${[["people", "The characters"], ["lines", "Who reads what"], ["key", "Voice service"]].map(([id, label]) =>
+        `<button type="button" data-cvview="${id}" class="chipbtn${st.view === id ? " on" : ""}">${label}</button>`).join("")}</nav>` +
+      (st.view === "key" ? keyCard() : st.view === "lines" ? whoReads() : (S().key.has_key ? "" : keyCard()) + grid());
   }
 
   /* The profile shows her voice; choosing one is done on the Voice Library page, where every voice can be heard. */
@@ -654,6 +656,7 @@
       changed();
       return redraw();
     }
+    if (d.cvview) { st.view = d.cvview; stop(); return redraw(); }
     if (d.cvgroup !== undefined) { st.filter.group = d.cvgroup; return redraw(); }
     if (d.cvface && !ev.target.closest("button, input")) { st.face = d.cvface; stop(); redraw(); return window.scrollTo(0, 0); }
     if (d.cvback) { st.open = null; st.face = null; stop(); redraw(); return window.scrollTo(0, 0); }

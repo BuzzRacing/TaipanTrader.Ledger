@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harbour Master's Office: Web Admin overhaul</title>
+<style>
+@font-face { font-family: "Alegreya"; font-weight: 400 700; font-style: normal; src: url("../web/fonts/alegreya-latin-77f23cbd.woff2") format("woff2"); }
+@font-face { font-family: "Alegreya"; font-weight: 400 700; font-style: italic; src: url("../web/fonts/alegreya-latin-e08163a9.woff2") format("woff2"); }
+@font-face { font-family: "Alegreya SC"; font-weight: 400; src: url("../web/fonts/alegreya-sc-latin-9bb9d76d.woff2") format("woff2"); }
+@font-face { font-family: "Alegreya SC"; font-weight: 700; src: url("../web/fonts/alegreya-sc-latin-0c5ccfbb.woff2") format("woff2"); }
+@font-face { font-family: "Uncial Antiqua"; src: url("../web/fonts/uncial-antiqua-latin-e93ce65c.woff2") format("woff2"); }
+:root {
+  --night: #15100c; --lacquer: #2a1b14; --oxblood: #7b2428; --brass: #c9a34e; --brass-hi: #e2b24a;
+  --jade: #2f6b5a; --jade-hi: #6fbf9b; --ivory: #f1e3c5; --storm: #385467; --leather: #6b452d;
+  --paper: #f6eedb; --ink: #2a2118; --muted: #b39f7c; --rule: #46331f;
+  --title: "Uncial Antiqua", Palatino, Georgia, serif;
+  --serif: "Alegreya", "Palatino Linotype", Palatino, Georgia, serif;
+  --sc: "Alegreya SC", "Palatino Linotype", Georgia, serif;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: #0e0a08; color: var(--ivory); font: 17px/1.5 var(--serif); }
+a { color: var(--brass-hi); }
+.wrap { max-width: 1440px; margin: 0 auto; padding: 0 28px; }
+.hero { position: relative; padding: 64px 0 44px; border-bottom: 4px double var(--brass);
+  background: linear-gradient(90deg, rgba(14,10,8,.96) 0%, rgba(14,10,8,.78) 46%, rgba(14,10,8,.25) 100%),
+    url("../web/assets/branding/crimson-ledger-command-center-v01.webp") center 40% / cover; }
+.hero .k { font: 400 .95rem var(--sc); letter-spacing: .22em; color: var(--brass-hi); }
+.hero h1 { font: 400 clamp(2.2rem, 4.6vw, 3.6rem)/1.05 var(--title); margin: .3rem 0 .6rem; text-wrap: balance; }
+.hero p { max-width: 46rem; font-size: 1.2rem; margin: 0; color: #e6d6b4; }
+.toc { position: sticky; top: 0; z-index: 20; background: rgba(21,16,12,.96); border-bottom: 1px solid var(--rule); }
+.toc .wrap { display: flex; gap: 6px; flex-wrap: wrap; padding-top: 8px; padding-bottom: 8px; }
+.toc a { font: 700 .92rem var(--sc); letter-spacing: .12em; text-decoration: none; padding: 7px 14px; border: 1px solid var(--rule);
+  border-radius: 4px; color: var(--ivory); }
+.toc a:hover { border-color: var(--brass); color: var(--brass-hi); }
+section.part { padding: 56px 0 24px; }
+h2.part-t { font: 400 2.3rem/1.1 var(--title); margin: 0 0 .2rem; }
+.part-k { font: 700 .9rem var(--sc); letter-spacing: .2em; color: var(--brass-hi); }
+h3 { font: 700 1.45rem/1.2 var(--serif); color: var(--brass-hi); margin: 2.2rem 0 .6rem; padding-bottom: .35rem;
+  border-bottom: 1px solid; border-image: linear-gradient(90deg, var(--brass), transparent 70%) 1; }
+p.lede { font-size: 1.15rem; max-width: 60rem; color: #e6d6b4; }
+.note { max-width: 62rem; color: var(--muted); font-style: italic; }
+
+/* audit */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin: 26px 0; }
+.tile { background: linear-gradient(180deg, #2a1b14, #1c130e); border: 1px solid var(--rule); border-top: 3px solid var(--brass);
+  padding: 16px 18px; border-radius: 4px; }
+.tile b { display: block; font: 400 2.5rem/1 var(--title); color: var(--brass-hi); font-variant-numeric: tabular-nums; }
+.tile span { display: block; margin-top: .5rem; font-size: 1rem; color: #e6d6b4; }
+.finds { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px; }
+.find { background: #1c130e; border: 1px solid var(--rule); border-left: 4px solid var(--oxblood); padding: 16px 20px; border-radius: 0 4px 4px 0; }
+.find h4 { margin: 0 0 .35rem; font: 700 1.2rem var(--serif); }
+.find p { margin: .3rem 0 0; color: #dccba6; }
+.find code, td code { font: .86rem Consolas, monospace; color: var(--brass-hi); }
+table.t { width: 100%; border-collapse: collapse; font-size: 1rem; }
+table.t th { text-align: left; font: 700 .82rem var(--sc); letter-spacing: .12em; color: var(--brass-hi); padding: 8px 10px; border-bottom: 2px solid var(--brass); }
+table.t td { padding: 8px 10px; border-bottom: 1px solid #33241a; vertical-align: top; }
+table.t td.n, table.t th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.t tr.hot td.n b { color: #ff9d8a; }
+.bar { display: inline-block; height: 9px; background: linear-gradient(90deg, var(--brass), var(--oxblood)); border-radius: 5px; vertical-align: middle; margin-left: 8px; }
+.chromeviz { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; max-width: 900px; margin: 20px 0; }
+.chromeviz figure { margin: 0; }
+.chromeviz .scr { height: 300px; border: 2px solid var(--leather); border-radius: 6px; overflow: hidden; display: flex; flex-direction: column; font: 700 .8rem var(--sc); letter-spacing: .08em; }
+.chromeviz .scr div { display: flex; align-items: center; justify-content: center; text-align: center; padding: 0 8px; }
+.chromeviz figcaption { margin-top: 8px; color: #dccba6; }
+.c-waste { background: repeating-linear-gradient(45deg, #5a1d20, #5a1d20 8px, #4a171a 8px, #4a171a 16px); color: #ffd9cf; border-bottom: 1px solid #000; }
+.c-use { background: #1f3d34; color: #cfeee0; flex: 1; }
+.c-rail { background: #5b4520; color: #ffe9b5; border-bottom: 1px solid #000; }
+
+/* map */
+.rooms { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 16px; margin-top: 22px; }
+.room { background: linear-gradient(180deg, #2a1b14, #1a120d); border: 1px solid var(--rule); border-radius: 4px; padding: 0 0 14px; position: relative; }
+.room header { padding: 14px 18px 10px; border-bottom: 1px solid var(--rule); background: linear-gradient(90deg, rgba(201,163,78,.16), transparent); }
+.room header b { display: block; font: 400 1.5rem var(--title); color: var(--ivory); }
+.room header span { font: 700 .8rem var(--sc); letter-spacing: .16em; color: var(--brass-hi); }
+.room ul { list-style: none; margin: 10px 0 0; padding: 0 18px; }
+.room li { padding: 6px 0; border-bottom: 1px dotted #3a2a1d; }
+.room li:last-child { border: 0; }
+.room li b { color: var(--ivory); }
+.room li small { display: block; color: var(--muted); font-size: .9rem; line-height: 1.35; }
+.tagnew { font: 700 .68rem var(--sc); letter-spacing: .1em; color: #0e0a08; background: var(--jade-hi); padding: 1px 6px; border-radius: 3px; margin-left: 6px; vertical-align: 2px; }
+
+/* ================= the mock-ups ================= */
+.mock-cap { display: flex; align-items: baseline; gap: 14px; margin: 44px 0 12px; }
+.mock-cap b { font: 400 1.7rem var(--title); }
+.mock-cap span { color: var(--muted); }
+.mock { border: 10px solid #23160f; outline: 1px solid var(--leather); border-radius: 8px; overflow: hidden; background: var(--night);
+  box-shadow: 0 18px 50px rgba(0,0,0,.6); font-size: 15px; line-height: 1.4; }
+.cr { display: grid; grid-template-columns: 236px minmax(0, 1fr); grid-template-rows: auto 1fr; min-height: 760px;
+  background: radial-gradient(120% 80% at 70% 0%, #241710 0%, #15100c 60%); }
+/* top rail: a teak rail with brass instruments */
+.rail { grid-column: 1 / -1; display: flex; align-items: stretch; gap: 0; height: 70px;
+  background: linear-gradient(180deg, #4a2d1c 0%, #2f1c12 55%, #20130c 100%); border-bottom: 1px solid #000;
+  box-shadow: inset 0 -3px 0 var(--brass), inset 0 -4px 0 #6d5320, 0 4px 14px rgba(0,0,0,.5); position: relative; z-index: 2; }
+.rail > * { display: flex; align-items: center; padding: 0 13px; border-right: 1px solid rgba(0,0,0,.45); box-shadow: 1px 0 0 rgba(255,220,150,.06); }
+.r-brand { width: 236px; gap: 10px; }
+.r-brand img { width: 42px; height: 42px; border-radius: 8px; box-shadow: 0 0 0 1px var(--brass); }
+.r-brand b { display: block; font: 400 1.18rem/1 var(--title); color: var(--ivory); white-space: nowrap; }
+.r-brand span { font: 700 .62rem var(--sc); letter-spacing: .2em; color: var(--brass-hi); white-space: nowrap; }
+.gauge { flex-direction: column; align-items: flex-start !important; justify-content: center; gap: 2px; min-width: 104px; }
+.gauge small { font: 700 .62rem var(--sc); letter-spacing: .18em; color: #cdb88c; }
+.gauge b { font: 700 1.12rem/1.1 var(--serif); color: var(--ivory); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lamp { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 7px; vertical-align: 0;
+  background: radial-gradient(circle at 35% 30%, #d8ffe9, #46c58f 45%, #17553c); box-shadow: 0 0 9px #46c58f, 0 0 0 2px #0b0806, 0 0 0 3px #7c6126; }
+.lamp.off { background: radial-gradient(circle at 35% 30%, #6a5a48, #2a211a); box-shadow: 0 0 0 2px #0b0806, 0 0 0 3px #7c6126; }
+.lamp.red { background: radial-gradient(circle at 35% 30%, #ffd9cf, #d2473a 45%, #6b1a14); box-shadow: 0 0 9px #d2473a, 0 0 0 2px #0b0806, 0 0 0 3px #7c6126; }
+.glass { width: 110px; height: 7px; border-radius: 4px; background: #0b0806; box-shadow: inset 0 0 0 1px #7c6126; overflow: hidden; margin-top: 3px; }
+.glass i { display: block; height: 100%; background: linear-gradient(90deg, var(--brass), #e07b39); }
+.r-screens { margin-left: auto; gap: 8px; border-left: 1px solid rgba(0,0,0,.45); }
+.r-screens > small { font: 700 .62rem var(--sc); letter-spacing: .2em; color: #cdb88c; writing-mode: vertical-rl; transform: rotate(180deg); }
+.plate { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 76px; height: 50px; padding: 0 10px;
+  font: 700 .7rem var(--sc); letter-spacing: .1em; color: #2a1b0a; text-decoration: none; cursor: pointer; border-radius: 5px;
+  background: linear-gradient(180deg, #f0d48a 0%, #c9a34e 45%, #9a7527 100%); border: 1px solid #5c4313;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.55), inset 0 -2px 0 rgba(0,0,0,.25), 0 2px 5px rgba(0,0,0,.6); }
+.plate svg { width: 20px; height: 20px; }
+.plate.dark { background: linear-gradient(180deg, #3a2518, #24160e); color: var(--brass-hi); border-color: #6d5320; box-shadow: inset 0 1px 0 rgba(255,220,150,.12), 0 2px 5px rgba(0,0,0,.6); }
+.r-end { gap: 12px; border-right: 0; }
+.seal { display: inline-flex; align-items: center; gap: 7px; font: 700 .72rem var(--sc); letter-spacing: .1em; color: #cfeee0; }
+.badge { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; padding: 0 7px; border-radius: 12px; font: 700 .82rem var(--serif);
+  background: radial-gradient(circle at 35% 30%, #c8433a, #7b2428); color: #fff2e2; box-shadow: 0 0 0 1px #3a0f10, inset 0 1px 0 rgba(255,255,255,.3); }
+svg.i { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+/* rooms nav: a rack of labelled drawers */
+.nav { background: linear-gradient(180deg, #20140d, #17100b); border-right: 1px solid #000; box-shadow: inset -1px 0 0 rgba(201,163,78,.25); padding: 12px 10px; display: flex; flex-direction: column; gap: 6px; }
+.find-box { display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 10px; margin-bottom: 6px; border-radius: 19px; background: #0d0907; color: var(--muted);
+  box-shadow: inset 0 0 0 1px #6d5320, inset 0 2px 6px #000; font-style: italic; }
+.find-box kbd { margin-left: auto; font: 700 .7rem Consolas, monospace; font-style: normal; color: var(--brass-hi); border: 1px solid #6d5320; border-radius: 3px; padding: 0 5px; }
+.drawer { display: grid; grid-template-columns: 30px 1fr auto; align-items: center; gap: 9px; padding: 8px 10px; border-radius: 4px; cursor: pointer; text-decoration: none;
+  color: var(--ivory); background: linear-gradient(180deg, #33211780, #1f140d80); border: 1px solid #3d2b1c; }
+.drawer svg { width: 24px; height: 24px; color: var(--brass-hi); }
+.drawer b { display: block; font: 700 1.04rem/1.1 var(--serif); }
+.drawer span { font: 700 .62rem var(--sc); letter-spacing: .13em; color: #cdb88c; }
+.drawer.on { background: linear-gradient(180deg, #5b2327, #3b1719); border-color: var(--brass); box-shadow: inset 3px 0 0 var(--brass-hi); }
+.pages { margin: -2px 0 4px 22px; padding-left: 14px; border-left: 1px solid #6d5320; display: flex; flex-direction: column; }
+.pages a { padding: 5px 8px; color: #dccba6; text-decoration: none; border-radius: 3px; font-size: .98rem; display: flex; justify-content: space-between; }
+.pages a.on { color: #1c1208; background: linear-gradient(180deg, #f0d48a, #c9a34e); font-weight: 700; }
+.pages a i { width: 7px; height: 7px; border-radius: 50%; background: #e07b39; align-self: center; }
+
+/* main */
+.main { padding: 0 22px 22px; min-width: 0; position: relative; overflow: hidden; }
+.main > * { position: relative; z-index: 1; }
+/* the room's keeper: large, flush right, faded left, behind the work */
+.main > .backdrop { position: absolute; z-index: 0; top: 0; right: 0; bottom: 0; width: 68%; background: no-repeat 60% 18% / cover; opacity: .8; pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0,0,0,.55) 38%, #000 70%); mask-image: linear-gradient(90deg, transparent 0%, rgba(0,0,0,.55) 38%, #000 70%); }
+.main > .backdrop::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(21,16,12,.05) 0%, rgba(21,16,12,.25) 55%, rgba(21,16,12,.9) 100%); }
+.main > .credit { position: absolute; z-index: 1; right: 22px; top: 76px; text-align: right; text-shadow: 0 1px 6px #000, 0 0 14px #000; pointer-events: none; }
+.credit b { display: block; font: 700 1.15rem var(--serif); color: #fff; }
+.credit span { font: 700 .66rem var(--sc); letter-spacing: .14em; color: #f1e3c5; }
+.window { min-height: 200px; }
+.roomhead { display: flex; align-items: center; gap: 14px; height: 62px; margin: 0 -22px 16px; padding: 0 22px; border-bottom: 1px solid var(--rule);
+  background: linear-gradient(90deg, rgba(123,36,40,.55), rgba(123,36,40,0) 55%); }
+.roomhead h1 { font: 400 1.55rem/1 var(--title); margin: 0; white-space: nowrap; }
+.roomhead p { margin: 2px 0 0; font: 700 .68rem var(--sc); letter-spacing: .14em; color: #cdb88c; white-space: nowrap; }
+.ftabs { display: flex; gap: 3px; margin-left: 24px; align-self: flex-end; }
+.ftab { padding: 8px 15px 7px; font: 700 .78rem var(--sc); letter-spacing: .1em; color: #cdb88c; background: #1c130e; border: 1px solid var(--rule); border-bottom: 0;
+  border-radius: 7px 7px 0 0; white-space: nowrap; }
+.ftab.on { background: linear-gradient(180deg, #f0d48a, #c9a34e); color: #1c1208; border-color: #5c4313; }
+.ftab.warn { color: #ff9d8a; }
+.roomhead .sp { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+.panel { background: linear-gradient(180deg, rgba(42,27,20,.84), rgba(28,19,14,.87)); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); border: 1px solid var(--rule); border-radius: 5px; padding: 14px 16px;
+  box-shadow: inset 0 1px 0 rgba(255,236,190,.05); position: relative; }
+.panel::before, .panel::after { content: ""; position: absolute; top: 6px; width: 5px; height: 5px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #f0d48a, #7c6126); }
+.panel::before { left: 6px; } .panel::after { right: 6px; }
+.panel h2 { font: 400 1.22rem/1.2 var(--serif); color: var(--brass-hi); margin: 0 0 10px; padding-bottom: 6px; border-bottom: 1px solid; border-image: linear-gradient(90deg, var(--brass), transparent 70%) 1;
+  display: flex; justify-content: space-between; align-items: baseline; }
+.panel h2 small { font: 700 .66rem var(--sc); letter-spacing: .14em; color: #cdb88c; }
+.g2 { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 14px; margin-bottom: 14px; }
+.g3 { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); gap: 14px; }
+.btn { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px; border-radius: 5px; font: 700 .98rem var(--serif); cursor: pointer; white-space: nowrap;
+  color: var(--ivory); background: linear-gradient(180deg, #3a2518, #24160e); border: 1px solid #6d5320; box-shadow: inset 0 1px 0 rgba(255,220,150,.12), 0 2px 4px rgba(0,0,0,.5); }
+.btn.brass { color: #1c1208; background: linear-gradient(180deg, #f0d48a 0%, #c9a34e 45%, #9a7527 100%); border-color: #5c4313; box-shadow: inset 0 1px 0 rgba(255,255,255,.55), 0 2px 5px rgba(0,0,0,.6); }
+.btn.ox { color: #fff2e2; background: linear-gradient(180deg, #a3343a, #6a1c20); border-color: #3a0f10; }
+.btn.big { height: 62px; padding: 0 22px; font-size: 1.3rem; }
+.btn svg { width: 20px; height: 20px; }
+.field { height: 38px; flex: 1; min-width: 0; padding: 0 12px; border-radius: 5px; background: #0d0907; color: var(--muted); display: flex; align-items: center; font-style: italic;
+  box-shadow: inset 0 0 0 1px #5a4424, inset 0 2px 6px #000; }
+.rowx { display: flex; gap: 10px; align-items: center; }
+.ready { display: flex; align-items: center; gap: 16px; margin-bottom: 12px; }
+.ready > b { font: 400 2rem/1 var(--title); color: var(--ivory); white-space: nowrap; }
+.ready span { color: #dccba6; }
+.screens4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; max-width: 900px; }
+.scr-t { text-decoration: none; color: var(--ivory); display: block; }
+.scr-t .pic { aspect-ratio: 16/10; border-radius: 4px; background: #0d0907 center / cover; box-shadow: 0 0 0 1px #000, 0 0 0 3px #6d5320, 0 0 0 4px #000; position: relative; overflow: hidden; }
+.scr-t .pic em { position: absolute; left: 6px; top: 6px; font: 700 .62rem var(--sc); font-style: normal; letter-spacing: .1em; background: rgba(13,9,7,.85); padding: 2px 6px; border-radius: 3px; color: #cfeee0; }
+.scr-t b { display: block; margin-top: 9px; font: 700 .98rem/1.1 var(--serif); }
+.scr-t span { font: 700 .62rem var(--sc); letter-spacing: .12em; color: #cdb88c; }
+.pic.deck { background: linear-gradient(135deg, #2a1b14, #7b2428 140%); }
+.pic.paper { background: linear-gradient(135deg, #f6eedb, #d9c9a3); }
+.pic.deck::after, .pic.paper[data-l]::after { content: attr(data-l); position: absolute; inset: 0; display: grid; place-items: center; font: 400 1.05rem var(--title); color: var(--brass-hi); }
+.pic.paper::after { color: #5d3a24; }
+table.led { width: 100%; border-collapse: collapse; }
+table.led th { font: 700 .66rem var(--sc); letter-spacing: .14em; color: #cdb88c; text-align: left; padding: 4px 8px; border-bottom: 1px solid #6d5320; }
+table.led td { padding: 9px 8px; border-bottom: 1px dotted #4a3724; vertical-align: middle; }
+table.led .n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.led td b { font-size: 1.06rem; }
+table.led small { display: block; color: var(--muted); }
+.flag { display: inline-block; width: 12px; height: 16px; margin-right: 9px; vertical-align: -2px; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%); }
+.worth { color: var(--brass-hi); font-weight: 700; }
+.wx { display: grid; grid-template-columns: 1fr auto; gap: 7px 10px; align-items: center; }
+.sel { height: 30px; padding: 0 26px 0 10px; border-radius: 4px; background: #0d0907; box-shadow: inset 0 0 0 1px #5a4424; display: flex; align-items: center; font-weight: 700; position: relative; }
+.sel::after { content: ""; position: absolute; right: 9px; top: 12px; border: 5px solid transparent; border-top-color: var(--brass-hi); }
+.wire { list-style: none; margin: 0; padding: 0; font-size: .95rem; }
+.wire li { padding: 5px 0 5px 14px; border-bottom: 1px dotted #4a3724; position: relative; color: #e6d6b4; }
+.wire li::before { content: ""; position: absolute; left: 0; top: 12px; width: 6px; height: 6px; background: var(--oxblood); transform: rotate(45deg); }
+
+/* signal tower */
+.tower { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.scard { padding: 0; overflow: hidden; }
+.scard::before, .scard::after { display: none; }
+.scard .pic { aspect-ratio: 16/9; background: #0d0907 center top / cover; border-bottom: 3px solid var(--brass); position: relative; }
+.scard .pic .who { position: absolute; left: 10px; bottom: 10px; font: 700 .68rem var(--sc); letter-spacing: .12em; background: rgba(13,9,7,.88); padding: 3px 8px; border-radius: 3px; color: var(--brass-hi); }
+.scard .pic .live { position: absolute; right: 10px; top: 10px; font: 700 .68rem var(--sc); letter-spacing: .1em; background: rgba(13,9,7,.88); padding: 3px 8px; border-radius: 3px; color: #cfeee0; }
+.scard .body { padding: 12px 14px 14px; }
+.scard h4 { margin: 0; font: 400 1.35rem var(--title); }
+.scard p { margin: 3px 0 10px; color: #dccba6; font-size: .95rem; min-height: 2.6em; }
+.scard .addr { font: .82rem Consolas, monospace; color: var(--muted); margin-bottom: 10px; display: flex; justify-content: space-between; }
+.scard .acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.scard .more { margin-top: 10px; padding-top: 8px; border-top: 1px dotted #4a3724; font-size: .9rem; color: var(--muted); }
+.scard .more a { margin-right: 10px; }
+.minor { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
+
+/* rules page + form fields */
+.rules { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 16px; align-items: start; }
+.frow { display: grid; grid-template-columns: minmax(0, 1fr) 150px 158px 96px; align-items: center; gap: 14px; padding: 9px 0; border-bottom: 1px dotted #4a3724; }
+.frow label { font: 700 1.08rem/1.25 var(--serif); color: #f8ecd0; display: block; }
+.frow small { display: block; font-style: italic; color: #cdb88c; line-height: 1.3; font-size: .93rem; }
+.fd { font: 700 .68rem var(--sc); letter-spacing: .08em; color: #a8946f; text-align: right; white-space: nowrap; }
+.fd.back { color: #1c1208; background: #e07b39; border-radius: 4px; padding: 6px 8px; text-align: center; cursor: pointer; }
+.fld { --edge: #8a6b2c; display: inline-flex; align-items: stretch; height: 44px; border-radius: 6px; background: #0c0806; border: 2px solid var(--edge); color: #fbf1d8;
+  font: 700 1.2rem var(--serif); font-variant-numeric: tabular-nums; box-shadow: inset 0 2px 6px rgba(0,0,0,.8); overflow: hidden; }
+.fld.focus { --edge: var(--brass-hi); box-shadow: inset 0 2px 6px rgba(0,0,0,.8), 0 0 0 3px rgba(226,178,74,.38); overflow: visible; }
+.fld.mod { --edge: #e07b39; }
+.fld.bad { --edge: #e2574a; box-shadow: inset 0 2px 6px rgba(0,0,0,.8), 0 0 0 3px rgba(226,87,74,.3); }
+.fld.off { opacity: .45; }
+.fld > span { display: flex; align-items: center; padding: 0 12px; flex: 1; min-width: 0; white-space: nowrap; }
+.fld > span.r { justify-content: flex-end; }
+.fld > i { display: flex; align-items: center; padding-right: 10px; font: 700 .78rem var(--sc); font-style: normal; color: #cdb88c; }
+.fld > b { display: grid; place-items: center; width: 38px; flex: none; font: 700 1.35rem/1 var(--serif); color: #1c1208; cursor: pointer;
+  background: linear-gradient(180deg, #e6c878, #b48d3a); box-shadow: inset 0 1px 0 rgba(255,255,255,.45); }
+.fld > b:first-child { border-right: 1px solid #5c4313; border-radius: 3px 0 0 3px; } .fld > b:last-child { border-left: 1px solid #5c4313; border-radius: 0 3px 3px 0; }
+.fld.num { width: 158px; }
+.fld.dd > b { width: 40px; } .fld.dd > b::before { content: ""; border: 6px solid transparent; border-top: 8px solid #1c1208; margin-top: 7px; }
+.fld.txt { font-weight: 400; font-size: 1.08rem; }
+.fld .ph { color: #9c8a68; font-style: italic; font-weight: 400; }
+.caret { display: inline-block; width: 2px; height: 22px; background: var(--brass-hi); margin-left: 2px; }
+.sld { display: block; position: relative; height: 12px; border-radius: 6px; background: #0c0806; box-shadow: inset 0 0 0 1px #6d5320, inset 0 2px 4px #000; }
+.sld::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: var(--v); border-radius: 6px; background: linear-gradient(90deg, #8a6b2c, #e2b24a); }
+.sld::after { content: ""; position: absolute; left: var(--v); top: 50%; width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff3c9, #c9a34e 55%, #7c6126); box-shadow: 0 2px 5px #000, 0 0 0 1px #3d2b0c; }
+.sld i { position: absolute; left: var(--d); top: -5px; bottom: -5px; width: 2px; background: #f1e3c5; opacity: .7; }
+.seg { display: inline-grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 3px; padding: 4px; height: 44px; border-radius: 7px; background: #0c0806; box-shadow: inset 0 0 0 2px #8a6b2c, inset 0 2px 6px #000; }
+.seg span { display: grid; place-items: center; padding: 0 14px; border-radius: 4px; font: 700 1rem var(--serif); color: #dccba6; white-space: nowrap; cursor: pointer; }
+.seg span.on { color: #1c1208; background: linear-gradient(180deg, #f0d48a, #c9a34e 50%, #9a7527); box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 1px 3px #000; }
+.sw { display: inline-flex; align-items: center; gap: 10px; font: 700 .82rem var(--sc); letter-spacing: .1em; color: #a8946f; }
+.sw::before { content: ""; width: 62px; height: 32px; border-radius: 16px; background: #0c0806 radial-gradient(circle at 16px 16px, #7c6a52 0, #4a3d2e 11px, transparent 12px); box-shadow: inset 0 0 0 2px #8a6b2c, inset 0 2px 6px #000; }
+.sw.on { color: #9fe0c2; }
+.sw.on::before { background: #1f4a3d radial-gradient(circle at 46px 16px, #fff3c9 0, #c9a34e 7px, #7c6126 11px, transparent 12px); box-shadow: inset 0 0 0 2px #6fbf9b, inset 0 2px 6px #000; }
+.menu { width: 230px; border-radius: 6px; background: #1a110c; border: 2px solid var(--brass-hi); box-shadow: 0 12px 30px #000; padding: 4px; margin-top: 4px; }
+.menu div { padding: 9px 12px; border-radius: 4px; font: 400 1.08rem var(--serif); display: flex; justify-content: space-between; }
+.menu div.on { background: linear-gradient(180deg, #f0d48a, #c9a34e); color: #1c1208; font-weight: 700; }
+.menu div.hov { background: #3b1719; }
+.fld > .swatch { width: 44px; flex: none; padding: 0; border-right: 2px solid #8a6b2c; }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; padding: 7px; border-radius: 6px; background: #0c0806; border: 2px solid #8a6b2c; }
+.tags span { padding: 4px 8px 4px 10px; border-radius: 4px; background: #3a2518; border: 1px solid #6d5320; font-weight: 700; }
+.tags span::after { content: " \00d7"; color: var(--brass-hi); }
+.tags span.add { background: none; border-style: dashed; color: #9c8a68; font-weight: 400; }
+.tags span.add::after { content: ""; }
+.err { color: #ff9d8a; font-weight: 700; font-size: .92rem; margin-top: 4px; }
+.aside h5 { margin: 0 0 6px; font: 700 .7rem var(--sc); letter-spacing: .16em; color: var(--brass-hi); }
+.aside ol { margin: 0 0 14px; padding: 0; list-style: none; }
+.aside li { padding: 5px 0 5px 10px; border-left: 2px solid #3d2b1c; color: #dccba6; display: flex; justify-content: space-between; font-size: .95rem; }
+.aside li.on { border-color: var(--brass-hi); color: var(--ivory); font-weight: 700; }
+.aside li span { color: var(--muted); font-variant-numeric: tabular-nums; }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 14px; border: 1px solid #6d5320; font: 700 .72rem var(--sc); letter-spacing: .08em; color: #dccba6; }
+.chip.on { background: #e07b39; color: #1c1208; border-color: #e07b39; }
+/* field board */
+.fboard { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.fboard .panel > p { margin: 10px 0 0; color: #cdb88c; font-size: .95rem; }
+.fboard .lab { font: 700 1.05rem var(--serif); color: #f8ecd0; margin: 14px 0 6px; display: block; }
+.stack { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.vs { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+.old { background: #221812; border: 1px solid #46331f; border-radius: 8px; padding: 14px; font: 14px "Segoe UI", system-ui, sans-serif; color: #f1e6cc; }
+.old h6 { margin: 0 0 10px; font: 700 18px var(--serif); color: #e2b24a; }
+.old .g { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px 18px; }
+.old label { display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+.old label u { font-size: 11px; color: #6fbf9b; font-weight: 400; }
+.old .in { height: 32px; border: 1px solid #46331f; background: #17110c; border-radius: 6px; padding: 0 8px; display: flex; align-items: center; justify-content: space-between; }
+.old small { display: block; color: #b39f7c; font-size: 12px; margin-top: 3px; }
+.vs h5 { margin: 0 0 8px; font: 700 .8rem var(--sc); letter-spacing: .16em; color: var(--brass-hi); }
+.f3 { grid-template-columns: minmax(0, 1fr) 110px 158px; }
+/* kit */
+.kit { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; }
+.kit .panel > div { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.kit p { margin: 10px 0 0; color: var(--muted); font-size: .92rem; }
+
+.phases { counter-reset: ph; display: grid; gap: 12px; margin-top: 18px; }
+.phase { display: grid; grid-template-columns: 74px 1fr; gap: 18px; background: #1c130e; border: 1px solid var(--rule); border-radius: 4px; padding: 16px 20px; }
+.phase::before { counter-increment: ph; content: counter(ph); font: 400 2.8rem/1 var(--title); color: var(--brass-hi); text-align: center; }
+.phase h4 { margin: 0 0 4px; font: 700 1.25rem var(--serif); }
+.phase p { margin: 0; color: #dccba6; }
+.phase .files { margin-top: 6px; font-size: .92rem; color: var(--muted); }
+.before { max-width: 620px; border: 1px solid var(--rule); border-radius: 4px; display: block; }
+footer { padding: 40px 0 70px; color: var(--muted); }
+@media (max-width: 1100px) { .cr { grid-template-columns: 1fr; } .nav, .r-brand span, .gauge.hide-s { display: none; } .tower, .minor, .screens4, .fboard { grid-template-columns: repeat(2, 1fr); } .g2, .g3, .rules, .vs { grid-template-columns: 1fr; } .frow { grid-template-columns: 1fr 158px; } .frow .sld, .frow .fd, .window { display: none; } .rail { height: auto; flex-wrap: wrap; } .rail > * { padding: 10px 12px; } .ftabs { display: none; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="i-helm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M19.1 4.9l-2.8 2.8M7.7 16.3l-2.8 2.8"/></symbol>
+    <symbol id="i-lamp" viewBox="0 0 24 24"><path d="M9 3h6M10 3v3M14 3v3M7 6h10l-1.5 11h-7zM8 20h8M12 9.5c1.5 1.4 1.5 3.6 0 5-1.5-1.4-1.5-3.6 0-5z"/></symbol>
+    <symbol id="i-scroll" viewBox="0 0 24 24"><path d="M6 4h11a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6a2 2 0 0 0-2-2h3zM9 9h7M9 12.5h7M9 16h4"/></symbol>
+    <symbol id="i-mask" viewBox="0 0 24 24"><path d="M4 5c5 2 11 2 16 0v7c0 4.5-3.5 8-8 8s-8-3.500-8-8zM8 11h2.500M13.500 11H16M9 15c2 1.500 4 1.500 6 0"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 21V5M9 8h6M9 12h6"/></symbol>
+    <symbol id="i-anchor" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><path d="M12 7v14M8 11h8M4 14c0 4 3.500 7 8 7s8-3 8-7"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 17c1-2 1-4 1-7a5 5 0 0 1 10 0c0 3 0 5 1 7zM4 17h16M10.500 20h3M12 3v2"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="2.500" width="10" height="19" rx="2"/><path d="M11 18.500h2"/></symbol>
+    <symbol id="i-tv" viewBox="0 0 24 24"><rect x="2.500" y="4" width="19" height="13" rx="1.500"/><path d="M8 21h8M12 17v4"/></symbol>
+    <symbol id="i-map" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15.500 8.500l-2 5-5 2 2-5z"/></symbol>
+    <symbol id="i-dash" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1.500"/><path d="M3 9h18M9 9v11M13 13h5M13 16h3"/></symbol>
+    <symbol id="i-seal" viewBox="0 0 24 24"><circle cx="12" cy="10" r="6"/><path d="M9.500 10l2 2 3.500-4M8.500 15l-1.500 6 5-2.500 5 2.500-1.500-6"/></symbol>
+  </defs>
+</svg>
+
+<div class="hero"><div class="wrap">
+  <div class="k">CRIMSON LEDGER · WEB ADMIN OVERHAUL · 29 NOVEMBER 1866 (WELL, 2026)</div>
+  <h1>The Harbour Master's Office</h1>
+  <p>An audit of the Command Center as it stands today, a new floor plan that puts related things in the same room, and mock-ups of an admin that looks like it belongs to the game. Nothing in the game has been changed.</p>
+</div></div>
+<nav class="toc"><div class="wrap">
+  <a href="#audit">1 · The audit</a><a href="#map">2 · The new floor plan</a><a href="#mocks">3 · Mock-ups</a><a href="#moves">4 · What moves where</a><a href="#plan">5 · Build plan</a><a href="#calls">6 · Your calls</a>
+</div></nav>
+
+<div class="wrap">
+
+<!-- ============================ AUDIT ============================ -->
+<section class="part" id="audit">
+  <div class="part-k">PART ONE</div>
+  <h2 class="part-t">The audit</h2>
+  <p class="lede">Every admin page was opened on the running game at 1440 × 900 and measured; every setting in <code>config.py</code> was counted. The admin already wears the right colours. What lets it down is the floor plan, the amount of screen it spends on decoration, and form controls that look like a 2015 web form in a nice frame.</p>
+
+  <div class="tiles">
+    <div class="tile"><b>28</b><span>admin pages, in 4 groups that no longer match what the pages do</span></div>
+    <div class="tile"><b>584 px</b><span>of banner above the first control on Live Game, on a 900 px tall screen</span></div>
+    <div class="tile"><b>2 of 7</b><span>game screens can be opened from Live Game, both as small underlined text. Table and Dashboard: no link anywhere</span></div>
+    <div class="tile"><b>392</b><span>of the 750 rule settings sit on one page called Economy</span></div>
+    <div class="tile"><b>325</b><span>screens tall: Language &amp; Text draws 5,544 text boxes at once</span></div>
+    <div class="tile"><b>20</b><span>Legends settings exist but have no menu entry at all</span></div>
+  </div>
+
+  <h3>What is wrong, in order of how much it hurts</h3>
+  <div class="finds">
+    <div class="find"><h4>1. The game screens have no front door</h4>
+      <p id="f-screens">Live Game has two 14 px underlined links, "Player screen" and "Harbor board", sitting inside a 384 px picture; Look &amp; Style repeats the same two. <b>Nothing in the admin links to the Harbor View table, the Dashboard, the Tally Book or the Manual.</b> They are reached by typing the address or running a <code>Launch_*.bat</code> file. The Chronicle has one link, inside Scene Theatre.</p></div>
+    <div class="find"><h4>2. The banner eats the screen</h4>
+      <p>Masthead 158 px, status rail 42 px, then a 384 px persona banner on eight pages (Live Game, Needs Attention, Scene Theatre, Look &amp; Style, Content Coverage, Pirates &amp; Customs, Balance Lab, Backup &amp; Access). The other twenty pages have a 39 px heading, so the look also changes from page to page for no reason.</p></div>
+    <div class="find"><h4>3. "Economy" is a junk drawer</h4>
+      <p>29 cards, 392 settings, 20 screens of scrolling. It holds the Port Authority, Standing (75 settings), the Mayor, the Registrar, robbery, shipyard repairs and late-game estates. Meanwhile market bans and price crashes live under Pirates &amp; Customs, and Jail lives under Game Setup.</p></div>
+    <div class="find"><h4>4. One subject, many rooms</h4>
+      <p><b>Customs</b> is in three places (Economy ×4 cards, Pirates &amp; Customs, Game Setup &gt; Jail). <b>Casting</b> is in three (Brand, Legends, Cast &amp; Voices). <b>Pictures</b> are in six (Graphics, Art Bible, Media Library, Content Coverage, Captains &gt; Picture prompts, Needs Attention). <b>Past games</b> are in four (Live &gt; Earlier games, Captain's Report, Captains, Game Setup &gt; Records).</p></div>
+    <div class="find"><h4>5. Pages that are simply too long</h4>
+      <p>Language &amp; Text 292,831 px. Cast &amp; Voices 74,735 px with 2,876 inputs. Graphics 39,201 px. Art Bible 20,894 px. Economy 18,493 px. None has a contents list, a "what did I change" filter, or a search that reaches across pages.</p></div>
+    <div class="find"><h4>6. Live Game shows everything at once</h4>
+      <p>The turn button shares a page with 99 always-open inputs (every price in every port), the weather, the news and "Start a new game". The thing pressed most is the same size as "Set length".</p></div>
+    <div class="find"><h4>7. The menu hides more than it shows</h4>
+      <p>An accordion that opens one group at a time, so three quarters of the admin is always out of sight. Voices hides four pages behind tabs and Language hides two, while Identity still lists eight entries. Legends is missing entirely.</p></div>
+    <div class="find"><h4>8. Why it feels low-end</h4>
+      <p>Body text is Segoe UI, the same face as Windows Settings. Inputs, selects and checkboxes are the browser's own. Every settings page is the same three-column grid of boxes. The game itself uses lacquer panels, brass rules, serif figures and its own sliders and buttons; the admin borrows the palette and none of the furniture.</p></div>
+  </div>
+
+  <h3>Where the first 900 pixels go</h3>
+  <div class="chromeviz">
+    <figure><div class="scr"><div class="c-waste" style="height:17.5%">Masthead 158</div><div class="c-rail" style="height:4.7%">Rail 42</div><div class="c-waste" style="height:42.7%">Persona banner 384</div><div class="c-use">Controls: 316 px</div></div>
+      <figcaption><b>Today, Live Game.</b> 65% decoration.</figcaption></figure>
+    <figure><div class="scr"><div class="c-rail" style="height:7.8%">Instrument rail 70 (status + screens)</div><div class="c-rail" style="height:6.9%; background:#3b1719">Room head + tabs 62</div><div class="c-use">Controls: 768 px</div></div>
+      <figcaption><b>Proposed.</b> 15%, and every pixel of it is a control or a reading.</figcaption></figure>
+  </div>
+
+  <h3>Page by page</h3>
+  <table class="t">
+    <thead><tr><th>Today's page</th><th class="n">Height</th><th class="n">Inputs</th><th>Verdict</th></tr></thead>
+    <tbody>
+      <tr><td>Live Game</td><td class="n">2.9 screens</td><td class="n">99</td><td>Split into five tabs. Turn button becomes the largest thing in the admin.</td></tr>
+      <tr><td>Needs Attention</td><td class="n">4.7</td><td class="n">0</td><td>Keep. Badge moves to the rail so it shows on every page.</td></tr>
+      <tr><td>Captains · Captain's Report · Certificate Studio</td><td class="n">1.5 · 1.3 · 3.5</td><td class="n">49</td><td>Good pages in the wrong group: they are about past games, not tonight's.</td></tr>
+      <tr><td>Scene Theatre</td><td class="n">1.6</td><td class="n">6</td><td>A rehearsal tool for cast and lines. Moves in with them.</td></tr>
+      <tr><td>Brand</td><td class="n">1.0</td><td class="n">10</td><td>Half of it is casting. Split: name to the Chart Room, roles to The Company.</td></tr>
+      <tr><td>Look &amp; Style</td><td class="n">3.5</td><td class="n">76</td><td>Keep; preview moves beside the colours instead of 3 screens below them.</td></tr>
+      <tr class="hot"><td>Graphics</td><td class="n"><b>43.6</b></td><td class="n">41</td><td>Tabs by kind (main art, ports, ships, cargo), one kind on screen at a time.</td></tr>
+      <tr class="hot"><td>Art Bible</td><td class="n"><b>23.2</b></td><td class="n">55</td><td>Contents rail; prompt studio becomes its own tab.</td></tr>
+      <tr><td>Media Library</td><td class="n">19.1</td><td class="n">9</td><td>The best-built page in the admin. Restyle only.</td></tr>
+      <tr><td>Content Coverage</td><td class="n">3.2</td><td class="n">0</td><td>Merge with Needs Attention's "Art gaps": same question asked twice.</td></tr>
+      <tr><td>Voices: Clips · Library · Dialogue Results</td><td class="n">11.3 · 1.1 · 3.1</td><td class="n">28</td><td>Keep together; Clips needs paging.</td></tr>
+      <tr class="hot"><td>Cast &amp; Voices</td><td class="n"><b>83.0</b></td><td class="n">2,876</td><td>One character at a time: a roster on the left, her sheet on the right.</td></tr>
+      <tr class="hot"><td>Language &amp; Text</td><td class="n"><b>325.4</b></td><td class="n">5,544</td><td>Show one part of the game at a time, 50 lines a page. Also makes it fast.</td></tr>
+      <tr><td>Dialogue Banks</td><td class="n">1.6</td><td class="n">12</td><td>Keep; sits beside Wording as now.</td></tr>
+      <tr><td>Ratings &amp; Difficulty · Game Setup</td><td class="n">2.0 · 4.4</td><td class="n">137</td><td>Become "The Voyage". Jail, rot and crew-hiding leave for their own subjects.</td></tr>
+      <tr class="hot"><td>Economy</td><td class="n"><b>20.5</b></td><td class="n">392</td><td>Broken up across five rule pages (see Part Four).</td></tr>
+      <tr><td>Cargo · Ports · Ships</td><td class="n">1.3 · 2.4 · 2.9</td><td class="n">658</td><td>Keep the tables; each gains the rule groups that belong to it.</td></tr>
+      <tr><td>Weather &amp; Seas</td><td class="n">3.3</td><td class="n">71</td><td>Keep. Gains Shipwreck from Game Setup.</td></tr>
+      <tr><td>Pirates &amp; Customs</td><td class="n">8.5</td><td class="n">168</td><td>Becomes Pirates only. Customs and market events leave.</td></tr>
+      <tr><td>Legends</td><td class="n">n/a</td><td class="n">20</td><td>Exists in the settings, missing from the menu. Gets a home.</td></tr>
+      <tr><td>Balance Lab · Backup &amp; Access</td><td class="n">1.0 · 2.3</td><td class="n">6</td><td>Keep. Server log and record-keeping settings join Backup.</td></tr>
+    </tbody>
+  </table>
+  <p class="note">Heights are whole-page heights at 1440 × 900 on the game running on this PC today. "Screens" means 900 px.</p>
+</section>
+
+<!-- ============================ MAP ============================ -->
+<section class="part" id="map">
+  <div class="part-k">PART TWO</div>
+  <h2 class="part-t">The new floor plan</h2>
+  <p class="lede">Seven rooms, sorted by what you are doing, in the order an evening runs: play tonight's game, put it on the screens, tune the rules, direct the cast, dress the set, read the records, mind the machine. Each room has a period name and a plain one, so nothing has to be decoded.</p>
+  <div class="rooms">
+    <div class="room"><header><b>The Quarterdeck</b><span>TONIGHT'S GAME</span></header><ul>
+      <li><b>The Watch</b><small>Turn button, who is ready, post harbor news, the four main screens</small></li>
+      <li><b>Houses</b><small>Trading houses ledger, manifests, adjust or remove a house</small></li>
+      <li><b>Price Book</b><small>Live prices, shortages, gluts and bans by port</small></li>
+      <li><b>Weather Glass</b><small>This month's forecast by sea</small></li>
+      <li><b>Session</b><small>Game length, finish, new game, restore an earlier game</small></li></ul></div>
+    <div class="room"><header><b>The Signal Tower</b><span>THE SCREENS</span></header><ul>
+      <li><b>All seven screens</b><span class="tagnew">NEW</span><small>Captain's Deck, Harbor Board, Harbor View, Dashboard, Tally Book, Chronicle, Manual: a live miniature, a big Open button, the address and a QR code for each</small></li>
+      <li><b>On every page</b><span class="tagnew">NEW</span><small>Four brass plates in the top rail open the main screens from anywhere</small></li></ul></div>
+    <div class="room"><header><b>The Articles</b><span>RULES OF THE GAME</span></header><ul>
+      <li><b>The Voyage</b><small>Length, start, ranks, difficulty, content rating</small></li>
+      <li><b>Markets &amp; Money</b><small>Prices, purse, bank, lender, booms, crashes, bans</small></li>
+      <li><b>Cargo &amp; Ports</b><small>Cargoes, tiers, rot, ports, local prices, forbidden cargo</small></li>
+      <li><b>Fleet &amp; Shipyard</b><small>Ships, names, limits, wages, repairs, warehouses</small></li>
+      <li><b>Sea &amp; Storms</b><small>Seas, forecast, storms, shipwreck</small></li>
+      <li><b>Pirates</b><small>Attacks, battles, formation, the pirate queen</small></li>
+      <li><b>The Law</b><small>Customs, Port Authority, standing, jail, robbery</small></li>
+      <li><b>Town &amp; Fortune</b><small>Mayor, harbour dues, shares, great house, Registrar, Legends</small></li>
+      <li><b>Balance Lab</b><small>Run a sweep</small></li></ul></div>
+    <div class="room"><header><b>The Company</b><span>CAST, VOICES &amp; SCRIPT</span></header><ul>
+      <li><b>Cast</b><small>Every character and who plays which role, one sheet at a time</small></li>
+      <li><b>Voices</b><small>Voice Library, Clips, the voice service connection</small></li>
+      <li><b>Script</b><small>Wording, Dialogue Banks, languages</small></li>
+      <li><b>Rehearsal</b><small>Scene Theatre and Dialogue Results</small></li></ul></div>
+    <div class="room"><header><b>The Chart Room</b><span>LOOK &amp; PICTURES</span></header><ul>
+      <li><b>Name &amp; Colours</b><small>Game name, tagline, currency, Look &amp; Style with a live preview alongside</small></li>
+      <li><b>Picture Slots</b><small>Graphics: which picture is used where</small></li>
+      <li><b>Media Library</b><small>Every picture and clip</small></li>
+      <li><b>Art Bible</b><small>The style guide and prompt studio</small></li>
+      <li><b>Gaps</b><small>Content Coverage and the art gaps list, as one page</small></li></ul></div>
+    <div class="room"><header><b>The Log Room</b><span>CAPTAINS &amp; RECORDS</span></header><ul>
+      <li><b>Captains</b><small>Saved captains and their careers</small></li>
+      <li><b>Captain's Report</b><small>Live console, review a game, replay a month</small></li>
+      <li><b>Certificates</b><small>Certificate Studio</small></li>
+      <li><b>Earlier Games</b><small>The saved games list, with the Chronicle for each</small></li></ul></div>
+    <div class="room"><header><b>The Shipwright</b><span>BACKUP &amp; SYSTEM</span></header><ul>
+      <li><b>Presets &amp; Backups</b><small>Save, load, export, import, reset</small></li>
+      <li><b>Access</b><small>Admin password, who can open this</small></li>
+      <li><b>Server</b><small>Addresses, server log, how long records are kept, device grace time</small></li></ul></div>
+    <div class="room"><header><b>Dispatches</b><span>NEEDS ATTENTION · ALWAYS IN THE RAIL</span></header><ul>
+      <li><b>The inbox</b><small>Pictures to review, render queue, voices and dialogue waiting. Its count sits in the top rail on every page instead of in the side menu.</small></li>
+      <li><b>Find a setting</b><span class="tagnew">NEW</span><small>One search box over all 750 settings and every page name. Press <b>/</b>, type "jail", go.</small></li></ul></div>
+  </div>
+</section>
+
+<!-- ============================ MOCKS ============================ -->
+<section class="part" id="mocks">
+  <div class="part-k">PART THREE</div>
+  <h2 class="part-t">Mock-ups</h2>
+  <p class="lede">Built with the game's own lettering, colours and art, so what you see is what the browser would draw. The idea: a harbour master's office in 1860. A teak rail of brass instruments across the top that reads the game at a glance; a rack of labelled drawers down the side; lacquer panels with riveted corners; ledger lines instead of form grids; brass for "go", oxblood wax for "careful". Behind each room stands its keeper: large, flush right, faded into the dark on the left, seen above and around the work.</p>
+
+  <!-- ------------ M1 ------------ -->
+  <div class="mock-cap"><b>A · The Quarterdeck</b><span>Where the admin opens. Tonight's game on one screen, no scrolling to reach the turn button.</span></div>
+  <div class="mock"><div class="cr">
+    <div class="rail">
+      <div class="r-brand"><img src="../web/assets/branding/crimson-ledger-icon-v01.png" alt=""><div><b>Crimson Ledger</b><span>HARBOUR MASTER'S OFFICE</span></div></div>
+      <div class="gauge"><small>THE GAME</small><b><i class="lamp"></i>Under way</b></div>
+      <div class="gauge"><small>DATE</small><b>Oct 1866</b></div>
+      <div class="gauge hide-s"><small>MONTHS LEFT</small><b>39 <span style="font-weight:400;color:#cdb88c;font-size:.85rem">of 120</span></b><div class="glass"><i style="width:67.5%"></i></div></div>
+      <div class="gauge hide-s"><small>HOUSES ABOARD</small><b><i class="lamp"></i><i class="lamp off"></i> 1 of 2</b></div>
+      <div class="r-screens"><small>SCREENS</small>
+        <a class="plate"><svg class="i"><use href="#i-phone"/></svg>Captain</a>
+        <a class="plate"><svg class="i"><use href="#i-tv"/></svg>Board</a>
+        <a class="plate"><svg class="i"><use href="#i-map"/></svg>Table</a>
+        <a class="plate"><svg class="i"><use href="#i-dash"/></svg>Dashboard</a>
+        <a class="plate dark">All 7</a>
+      </div>
+      <div class="r-end"><span class="seal"><svg class="i" width="20" height="20"><use href="#i-bell"/></svg>Dispatches <span class="badge">16</span></span><span class="seal" style="color:#cfeee0"><svg class="i" width="20" height="20"><use href="#i-seal"/></svg>All saved</span></div>
+    </div>
+    <div class="nav">
+      <div class="find-box">Find a setting… <kbd>/</kbd></div>
+      <a class="drawer on"><svg class="i"><use href="#i-helm"/></svg><div><b>The Quarterdeck</b><span>TONIGHT'S GAME</span></div></a>
+      <div class="pages"><a class="on">The Watch</a><a>Houses</a><a>Price Book</a><a>Weather Glass</a><a>Session</a></div>
+      <a class="drawer"><svg class="i"><use href="#i-lamp"/></svg><div><b>The Signal Tower</b><span>THE SCREENS</span></div></a>
+      <a class="drawer"><svg class="i"><use href="#i-scroll"/></svg><div><b>The Articles</b><span>RULES OF THE GAME</span></div></a>
+      <a class="drawer"><svg class="i"><use href="#i-mask"/></svg><div><b>The Company</b><span>CAST, VOICES &amp; SCRIPT</span></div></a>
+      <a class="drawer"><svg class="i"><use href="#i-chart"/></svg><div><b>The Chart Room</b><span>LOOK &amp; PICTURES</span></div></a>
+      <a class="drawer"><svg class="i"><use href="#i-book"/></svg><div><b>The Log Room</b><span>CAPTAINS &amp; RECORDS</span></div></a>
+      <a class="drawer"><svg class="i"><use href="#i-anchor"/></svg><div><b>The Shipwright</b><span>BACKUP &amp; SYSTEM</span></div></a>
+    </div>
+    <div class="main">
+      <div class="backdrop" style="background-image:url('../web/assets/branding/admin-persona-game-v01.webp'); background-position: 72% 20%"></div>
+      <div class="credit"><b>Mrs. Evelyn Marlowe</b><span>REGISTRAR OF THE MERCHANT HOUSES</span></div>
+      <div class="roomhead">
+        <div><h1>The Quarterdeck</h1><p>TONIGHT'S GAME</p></div>
+        <div class="ftabs"><span class="ftab on">The Watch</span><span class="ftab">Houses</span><span class="ftab">Price Book</span><span class="ftab">Weather Glass</span><span class="ftab warn">Session</span></div>
+      </div>
+      <div class="g2">
+        <div class="panel"><h2>Sailing orders <small>CHANGES HERE ARE IMMEDIATE</small></h2>
+          <div class="ready"><b>0 of 1</b><span>houses ready to sail.<br>Waiting for <b>Guest Marlowe</b>, in port at Shanghai.</span></div>
+          <div class="rowx" style="margin-bottom:14px"><span class="btn brass big"><svg class="i"><use href="#i-bell"/></svg>End the month now</span><span style="color:var(--muted);font-style:italic">Rings the bell for everyone,<br>ready or not.</span></div>
+          <div class="rowx"><span class="field">Harbor news to every screen…</span><span class="btn">Post news</span></div>
+        </div>
+        <div class="window"></div>
+      </div>
+      <div class="panel" style="margin-bottom:14px"><h2>On the screens <small>LIVE MINIATURES · CLICK TO OPEN</small></h2>
+          <div class="screens4">
+            <a class="scr-t"><div class="pic deck" data-l="Captain's Deck"><em>1 PHONE</em></div><b>Captain's Deck</b><span>PLAYERS' PHONES</span></a>
+            <a class="scr-t"><div class="pic" style="background-image:url('admin-control-room/thumb-board.jpg')"><em>OPEN</em></div><b>Harbor Board</b><span>THE SHARED TV</span></a>
+            <a class="scr-t"><div class="pic" style="background-image:url('admin-control-room/thumb-table.jpg')"><em>OPEN</em></div><b>Harbor View</b><span>THE TABLE</span></a>
+            <a class="scr-t"><div class="pic" style="background-image:url('admin-control-room/thumb-dashboard.jpg')"><em>CLOSED</em></div><b>Dashboard</b><span>SECOND SCREEN</span></a>
+          </div>
+      </div>
+      <div class="g3">
+        <div class="panel"><h2>Trading houses <small>FULL LEDGER UNDER "HOUSES"</small></h2>
+          <table class="led"><thead><tr><th>House</th><th>Port</th><th class="n">Silver</th><th class="n">Debt</th><th class="n">Net worth</th><th>Orders</th><th></th></tr></thead><tbody>
+            <tr><td><i class="flag" style="background:#b3261e"></i><b>Silver Fern</b><small>Anthony · 5 ships</small></td><td>Calcutta</td><td class="n">$412,880</td><td class="n">$0</td><td class="n worth">$1,571,214</td><td><i class="lamp off"></i>Away</td><td><span class="btn">Manifest</span></td></tr>
+            <tr><td><i class="flag" style="background:#2f6b5a"></i><b>Marlowe Trading Co.</b><small>Guest Marlowe · 1 ship</small></td><td>Shanghai</td><td class="n">$3,120</td><td class="n">$1,500</td><td class="n worth">$7,399</td><td><i class="lamp red"></i>In port</td><td><span class="btn">Manifest</span></td></tr>
+          </tbody></table>
+        </div>
+        <div style="display:grid;gap:14px">
+          <div class="panel"><h2>Weather glass</h2><div class="wx">
+            <span>Yellow Sea &amp; Japan</span><span class="sel">Squalls</span><span>South China Sea</span><span class="sel">Squalls</span><span>Straits &amp; Java Sea</span><span class="sel">Squalls</span><span>Bay of Bengal</span><span class="sel">Squalls</span></div></div>
+          <div class="panel"><h2>On the wire</h2><ul class="wire"><li>Tea is scarce in Shanghai and merchants are paying dearly.</li><li>General Cargo is scarce in Hong Kong.</li><li>Anthony of Silver Fern sank all 12 pirate junks off Calcutta.</li></ul></div>
+        </div>
+      </div>
+    </div>
+  </div></div>
+  <p class="note">Silver and debt figures in the ledger are placeholders; names, ports, net worth, date and weather are from the game running on this PC this morning.</p>
+
+  <!-- ------------ M2 ------------ -->
+  <div class="mock-cap"><b>B · The Signal Tower</b><span>Every screen the game has, in one place, each with a button you cannot miss.</span></div>
+  <div class="mock"><div class="cr" style="grid-template-columns:1fr; min-height:0">
+    <div class="rail">
+      <div class="r-brand"><img src="../web/assets/branding/crimson-ledger-icon-v01.png" alt=""><div><b>Crimson Ledger</b><span>HARBOUR MASTER'S OFFICE</span></div></div>
+      <div class="gauge"><small>THE GAME</small><b><i class="lamp"></i>Under way</b></div>
+      <div class="gauge"><small>DATE</small><b>Oct 1866</b></div>
+      <div class="r-screens"><small>SCREENS</small><a class="plate"><svg class="i"><use href="#i-phone"/></svg>Captain</a><a class="plate"><svg class="i"><use href="#i-tv"/></svg>Board</a><a class="plate"><svg class="i"><use href="#i-map"/></svg>Table</a><a class="plate"><svg class="i"><use href="#i-dash"/></svg>Dashboard</a><a class="plate dark" style="box-shadow:0 0 0 2px var(--brass-hi)">All 7</a></div>
+      <div class="r-end"><span class="seal"><svg class="i" width="20" height="20"><use href="#i-bell"/></svg><span class="badge">16</span></span></div>
+    </div>
+    <div class="main">
+      <div class="roomhead"><div><h1>The Signal Tower</h1><p>EVERY SCREEN THE GAME SHOWS, AND WHO IS WATCHING IT</p></div>
+        <div class="sp"><span class="chip">PLAYERS JOIN AT &nbsp;<b style="color:var(--ivory)">192.168.1.213:8765</b></span><span class="btn">Show join code full screen</span></div></div>
+      <div class="tower">
+        <div class="panel scard"><div class="pic deck" data-l="Captain's Deck"><span class="live"><i class="lamp"></i>1 PHONE CONNECTED</span><span class="who">FOR · EACH PLAYER'S PHONE</span></div><div class="body">
+          <h4>Captain's Deck</h4><p>What a player sees: market, fleet, orders, the cast. Opens as a guest captain.</p>
+          <div class="addr"><span>/</span><span>copy · QR</span></div>
+          <div class="acts"><span class="btn brass"><svg class="i"><use href="#i-phone"/></svg>Open</span><span class="btn">Open at phone size</span></div>
+          <div class="more">Settings: <a>Colours</a><a>The Voyage</a><a>Script</a></div></div></div>
+        <div class="panel scard"><div class="pic" style="background-image:url('admin-control-room/thumb-board.jpg')"><span class="live"><i class="lamp"></i>OPEN ON 1 DISPLAY</span><span class="who">FOR · THE SHARED TV</span></div><div class="body">
+          <h4>Harbor Board</h4><p>Standings, the chart, news and who is ready to sail.</p>
+          <div class="addr"><span>/board</span><span>copy · QR</span></div>
+          <div class="acts"><span class="btn brass"><svg class="i"><use href="#i-tv"/></svg>Open</span><span class="btn">Full screen</span></div>
+          <div class="more">Settings: <a>Board colours</a><a>Board picture</a><a>News read aloud</a></div></div></div>
+        <div class="panel scard"><div class="pic" style="background-image:url('admin-control-room/thumb-table.jpg')"><span class="live"><i class="lamp"></i>OPEN ON 1 DISPLAY</span><span class="who">FOR · THE TABLE</span></div><div class="body">
+          <h4>Harbor View</h4><p>The living chart: ships under way, weather, pirates, arrivals.</p>
+          <div class="addr"><span>/table</span><span>copy · QR</span></div>
+          <div class="acts"><span class="btn brass"><svg class="i"><use href="#i-map"/></svg>Open</span><span class="btn">Full screen</span></div>
+          <div class="more">Settings: <a>Table pictures</a><a>Table voices</a></div></div></div>
+      </div>
+      <div class="minor">
+        <div class="panel scard"><div class="pic" style="background-image:url('admin-control-room/thumb-dashboard.jpg'); aspect-ratio: 16/7"><span class="live"><i class="lamp off"></i>CLOSED</span><span class="who">FOR · A SECOND SCREEN</span></div><div class="body"><h4>Dashboard</h4><div class="acts"><span class="btn brass">Open</span><span class="btn">Full screen</span></div></div></div>
+        <div class="panel scard"><div class="pic paper" style="aspect-ratio: 16/7"><span class="who">FOR · ANYONE</span></div><div class="body"><h4>Tally Book</h4><div class="acts"><span class="btn brass">Open</span></div></div></div>
+        <div class="panel scard"><div class="pic paper" style="aspect-ratio: 16/7"><span class="who">FOR · AFTER THE GAME</span></div><div class="body"><h4>Voyage Chronicle</h4><div class="acts"><span class="btn brass">Open</span></div></div></div>
+        <div class="panel scard"><div class="pic paper" style="aspect-ratio: 16/7"><span class="who">FOR · NEW CAPTAINS</span></div><div class="body"><h4>Captain's Manual</h4><div class="acts"><span class="btn brass">Open</span></div></div></div>
+      </div>
+    </div>
+  </div></div>
+  <p class="note">The miniatures would be the real screens drawn small, refreshed every few seconds. "Connected" counts need a small addition to the server; everything else is links and layout.</p>
+
+  <!-- ------------ M3 ------------ -->
+  <div class="mock-cap"><b>C · A rules page: The Law</b><span>Today these 158 settings are spread over three pages. Here they are one subject with five tabs.</span></div>
+  <div class="mock"><div class="cr" style="min-height:640px">
+    <div class="rail">
+      <div class="r-brand"><img src="../web/assets/branding/crimson-ledger-icon-v01.png" alt=""><div><b>Crimson Ledger</b><span>HARBOUR MASTER'S OFFICE</span></div></div>
+      <div class="gauge"><small>THE GAME</small><b><i class="lamp"></i>Under way</b></div>
+      <div class="gauge"><small>DATE</small><b>Oct 1866</b></div>
+      <div class="r-screens"><small>SCREENS</small><a class="plate"><svg class="i"><use href="#i-phone"/></svg>Captain</a><a class="plate"><svg class="i"><use href="#i-tv"/></svg>Board</a><a class="plate"><svg class="i"><use href="#i-map"/></svg>Table</a><a class="plate"><svg class="i"><use href="#i-dash"/></svg>Dashboard</a><a class="plate dark">All 7</a></div>
+      <div class="r-end"><span class="seal" style="color:#ffcf9e">2 unsaved · The Law</span><span class="btn">Discard</span><span class="btn ox"><svg class="i"><use href="#i-seal"/></svg>Seal &amp; apply</span></div>
+    </div>
+    <div class="nav">
+      <div class="find-box">Find a setting… <kbd>/</kbd></div>
+      <a class="drawer"><svg class="i"><use href="#i-helm"/></svg><div><b>The Quarterdeck</b><span>TONIGHT'S GAME</span></div></a>
+      <a class="drawer"><svg class="i"><use href="#i-lamp"/></svg><div><b>The Signal Tower</b><span>THE SCREENS</span></div></a>
+      <a class="drawer on"><svg class="i"><use href="#i-scroll"/></svg><div><b>The Articles</b><span>RULES OF THE GAME</span></div></a>
+      <div class="pages"><a>The Voyage</a><a>Markets &amp; Money</a><a>Cargo &amp; Ports</a><a>Fleet &amp; Shipyard</a><a>Sea &amp; Storms</a><a>Pirates</a><a class="on">The Law <i></i></a><a>Town &amp; Fortune</a><a>Balance Lab</a></div>
+      <a class="drawer"><svg class="i"><use href="#i-mask"/></svg><div><b>The Company</b><span>CAST, VOICES &amp; SCRIPT</span></div></a>
+      <a class="drawer"><svg class="i"><use href="#i-chart"/></svg><div><b>The Chart Room</b><span>LOOK &amp; PICTURES</span></div></a>
+      <a class="drawer"><svg class="i"><use href="#i-book"/></svg><div><b>The Log Room</b><span>CAPTAINS &amp; RECORDS</span></div></a>
+      <a class="drawer"><svg class="i"><use href="#i-anchor"/></svg><div><b>The Shipwright</b><span>BACKUP &amp; SYSTEM</span></div></a>
+    </div>
+    <div class="main">
+      <div class="backdrop" style="background-image:url('../web/assets/branding/admin-persona-rules-v01.webp'); background-position: 62% 12%"></div>
+      <div class="credit"><b>Inspector Arabella Vane</b><span>CUSTOMS INSPECTOR</span></div>
+      <div class="roomhead">
+        <div><h1>The Law</h1><p>CUSTOMS, THE PORT AUTHORITY, STANDING AND JAIL</p></div>
+        <div class="ftabs"><span class="ftab">Customs</span><span class="ftab on">Port Authority</span><span class="ftab">Standing</span><span class="ftab">Jail</span><span class="ftab">Robbery</span></div>
+      </div>
+      <div class="rules">
+        <div class="panel"><h2>Port Authority: her odds <small>15 SETTINGS · 2 CHANGED</small></h2>
+          <div class="frow"><div><label>Chance she buys an honest line</label><small>Times her greed, her mood, your standing and the port's demand.</small></div><span class="sld" style="--v:12%;--d:12%"><i></i></span><span class="fld num"><b>&minus;</b><span class="r">12</span><i>%</i><b>+</b></span><span class="fd">DEFAULT 12%</span></div>
+          <div class="frow"><div><label>Buyout chance added by a 100% lie</label></div><span class="sld" style="--v:60%;--d:45%"><i></i></span><span class="fld num mod"><b>&minus;</b><span class="r">60</span><i>%</i><b>+</b></span><span class="fd back">&#8634; back to 45%</span></div>
+          <div class="frow"><div><label>Buyout curve</label><small>Above 1, small lies are safe and big ones are not.</small></div><span class="sld" style="--v:30%;--d:30%"><i></i></span><span class="fld num"><b>&minus;</b><span class="r">1.6</span><b>+</b></span><span class="fd">DEFAULT 1.6</span></div>
+          <div class="frow"><div><label>Most chance of a buyout</label></div><span class="sld" style="--v:90%;--d:90%"><i></i></span><span class="fld num"><b>&minus;</b><span class="r">90</span><i>%</i><b>+</b></span><span class="fd">DEFAULT 90%</span></div>
+          <div class="frow"><div><label>Chance she checks any under-declared line</label></div><span class="sld" style="--v:8%;--d:8%"><i></i></span><span class="fld num"><b>&minus;</b><span class="r">8</span><i>%</i><b>+</b></span><span class="fd">DEFAULT 8%</span></div>
+          <div class="frow"><div><label>Most chance of an audit</label></div><span class="sld" style="--v:85%;--d:75%"><i></i></span><span class="fld num mod"><b>&minus;</b><span class="r">85</span><i>%</i><b>+</b></span><span class="fd back">&#8634; back to 75%</span></div>
+          <h2 style="margin-top:20px">Port Authority: the rate <small>15 SETTINGS</small></h2>
+          <div class="frow"><div><label>Declare cargo on arrival</label></div><span></span><span class="sw on">ON</span><span class="fd">DEFAULT ON</span></div>
+          <div class="frow" style="border:0"><div><label>How the rate moves each month</label><small>A choice of two to four is a switch, never a drop-down.</small></div><span class="seg" style="grid-column: span 3"><span>Fixed</span><span class="on">Drifts</span><span>Wild</span></span></div>
+        </div>
+        <div class="aside">
+          <div class="window"></div>
+          <div class="panel" style="margin-bottom:14px"><h5>SHOW</h5><div style="display:flex;gap:6px;flex-wrap:wrap"><span class="chip">ALL 42</span><span class="chip on">CHANGED 2</span><span class="chip">NOT DEFAULT 7</span></div></div>
+          <div class="panel"><h5>ON THIS TAB</h5><ol><li>The rate <span>15</span></li><li class="on">Her odds <span>15</span></li><li>Outcomes &amp; second chances <span>12</span></li></ol>
+            <h5>SEE ALSO</h5><ol><li>Each port's base rate <span>Ports</span></li><li>Under the Counter <span>Town</span></li><li>Customs odds shown <span>Voyage</span></li></ol></div>
+        </div>
+      </div>
+    </div>
+  </div></div>
+  <p class="note">Labels are the real ones from <code>config.py</code>; the numbers, defaults and the "How the rate moves" row are placeholders to show the controls. Inspector Vane stands behind the page, flush right and faded left. The right-hand column starts lower so her face has a window, and she stays put while the page scrolls.</p>
+
+  <!-- ------------ M4 ------------ -->
+  <div class="mock-cap"><b>D · Form fields</b><span>Every kind of field the admin has, redrawn to be seen and used without squinting.</span></div>
+  <div class="mock" style="padding:18px">
+    <div class="vs">
+      <div><h5>TODAY</h5><div class="old"><h6>Markets</h6><div class="g">
+        <div><label>Dealer's margin at standing 50 <u>default</u></label><div class="in"><span>4</span><span>%</span></div></div>
+        <div><label>Price swing multiplier</label><div class="in"><span>1</span></div><small>Scales every cargo's monthly volatility.</small></div>
+        <div><label>Home port</label><div class="in"><span>Hong Kong</span><span>&#8964;</span></div></div>
+      </div></div></div>
+      <div><h5>PROPOSED</h5><div class="panel"><h2>Markets</h2>
+        <div class="frow f3"><div><label>Dealer's margin at standing 50</label></div><span class="sld" style="--v:40%;--d:40%"><i></i></span><span class="fld num"><b>&minus;</b><span class="r">4</span><i>%</i><b>+</b></span></div>
+        <div class="frow f3"><div><label>Price swing multiplier</label><small>Scales every cargo's monthly swing.</small></div><span class="sld" style="--v:25%;--d:25%"><i></i></span><span class="fld num"><b>&minus;</b><span class="r">1.0</span><i>&times;</i><b>+</b></span></div>
+        <div class="frow f3" style="border:0"><div><label>Home port</label></div><span></span><span class="fld dd" style="width:158px"><span>Hong Kong</span><b></b></span></div>
+      </div></div>
+    </div>
+    <div class="fboard">
+      <div class="panel"><h2>Numbers</h2>
+        <span class="lab" style="margin-top:0">Plain number</span><div class="stack"><span class="fld num"><b>&minus;</b><span class="r">3,500</span><b>+</b></span></div>
+        <span class="lab">With its unit</span><div class="stack"><span class="fld num"><b>&minus;</b><span class="r">25</span><i>%</i><b>+</b></span><span class="fld num"><b>&minus;</b><span class="r">6</span><i>MONTHS</i><b>+</b></span></div>
+        <span class="lab">With a range: drag or type</span><div class="stack"><span class="sld" style="--v:62%;--d:40%;width:150px;margin-right:14px"><i></i></span><span class="fld num"><b>&minus;</b><span class="r">62</span><i>%</i><b>+</b></span></div>
+        <p>44 px tall, large ivory figures on near-black, a brass edge you can see. Minus and plus are real buttons. The pale tick on the slider marks the default.</p></div>
+      <div class="panel"><h2>Choices</h2>
+        <span class="lab" style="margin-top:0">Two to four: a switch</span><div class="stack"><span class="seg"><span>Family</span><span class="on">Spicy</span></span><span class="seg"><span>Easy</span><span class="on">Fair</span><span>Hard</span><span>Cruel</span></span></div>
+        <span class="lab">On or off</span><div class="stack"><span class="sw on">ON</span><span class="sw">OFF</span></div>
+        <span class="lab">Five or more: a drop-down, shown open</span><div><span class="fld dd focus" style="width:230px"><span>Hong Kong</span><b></b></span>
+          <div class="menu"><div class="on">Hong Kong <span>&#10003;</span></div><div class="hov">Shanghai</div><div>Nagasaki</div><div>Manila</div></div></div>
+        <p>The open list is the admin's own, not the browser's grey box: large rows, the chosen one in brass.</p></div>
+      <div class="panel"><h2>Words, colours and lists</h2>
+        <span class="lab" style="margin-top:0">Text</span><span class="fld txt" style="display:flex"><span>Merchants' Bank of Hong Kong</span></span>
+        <span class="lab">Empty, with a hint</span><span class="fld txt" style="display:flex"><span class="ph">Message to every screen&hellip;</span></span>
+        <span class="lab">Colour</span><span class="fld" style="width:190px"><span class="swatch" style="background:#7b2428"></span><span style="font:700 1.05rem Consolas,monospace">#7b2428</span></span>
+        <span class="lab">A list</span><div class="tags"><span>Tea</span><span>Rice</span><span>Spices</span><span class="add">add&hellip;</span></div></div>
+      <div class="panel"><h2>States</h2>
+        <span class="lab" style="margin-top:0">In use</span><div class="stack"><span class="fld num focus"><b>&minus;</b><span class="r">12<i class="caret"></i></span><i>%</i><b>+</b></span></div>
+        <span class="lab">Changed, not yet sealed</span><div class="stack"><span class="fld num mod"><b>&minus;</b><span class="r">60</span><i>%</i><b>+</b></span><span class="fd back">&#8634; back to 45%</span></div>
+        <span class="lab">Not allowed</span><div class="stack"><span class="fld num bad"><b>&minus;</b><span class="r">140</span><i>%</i><b>+</b></span></div><div class="err">Must be between 0 and 100.</div>
+        <span class="lab">Switched off by another setting</span><div class="stack"><span class="fld num off"><b>&minus;</b><span class="r">8</span><i>%</i><b>+</b></span></div></div>
+      <div class="panel"><h2>Buttons and readings</h2>
+        <div class="stack"><span class="btn brass">Do it</span><span class="btn">Everyday</span><span class="btn ox">Careful</span></div>
+        <p>Brass acts. Lacquer is everyday. Oxblood is anything that cannot be undone, and asks twice.</p>
+        <span class="lab">Readings</span><div class="stack"><span><i class="lamp"></i>Aboard</span><span><i class="lamp off"></i>Away</span><span><i class="lamp red"></i>Waiting</span><span class="badge">16</span></div></div>
+      <div class="panel"><h2>The rules they all follow</h2>
+        <p style="margin-top:0">Nothing you click is under 44 px tall.</p><p>Field text is ivory on near-black at about 18 px; today it is 14 px on dark brown.</p><p>Every field has a 2 px brass edge; today's 1 px brown edge all but vanishes.</p><p>The default is always in view, and one click puts it back.</p><p>Keyboard: Tab moves, arrows nudge a number, Enter opens a list.</p><p>Tables (Cargo, Ports, Ships) use the same fields in taller rows.</p></div>
+    </div>
+  </div>
+
+  <h3>For comparison: today</h3>
+  <img class="before" src="admin-control-room/before-live.jpg" alt="Today's Live Game page: a large persona banner with two small text links above the controls">
+  <p class="note">Live Game today. The two links under "Changes here take effect immediately" are the only way to a game screen.</p>
+</section>
+
+<!-- ============================ MOVES ============================ -->
+<section class="part" id="moves">
+  <div class="part-k">PART FOUR</div>
+  <h2 class="part-t">What moves where</h2>
+  <p class="lede">Settings keep their names in the saved file, so presets, backups and the Pi's settings carry over untouched. Only the page a setting is drawn on changes.</p>
+  <table class="t">
+    <thead><tr><th>New page</th><th>Takes these groups</th><th>From today's</th></tr></thead>
+    <tbody>
+      <tr><td><b>The Voyage</b></td><td>Game, Each player starts with, Content rating, Difficulty + levels, Player ranks (with "Ranks are set for a game of")</td><td>Game Setup, Ratings &amp; Difficulty</td></tr>
+      <tr><td><b>Markets &amp; Money</b></td><td>Markets, Wild cargoes, Dealers' purse, Bank and moneylender, <i>Market news and bans</i>, <i>Crashes and booms</i></td><td>Economy, <i>Pirates &amp; Customs</i></td></tr>
+      <tr><td><b>Cargo &amp; Ports</b></td><td>Cargoes table, Cargo tiers, Forbidden cargo switch, <i>Perishable cargo</i>, Ports table, Local prices, Forbidden cargo grid</td><td>Cargo, Ports, Economy, <i>Game Setup</i></td></tr>
+      <tr><td><b>Fleet &amp; Shipyard</b></td><td>Ship types, Ship names, Fleet and warehouse, Crew wages and upkeep, Crippled escorts, Repairs, <i>Crew hides a share</i></td><td>Ships, Economy, <i>Game Setup</i></td></tr>
+      <tr><td><b>Sea &amp; Storms</b></td><td>Seas, Forecast and storms, Distance, Storms ×3, <i>Shipwreck</i></td><td>Weather &amp; Seas, <i>Game Setup</i></td></tr>
+      <tr><td><b>Pirates</b></td><td>Pirates, Battles, Sea battle on screen, Matched fights and formation, They misjudge the hold, The pirate queen</td><td>Pirates &amp; Customs</td></tr>
+      <tr><td><b>The Law</b></td><td>Contraband and customs, Port Authority ×3, Standing ×4, <i>Jail</i>, Street robbery, Warehouse robbery</td><td>Pirates &amp; Customs, Economy, <i>Game Setup</i></td></tr>
+      <tr><td><b>Town &amp; Fortune</b></td><td>Harbour dues ×2, Port shares, The last two shares, Great house, Prices that grow, Mayor's commissions, Mayor's Parlour, Under the Counter, The Registrar, <i>Legends (all four groups)</i></td><td>Economy, <i>Legends (no menu entry today)</i></td></tr>
+      <tr><td><b>The Company &gt; Cast</b></td><td>Cast &amp; Voices character sheets, plus Moneylender and Pirate queen role picks, plus "Who tells the Legends"</td><td>Voices, Brand, Legends</td></tr>
+      <tr><td><b>Chart Room &gt; Name &amp; Colours</b></td><td>Name (title, tagline, currency), Bank name, Winner's title, all of Look &amp; Style</td><td>Brand, Look &amp; Style</td></tr>
+      <tr><td><b>Shipwright &gt; Server</b></td><td>Records kept (journals, log days), device grace seconds, Server log tab</td><td>Game Setup, Captain's Report</td></tr>
+    </tbody>
+  </table>
+  <h3>Found along the way</h3>
+  <div class="finds">
+    <div class="find"><h4>Legends has no door</h4><p>Twenty settings and four groups are defined, and the page draws if you type <code>#legends</code>, but the menu never lists it.</p></div>
+    <div class="find"><h4>Look-alike settings</h4><p>"Most standing from one trade" exists under both Markets and Standing. "Standing lost when caught" exists under both Contraband and Standing. Putting them on the same page is step one; deciding whether both are needed is a rules question for you.</p></div>
+    <div class="find"><h4>Settings with no editor</h4><p>The table's spoken routine (<code>voice.table_routine</code>) and receipt voices (<code>voice.receipts</code>) are in the defaults but cannot be edited anywhere. The Signal Tower's "Table voices" link is where they would go.</p></div>
+    <div class="find"><h4>Three ways of saving, and no way to tell which</h4><p>Rules, Graphics, Cast and Look &amp; Style wait for Save &amp; apply. Captains, Media Library, Dialogue Banks and Coverage save the moment you click. Clips and the Voice Library do both on one page. The new rail states it per page: "Seal &amp; apply" when the page waits, "Saved as you go" when it does not.</p></div>
+    <div class="find"><h4>The family switch lives twice</h4><p>Media Library's "Family-friendly" switch changes the game's content rating at once, without Save &amp; apply; the same setting is also a field under Ratings &amp; Difficulty. One of them should be the switch and the other a pointer to it.</p></div>
+    <div class="find"><h4>The same job in several workshops</h4><p>Pictures can be generated from five pages (Media Library, Graphics, Art Bible, Captains, Cast). Gaps are counted in three (Media's Coverage &amp; gaps, Content Coverage, Needs Attention). A voice can be assigned in three (Cast, Voice Library, Captains). Line statistics appear in both Dialogue Results and Dialogue Banks. The plan keeps one home for each and links to it from the others.</p></div>
+    <div class="find"><h4>A page nobody can find</h4><p>"Most-used pictures" at <code>/pictures</code> has one link, buried in Cast &amp; Voices. It becomes a tab of the Media Library.</p></div>
+    <div class="find"><h4>A testing switch among the rules</h4><p>"Testing: begin at first landfall" sits with the live Legends settings. It belongs with the Shipwright.</p></div>
+  </div>
+</section>
+
+<!-- ============================ PLAN ============================ -->
+<section class="part" id="plan">
+  <div class="part-k">PART FIVE</div>
+  <h2 class="part-t">Build plan</h2>
+  <p class="lede">Six steps, each one usable on its own, each leaving the admin working. Page addresses (<code>#economy</code>, <code>#media</code> and the rest) keep working throughout, so links from Scene Theatre, Needs Attention and bookmarks do not break.</p>
+  <div class="phases">
+    <div class="phase"><div><h4>The rail and the Signal Tower</h4><p>Replace the 158 px masthead and the status rail with the 70 px instrument rail: game state, date, months left, houses aboard, the four screen plates, Dispatches count, save state. Add the Signal Tower page. This alone answers "how do I get to the Captain, Table or Dashboard screen".</p><div class="files">Touches: web/admin.html, web/admin.css, web/admin.js (header and status only), a new web/signal-tower.js</div></div></div>
+    <div class="phase"><div><h4>The drawers and the room heads</h4><p>New side menu with all seven rooms visible, the 384 px persona banners replaced by a 62 px room head with folder tabs, and each room's keeper as a large backdrop flush right behind the page, and Find a setting. Pages are regrouped in the menu only; nothing inside them changes yet.</p><div class="files">Touches: web/admin.js (NAV, drawNav, head), web/admin.css</div></div></div>
+    <div class="phase"><div><h4>The Quarterdeck</h4><p>Live Game split into The Watch, Houses, Price Book, Weather Glass and Session. The big bell button, the ready count, the screen miniatures.</p><div class="files">Touches: web/admin.js (live section), web/admin.css</div></div></div>
+    <div class="phase"><div><h4>The Articles</h4><p>Regroup the rule sections as in Part Four, add Legends, and redraw settings as ledger lines with tabs per group, a contents list and the "changed" filter. This is the one step that edits a shared file.</p><div class="files">Touches: config.py (SECTIONS only: which group is on which page; no setting is renamed), web/admin.js (schemaSection, fieldHtml), web/admin.css</div></div></div>
+    <div class="phase"><div><h4>The Company and the Chart Room</h4><p>Cast as roster plus one sheet; Language &amp; Text and Clips paged; Graphics tabbed by kind; Coverage and Art gaps merged; role picks moved from Brand.</p><div class="files">Touches: web/cast.js, web/voice-clips.js, web/graphics-admin.js, web/coverage-admin.js, web/attention.js, web/admin.js (language)</div></div></div>
+    <div class="phase"><div><h4>Log Room, Shipwright and the last coat of varnish</h4><p>Earlier Games page, server log and record settings to the Shipwright, the remaining custom pages (Media Library, Art Bible, Certificate Studio, Captain's Report, Balance Lab) moved onto the shared furniture. Checked at 1680, 1280 and phone width, on the Pi as well as this PC.</p><div class="files">Touches: the remaining web/*-admin.css files, web/report.js</div></div></div>
+  </div>
+</section>
+
+<section class="part" id="calls">
+  <div class="part-k">PART SIX</div>
+  <h2 class="part-t">Your calls</h2>
+  <div class="finds">
+    <div class="find" style="border-left-color:var(--brass)"><h4>Room names</h4><p>Recommended: period name large, plain name beneath (as drawn). The alternative is plain names only, which is quicker to read and loses most of the flavour.</p></div>
+    <div class="find" style="border-left-color:var(--brass)"><h4>The keepers <span class="tagnew">DECIDED</span></h4><p>Large, flush right, faded left, behind the content, as drawn in A and C. The 384 px banners go; the women stay. Three new rooms need a keeper of their own: the Signal Tower, The Company and the Log Room.</p></div>
+    <div class="find" style="border-left-color:var(--brass)"><h4>Lettering and fields</h4><p>Recommended: Alegreya for all admin text and the fields in mock-up D throughout, with Consolas kept only for keys and addresses. Segoe UI and the browser's own inputs are most of what makes it feel like an office tool.</p></div>
+    <div class="find" style="border-left-color:var(--brass)"><h4>Where to start</h4><p>Recommended: steps 1 and 2 together. They are the visible change, they fix the screens problem, and they do not touch a single rule.</p></div>
+  </div>
+</section>
+
+<footer>Measured on the game running at localhost:8765, 29 November 2026. Mock-ups are static drawings; no game file was changed to make them.</footer>
+</div>
+</body>
+</html>
