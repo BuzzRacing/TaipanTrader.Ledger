@@ -52,7 +52,8 @@ def check_reconciles():
             tr = feed["treasury"]
             raw = dashboard_suites.worth_parts(game, p)
             assert abs(sum(raw.values()) - game.worth(p)) < 0.01, "{}: the parts are not net worth".format(name)
-            assert tr["worth"] == int(game.worth(p)) == me["worth"]
+            # The header hides the hold's value here while the customs desk is open (engine.worth_seen, 25 Nov 2026).
+            assert tr["worth"] == int(game.worth(p)) and me["worth"] == int(game.worth_seen(p))
             assert abs(sum(tr["parts"].values()) - tr["worth"]) <= len(tr["parts"]), "rounding only"
             assert tr["parts"]["debt"] <= 0 and tr["parts"]["cash"] == int(round(p["cash"]))
             # ---- the bank's slices are the engine's interest
@@ -206,6 +207,10 @@ def check_routes_against_the_dice():
                 if kind not in dice:
                     continue
                 odds, mine = dice[kind]["odds"], row[key]
+                # A pirate fight before her look changes the house's worth, and the rich-house pull with it.
+                if kind == "pirate_lord" and dice.get("pirates", {}).get("hit") and not stormed:
+                    assert abs(odds - mine) <= 0.10 * mine + 2e-5, (kind, "after a fight", odds, row)
+                    continue
                 if stormed:
                     assert odds <= mine * after_attack * 1.02 + 2e-5, (kind, "after a storm", odds, row)
                 else:

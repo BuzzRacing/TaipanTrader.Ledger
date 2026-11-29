@@ -112,7 +112,10 @@ def arrival_tax_on_last():
 
 
 if __name__ == "__main__":
-    engine.configure(config.defaults())
+    cfg = config.defaults()
+    # Houses can start in a port that does not trade the test's cargo (Nagasaki has no tea); the map has its own test.
+    cfg["rules"]["forbidden"]["enabled"] = False
+    engine.configure(cfg)
     engine.R["bank"]["bankrupt_enabled"] = False   # bankruptcy has its own test (bankrupt_test.py)
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     old_save()

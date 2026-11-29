@@ -62,7 +62,6 @@ EN = {
     "promo.tier.none": "Nothing of yours was left on the old shelves.",
     "promo.tier.dropped": "Commissions for the old cargo were cancelled, with no fee and no blame.",
     "promo.tier.accept": "Understood, Captain",
-    "promo.tier.sold_line": "{qty} {good} at {port}: {gain}",
     "l.tier_buyout": "The old dealers in {port} closed out your {closed} and handed you {total} for the lot. The cheap and cheerful stay behind, Captain. {opened} are on the market now, and they are not shy about the price.",
     "l.tier_step": "Nothing of yours was left on the old dealers' shelves, Captain. {closed} have left the market and {opened} are in. A better class of goods for a better class of house.",
     "st.line.tier_buyout": "Cargo closed out by the dealers",

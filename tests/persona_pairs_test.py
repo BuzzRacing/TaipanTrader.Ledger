@@ -39,8 +39,11 @@ class PersonaPairsTest(unittest.TestCase):
     def test_the_style_tail_is_kept_on_the_nude_and_dropped_on_the_clean(self):
         base = "a harbour clerk, black silk, plunging neckline, romanticized cinematic historical realism, no text"
         self.assertTrue(persona_pairs.nsfw_prompt(base, "m").endswith("romanticized cinematic historical realism, no text"))
-        self.assertNotIn("plunging", persona_pairs.clean_prompt(base, "m"))
-        self.assertIn("high-necked", persona_pairs.clean_prompt(base, "m"))
+        # The clean twin keeps her own outfit (owner's decision, 28 Nov 2026): only the nudity and the style tail go.
+        clean = persona_pairs.clean_prompt(base, "m")
+        self.assertIn("plunging", clean)
+        self.assertNotIn(persona_pairs.NUDE, clean)
+        self.assertTrue(clean.endswith(persona_pairs.CLEAN_STYLE))
         self.assertEqual(persona_pairs.split("no tail here"), ("no tail here", ""))
 
     def test_pair_returns_both(self):
@@ -49,8 +52,9 @@ class PersonaPairsTest(unittest.TestCase):
 
     def test_cast_falls_back_to_the_local_settings(self):
         got, names = tool.cast_prompts("http://127.0.0.1:1")      # nothing listens there
-        self.assertEqual(got, {k: v.get("portrait_prompt") or "" for k, v in json.loads(
-            (ROOT / "config" / "settings.json").read_text(encoding="utf-8"))["characters"].items()})
+        # The tool puts the Persona Sheets in force on the saved cast first (live_sheets.py), so compare with that.
+        saved = tool.live_sheets.apply(json.loads((ROOT / "config" / "settings.json").read_text(encoding="utf-8")))
+        self.assertEqual(got, {k: v.get("portrait_prompt") or "" for k, v in saved["characters"].items()})
         self.assertTrue(names)
 
 

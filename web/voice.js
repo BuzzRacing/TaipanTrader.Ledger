@@ -16,6 +16,9 @@ const Voice = (() => {
   const GAP_MS = 260;           // pause between lines
   const RENEW_MS = 2000;        // "still talking" to the server while a line plays
   const STALL_MS = 15000;       // no progress for this long: give the line up
+  // A clip is paid for when it is first fetched, not when it plays (29 Nov 2026): the next line is fetched only this
+  // close to the end of the current one, so a log closed or a receipt replaced mid-line costs nothing.
+  const AHEAD_S = 3;
   // Brief dialogue (Options > This screen, 20 Nov 2026): of each batch of aloud lines, only the first few are read; the
   // rest stay on screen as text. Receipts and confirmations (group "msg") stay silent. Battles, the jail, promotions and
   // greetings that open a desk are read in full.
@@ -150,11 +153,12 @@ const Voice = (() => {
     player.src = item.u;
     show(item);
     onChange(item);
-    if (next()) fetch(next().u).catch(() => {});     // have the next line ready
     cur.renew = setInterval(() => floor("renew"), RENEW_MS);
     cur.watch = setInterval(() => {
       if (!cur || cur.n !== n) return;
-      const t = player.currentTime || 0;
+      const t = player.currentTime || 0, left = (player.duration || Infinity) - t;
+      const ahead = next();
+      if (ahead && left <= AHEAD_S && cur.fetched !== ahead.u) { cur.fetched = ahead.u; fetch(ahead.u).catch(() => {}); }
       if (t !== cur.pos) { cur.pos = t; cur.moved = Date.now(); return; }
       if (!player.paused && Date.now() - cur.moved > STALL_MS) { player.pause(); finish(n); }
     }, 1000);

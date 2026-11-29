@@ -203,7 +203,7 @@ $("grid").addEventListener("click", e => {
   const el = e.target.closest(".thumb"); if (!el) return;
   if (el.dataset.id) { location.href = "/admin?item=" + encodeURIComponent(el.dataset.id) + "#media"; return; }
   const u = nocount(el.dataset.full);
-  $("big").innerHTML = el.dataset.type === "video" ? `<video src="${esc(u)}" controls autoplay loop></video>` : `<img src="${esc(u)}" alt="">`;
+  $("big").innerHTML = el.dataset.type === "video" ? `<video src="${esc(u)}" controls autoplay loop muted playsinline></video>` : `<img src="${esc(u)}" alt="">`;
   $("big").style.display = "flex";
 });
 $("big").addEventListener("click", () => { $("big").style.display = "none"; $("big").innerHTML = ""; });

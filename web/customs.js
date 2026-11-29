@@ -558,7 +558,12 @@ const Customs = (() => {
     // but where the Registrar meets the house (officer "taxlady") she reads her welcome and her tip.
     if (c.home_free && c.officer !== "taxlady") return;
     const plans = S.voice.customs, plan = plans[0];
-    plans.forEach(pl => { if (pl && pl.u && !warmed.includes(pl.u)) { warmed += " " + pl.u; fetch(pl.u).catch(() => {}); } });
+    // Only the welcome, and only on a screen that will read it: a fetched clip is a paid one (29 Nov 2026). The tip
+    // after it is fetched by voice.js near the end of the welcome, so a tip bumped by the first receipt costs nothing.
+    if (plan && plan.u && !warmed.includes(plan.u) && Voice.enabled() && !Voice.muted()) {
+      warmed += " " + plan.u;
+      fetch(plan.u).catch(() => {});
+    }
     // A welcome has no desk on screen: she speaks over the Port screen once the log is closed and no
     // fight, storm or jail card is up (the stage shows her and her words while she does).
     if (c.status === "welcome" ? (document.querySelector(".captains-log") || otherScreenUp()) : !document.querySelector(".cx-desk")) return;

@@ -345,7 +345,7 @@ def test_honour_shares_are_never_seized():
     g._bankrupt(p, [])
     assert g.shares_held(p, "shanghai") == 1 and g.shares_held(p, "manila") == 0     # kept where she held most
     assert g.shares_total(p) == 1 and g.shares_earned(p) == 1 and "flag" in p["honours"]
-    assert any("could not touch 1 share" in line and "Shanghai" in line for line in p["log"])
+    assert any("1 share" in line and "Shanghai" in line for line in p["log"])     # the house voice rewords it
 
 
 def test_two_honours_keep_two_shares():
