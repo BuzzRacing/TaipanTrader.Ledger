@@ -41,6 +41,20 @@ const Chart = (() => {
      [121.6, -2], [122.6, -4.6], [121.4, -4.6], [120.4, -2.8], [120.2, -5.5], [119.4, -5.4], [119.2, -2.5]]
   ];
 
+  function paintedCoast(poly) {
+    const points = poly.map(([lon,lat]) => px(lon,lat).map(Number));
+    const inset = (a,b) => {
+      const distance = Math.hypot(b[0]-a[0],b[1]-a[1]);
+      const t = distance ? Math.min(.2,5/distance) : 0;
+      return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t].map(value => value.toFixed(1)).join(' ');
+    };
+    const path = points.map((p,i) => {
+      const before = points[(i+points.length-1)%points.length], after = points[(i+1)%points.length];
+      return `${i ? 'L' : 'M'}${inset(p,before)} Q${p.join(' ')} ${inset(p,after)}`;
+    }).join(' ');
+    return `<path d="${path} Z"/>`;
+  }
+
   // Same drawings as the weather icons on the sail cards.
   const WX_ICONS = [
     '<path d="M3 13c2-2 4-2 6 0s4 2 6 0 4-2 6 0M5 17c2-1.7 4-1.7 6 0s4 1.7 6 0"/>',
@@ -51,9 +65,10 @@ const Chart = (() => {
 
   /* opts: data (static), players, weather, crackdown, here (port key), dest (port key),
            clickable (bool), mine (player id), focusRoute (bool: frame a selected route on narrow screens),
-           hideWeather (bool), hideRose (bool) */
+           hideWeather (bool), hideRose (bool), paint ({water, relief}: chart textures),
+           jobs ({port key: label}: the Mayor's commissions ending there) */
   function svg(o) {
-    const D = o.data, out = [];
+    const D = o.data, out = [], paint = o.paint;
     let viewBox = "0 0 1000 600", focused = false;
     if (o.focusPort && D.ports[o.focusPort]) {
       const p = D.ports[o.focusPort], scale = Math.max(.65, Math.min(1, o.focusScale == null ? .82 : o.focusScale));
@@ -75,7 +90,7 @@ const Chart = (() => {
       viewBox = `${x.toFixed(1)} ${y.toFixed(1)} ${width.toFixed(1)} ${height.toFixed(1)}`;
       focused = true;
     }
-    out.push(`<svg class="chart${focused ? " route-focused" : ""}${o.intel ? " intelligence" : ""}" viewBox="${viewBox}" role="${o.clickable ? "group" : "img"}" aria-label="${te("chart.aria")}">`);
+    out.push(`<svg class="chart${focused ? " route-focused" : ""}${o.intel ? " intelligence" : ""}${paint ? " painted-chart" : ""}" viewBox="${viewBox}" role="${o.clickable ? "group" : "img"}" aria-label="${te("chart.aria")}">`);
     out.push('<defs>' +
       '<marker id="route-arrow" viewBox="0 0 12 12" refX="9" refY="6" markerWidth="12" markerHeight="12" orient="auto-start-reverse">' +
       '<path d="M1 1 L10 6 L1 11 Z"/></marker>' +
@@ -84,6 +99,7 @@ const Chart = (() => {
       '<filter id="intel-heat-blur" x="-100%" y="-100%" width="300%" height="300%">' +
       '<feGaussianBlur stdDeviation="18"/></filter></defs>');
     out.push('<rect class="sea" x="-1000" y="-600" width="3000" height="1800"/>');
+    if (paint) out.push(`<image href="${esc(paint.water)}" width="1000" height="600" preserveAspectRatio="none"/>`);
     for (let lon = 60; lon <= 160; lon += 5) {
       const x = px(lon, 0)[0];
       out.push(`<line class="grat" x1="${x}" y1="-600" x2="${x}" y2="1200"/>`);
@@ -92,7 +108,12 @@ const Chart = (() => {
       const y = px(0, lat)[1];
       out.push(`<line class="grat" x1="-1000" y1="${y}" x2="2000" y2="${y}"/>`);
     }
-    if (D.graphics.chart_bg) {
+    if (paint) {
+      const coast = LAND.map(paintedCoast).join('');
+      out.push(`<defs><clipPath id="table-coast-mask">${coast}</clipPath></defs>` +
+        `<g class="painted-land">${coast}</g><image href="${esc(paint.relief)}" width="1000" height="600" preserveAspectRatio="none" clip-path="url(#table-coast-mask)"/>` +
+        `<g class="painted-coast">${coast}</g>`);
+    } else if (D.graphics.chart_bg) {
       out.push(`<image href="${esc(D.graphics.chart_bg)}" x="0" y="0" width="1000" height="600" preserveAspectRatio="none"/>`);
     } else {
       for (const poly of LAND) {
@@ -102,7 +123,7 @@ const Chart = (() => {
     // compass rose
     if (!o.hideRose) out.push('<g class="rose" transform="translate(900,500)"><circle r="34"/>' +
       '<path d="M0-44 L7 0 L0 44 L-7 0Z"/><path d="M-44 0 L0-7 L44 0 L0 7Z"/>' +
-      '<text y="-50" text-anchor="middle">N</text></g>');
+      '<text y="-50" text-anchor="middle">N</text>' + (paint ? '<text x="50" y="5">E</text><text x="-50" y="5" text-anchor="end">W</text><text y="62" text-anchor="middle">S</text>' : '') + '</g>');
     // weather by sea region
     for (const r of o.hideWeather ? [] : Object.keys(D.regions)) {
       const reg = D.regions[r];
@@ -200,6 +221,13 @@ const Chart = (() => {
           k === o.dest ? `<text class="port-status" x="${textX}" y="${p.y + (intel ? 26 : 14)}" text-anchor="${anchor}">${te("chart.destination")}</text>` : '') +
         `</g>`);
     }
+    // the Mayor's commissions: a seal over each port a job ends in
+    for (const k in (o.jobs || {})) {
+      const p = D.ports[k];
+      if (!p) continue;
+      out.push(`<g class="mayor-seal" transform="translate(${p.x - 24} ${p.y + 18})"><title>${esc(o.jobs[k])}</title>` +
+        '<circle r="13"/><text y="5" text-anchor="middle">M</text></g>');
+    }
     // house flags
     const at = {};
     for (const pl of (o.players || [])) (at[pl.port] = at[pl.port] || []).push(pl);
@@ -276,5 +304,5 @@ const Chart = (() => {
     }
   });
 
-  return { svg, distance, fit };
+  return { svg, distance, fit, land: LAND, px };
 })();

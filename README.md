@@ -56,6 +56,7 @@ Session continuity (21 November 2026): Study B approved and implemented locally.
 
 | Page | What you control |
 |---|---|
+| Scene Theatre | Plays the opening, a finished game's finale, any sea battle, Port Authority desk, storm, jail story, promotion, Legend, robbery, Mayor's commission, standing move or share earned on the real game screen, with a list of its lines. See Scene Theatre below. |
 | Live Game | The game in progress with nothing hidden: every house's silver, debt, fleet and cargo; every price in every port; weather and bans. Start, end the turn, finish, start a new game, restore an earlier one, post news, correct a player's money or position. |
 | Brand | Game title, tagline, currency symbol, and the names of the moneylender, pirate lord, bank and winner's title. |
 | Look & Style | Every colour, the four fonts (game title, name headers, general text, special text), the web fonts to download, text size, corner roundness, the eight house colours and your own CSS, with a live preview. |
@@ -72,6 +73,31 @@ The Admin page needs no password on the computer running the game. Other devices
 Settings live in the `config` folder, uploaded images in `web/uploads`, games in `saves`, records in `journal`, spoken lines in `cache/voice`. Delete `config` to return to the defaults.
 
 The admin header has its own **Graphics > Main artwork > Command Center banner** slot, linked to **Media Library > Brand > Command Center banner**. Upload or pick a replacement in Graphics and press **Save & apply**. It previews in the header while editing. Use a wide panorama with dark, quiet space on the left; the header crops the center strip. The bundled harbor painting is `web/assets/ceremony-harbor.png`. Files placed in `web/media/brand/admin_masthead_bg/` can be imported with **Scan folders**, then selected in Graphics.
+
+## Scene Theatre
+
+**Command Center > Game > Scene Theatre** checks a story without playing the game. Pick the scene, press **Set the stage**, then **Play scene**:
+
+| Scene | Choices |
+|---|---|
+| Sea Battle | Pirate junks or the pirate lord's war fleet; class of ship; fleet size; the port sailed for. The fight is the real one, order by order, to the Reckoning. No round clock runs, so it waits for each order; what the port says on landing (the desk, a promotion) is left out. |
+| Port Authority | Port and its officer; honest cargo or contraband aboard. All four Pay buttons, the bond seals, her ruling, Buy back, and the plea if the lie is caught. |
+| Storm | Rough, heavy or savage; class of ship; fleet size; where it lands. |
+| Jail | Port and warden; charge; the arrest, a month inside, walking out or the plea deal; sentence. |
+| Promotion | New rank; home port and its Mayor. The voyage count on the commission card is a sample. |
+| Legend | Tale, chapter, storyteller, earlier choice and port. **Next chapter** carries the choices forward. |
+| Robbery | Robbed in the street or the warehouse broken into; port. |
+| Mayor's Commission | Yearly goal or contract; home port and its Mayor. **Replay** rolls her another offer. |
+| Standing | Port and its Mayor; the band it was in and the band it is in now; why it moved. It opens after a few quiet seconds, as in the game, and plays even while the band-change card is switched off for players (the stage says so). |
+| Share earned | Li Yue's Flag, or a Legend's share with its tale and storyteller. |
+| Opening | No choices: the eleven-second countdown every screen shows when the host presses Start. |
+| Finale | A finished game. The winner's reveal with her portrait and epithet, then the final standings, as the harbor board shows it. Like the Chronicle it reads a recorded game. A seated Captain goes on to the Voyage Certificate and the Chronicle instead; those are not part of this scene. |
+
+Each scene runs on a throwaway game: the live game, its journal, the dialogue counts and the picture counts are untouched. It uses the settings in force, so save admin changes first. Voices can be switched off; a line with no recording yet is recorded with Inworld as it plays, which uses credit (the stage says how many before it starts). The address bar keeps the picks, so a scene can be bookmarked.
+
+**Lines in this scene**, below the stage, shows each line with its speaker, recording status and the pictures on screen with it. A wording key opens Language & Text; a picture opens it in the Media Library.
+
+Implementation: `theatre.py` (scenes, built by `jail.py`, `legend.py`, `storm.py`, `robbery.py`, `mayor_commission.py`, `honour.py` and the engine's own promotion check, standing bands, month's voyage and customs desk), `web/theatre-stage.html` with the `web/theatre-*.js` files around the real story screens, and `web/theatre-admin.js`. Check: `python -m pytest tests/theatre_test.py`.
 
 ## Captain's Report
 
@@ -126,7 +152,7 @@ Session continuity (21 November 2026): approved concept A, no title, solo first,
 
 Table story continuity (21 November 2026): the director keeps complete sequences in journal order: Anahit departure, Roxana voyage on the moving chart, Anahit landfall, the port Mayor, the customs officer, a separate Reckoning, and Anahit's return. Arrival, storm, battle ending and customs verdict reports carry immutable scene snapshots so a quick acknowledgement cannot erase them. Battles alternate our speaker and the foe, with the inactive persona receding. Storms keep the player's existing single intro before their damage card. Backgrounds crossfade; scene timing waits for its own voice or reading time. Jail lines use their own speaker before the sentence card.
 
-Preview theatre: `python tools/preview_table.py --gallery http://crimson.ledger:8765` then open `http://127.0.0.1:18884/preview`. The gallery argument must be the reachable game-server URL; use `--bind <development-computer-address>` when inspecting from another browser host. The theatre uses disposable fixtures and a real simulated voyage/battle ending, never a saved game. `/original-jail` provides the original player story for comparison. `tests/table_story_test.py` checks preserved reports and identical observed/unobserved game outcomes. Browser checks covered travel framing, arrival handoffs, officer dialogue, storm introduction/Reckoning, battle replies and battle ending. Existing HEAD failures were independently reproduced in the prize-cargo battle assertion and intermittent storm cost-ordering assertion.
+Preview theatre: `python tools/preview_table.py --gallery http://crimson.ledger:8765` then open `http://127.0.0.1:18884/preview`. The gallery argument must be the reachable game-server URL; use `--bind <development-computer-address>` when inspecting from another browser host. The theatre uses disposable fixtures and a real simulated voyage/battle ending, never a saved game. `tests/table_story_test.py` checks preserved reports and identical observed/unobserved game outcomes. Browser checks covered travel framing, arrival handoffs, officer dialogue, storm introduction/Reckoning, battle replies and battle ending. Existing HEAD failures were independently reproduced in the prize-cargo battle assertion and intermittent storm cost-ordering assertion.
 
 
 Storm Story continuity (22 November 2026): the approved battered treatment is implemented locally in `web/storm.js` and `web/storm.css`: rain and cold sea light, unboxed dialogue, and a torn, water-stained damage report using the game fonts. Browser QA with disposable data confirms automatic opening-to-report progression, the scrollable phone report and Make port. Artwork was unavailable during the final implementation check because the artwork server was offline; the approved mockup was reviewed with actual artwork. Python storm tests are blocked at collection by the unrelated missing `banks.apply`. Not deployed to the Pi.
@@ -191,7 +217,7 @@ One turn is one month. Everyone does their port business at the same time: trade
 - **Port shares.** Ten shares in every port, shared by all houses, on *Port → Services* in any port. Each share held cuts that house's Port Authority tax there by 10%; the biggest holder is Patron of the port (news when it changes). They count in net worth at what was paid and can be sold back for it. *Economy → Port shares*.
 - **The great house.** At home only: Townhouse ($500k), Mansion ($2M), Palace ($6M), built in turn. Each raises home standing once (bought standing, like a gift: no extra borrowing) and cuts the chance of being robbed ashore at home. Counts in net worth at what was paid. Pictures: Media Library → Home Port Services → Great House.
 - **The flagship.** Ship type *Flagship* (class Flagship): one per house, outside the 5/5/5 limits, named when bought. Big hold and heavy guns, pirates (and the pirate queen) find the fleet 40% less often, and she always sinks last. Lost, a new one costs full price. Pictures: Ships → Flagship, and Scenes → *Sea battle: the flagship* for her fights.
-- **The Mayor's commissions.** The home Mayor offers one yearly goal and one short contract at a time (*Port → Services* at home): sell a cargo in a port, a supply run to a port short of a cargo, or reach a standing in a port. Done in time: silver and home standing. Missed: nothing lost. *Economy → The Mayor's commissions*.
+- **The Mayor's commissions.** The home Mayor offers one yearly goal and one short contract at a time (*Port → Services* at home): sell a cargo in a port, a supply run to a port short of a cargo, or reach a standing in a port. A short job asks for at most 35% of the hold and a yearly goal 60%; cargo bought in the job's own port does not count. The card sits above the bank while an offer or job is live, and an excellent offer raises the Mayor's Commission Notification on its own screen. Done in time: silver, home standing and usually a perk. Missed: nothing lost. *Economy → The Mayor's commissions*.
 
 ### After the $110 million game (Game 3 review, 19 Nov 2026)
 
@@ -232,4 +258,4 @@ One turn is one month. Everyone does their port business at the same time: trade
 | `tests/voice_test.py` | Checks the cast and the voice layer against a pretend Inworld, so it runs offline. |
 | `tests/house_voice_test.py` | Checks the house voice: every rewritten line keeps its names, the voice reads the new lines without amounts, and family wording still gives the old ones. |
 
-Legend Story continuity (22 November 2026): the approved Epic Tale treatment is implemented in `web/legend.js` and `web/legend.css`. Chapter art and branded titles frame the spoken story, choices read as story paths, and the ending uses the last story line, a featured actual reward, full gains/costs and quiet silver/cargo/standing totals. Separate honour/share screens retain their behavior. Preview with `python tools/preview_legend.py --gallery http://crimson.ledger:8765` to use the public artwork catalog with a disposable game. Local browser QA covers choices, an ending with no immediate reward, a reward ending, the next chapter and phone scrolling. The 33 Legend and honour tests pass. Not deployed to the Pi.
+Legend Story continuity (22 November 2026): the approved Epic Tale treatment is implemented in `web/legend.js` and `web/legend.css`. Chapter art and branded titles frame the spoken story, choices read as story paths, and the ending uses the last story line, a featured actual reward, full gains/costs and quiet silver/cargo/standing totals. Separate honour/share screens retain their behavior. Preview it in Command Center > Scene Theatre. Local browser QA covers choices, an ending with no immediate reward, a reward ending, the next chapter and phone scrolling. The 33 Legend and honour tests pass. Not deployed to the Pi.

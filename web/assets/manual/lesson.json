@@ -1,0 +1,16 @@
+{
+  "labels": {
+    "next_chapter": "Next Chapter",
+    "next_lesson": "Next Lesson",
+    "proceeds": "Sale proceeds",
+    "profit": "Trading profit",
+    "cargo_sold": "Cargo sold"
+  },
+  "voyage": {
+    "map": "/uploads/artbible-surf-chart-275d3e83.webp",
+    "width": 1280,
+    "height": 768,
+    "duration": 7000,
+    "route": [[577, 669], [544, 651], [513, 615], [489, 565], [463, 540], [453, 495], [437, 449], [412, 401]]
+  }
+}

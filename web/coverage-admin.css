@@ -1,0 +1,66 @@
+/* Admin > Identity > Content Coverage (coverage-admin.js). */
+.cc-headline { display: flex; flex-wrap: wrap; align-items: center; gap: 1.2rem 2.6rem; padding: 1.4rem 1.6rem; }
+.cc-num { display: grid; gap: .15rem; }
+.cc-num b { font: 700 3.2rem/1 var(--sans); font-variant-numeric: tabular-nums; }
+.cc-num span { color: var(--muted); font-size: 1rem; }
+.cc-num.critical b { color: #ff8a7d; }
+.cc-num.optional b { color: var(--brass); }
+.cc-num.ok b { color: var(--green); }
+.cc-show { display: flex; gap: .5rem; margin-left: auto; }
+.cc-show button { min-height: 44px; padding: .5rem 1.1rem; font-size: 1rem; }
+.cc-show button.on { border-color: var(--brass); color: var(--brass); box-shadow: inset 0 -3px var(--brass); }
+
+.cc-group h2 small { margin-left: .5rem; color: var(--muted); font: 400 .9rem var(--sans); }
+.cc-scroll { overflow-x: auto; }
+.cc-table { width: 100%; border-collapse: collapse; }
+.cc-table th, .cc-table td { padding: .55rem .6rem; border-top: 1px solid var(--line); }
+.cc-table thead th { border-top: 0; color: var(--muted); font: 600 .9rem/1.2 var(--sans); text-align: center; vertical-align: bottom; min-width: 4.5rem; white-space: normal; letter-spacing: .02em; }
+.cc-table tbody th { position: sticky; left: 0; min-width: 9rem; max-width: 13rem; white-space: normal; background: var(--panel); font: 600 1.05rem/1.25 var(--sans); text-align: left; }
+.cc-cell { text-align: center; font-size: 1.15rem; }
+.cc-cell.ok { color: var(--green); }
+.cc-cell.na { color: #6d5d47; }
+.cc-cell button { min-width: 3.2rem; min-height: 44px; padding: .3rem .7rem; border-radius: 999px; font: 700 1.1rem var(--sans); font-variant-numeric: tabular-nums; }
+.cc-cell.critical button { background: var(--red); border-color: #8f211a; color: #fff5e6; }
+.cc-cell.optional button { background: none; border-color: var(--brass); color: var(--brass); }
+.cc-cell button:hover { filter: brightness(1.2); }
+
+.cc-detail { padding: 1.4rem 1.6rem; }
+.cc-detail h2 { margin: .9rem 0 0; font-size: 1.7rem; }
+.cc-sub { margin: .2rem 0 1.1rem; color: var(--muted); font-size: 1.05rem; }
+.cc-gaps { display: grid; gap: .7rem; margin: 0 0 1.2rem; padding: 0; list-style: none; }
+.cc-gap { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr) auto; gap: 1rem; align-items: center; padding: .9rem 1rem;
+  border: 1px solid var(--line); border-left: 4px solid var(--brass); border-radius: 3px; }
+.cc-gap.critical { border-left-color: var(--red); }
+.cc-gap p { margin: 0; font-size: 1.1rem; line-height: 1.4; }
+.cc-tag { color: var(--brass); font: 700 .82rem var(--sans); letter-spacing: .06em; text-transform: uppercase; }
+.cc-gap.critical .cc-tag { color: #ff8a7d; }
+.cc-gap button, .cc-detail button.primary { min-height: 44px; }
+.cc-acts { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: flex-end; }
+.cc-gap.waived { border-left-color: var(--line); }
+.cc-gap.waived .cc-tag, .cc-gap.waived p { color: var(--muted); }
+.cc-gap p small { display: block; margin-top: .25rem; color: var(--muted); font-size: .92rem; }
+.cc-waive { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; padding-top: .8rem; border-top: 1px solid var(--line); }
+.cc-waive label { flex-basis: 100%; font-weight: 600; }
+.cc-waive input { flex: 1 1 16rem; min-height: 44px; padding: .4rem .7rem; font: 1rem var(--sans); color: var(--ink);
+  background: var(--field); border: 1px solid var(--line); border-radius: 6px; }
+.cc-waive input:focus { outline: 2px solid var(--brass); outline-offset: 1px; }
+.cc-cell button.cc-kept { background: none; border-color: var(--line); color: var(--green); }
+.cc-err { padding: .7rem 1rem; border: 1px solid var(--red); border-radius: 3px; }
+
+@media (max-width: 700px) {
+  .cc-headline { gap: 1rem 1.6rem; padding: 1.1rem; }
+  .cc-num b { font-size: 2.4rem; }
+  .cc-show { width: 100%; margin-left: 0; }
+  .cc-show button { flex: 1; }
+  /* No sideways scrolling on a phone: each row becomes a block, its name on top and the six cells under it
+     in two rows of three, each with its column's name (data-label) above it. */
+  .cc-scroll { overflow-x: visible; }
+  .cc-table, .cc-table tbody { display: block; }
+  .cc-table thead { display: none; }
+  .cc-table tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .7rem .4rem; padding: 1rem 0; border-top: 1px solid var(--line); }
+  .cc-table tbody th { grid-column: 1 / -1; position: static; min-width: 0; max-width: none; padding: 0; border: 0; background: none; font-size: 1.05rem; }
+  .cc-table td { display: grid; grid-template-rows: 2.4em auto; gap: .3rem; justify-items: center; align-items: center; padding: 0; border: 0; }
+  .cc-table td::before { content: attr(data-label); align-self: end; color: var(--muted); font: 600 .74rem/1.2 var(--sans); text-align: center; }
+  .cc-gap { grid-template-columns: minmax(0, 1fr); gap: .45rem; }
+  .cc-acts { justify-content: flex-start; }
+}

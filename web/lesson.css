@@ -1,0 +1,594 @@
+/* The Manual's right-hand page: the practice lesson (web/lesson.js) and the persona panel (Tutor, web/manual.js).
+   It looks like the Captain's screen on purpose: cards, the market header, row, drag bar, buttons and purse box
+   are the game's own classes (deck.css). Only their layout in a book page is set here. Keep it compact. */
+.ls { container: pane / inline-size; font: .95rem/1.4 var(--sans); color: var(--deck-ivory); }
+.ls p { margin: .3rem 0; }
+.ls h3 { margin: .35rem 0 .25rem; font: 400 1.05rem/1.25 var(--serif); color: var(--brass-hi); }
+.ls .card { margin: 0 0 .5rem; padding: .55rem .7rem; }
+.ls ul { margin: .2rem 0; padding-left: 1.1rem; }
+.ls .note { margin: .3rem 0; padding: .3rem .6rem; }
+
+/* ---- the persona: flush right, faded into the words on the left, name in white at the bottom ---- */
+.ls .card.tu { position: relative; isolation: isolate; overflow: hidden; min-height: 21rem; padding: 0; background: var(--deck-night); }
+body.player .tu button.tu-pic, body.player .tu button.tu-pic:hover:not(:disabled) { position: absolute; z-index: -2; inset: 0 0 0 40%;
+  width: 60%; height: 100%; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; cursor: pointer; transform: none;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 45%); mask-image: linear-gradient(to right, transparent, #000 45%); }
+.tu-pic .tu-art { width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%; display: block; }
+.tu-pic i { display: grid; place-items: center; height: 100%; font: normal 4rem/1 var(--serif); color: var(--brass-hi); }
+body.player .tu button.tu-pic:focus-visible { outline: 3px solid var(--brass-hi); outline-offset: -3px; }
+.tu::after { content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none;
+  background: linear-gradient(to top, color-mix(in srgb, var(--deck-night) 92%, transparent), transparent 34%); }
+.tu-words { width: 54%; padding: .6rem .8rem; text-shadow: 0 1px 4px var(--deck-night), 0 0 6px var(--deck-night); }
+.tu-words .note, .tu-words button { text-shadow: none; }
+.tu-words .tu-say { margin-top: .5rem; padding-left: .6rem; border-left: 3px solid var(--brass-hi); font-style: italic; }
+.tu .tu-name { position: absolute; right: .8rem; bottom: .45rem; margin: 0; max-width: 55%; text-align: right; pointer-events: none;
+  color: #fff; text-shadow: 0 1px 4px #000, 0 0 10px #000; }
+.tu-name b { display: block; font: 400 1.3rem/1.15 var(--serif); }
+.tu-name span { display: block; font: .74rem/1.3 var(--special); letter-spacing: .08em; }
+.ls-goal { font-style: italic; color: var(--muted); }
+
+/* ---- controls ---- */
+.ls-answers { display: grid; gap: .3rem; margin-top: .3rem; }
+body.player .ls-answers button { justify-content: flex-start; text-align: left; min-height: 2.3rem; padding: .3rem .7rem; }
+.ls-row { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: .6rem; margin-top: .6rem; }
+.ls-row #ls-reset { justify-self: start; }
+.ls-help-slot { justify-self: end; }
+body.player .ls-row .ls-set-sail { min-height: 2.8rem; font: 400 1.18rem/1.2 var(--serif); gap: .5rem; white-space: normal; text-align: center; }
+.ls-sail-icon { width: 1.35rem; height: 1.35rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; flex-shrink: 0; }
+body.player .ls #ls-reset { background: linear-gradient(#803330,#571f20); color: #fff0dc; border-color: #c17f6c; }
+body.player .ls #ls-reset:hover { background: #913d37; }
+/* At sea her panel is short, so the chart sits high enough to watch the ship. */
+.ls.ls-sailing .card.tu { height: 12rem; min-height: 12rem; }
+.ls-voyage { position: relative; isolation: isolate; overflow: hidden; display: grid; grid-template-rows: auto 1fr auto;
+  background: #183c42; color: #fff; animation: ls-voyage-in .35s ease both; }
+.ls-voyage header { display: flex; justify-content: space-between; gap: 1rem; font: 400 1.2rem/1.3 var(--serif); text-shadow: 0 2px 4px #000; }
+.ls-voyage p { text-align: center; font: 400 1.25rem/1.3 var(--serif); text-shadow: 0 2px 4px #000; }
+.ls-voyage-chart { display: block; width: 100%; aspect-ratio: 5/3; align-self: center; }
+.ls-sea-course { fill: none; stroke: #f9dfa0; stroke-width: 3; stroke-dasharray: 7 6; }
+.ls-voyage-port circle { fill: #0b413e; stroke: #ffe5a3; stroke-width: 4; }
+.ls-voyage-port text { fill: #fff5d7; font: bold 24px Georgia,serif; paint-order: stroke; stroke: #102d2c; stroke-width: 5; }
+.ls-voyage-ship { filter: drop-shadow(0 5px 4px #00131baa); }
+.ls-ship-wake { fill: none; stroke: #ecffffaa; stroke-width: 4; }
+.ls-ship-shape { fill: #f7dfa6; stroke: #67461e; stroke-width: 3; }
+.ls-voyage.arrived { animation: ls-voyage-in .3s ease reverse both; }
+@keyframes ls-voyage-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .ls-voyage, .ls-voyage.arrived { animation: none; }
+}
+
+/* ---- the market card ---- */
+body.player .ls .mk-table .mk-all small { white-space: normal; }   /* "No profit known" in a narrow row */
+.ls-live { display: flex; flex-wrap: wrap; gap: .1rem .9rem; min-height: 1.4rem; margin-top: .35rem; font-size: .85rem; }
+.ls-tag { font-weight: 600; }
+.ls-tag.amber { color: #ffd27a; }
+.ls-tag.red { color: #ff8a7a; font-weight: 800; }
+.ls-market { position: relative; }
+.ls-market.asking { min-height: 19rem; }
+
+/* ---- the Port Authority desk: the game's own (customs.css), laid out in the book's page ---- */
+/* her panel stays as tall after the question as with it, so she can be seen and nothing jumps */
+.ls:has(.ls-desk) .card.tu { min-height: 24rem; }
+.ls .cx-head { padding-right: 8.4rem; }
+.ls .cx-rate { width: auto; min-width: 7rem; }
+.ls .card.cx-desk .cx-tell { margin: 0 0 .35rem; }
+.ls .cx-head { margin-bottom: .45rem; }
+.ls .cx-head .eyebrow { font: 400 1.35rem/1.2 var(--serif); }
+/* the cargo is the Market's own row (deck.css .mk-ico, .mk-name, .mk-price), with the seal at its end */
+.ls .mk-table.ls-desk-cargo { margin-bottom: .1rem; }
+.ls .mk-table.ls-desk-cargo td.ls-seal { text-align: right; }
+.ls .ls-desk-cargo tr.sealed label.cx-seal { color: var(--gold); border-color: var(--gold); background: color-mix(in srgb, var(--gold) 14%, transparent); }
+.ls .cx-desk label.cx-seal { font-size: .8rem; padding-block: .2rem; }
+.ls .cx-pay-head { margin: .5rem 0 .3rem; }
+.ls .cx-pay-btn b { font-size: 1.1rem; }
+.ls .cx-pay-btn small { font-size: .85rem; }
+.ls .cx-warn { min-height: 1.3rem; margin: .25rem 0 0; font-size: .95rem; }
+.ls .ls-desk .ls-row { margin-top: .35rem; }
+.ls .ls-desk .ls-row .cx-sums { justify-self: end; }
+.ls .ls-desk .ls-row .cx-sums > span { padding: .2rem .6rem; }
+/* Pay More in the Art Bible's jade, without the pale aqua */
+.deck .ls .cx-desk button.cx-pay-btn.more { background: color-mix(in srgb, var(--deck-jade) 30%, var(--glass-2));
+  border-color: color-mix(in srgb, var(--deck-jade) 75%, var(--deck-ivory)); }
+.deck .ls .cx-desk button.cx-pay-btn.more.on { background: color-mix(in srgb, var(--deck-jade) 60%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--deck-jade) 55%, var(--deck-ivory)) inset; }
+
+/* her result pictures are wide, with her in the middle */
+.ls-desk-result > .tu .tu-art { object-position: 50% 20%; }
+/* the jail: Manila's cell behind her warden, and the game's three choices */
+.ls .card.tu.ls-jail, .ls .ls-result > .card.tu.ls-jail { background: var(--cell, none) center / cover no-repeat var(--deck-night); }
+.ls .ls-plea .jl-opts { margin: .4rem 0; }
+body.player .ls .jl-opt { font-family: var(--sans); }
+/* on the result the cell shows across the top and she rises out of it */
+body.player .ls-result > .tu.ls-jail button.tu-pic, body.player .ls-result > .tu.ls-jail button.tu-pic:hover:not(:disabled) {
+  inset: 28% 0 0 0; height: 72%; -webkit-mask-image: linear-gradient(to bottom, transparent, #000 24%); mask-image: linear-gradient(to bottom, transparent, #000 24%); }
+.ls .jl-opt small { font-size: .9rem; }
+
+/* the four buttons side by side */
+.ls .ls-buttons h3 { margin: 0 0 .15rem; font-size: 1.1rem; }
+.ls-buttons table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.ls-buttons th, .ls-buttons td { padding: .06rem .45rem; line-height: 1.35; text-align: right; border-bottom: 1px solid var(--rule); }
+.ls-buttons thead th { font: .78rem/1.2 var(--special); letter-spacing: .05em; color: var(--muted); }
+.ls-buttons tbody th { text-align: left; font: 400 1rem/1.35 var(--serif); white-space: nowrap; }
+.ls-buttons tbody td { font-weight: 700; }
+.ls-buttons tr.correct, .ls-buttons tr.more { background: color-mix(in srgb, var(--deck-jade) 22%, transparent); }
+.ls-buttons tr.nothing { background: color-mix(in srgb, var(--deck-oxblood) 30%, transparent); }
+.ls-buttons tr.less { background: color-mix(in srgb, var(--deck-brass) 14%, transparent); }
+.ls-buttons tr.mine { outline: 2px solid var(--brass-hi); outline-offset: -2px; }
+.ls-buttons th small { font: .72rem var(--special); color: var(--brass-hi); }
+.ls-result-stats .negative span { color: var(--deck-ivory); }
+
+/* ---- money: the game's own Port services (deck.css .pt-*), with the debt clock above them ---- */
+.ls:has(.ls-money) .card.tu { min-height: 24rem; }
+.ls .pt.ls-money { container: services / inline-size; }
+.ls .card.ls-clock { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: center; gap: .3rem 1.2rem; border-left: 4px solid var(--deck-brass); }
+.ls .card.ls-clock.due { border-left-color: var(--blood-hi); background: color-mix(in srgb, var(--deck-oxblood) 34%, transparent); }
+.ls .card.ls-clock.clear { background: color-mix(in srgb, var(--deck-jade) 28%, transparent); }
+.ls-clock small { display: block; font: .78rem/1.2 var(--special); letter-spacing: .06em; color: var(--muted); }
+.ls-clock b { font: 800 1.5rem/1.2 var(--sans); font-variant-numeric: tabular-nums; color: var(--brass-hi); }
+.ls-clock p { margin: 0; font-size: 1rem; }
+.ls-clock-bar { grid-column: 1 / -1; position: relative; height: .7rem; border-radius: .4rem; background: #000; box-shadow: inset 0 0 0 1px var(--rule); }
+.ls-clock-bar i { position: absolute; inset: 0 auto 0 0; border-radius: .4rem; background: var(--deck-jade); transition: width .5s ease-out; }
+.ls-clock.due .ls-clock-bar i { background: var(--deck-oxblood); }
+.ls-clock-bar em { position: absolute; top: -.25rem; bottom: -.25rem; width: 3px; margin-left: -1.5px; background: var(--brass-hi); }
+.ls-services { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; align-items: start; }
+.deck .ls .pt .pt-service { margin: 0; }
+.ls .pt-service-pic { aspect-ratio: 16 / 5; }
+.ls .pt-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .3rem; }
+.ls .pt-stat { padding: .25rem .4rem; }
+.ls .pt-stat dt { font-size: .72rem; letter-spacing: .04em; }
+.ls .pt-stat dd { margin-top: .05rem; }
+.ls .pt-service-in { gap: .35rem; padding-bottom: .5rem; }
+.ls .pt-transfer-quick { margin: 0 0 .2rem; }
+.ls .pt-transfer-row { margin: .25rem 0 .3rem; }
+.ls .pt-bank-rest { margin-top: .35rem; }
+.ls .card.ls-clock { padding-block: .35rem; }
+.ls .ls-money .ls-row { margin-top: .4rem; }
+.ls .pt-stat.up dd { color: color-mix(in srgb, var(--deck-jade) 30%, var(--deck-ivory)); }   /* no pale aqua */
+.ls .pt-transfer-action[data-side="buy"] output { color: color-mix(in srgb, var(--deck-jade) 30%, var(--deck-ivory)); }
+.ls .ls-locked { margin: .3rem 0 0; }
+.ls-months tbody td { width: 34%; }
+.ls-months tbody td:last-child { background: color-mix(in srgb, var(--deck-brass) 16%, transparent); }
+@container services (max-width: 33rem) {
+  .ls-services { grid-template-columns: minmax(0, 1fr); }
+  .ls .card.ls-clock { grid-template-columns: auto auto minmax(0, 1fr); }
+  .ls-clock p { grid-column: 1 / -1; }
+}
+
+/* ---- the result: compact, in the Art Bible's jade, brass and oxblood ---- */
+.ls .ls-grade { font: 400 1.8rem/1.1 var(--serif); margin: .1rem 0 .25rem; }
+.ls-result { --good: color-mix(in srgb, var(--deck-jade) 30%, var(--deck-ivory)); --accent: var(--brass-hi);
+  display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(200px, 1fr); gap: .6rem; align-items: stretch; }
+.ls-result.good { --accent: var(--deck-brass); }
+.ls-result.disaster { --accent: var(--blood-hi); }
+.ls-result-report { grid-column: 1; grid-row: 1; min-width: 0; display: grid; gap: .45rem; align-content: start; }
+.ls-result-report p { margin: 0; }
+/* On the result she has no card: full height, flush with the page's right edge, fading left into the figures. */
+.ls-result-report { position: relative; z-index: 1; }
+.ls-result > .card.tu { grid-column: 2; grid-row: 1; margin: -.5rem -.5rem -.5rem -3rem; position: sticky; top: -.5rem; align-self: start;
+  height: calc(100cqh + 1rem); min-height: 30rem; border: 0; border-radius: 0; background: none; box-shadow: none; }
+body.player .ls-result > .tu button.tu-pic, body.player .ls-result > .tu button.tu-pic:hover:not(:disabled) { inset: 0; width: 100%; height: 100%;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 42%); mask-image: linear-gradient(to right, transparent, #000 42%); }
+.ls-result > .tu .tu-art { object-position: 60% 10%; }
+.ls-result > .tu::after { background: linear-gradient(transparent 45%, color-mix(in srgb, var(--deck-night) 94%, transparent) 88%); }
+.ls-result > .tu .tu-words { position: absolute; right: 0; bottom: 3.4rem; width: auto; padding: .8rem .8rem .8rem 3.4rem; pointer-events: none; }
+.ls-result > .tu .tu-words h2 { display: none; }
+.ls-result > .tu .tu-say { font-size: 1.1rem; }
+.ls-result > .tu .tu-name { max-width: calc(100% - 3.8rem); }
+
+/* the verdict: the lesson and its result on one row */
+.ls-verdict { position: relative; isolation: isolate; overflow: hidden; display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center; gap: .2rem .7rem; padding: .55rem .8rem; border: 2px solid var(--accent); border-radius: var(--radius);
+  background: radial-gradient(120% 160% at 85% 0%, color-mix(in srgb, var(--accent) 34%, transparent), transparent 62%), var(--deck-lacquer); }
+.ls-verdict-mark { display: grid; place-items: center; width: 2.4rem; height: 2.4rem; font: 700 1.6rem/1 var(--sans); color: var(--accent); }
+.ls-verdict-mark .ls-tick { width: 2.4rem; height: 2.4rem; stroke-width: 3.2; }
+.ls-verdict small { display: block; font: .82rem/1.2 var(--special); letter-spacing: .08em; color: var(--muted); }
+.ls .ls-verdict h2 { margin: 0; padding: 0; border: 0; font: 400 1.65rem/1.15 var(--serif); color: var(--deck-ivory); }
+.ls-verdict > p { text-align: right; }
+.ls-verdict > p b { display: block; font: 400 2.3rem/1.05 var(--serif); color: var(--accent); }
+.ls-result.unfinished .ls-verdict > p b, .ls-result.disaster .ls-verdict > p b { font-size: 1.4rem; }
+.ls-learned { grid-column: 1 / -1; padding-top: .35rem; border-top: 1px solid var(--rule); font-size: 1.05rem; }
+.ls-learned b { color: var(--brass-hi); font: 400 1.2rem var(--serif); margin-right: .25rem; }
+.ls-result.good .ls-verdict { box-shadow: 0 0 22px -4px var(--deck-brass); animation: ls-cheer 1s cubic-bezier(.2, 1.5, .4, 1) both; }
+.ls-result.good .ls-verdict > p b { animation: ls-stamp .6s .35s cubic-bezier(.2, 1.6, .4, 1) both; }
+.ls-confetti { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.ls-confetti i { position: absolute; top: -12px; left: var(--x); width: 7px; height: 11px; background: var(--brass-hi); opacity: 0;
+  animation: ls-fall 1.8s var(--d) ease-in 2; }
+.ls-confetti i:nth-child(3n) { background: var(--deck-ivory); }
+.ls-confetti i:nth-child(3n+1) { background: var(--blood-hi); }
+
+/* sale, profit and cargo on one row */
+.ls-result-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .45rem; }
+.ls-result-stats > div { position: relative; overflow: hidden; padding: .4rem .6rem; background: var(--deck-lacquer); border: 1px solid var(--rule);
+  border-radius: var(--radius); animation: ls-result-rise .7s ease both; }
+.ls-result-stats > div:nth-child(2) { animation-delay: .12s; }
+.ls-result-stats small { display: block; position: relative; z-index: 1; color: var(--muted); font: .85rem/1.25 var(--special); letter-spacing: .06em; }
+.ls-result-stats strong { display: block; position: relative; z-index: 1; font: 800 clamp(1.15rem, 3.2cqw, 1.6rem)/1.3 var(--sans);
+  font-variant-numeric: tabular-nums; color: var(--brass-hi); white-space: nowrap; }
+.ls-result-stats .positive strong { color: var(--good); } .ls-result-stats .negative strong { color: var(--blood-hi); }
+.ls-sold span { display: block; position: relative; z-index: 1; font-size: .9rem; line-height: 1.1; }
+.ls-sold small, .ls-sold strong, .ls-sold span { text-shadow: 0 1px 4px #000, 0 0 8px #000; }
+/* the cargo itself: no frame, flush right, fading into its box */
+.ls .ls-cargo-art { position: absolute; top: 0; right: 0; width: 62%; height: 100%; margin: 0; border: 0; border-radius: 0; box-shadow: none; object-fit: cover;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 55%); mask-image: linear-gradient(to right, transparent, #000 55%); }
+
+/* port to port on one row */
+.ls-result-ports { display: flex; align-items: stretch; gap: .35rem; }
+.ls-port-arrow { align-self: center; font: 700 1.7rem/1 var(--sans); color: var(--brass-hi); }
+.ls-port-result { flex: 1 1 0; min-width: 0; position: relative; isolation: isolate; display: flex; flex-direction: column; justify-content: center;
+  min-height: 7.5rem; padding: .5rem .65rem; border: 1px solid var(--edge-hi); border-radius: var(--radius); overflow: hidden; background: var(--deck-night); }
+.ls-port-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -3; opacity: .3; }
+.ls-port-cargo { position: absolute; z-index: -2; inset: 0 0 0 auto; width: 68%; }
+.ls .ls-port-cargo .ls-cargo-art { width: 100%; }
+.ls .ls-port-result h3 { margin: 0; font: 400 1.3rem/1.2 var(--serif); color: var(--brass-hi); text-shadow: 0 1px 4px #000, 0 0 8px #000; }
+.ls-port-result > strong { font: 800 1.75rem/1.2 var(--sans); font-variant-numeric: tabular-nums; color: var(--deck-ivory); text-shadow: 0 1px 4px #000, 0 0 8px #000; }
+.ls-port-qty { font-size: .95rem; text-shadow: 0 1px 4px #000, 0 0 8px #000; }
+.ls-port-result p { font-size: .95rem; color: var(--blood-hi); text-shadow: 0 1px 4px #000, 0 0 8px #000; }
+.ls-port-result .ls-split { height: .65rem; margin: .3rem 0 .15rem; flex: none; }
+.ls-port-result .ls-split i { transform-origin: left; animation: ls-fill 1.4s cubic-bezier(.2,.9,.2,1) both; }
+.ls-split { display: flex; border-radius: .45rem; overflow: hidden; background: #000; box-shadow: inset 0 0 0 1px var(--rule); }
+.ls-split i { display: block; height: 100%; }
+.ls-split .full, .ls-key .full { background: var(--deck-jade); }
+.ls-split .cut, .ls-key .cut { background: var(--deck-brass); }
+.ls-split .lost, .ls-key .lost { background: repeating-linear-gradient(135deg, var(--deck-oxblood) 0 5px, color-mix(in srgb, var(--deck-oxblood) 45%, #000) 5px 10px); }
+.ls-split-back { height: .75rem; }
+.ls-result-stats > div > span { display: block; font-size: .9rem; line-height: 1.1; }
+.ls-key { display: flex; flex-wrap: wrap; gap: .2rem 1rem; font-size: .9rem; color: var(--muted); }
+.ls-key i { display: inline-block; width: .8rem; height: .8rem; margin-right: .3rem; vertical-align: -.1rem; border-radius: .15rem; }
+
+/* well, badly and the better move: one pattern, a faded wash of its colour */
+.ls-result-feedback { display: grid; grid-template-columns: 1fr 1fr; gap: .45rem; }
+.ls-result-feedback section, .ls-result-takeaway { --wash: var(--deck-brass); padding: .45rem .7rem; border-left: 4px solid var(--wash); border-radius: var(--radius);
+  background: linear-gradient(100deg, color-mix(in srgb, var(--wash) 42%, transparent), color-mix(in srgb, var(--wash) 12%, transparent)); }
+.ls-result-feedback .well { --wash: var(--deck-jade); }
+.ls-result-feedback .badly { --wash: var(--deck-oxblood); }
+.ls .ls-result-report section h3 { margin: 0 0 .1rem; font-size: 1.1rem; color: var(--brass-hi); }
+.ls-result-takeaway .ls-real-game { margin-top: .3rem; color: var(--muted); font-size: .9rem; }
+
+/* Start again and Next Chapter on one row, sized like Set Sail */
+.ls-result-actions { display: flex; justify-content: space-between; gap: .6rem; }
+body.player .ls-result-actions button { min-height: 2.8rem; padding: .4rem 1.2rem; gap: .5rem; font: 400 1.18rem/1.2 var(--serif); }
+body.player .ls #ls-next { margin-left: auto; color: var(--deck-ivory); border-color: color-mix(in srgb, var(--deck-jade) 45%, var(--deck-ivory));
+  background: linear-gradient(color-mix(in srgb, var(--deck-jade) 85%, var(--deck-ivory)), var(--deck-jade) 55%, color-mix(in srgb, var(--deck-jade) 65%, #000)); }
+body.player .ls #ls-next:hover:not(:disabled) { border-color: var(--brass-hi); filter: brightness(1.15); }
+/* grey until the lesson is passed */
+body.player .ls .ls-result-actions #ls-next:disabled { cursor: not-allowed; opacity: 1; color: var(--muted); filter: none;
+  background: color-mix(in srgb, var(--deck-ivory) 9%, var(--deck-night)); border-color: color-mix(in srgb, var(--deck-ivory) 25%, transparent); box-shadow: none; }
+@keyframes ls-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes ls-result-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes ls-cheer { from { opacity: 0; transform: scale(.9); } to { opacity: 1; transform: scale(1); } }
+@keyframes ls-stamp { from { opacity: 0; transform: scale(2.4) rotate(-10deg); } to { opacity: 1; transform: scale(1) rotate(0); } }
+@keyframes ls-fall { 0% { opacity: 1; transform: translateY(0) rotate(0); } 100% { opacity: 0; transform: translateY(11rem) rotate(var(--turn)); } }
+@media(prefers-reduced-motion: reduce) { .ls-result * { animation: none !important; } .ls-result.good .ls-verdict { animation: none; } .ls-confetti { display: none; } }
+@container pane (max-width: 580px) {
+  .ls-result { grid-template-columns: 1fr; }
+  .ls-result > .card.tu { grid-column: 1; grid-row: 1; min-height: 24rem; height: 24rem; padding-top: 0; position: relative; top: 0;
+    margin: -.5rem -.5rem 0; }
+  body.player .ls-result > .tu button.tu-pic, body.player .ls-result > .tu button.tu-pic:hover:not(:disabled) {
+    -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent); mask-image: linear-gradient(to bottom, #000 72%, transparent); }
+  .ls-result > .tu .tu-words { right: auto; left: 0; padding-left: .8rem; }
+  .ls-result-report { grid-column: 1; grid-row: 2; }
+  .ls-result > .tu .tu-words { bottom: 3.4rem; }
+  .ls-result > .tu .tu-name { top: auto; }
+}
+
+/* ---- narrower pages: Trade all and Max drop under the row's Sell button ---- */
+@container pane (max-width: 760px) {
+  .ls .mk-table, .ls .mk-table tbody { display: block; }
+  .ls .mk-table thead { display: none; }
+  .ls .mk-table tr { display: grid; grid-template-columns: auto auto auto minmax(0, 1fr); align-items: center;
+    grid-template-areas: "ico name num bar" "do do do all"; row-gap: .25rem; }
+  .ls .mk-table td { display: block; width: auto; border: 0; }
+  .ls .mk-table td.mk-ico { grid-area: ico; } .ls .mk-table td.mk-name { grid-area: name; } .ls .mk-table td.mk-num { grid-area: num; }
+  .ls .mk-table td.mk-bar { grid-area: bar; } .ls .mk-table td.mk-do { grid-area: do; } .ls .mk-table td.mk-alltd { grid-area: all; justify-self: end; }
+  .ls .mk-head .mk-hold { margin-left: 0; }
+  .ls .mk-head .mk-allslot { flex-wrap: wrap; gap: .25rem 0; }
+}
+@container pane (max-width: 520px) {
+  .ls .ls-plea .jl-opts { grid-template-columns: minmax(0, 1fr); }
+}
+@container pane (max-width: 640px) {
+  .ls .cx-desk .cx-pay { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container pane (max-width: 500px) {
+  .ls-desk-result { grid-template-columns: minmax(0, 1fr); }
+  .ls-desk-result .ls-result-stats .ls-sold { order: 3; }
+  .ls-buttons table { font-size: .85rem; }
+  .ls-buttons th, .ls-buttons td { padding-inline: .2rem; }
+  .ls-buttons tbody th { font-size: .9rem; white-space: normal; }
+  .ls-buttons th small { display: none; }
+}
+@container pane (max-width: 760px) {
+  .ls .mk-table.ls-desk-cargo, .ls .mk-table.ls-desk-cargo tbody { display: block; }
+  .ls .mk-table.ls-desk-cargo tr { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .5rem; }
+  .ls .mk-table.ls-desk-cargo td.mk-num { margin-left: auto; }
+}
+@container pane (max-width: 500px) {
+  .ls .mk-table.ls-desk-cargo td.ls-seal { flex: 1 0 100%; text-align: left; }
+}
+/* ---- phones: the picture over the words, and the row on three lines ---- */
+@container pane (max-width: 500px) {
+  .ls-row { grid-template-columns: auto minmax(0,1fr) auto; gap: .3rem; }
+  body.player .ls-row .ls-set-sail { font-size: 1rem; padding: .5rem; }
+  .ls-help-slot button { padding: .4rem; }
+  .ls-result-stats { grid-template-columns: 1fr 1fr; }
+  .ls-result-stats .ls-sold { grid-column: 1 / -1; }
+  .ls-result-feedback { grid-template-columns: 1fr; }
+  .ls-port-result { padding: .4rem; }
+  .ls-port-result > strong { font-size: 1.35rem; }
+  .ls-port-arrow { font-size: 1.1rem; }
+  .ls-verdict > p b { font-size: 1.7rem; }
+  .ls .ls-verdict h2 { font-size: 1.25rem; }
+  .ls-verdict-mark { display: none; }
+  .ls-verdict { grid-template-columns: minmax(0, 1fr) auto; }
+  body.player .ls-result-actions button { padding: .4rem .7rem; font-size: 1.02rem; }
+  .ls .card.tu { min-height: 0; padding-top: 17rem; }
+  .ls.ls-sailing .card.tu { padding-top: 0; }
+  body.player .ls-sailing .tu button.tu-pic, body.player .ls-sailing .tu button.tu-pic:hover:not(:disabled) { height: 100%; }
+  .ls-sailing .tu .tu-words { display: none; }
+  .ls-sailing .tu .tu-name { top: auto; bottom: .45rem; }
+  .ls .ls-result > .card.tu { padding-top: 0; }
+  .ls-result > .tu .tu-name { top: auto; bottom: .45rem; }
+  body.player .tu button.tu-pic, body.player .tu button.tu-pic:hover:not(:disabled) { inset: 0 0 auto 0; width: 100%; height: 19rem;
+    -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent); mask-image: linear-gradient(to bottom, #000 70%, transparent); }
+  .tu::after { content: none; }
+  .tu-words { width: auto; }
+  .tu .tu-name { top: 14.2rem; bottom: auto; }
+  .ls .mk-table tr { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "ico name num" "bar bar bar" "do do do" "all all all"; }
+  .ls .mk-table td.mk-bar { padding: .35rem .2rem; }
+  .ls .mk-table .mk-act { width: 100%; min-height: 44px; }
+}
+
+/* Storms: the fleet, then the game's Set sail cards (deck.css .dests). */
+.ls-storm { display: grid; gap: .4rem; min-width: 0; container: services / inline-size; }
+.ls .card.ls-fleet { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: center; gap: .4rem 1.4rem; margin: 0; }
+.ls-fleet small { display: block; color: var(--muted); font: 700 .72rem/1.2 var(--special); letter-spacing: .08em; text-transform: uppercase; }
+.ls-fleet b { display: block; font: 400 1.6rem/1.15 var(--serif); color: var(--brass-hi); }
+.ls-fleet.worn > div:first-child b { color: #ffb4a4; }
+.ls-fleet > button, .ls-mended { justify-self: end; }
+.ls-mended { display: flex; align-items: center; gap: .4rem; margin: 0; font: 400 1.1rem/1.25 var(--serif); color: var(--brass-hi); }
+.ls-hull-bar { grid-column: 1 / -1; height: .5rem; overflow: hidden; border-radius: 1rem; background: var(--deck-night); box-shadow: inset 0 0 0 1px var(--edge-hi); }
+.ls-hull-bar i { display: block; height: 100%; background: var(--deck-brass); transition: width .5s ease; }
+.ls-fleet.worn .ls-hull-bar i { background: var(--blood-hi); }
+.ls .ls-courses-title { margin: 0; }
+.ls .dests.ls-courses { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; margin: 0; }
+.ls-courses .dest-art { height: 4.6rem; }
+.ls-courses .dest-title b { font-size: 1.35rem; }
+.ls-courses .dest-data { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .2rem .3rem; padding: .5rem; }
+.ls-courses .dest-stat { gap: .28rem; }
+.ls-courses .dest-stat small { font-size: .6rem; letter-spacing: .04em; }
+.ls-courses .dest-stat strong { font-size: .9rem; white-space: nowrap; }
+.ls-courses .dest-stat.wx0, .ls-courses .dest-stat.wx1 { color: var(--brass-hi); }
+.ls-seas th small { display: block; color: var(--muted); font: 700 .66rem/1.2 var(--special); letter-spacing: .08em; text-transform: uppercase; }
+.ls-seas tbody td:last-child { background: transparent; }
+.ls-seas tbody td.yours { color: var(--deck-night); background: var(--brass-hi); font-weight: 800; }
+@container services (max-width: 33rem) { .ls .dests.ls-courses { grid-template-columns: minmax(0, 1fr); } }
+
+/* Sea battles: her panel, then the game's battle screen as a window, fleet and buttons (battle.css). */
+.ls.ls-fighting > .card.tu { min-height: 14rem; }
+.ls-sea { display: grid; gap: .45rem; min-width: 0; container: sea / inline-size; }
+.ls-sea-window { position: relative; isolation: isolate; display: flex; flex-direction: column; justify-content: space-between; gap: .5rem;
+  min-height: 10rem; overflow: hidden; padding: .35rem .7rem; border: 1px solid var(--edge-hi); border-radius: var(--radius); background: var(--deck-night); }
+.ls-sea-window > .ls-sea-art { position: absolute; z-index: -2; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ls-sea-window::after { content: ""; position: absolute; z-index: -1; inset: 0; background: linear-gradient(180deg, rgba(8, 6, 4, .72), rgba(8, 6, 4, .1) 45%, rgba(8, 6, 4, .88)); }
+.ls .ls-sea-window .sf-enemy { width: 100%; }
+.ls .ls-sea-window .sf-junks { --j: 1.6rem; }
+.ls .ls-sea-window .sf-enemy-health { --health: var(--brass-hi); height: 10px; margin: 0 0 .3rem; }
+.ls .ls-sea-window .sf-enemy-health.damaged { --health: #c8743a; }
+.ls .ls-sea-window .sf-enemy-health.critical { --health: var(--blood-hi); }
+.ls .ls-sea-window .sf-junks i { --ship-health: var(--brass-hi); }
+.ls .ls-sea-window .sf-junks i.damaged { --ship-health: #c8743a; }
+.ls .ls-sea-window .sf-junks i.critical { --ship-health: var(--blood-hi); }
+.ls .ls-sea-window .sf-enemy p { color: var(--deck-ivory); }
+.ls-sea-caps p { margin: .05rem 0 0; font: 400 1.05rem/1.2 var(--serif); color: var(--deck-ivory); text-shadow: 0 1px 4px #000; }
+.ls-sea-caps .ls-sea-tell { font: italic .92rem/1.3 var(--sans); color: var(--brass-hi); }
+.ls-sea-foot { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); gap: .6rem; align-items: stretch; }
+.ls .sf-fleet .sf-hull > i { background: color-mix(in srgb, var(--deck-brass) 55%, var(--deck-night)); }
+.ls .sf-fleet li.low .sf-hull > i { background: color-mix(in srgb, var(--blood-hi) 70%, #0b0806); }
+.ls .sf-btns { grid-template-rows: repeat(2, minmax(4.4rem, 1fr)); gap: .45rem; }
+.ls .sf-fleet .sf-hull { height: 1.15rem; }
+.ls .sf-skip { display: none; }
+.ls .sf-acts { display: grid; min-width: 0; }
+.ls .sf-acts.over { place-items: center; }
+.ls .sf-risk { background: linear-gradient(90deg, var(--brass-hi), #c8743a 55%, var(--blood-hi)); }
+/* battle.css styles these buttons at #seafight's weight, so the overrides carry it too. */
+:is(#seafight, .ls-sea) .sf-btn.accept { border-color: var(--brass-hi);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--deck-brass) 38%, var(--deck-night)), var(--deck-night)); }
+:is(#seafight, .ls-sea, .ls-remedies) .sf-btn.retreat { border-color: color-mix(in srgb, var(--deck-brass) 45%, var(--deck-ivory) 20%);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--deck-brass) 14%, var(--deck-lacquer)), var(--deck-night)); }
+.ls-plans tbody td { width: auto; }
+.ls-plans tbody td:last-child { background: transparent; }
+.ls-plans tbody tr.yours > * { color: var(--deck-night); background: var(--brass-hi); font-weight: 800; }
+@container sea (max-width: 34rem) {
+  .ls-sea-foot { grid-template-columns: minmax(0, 1fr); }
+  .ls .sf-fleet ul { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Fleet: the run against the fleet, then the Captain's screen's own ship cards (deck.css .fl-*). */
+.ls-yard { display: grid; gap: .5rem; min-width: 0; container: yard / inline-size; }
+.ls-lower:has(.ls-yard) { overflow: visible; }
+.ls .card.ls-run { position: sticky; top: 0; z-index: 3; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem 1.2rem; margin: 0;
+  background: var(--deck-night); box-shadow: 0 8px 14px -8px #000; }
+.ls-run small { display: block; color: var(--muted); font: 700 .72rem/1.2 var(--special); letter-spacing: .08em; text-transform: uppercase; }
+.ls-run b { display: block; font: 400 1.55rem/1.15 var(--serif); color: var(--brass-hi); }
+.ls-run b i, .ls-bill i { font-style: normal; font-size: .95rem; color: var(--muted); }
+.ls-run .short b { color: #ffb4a4; }
+.ls-run span { display: block; height: .45rem; margin-top: .15rem; overflow: hidden; border-radius: 1rem; background: var(--deck-night); box-shadow: inset 0 0 0 1px var(--edge-hi); }
+.ls-run em { display: block; height: 100%; background: var(--deck-brass); transition: width .4s ease; }
+.ls-run .short em { background: var(--blood-hi); }
+.ls .ls-yard .fl-ships { grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); gap: .5rem; margin: 0; }
+.ls .ls-yard .fl-ship { grid-template-columns: 6rem minmax(0, 1fr); gap: .6rem; }
+.ls .ls-yard .fl-art :is(.gicon, .fl-img, img, video) { width: 6rem; height: 5.4rem; }
+.ls .ls-yard .fl-name b { font-size: 1.2rem; }
+.ls .ls-yard .fl-type { font-size: .88rem; }
+.ls .ls-yard .fl-pips i.on { background: var(--deck-brass); }
+.ls .ls-yard .fl-class { margin: 0; }
+.ls-fits th small { margin-left: .5rem; color: var(--muted); font: 700 .66rem/1.2 var(--special); letter-spacing: .08em; text-transform: uppercase; }
+.ls-fits tbody td:last-child { background: color-mix(in srgb, var(--deck-brass) 16%, transparent); }
+.ls-fits tbody tr.differs td:first-of-type { color: var(--deck-night); background: var(--brass-hi); font-weight: 800; }
+.ls-fits tbody th, .ls-fits tbody td { padding-top: .12rem; padding-bottom: .12rem; }
+@container yard (max-width: 30rem) {
+  .ls .card.ls-run { gap: .3rem .6rem; }
+  .ls-run small { font-size: .62rem; letter-spacing: .04em; }
+  .ls-run b { font-size: 1.15rem; }
+  .ls-bill i { display: block; font-size: .75rem; }
+}
+
+/* The Market's pale aqua stays out of the lessons: what is being bought fills in brass. */
+.ls .mk-table, .ls .mk-table .mk-range { --bar-buy: var(--brass-hi); }
+.ls .mk-table tr.buy .mk-have .mk-at { color: var(--brass-hi); }
+
+/* Tips: the pinned tip, the Market's row, then three Set sail cards. */
+.ls-tips { display: grid; gap: .5rem; min-width: 0; container: services / inline-size; }
+.ls .ls-tips .card.mk { margin: 0; }
+.ls-purse-note { margin-inline-start: auto; font: 400 1.05rem var(--serif); color: var(--brass-hi); }
+.ls-boom table { width: 100%; }
+.ls-boom tbody td { width: 30%; }
+.ls-boom tbody td:last-child { background: transparent; }
+.ls-boom tbody tr.yours > * { color: var(--deck-night); background: var(--brass-hi); font-weight: 800; }
+
+/* Late game: the shares in hand, then a share card for each port (deck.css .pt-service). */
+.ls-shares { display: grid; gap: .5rem; min-width: 0; container: shares / inline-size; }
+.ls .card.ls-hand { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; flex-wrap: wrap; gap: .4rem 1.2rem; margin: 0;
+  background: var(--deck-night); box-shadow: 0 8px 14px -8px #000; }
+.ls-hand small { display: block; color: var(--muted); font: 700 .72rem/1.2 var(--special); letter-spacing: .08em; text-transform: uppercase; }
+.ls-hand b { display: block; font: 400 1.55rem/1.15 var(--serif); color: var(--brass-hi); }
+.ls-hand b i { font-style: normal; font-size: .95rem; color: var(--muted); }
+.ls-hand p { margin: 0 0 0 auto; color: var(--deck-ivory); font-size: .95rem; }
+.ls-tokens { display: flex; gap: .35rem; }
+.ls-tokens i { width: 1.2rem; height: 1.2rem; border-radius: 50%; border: 2px solid var(--deck-brass); }
+.ls-tokens i.on { background: radial-gradient(circle at 35% 30%, #fff1c9, var(--brass-hi) 40%, var(--deck-brass)); }
+.ls-ports { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+.ls .ls-ports .card.ls-share { margin: 0; overflow: hidden; }
+.ls .ls-share.held { border-color: var(--brass-hi); box-shadow: 0 0 0 1px var(--brass-hi); }
+.ls .ls-share .pt-service-in { display: flex; flex-direction: column; align-items: stretch; gap: .35rem; padding: 0; height: 100%; }
+.ls .ls-share .pt-service-pic { flex: none; width: 100%; height: 4.4rem; min-height: 0; margin: 0; }
+.ls .ls-share .pt-service-data, .ls .ls-share .pt-service-body { width: auto; min-width: 0; margin: 0; padding: 0 .4rem; border: 0; }
+.ls .ls-share .pt-service-body { padding-bottom: .4rem; }
+.ls .ls-share .pt-service-head h2 { font-size: 1.25rem; }
+.ls .ls-share .pt-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .2rem .5rem; margin: 0; }
+.ls .ls-share .pt-stat dt { font-size: .62rem; }
+.ls .ls-share .pt-stat dd { font-size: .95rem; }
+.ls .ls-share .pt-stat.up dd { color: var(--brass-hi); }
+.ls .ls-share .pt-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: .3rem; margin: 0; padding: 0; }
+.ls.ls.ls .ls-share .pt-actions button { width: auto; min-width: 0; min-height: 2.1rem; margin: 0; padding: .2rem; border-radius: var(--radius);
+  font-size: .8rem; line-height: 1.15; letter-spacing: 0; }
+.ls-bills tbody td { width: auto; }
+.ls-bills tbody td:last-child { background: color-mix(in srgb, var(--deck-brass) 16%, transparent); }
+.ls-bills tbody tr.differs td:nth-of-type(2) { color: var(--deck-night); background: var(--brass-hi); font-weight: 800; }
+.ls-bills tbody th, .ls-bills tbody td { padding-top: .1rem; padding-bottom: .1rem; }
+@container shares (max-width: 34rem) { .ls-ports { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ls-hand p { margin: 0; } }
+@container shares (max-width: 22rem) { .ls-ports { grid-template-columns: minmax(0, 1fr); } }
+
+/* Ledger: the Accounting Ledger's linen page (ledger.css), laid out inside the lesson. */
+.ls-ledger { display: grid; gap: .5rem; min-width: 0; container: paper / inline-size; }
+.ls-paper { --ink: #2a170e; --sepia: #6b452d; --oxblood: #8a2219; --jade: #1f5c46; --linen: #f1e3c5;
+  padding: .6rem .8rem; border-radius: var(--radius); color: var(--ink);
+  background: linear-gradient(180deg, #f6ead0, var(--linen)); box-shadow: inset 0 0 0 1px #a8772c88, 0 6px 16px -8px #000; }
+.ls-paper h3, .ls .ls-paper h3 { margin: 0 0 .2rem; font: 400 1.05rem/1.2 var(--serif); color: var(--oxblood); }
+.ls-paper-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: .2rem 1.2rem; }
+.ls-paper-lines { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 0 1.2rem; align-items: start; }
+.ls-paper .ldg-blk { margin: 0; }
+.ls-paper .ldg-sheet li { padding: .1rem 0; }
+.ls-paper .ldg-table { margin-top: .1rem; }
+.ls-paper .ldg-table :is(td, th) { padding: .12rem .2rem; }
+.ls-paper .ldg-chart[data-chart="flow"] svg { max-height: 8rem; }
+.ls-paper .ldg-chart figcaption { display: none; }      /* no tapping a bar here: the lines are all below */
+.ls-paper .up { color: var(--jade); }
+.ls-paper .down { color: var(--oxblood); }
+.ls .ls-remedies .sf-btns { grid-template-rows: repeat(2, minmax(5rem, 1fr)); }
+/* The one picked wears a brass ring and a tick; the other three step back. */
+:is(#seafight, .ls-remedies) .sf-btn.on { transform: translateY(-2px); border-color: var(--brass-hi);
+  box-shadow: 0 0 0 3px var(--brass-hi), 0 0 18px 2px color-mix(in srgb, var(--deck-brass) 55%, transparent); }
+:is(#seafight, .ls-remedies) .sf-btn.on b::before { content: "\2713  "; color: var(--brass-hi); }
+.ls-remedies:has(.sf-btn.on) .sf-btn:not(.on) { opacity: .65; }
+.ls-fixes th small { display: block; color: var(--muted); font: 700 .66rem/1.2 var(--special); letter-spacing: .08em; text-transform: uppercase; }
+.ls-fixes tbody tr.yours small { color: var(--deck-night); }
+@container paper (max-width: 30rem) { .ls-paper-cols { grid-template-columns: minmax(0, 1fr); } }
+
+/* The Tally: the Tally Book's cards, panels and bars (tally-parts.css), then the runs as Market rows. */
+.ls-tally { display: grid; gap: .5rem; min-width: 0; container: tallybook / inline-size; }
+.ls-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .4rem; }
+.ls-panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+.ls-panels.one { grid-template-columns: minmax(0, 1fr); }
+.ls .br { grid-template-columns: minmax(6rem, 46%) minmax(2rem, 1fr) auto; gap: .4rem; min-height: 1.4rem; }
+.ls .br .bt i { background: var(--deck-brass); }
+.ls .br.yours .bl { color: var(--brass-hi); font-weight: 800; }
+.ls .br.yours .bt i { background: var(--brass-hi); box-shadow: 0 0 8px var(--brass-hi); }
+.ls-record tbody td { width: auto; }
+.ls-record tbody td:last-child { background: transparent; }
+.ls .ls-tally .card.mk { margin: 0; }
+.ls .ls-runs .mk-name span { display: block; color: var(--muted); font-size: .9rem; }
+.ls.ls.ls .ls-runs button.ls-back { width: 100%; min-height: 2.4rem; }
+.ls.ls.ls .ls-runs button.ls-back.on { color: var(--deck-night); border-color: var(--brass-hi); background: var(--brass-hi); }
+.ls .mk-table.ls-runs, .ls .mk-table.ls-runs tbody { display: block; }
+.ls .mk-table.ls-runs tr { display: grid; grid-template-columns: 3.4rem minmax(0, 1fr) clamp(6rem, 24%, 8rem); grid-template-areas: none; align-items: center; gap: .6rem; }
+.ls .mk-table.ls-runs td.mk-name, .ls .mk-table.ls-runs td.mk-name span { white-space: normal; }
+.ls .ls-tally .pn, .ls .ls-tally .grow, .ls .ls-result .pn { animation: none; }      /* a choice redraws the page: nothing fades in again */
+.ls .mk-table.ls-runs td { grid-area: auto; width: auto; }
+/* Long names and titles stand two lines deep: her line on a result sits above them. */
+.ls-result:has([data-picture="bookmaker"]) > .tu .tu-words, .ls-result:has([data-picture="bookkeeper"]) > .tu .tu-words { bottom: 6.4rem; }
+@container tallybook (max-width: 34rem) {
+  .ls-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ls-panels { grid-template-columns: minmax(0, 1fr); }
+  .ls-record table { font-size: .82rem; }
+}
+
+/* Start here: the voyage chart. Her panel is shorter here, so all ten chapters show at once. */
+.ls:has(.ls-chart) > .card.tu { min-height: 17rem; }
+.ls .tu .ls-chart-go { justify-self: start; margin: .2rem 0 .1rem; min-height: 2.8rem; padding-inline: 1.1rem; }
+.ls .ls-chart-done { --accent: var(--brass-hi); box-shadow: 0 0 22px -4px var(--deck-brass); }
+.ls .card.ls-chart { margin: 0; container: chart / inline-size; }
+.ls-chart > header { display: flex; align-items: baseline; justify-content: space-between; gap: .8rem; }
+.ls-chart > header span { font: 400 1.05rem var(--serif); color: var(--brass-hi); }
+.ls-chart-bar { display: block; height: .5rem; margin: .1rem 0 .5rem; overflow: hidden; border-radius: 1rem; background: var(--deck-night); box-shadow: inset 0 0 0 1px var(--edge-hi); }
+.ls-chart-bar i { display: block; height: 100%; background: var(--deck-brass); }
+.ls-chart ol { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(5, auto); grid-auto-flow: column; gap: .35rem .5rem;
+  margin: 0; padding: 0; list-style: none; }
+.ls.ls.ls .ls-chart button.ls-leg { display: grid; grid-template-columns: 2rem minmax(0, 1fr) auto; grid-template-areas: "n name level" "n name state";
+  align-items: center; gap: 0 .55rem; width: 100%; min-height: 2.9rem; padding: .2rem .6rem; border-radius: var(--radius); text-align: left; }
+.ls-leg i { grid-area: n; display: grid; place-items: center; width: 2rem; height: 2rem; border: 2px solid var(--deck-brass); border-radius: 4px;
+  font: 400 1.1rem/1 var(--serif); font-style: normal; color: var(--brass-hi); }
+.ls-leg > span { grid-area: name; min-width: 0; }
+.ls-leg b { display: block; font: 400 1.15rem/1.2 var(--serif); color: var(--deck-ivory); }
+.ls-leg small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font: .78rem/1.3 var(--sans); }
+.ls-leg em { grid-area: level; justify-self: end; font: .62rem/1.2 var(--special); font-style: normal; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.ls-leg strong { grid-area: state; justify-self: end; display: flex; align-items: center; gap: .25rem; font: 400 .95rem var(--serif); color: var(--deck-ivory); white-space: nowrap; }
+.ls-leg strong .ls-tick { width: 1rem; height: 1rem; stroke-width: 3; }
+.ls.ls.ls .ls-chart button.ls-leg.next { border-color: var(--brass-hi); box-shadow: 0 0 0 2px var(--brass-hi), 0 0 16px 1px color-mix(in srgb, var(--deck-brass) 50%, transparent); }
+.ls-leg.passed i { color: var(--deck-night); background: var(--brass-hi); }
+.ls-leg.passed strong { color: var(--brass-hi); }
+.ls-chart-note { margin: .5rem 0 0; color: var(--muted); font-size: .88rem; }
+@container chart (max-width: 32rem) { .ls-chart ol { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-flow: row; } }
+
+/* Fair winds: her picture the height of the page, the wish and the way to the harbour register. */
+@media (min-width: 901px) { .ls.ls-farewell > .card.tu { min-height: max(30rem, calc(100vh - 9.5rem)); } }
+.ls-farewell .ls-wish { font: 400 1.35rem/1.4 var(--serif); color: var(--deck-ivory); }
+.ls.ls.ls a.ls-register { display: inline-flex; align-items: center; justify-content: center; justify-self: start; align-self: start; min-height: 3.4rem;
+  margin: .5rem 0; padding: .5rem 1.6rem; border: 1px solid var(--brass-hi); border-radius: var(--radius); background: linear-gradient(#803330, #571f20);
+  color: #fff0dc; font: 400 1.4rem/1.2 var(--serif); text-decoration: none; box-shadow: 0 0 18px -4px var(--deck-brass); }
+.ls.ls.ls a.ls-register:hover, .ls.ls.ls a.ls-register:focus-visible { color: var(--deck-night); background: var(--brass-hi); }
+
+/* How to win: the game's four stages, one open at a time. Her panel is shorter, so a stage shows whole. */
+.ls.ls-win > .card.tu { min-height: 15rem; margin-bottom: .5rem; }
+.ls .card.ls-win-stage { margin: 0; padding: .7rem .9rem .8rem; font-size: 1.08rem; }
+.ls-win-stage > header { display: flex; align-items: baseline; justify-content: space-between; gap: .8rem; }
+.ls-win-stage > header span { font: .8rem/1.3 var(--special); letter-spacing: .08em; text-transform: uppercase; color: var(--brass-hi); white-space: nowrap; }
+.ls-win-stage p { margin: 0; }
+.ls-win-aim, .ls-win-avoid { padding: .5rem .8rem; border-radius: var(--radius); }
+.ls-win-aim { border-left: 4px solid var(--deck-jade); background: color-mix(in srgb, var(--deck-jade) 30%, transparent); }
+.ls-win-aim b { color: color-mix(in srgb, var(--deck-jade) 35%, var(--deck-ivory)); }
+.ls-win-avoid { border-left: 4px solid var(--blood-hi); background: color-mix(in srgb, var(--deck-oxblood) 36%, transparent); }
+.ls-win-avoid b { color: var(--blood-hi); }
+.ls ol.ls-win-plays { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; margin: .55rem 0; padding: 0; list-style: none; container: plays / inline-size; }
+.ls-win-plays li { display: grid; grid-template-columns: 2.2rem minmax(0, 1fr); gap: .65rem; align-items: start; padding: .55rem .7rem;
+  border-radius: var(--radius); background: var(--glass-2); box-shadow: inset 0 0 0 1px var(--edge-hi); }
+.ls-win-plays i { display: grid; place-items: center; width: 2.2rem; height: 2.2rem; border: 2px solid var(--deck-brass); border-radius: 4px;
+  font: 400 1.25rem/1 var(--serif); font-style: normal; color: var(--brass-hi); }
+.ls-win-plays b { display: block; font: 400 1.3rem/1.2 var(--serif); color: var(--brass-hi); }
+.ls-win-plays p { margin-top: .2rem; line-height: 1.42; }
+.ls-win-stage > footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; margin-top: .65rem; }
+.ls-win-legs { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.ls-win-legs small { font: .8rem/1.3 var(--special); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+body.player .ls button.ls-win-leg { min-height: 2.3rem; padding: .25rem .9rem; font: 400 1.05rem/1.2 var(--serif); }
+body.player .ls button.ls-win-leg:hover:not(:disabled), body.player .ls button.ls-win-leg:focus-visible { color: var(--deck-night); background: var(--brass-hi); border-color: var(--brass-hi); text-shadow: none; }
+body.player .ls-win-stage > footer .ls-set-sail { min-height: 2.8rem; padding-inline: 1.2rem; font: 400 1.18rem/1.2 var(--serif); }
+@container pane (max-width: 34rem) { .ls ol.ls-win-plays { grid-template-columns: minmax(0, 1fr); } }

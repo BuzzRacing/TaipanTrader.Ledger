@@ -1,0 +1,144 @@
+SEATRADER CAPTAIN'S MANUAL SPECIFICATION REVIEW
+
+Companion to design/manual-spec.md, draft 1, 27 November 2026
+
+Keep the quick start, interactive lessons, and searchable reference. Start
+with Market, but revise the specification before building it. The biggest
+gaps are what players do when the normal turn flow breaks, how practice
+stays repeatable, and how lessons distinguish a sound decision from a
+lucky outcome.
+
+ACCURACY CORRECTIONS
+
+1. Live rates and example prices
+
+   The workspace settings load 3% monthly loan interest on Normal. Silk
+   loads with a base price of 1,520, an average normal price of 1,679.6
+   across ports that trade it, and a depth of 1,200. The Pi's active
+   settings may differ. If M2 uses 3,520, label it as the practice port's
+   opening quote. Generate the examples from the scenario's actual port,
+   standing, prices, and purse, using the game calculations.
+
+   Code references: engine.py:156, engine.py:378, engine.py:392,
+   engine.py:1231.
+
+2. M3 and the dealers' purse
+
+   The two sample payouts depend on starting purse balances the spec does
+   not define. Set both balances, verify a split exists that stays within
+   them, and show which portion of each sale is paid at the reduced rate.
+   The purse is shared by Houses for that cargo in that port. Its size is
+   set for the month, so consuming a boom through sales doesn't shrink
+   that month's purse limit.
+
+   Code reference: engine.py:1252.
+
+3. Market shortcuts and price history
+
+   With no orders lined up, Trade all cargo sells only eligible, unsealed
+   cargo in the hold that the current port trades. With orders lined up,
+   it submits sales first and then buys. It stops at the first failed
+   trade, and earlier trades can already have gone through. Cancel clears
+   pending selections. Row-level Trade all sells unsealed units or uses
+   the estimated break-even quantity when none can be sold. The estimate
+   depends on known prices and available room and silver.
+
+   Replace the reference to Ledger prices with the locations the player
+   can actually use, such as Market's Best known information and Set
+   Sail's Port intelligence. The standalone Price Book tab was removed.
+
+   Code references: web/player.js:1160, web/player.js:1191,
+   web/player.js:1226, web/player.js:1239, web/player.js:3316.
+
+4. Family content and voice
+
+   The cargo-name and force-unmute issues are real. The voice diagnosis
+   in section 11 needs correcting. With family=1, manual_feed.say selects
+   clean wording before creating the primary clip and then removes the
+   alternate clip field. Add endpoint tests for both device-level and
+   table-level Family rules across text, cargo names, art, and voice,
+   including rating changes while the manual is open. The current
+   manual test passes its existing checks but does not exercise the
+   endpoint. Update its placeholder assertion when page text gets live
+   values and keep the no-numbers check for spoken lines.
+
+   Code references: manual_feed.py:21, manual_feed.py:53, server.py:1051,
+   web/manual.js:67, tests/manual_test.py:1.
+
+PLAYER COVERAGE TO ADD
+
+Complete the first trading loop. Take a new captain from joining through
+a small purchase, destination selection, sailing, the next arrival, and
+a sale. Include a path for an empty starting hold. Explain that a pending
+Port Authority decision can block trading and other port business.
+Show what Stay and Ready do, when orders can be withdrawn, and when a
+month advances. In solo play, giving orders may resolve it immediately.
+
+Add a reference for blocked actions and recovery. Start from the message
+or control the player sees. Cover sealed cargo, missing port services,
+no known profitable destination for Trade all, and actions locked after
+giving orders. Include what the captain can do about collector deadlines,
+bankruptcy, shipwreck, jail, and a fleet they can no longer afford. Explain
+lay-up, trade-down, and away-lender repayments. An away lender can remit
+repayments with fees and possible losses. Borrowing is a home-port service.
+
+Define the objective early. Explain final net worth, cash available to
+act, realized trading profit, and commissioned rank. A profitable sale
+can coexist with a House losing money after interest, wages, or other
+costs. Show how to diagnose that in the Tally Book. Explain what free
+play carries forward after the competitive voyage ends.
+
+Code references: engine.py:1374, engine.py:3932, engine.py:4997,
+engine.py:5614, engine.py:5830, strings.py:602.
+
+PRACTICE AND BUILD RECOMMENDATIONS
+
+1. Pin the rules for each practice attempt.
+
+   Give the scenario a stable ID and an explicit rules version. Seeding
+   Game alone is insufficient because the constructor can generate a new
+   game ID from time and randomness, and some rolls use that ID. The
+   engine also reads module-level configuration. Specify what happens if
+   Admin applies changes during an attempt. Accept only the moves listed
+   for the lesson and cap replay length.
+
+   Use current table values in reference cards. Use a labeled lesson
+   preset where custom settings or a disabled rule would remove the
+   mechanic being taught. Compare identical runs from fresh instances
+   and verify that practice leaves live state, saves, the journal, and
+   the live game's random sequence untouched.
+
+   Code references: engine.py:156, engine.py:560, engine.py:2325.
+
+2. Grade decisions and explain outcomes.
+
+   An old tip can still pay, a sound route can lose money, and selling
+   immediately can be warranted when a captain needs cash. Grade the
+   choice against what the player knew and what the lesson is trying to
+   teach. In M2, explain that an immediate sell-back warning measures
+   one thing and a destination profit forecast measures another. In M8,
+   a high opening net worth can make ending worth a poor grading scale.
+   Grade against the objective or measure improvement over a no-action
+   baseline. Reveal the better move at the end of the attempt or when
+   the player selects Show me.
+
+3. Review one complete M3 exercise before extracting the entire Market.
+
+   Reuse the quote, slider, and confirmation behavior needed for the
+   purse lesson. Start with text feedback and test it on a phone and
+   with a keyboard before adding full media. Include a basic lobby
+   entry and a direct link to the lesson so the playtest covers finding
+   help. Define whether the live turn continues while help is open and
+   what the player sees on return if the month advances.
+
+FIRST PLAYTEST
+
+Ask a new player to find Market help, predict which part of a sale will
+be discounted, try two approaches, and explain the payout difference
+without prompting. Verify that resetting and replaying the same moves
+produces the same result. Use what the player actually needed to guide
+the shared Market UI and the remaining practice benches.
+
+Review basis: workspace source and loaded local settings. The Pi's live
+settings and the playtest totals in section 10 were not independently
+verified.

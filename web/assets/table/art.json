@@ -1,4 +1,20 @@
 {
   "personas": {},
+  "chartPaint": {
+    "water": "/assets/table/chart-water-v1.webp",
+    "relief": "/assets/table/chart-relief-v1.webp"
+  },
+  "fleetProfiles": {
+    "merchant": "/assets/table/chart-merchant-profile-v1.webp",
+    "pirate": "/assets/table/chart-pirate-profile-v1.webp"
+  },
+  "chartWeather": {
+    "2": "/assets/table/chart-squall-v1.webp",
+    "3": "/assets/table/chart-typhoon-v1.webp"
+  },
+  "battleBackdrops": {
+    "duel": "battle-broadside-v1.webp",
+    "victory": "reckoning-sea-v1.webp"
+  },
   "cabin": ""
 }

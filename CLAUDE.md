@@ -31,6 +31,10 @@ keeps them from overwriting each other.
 The big shared files (`engine.py`, `strings.py`, `config.py`, `server.py`) are
 where clashes happen. Keep changes to them focused and check in promptly.
 
+## The Captain's Manual
+Before building or changing any Manual chapter or lesson, read `design/manual-style.md`: the approved look and the
+game objects every chapter must use.
+
 ## Writing dialogue
 Taipan Trader is family-friendly only: the content rating is locked to Family-friendly, and every line shown or
 spoken is the clean (FAMILY) wording. Write new lines clean, funny and warm, with no innuendo. The cast is a mix of

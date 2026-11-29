@@ -256,3 +256,30 @@ body.threshold-screen #ambient{display:none}
 @media(max-width:760px){.threshold .persona-copy{position:relative;left:auto;right:auto;bottom:auto;width:67%;padding:20px}}
 
 .threshold .captain.guest{border-style:solid}
+
+/* Waiting area (join, lobby, end): stays widescreen and fits one screen. The person stands flush left at full
+   height with no box, blended into the page; captain tiles are liquid (one row, sized by window width and height). */
+@media(min-width:761px){
+.threshold{--pw:clamp(260px,31vw,640px)}
+.threshold .shell{max-width:none;margin:0;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;padding:16px clamp(16px,2.6vw,48px) 0 calc(var(--pw) + clamp(8px,1.5vw,28px))}
+.threshold .brand{margin-bottom:clamp(8px,1.6vh,18px)}
+.threshold .stage{display:block;flex:1;min-height:0;border:0;background:none;box-shadow:none}
+.threshold .persona{position:fixed;left:0;top:0;bottom:0;width:var(--pw);min-height:0;border:0;background:none;z-index:0}
+.threshold .persona.speaking{box-shadow:none}
+.threshold .persona.speaking>img{filter:brightness(1.1)}
+.threshold .persona>img,.threshold .persona>.art-placeholder,.threshold .persona::after{-webkit-mask-image:linear-gradient(90deg,#000 0,#000 52%,transparent 100%);mask-image:linear-gradient(90deg,#000 0,#000 52%,transparent 100%)}
+.threshold .persona>img{object-position:50% 15%}
+.threshold .persona>.art-placeholder{min-height:0}
+.threshold .persona-copy{left:clamp(18px,2.2vw,40px);right:calc(var(--pw)*.42);bottom:clamp(18px,4vh,48px)}
+.threshold .work{padding:0;background:none}
+.threshold .work h1{font-size:clamp(26px,4.4vh,38px);margin:4px 0 6px}
+.threshold .intro{margin-bottom:clamp(8px,1.6vh,18px)}
+.threshold .captains{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,320px);gap:clamp(8px,1vw,16px)}
+.threshold .captain{height:clamp(150px,calc(100vh - 500px),400px)}
+.threshold .captain b{font-size:clamp(15px,1.4vw,20px)}
+.threshold .details{grid-template-columns:clamp(150px,16vw,240px) minmax(0,1fr)}
+.threshold .details .cap-face{height:clamp(150px,calc(100vh - 460px),320px)}
+.threshold .support{padding-top:clamp(8px,1.6vh,18px)}
+.threshold .support-title{padding-top:10px;margin-bottom:6px}
+.threshold .footer{padding:8px 2px}
+}

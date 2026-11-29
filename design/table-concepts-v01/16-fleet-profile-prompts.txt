@@ -1,0 +1,10 @@
+Built-in ImageGen, transparent background enabled.
+Reference: 05-voyage-expanded-map-v01.png
+
+Merchant
+
+Original Crimson Ledger board-game map piece inspired by the supplied sailing mockup. One complete isolated 1860 sailing vessel, transparent alpha background. Side-on THREE QUARTER PROFILE viewed from moderately above, broadside visible and foreshortened bow pointing to SCREEN RIGHT, stern to left, masts upright; match the sailing mockup's perspective, not overhead. Warm painted nautical realism, clean strong silhouette legible at 55 pixels, subject fills canvas with a little margin. No wake, water, people, typography, border or shadow beyond the silhouette. Landscape 3:2. Merchant clipper, warm amber cream square sails, near-black wooden hull with gold trim, small green pennant. Bow visibly points right.
+
+Pirate
+
+Original Crimson Ledger board-game map piece inspired by the supplied sailing mockup. One complete isolated 1860 sailing vessel, transparent alpha background. Side-on THREE QUARTER PROFILE viewed from moderately above, broadside visible and foreshortened bow pointing to SCREEN RIGHT, stern to left, masts upright; match the sailing mockup's perspective, not overhead. Warm painted nautical realism, clean strong silhouette legible at 55 pixels, subject fills canvas with a little margin. No wake, water, people, typography, border or shadow beyond the silhouette. Landscape 3:2. Chinese pirate junk, deep brick red battened sails, black brown wooden hull with restrained gold trim, small black pennant. Bow visibly points right.

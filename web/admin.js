@@ -12,23 +12,31 @@ let LANGS = {};          // language files being edited
 let LANGS_SAVED = "";
 let LIVE = null;         // latest live game state
 let liveHold = 0;        // do not redraw the live page while someone is typing in it
-let section = (location.hash || "#live").slice(1);
+const openManifests = new Set();
+function sectionFromHash() {
+  if (location.hash.startsWith("#ab-")) return "artbible";
+  return location.hash.slice(1).split("/")[0] || "live";
+}
+let section = sectionFromHash();
 let errors = [];
 let polling = false;
 const FIELD = {}, COL = {};
-const lv = { code: "en", q: "", group: "", changed: false, family: true };   // Taipan Trader: clean wording only
+const lv = { code: "en", q: new URLSearchParams(location.search).get("wording") || "",   // Scene Theatre's line list links here
+  group: "", changed: false, family: true };   // Taipan Trader: clean wording only
 
 const NAV = [
-  ["Game", [["live", "Live Game"], ["captains", "Captains"], ["report", "Captain's Report"], ["certificate", "Certificate Studio"]]],
-  ["Identity", [["brand", "Brand"], ["theme", "Look & Style"], ["graphics", "Graphics"], ["artbible", "Art Bible"], ["media", "Media Library"], ["clips", "Voices"], ["language", "Language & Text"]]],
+  ["Game", [["live", "Live Game"], ["captains", "Captains"], ["report", "Captain's Report"], ["certificate", "Certificate Studio"], ["theatre", "Scene Theatre"]]],
+  ["Identity", [["brand", "Brand"], ["theme", "Look & Style"], ["graphics", "Graphics"], ["artbible", "Art Bible"], ["media", "Media Library"], ["coverage", "Content Coverage"], ["clips", "Voices"], ["language", "Language & Text"]]],
   ["Rules", [["ratings", "Ratings & Difficulty"], ["game", "Game Setup"], ["economy", "Economy"], ["goods", "Cargo"],
-             ["ports", "Ports"], ["ships", "Ships"], ["weather", "Weather & Seas"], ["danger", "Pirates & Customs"]]],
+             ["ports", "Ports"], ["ships", "Ships"], ["weather", "Weather & Seas"], ["danger", "Pirates & Customs"],
+             ["balance", "Balance Lab"]]],
   ["System", [["backup", "Backup & Access"]]],
 ];
-const NAV_MARKS = ["I", "II", "III", "IV"];
-/* Voices is one nav entry with three tabs. Each tab is still its own section (clips, voices, cast). */
-const VOICE_TABS = [["clips", "Clips"], ["voices", "Voice Library"], ["cast", "Cast & Voices"]];
+/* Voices is one nav entry with four tabs. Each tab is still its own section (clips, voices, dreport, cast). */
+const VOICE_TABS = [["clips", "Clips"], ["voices", "Voice Library"], ["dreport", "Dialogue Results"], ["cast", "Cast & Voices"]];
 const navOn = id => id === section || (id === "clips" && VOICE_TABS.some(([t]) => t === section)) || (id === "language" && section === "banks");
+const deckForSection = () => NAV.find(([, items]) => items.some(([id]) => navOn(id)));
+const currentDeck = () => (deckForSection()?.[0] || "Game").toLowerCase();
 /* Language & Text has two tabs: the wording table and the Dialogue Banks (web/banks-admin.js). */
 const LANG_TABS = [["language", "Wording"], ["banks", "Dialogue Banks"]];
 function langTabs(active) {
@@ -41,7 +49,7 @@ function voiceTabs(active) {
     `<button type="button" class="vtab${id === active ? " on" : ""}" data-vtab="${id}"${id === active ? ' aria-current="page"' : ""}>${label}${
       CFG && id === "cast" && sectionChanged(id) ? '<i aria-label="Unsaved changes"></i>' : ""}</button>`).join("")}</nav>`;
 }
-const openNavGroups = new Set(NAV.filter(([, items]) => items.some(([id]) => navOn(id))).map(([title]) => title));
+let openNavGroup = deckForSection()?.[0];
 
 /* ------------------------------------------------------------- basics -- */
 function esc(s) {
@@ -154,22 +162,45 @@ function sectionPaths(sec) {
 }
 
 function drawNav() {
-  $("#nav").innerHTML = NAV.map(([title, items], index) => {
+  const nav = $("#nav");
+  const focused = nav.contains(document.activeElement) ? document.activeElement : null;
+  const [deck, items] = deckForSection() || [];
+  const current = [...VOICE_TABS, ...LANG_TABS].find(([id]) => id === section)?.[1]
+    || items?.find(([id]) => navOn(id))?.[1] || (section === "attention" ? "Needs Attention" : "Live Game");
+  const waiting = SeaTraderAttention.count();
+  const inbox = `<a href="#attention" data-nav="attention" class="na-nav${section === "attention" ? " on" : ""}"${section === "attention" ? ' aria-current="page"' : ""}>
+    <span>Needs Attention</span>${waiting ? `<span class="na-badge">${waiting}</span>` : ""}</a>`;
+  nav.innerHTML = `<div class="nav-location"><span>${esc(deck || "Command Center")}</span><strong>${esc(current)}</strong></div>` + inbox + NAV.map(([title, items]) => {
     const groupId = "nav-group-" + title.toLowerCase();
-    const open = openNavGroups.has(title);
+    const open = openNavGroup === title;
     const active = items.some(([id]) => navOn(id));
-    return `<section class="nav-group${open ? " open" : ""}${active ? " active" : ""}">
+    return `<section class="nav-group${open ? " open" : ""}${active ? " active" : ""}" data-deck="${title.toLowerCase()}">
       <button type="button" class="nav-section-toggle" data-nav-group="${title}" aria-expanded="${open}" aria-controls="${groupId}">
-        <span class="nav-section-mark" aria-hidden="true">${NAV_MARKS[index]}</span>
-        <span class="nav-section-copy"><span class="nav-section-kicker">Command deck</span><strong>${title}</strong></span>
+        <strong>${title}</strong>
         <span class="nav-section-chevron" aria-hidden="true"></span>
       </button>
       <div class="nav-options" id="${groupId}"${open ? "" : " hidden"}>${items.map(([id, label]) =>
-        `<button type="button" data-nav="${id}" class="nav-option${navOn(id) ? " on" : ""}"${navOn(id) ? ' aria-current="page"' : ""}>
+        `<a href="#${id}" data-nav="${id}" class="nav-option${navOn(id) ? " on" : ""}"${navOn(id) ? ' aria-current="page"' : ""}>
           <span>${label}</span>${CFG && sectionChanged(id) ? '<i aria-label="Unsaved changes"></i>' : ""}
-        </button>`).join("")}</div>
+        </a>`).join("")}</div>
     </section>`;
   }).join("");
+  const key = focused?.dataset.nav || focused?.dataset.navGroup;
+  if (key) {
+    const attr = focused.dataset.nav ? "data-nav" : "data-nav-group";
+    $(`[${attr}="${CSS.escape(key)}"]`, nav)?.focus({ preventScroll: true });
+  }
+}
+
+function revealNavLocation() {
+  const nav = $("#nav");
+  const current = $('[aria-current="page"]', nav);
+  if (!current?.getClientRects().length || nav.scrollHeight <= nav.clientHeight) return;
+  const bounds = current.getBoundingClientRect();
+  const top = $(".nav-location", nav).getBoundingClientRect().bottom + 4;
+  const bottom = nav.getBoundingClientRect().bottom - 4;
+  if (bounds.top < top) nav.scrollTop += bounds.top - top;
+  else if (bounds.bottom > bottom) nav.scrollTop += bounds.bottom - bottom;
 }
 main.addEventListener("click", e => {
   const t = e.target.closest("[data-vtab]");
@@ -179,33 +210,44 @@ $("#nav").addEventListener("click", e => {
   const toggle = e.target.closest("[data-nav-group]");
   if (toggle) {
     const title = toggle.dataset.navGroup;
-    if (openNavGroups.has(title)) openNavGroups.delete(title); else openNavGroups.add(title);
+    openNavGroup = openNavGroup === title ? undefined : title;
     drawNav();
     return;
   }
   const a = e.target.closest("[data-nav]");
-  if (a) go(a.dataset.nav);
+  if (!a || !CFG || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  go(a.dataset.nav);
 });
 function go(id) {
   if (section === "cast" && id !== "cast") SeaTraderCast.leave();
   if (section === "voices" && id !== "voices") SeaTraderVoices.leave();
   if (section === "clips" && id !== "clips") SeaTraderClips.leave();
-  if (VOICE_TABS.some(([t]) => t === id)) openNavGroups.add("Identity");
+  if (section === "dreport" && id !== "dreport") SeaTraderDialogue.leave();
   if (section === "banks" && id !== "banks") SeaTraderBanks.leave();
-  if (id === "banks") openNavGroups.add("Identity");
   if (section === "captains" && id !== "captains") SeaTraderCaptains.leave();
   if (section === "report" && id !== "report") SeaTraderReport.leave();
   if (section === "certificate" && id !== "certificate") SeaTraderCertStudio.leave();
   if (section === "media" && id !== "media") SeaTraderMedia.leave();
   if (section === "graphics" && id !== "graphics") SeaTraderGraphics.leave();
+  if (section === "balance" && id !== "balance") SeaTraderBalanceLab.leave();
   if (id === "graphics") SeaTraderGraphics.enter();
-  if (id === "live") openNavGroups.add("Game");
+  if (sectionFromHash() !== id) history.pushState(null, "", "#" + id);
   section = id;
-  history.replaceState(null, "", "#" + section);
+  openNavGroup = deckForSection()?.[0];
   liveHold = 0;
   draw();
   window.scrollTo(0, 0);
+  revealNavLocation();
 }
+window.addEventListener("hashchange", () => {
+  const id = sectionFromHash();
+  if (!CFG || id === section) return;
+  const known = id === "attention" || [...VOICE_TABS, ...LANG_TABS, ...NAV.flatMap(([, items]) => items)].some(([key]) => key === id);
+  if (!known) return;
+  go(id);
+  if (location.hash.startsWith("#ab-")) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+});
 $("#top").addEventListener("click", e => {
   const a = e.target.closest("[data-nav]");
   if (!a || !CFG) return;
@@ -242,6 +284,9 @@ async function boot() {
   document.title = gameName + " · Command Center";
   draw();
   refreshDirty();
+  revealNavLocation();
+  if (location.hash.startsWith("#ab-")) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+  if (section !== "attention") SeaTraderAttention.load();     // fills the menu badge (the page loads itself)
   if (!polling) { polling = true; pollLive(); }
 }
 
@@ -448,12 +493,31 @@ function schemaSection(sec) {
       <span><a href="/" target="_blank">Open player screen</a> · <a href="/board" target="_blank">Open harbor board</a></span></div>
       <p class="help">Colours, fonts and corners show here as you change them. Nothing reaches the players until you save.</p>
       <iframe class="preview" id="preview" src="/" title="Player screen preview"></iframe></section>` : "";
-  return head(sec.title, sec.intro, `<button type="button" class="link confirm" data-resetsec="${sec.id}">reset this page to defaults</button>`) +
-    (["ratings", "brand", "theme", "game", "economy", "danger"].includes(sec.id) ? groups + tables : tables + groups) + extra;
+  const reset = `<button type="button" class="link confirm" data-resetsec="${sec.id}">reset this page to defaults</button>`;
+  const body = ["ratings", "brand", "theme", "game", "economy", "danger"].includes(sec.id) ? groups + tables : tables + groups;
+  const cover = { theme: "identity", danger: "rules" }[sec.id];
+  return head(sec.title, sec.intro, reset, cover) + `<div class="deck-folios">${body}${extra}</div>`;
 }
 
-function head(title, intro, right) {
-  return `<div class="head"><h1>${esc(title)}</h1>${right || ""}</div><p class="intro">${esc(intro || "")}</p>` +
+const DECK_PERSONAS = {
+  game: { name: "Mrs. Evelyn Marlowe", role: "Registrar of the Merchant Houses" },
+  identity: { name: "Mademoiselle Céleste Vautrin", role: "Bookkeeper of the House" },
+  // Taipan Trader: the Customs Inspector and the Master Shipwright are men here, so their pages keep a plain heading.
+};
+
+function personaCredit(persona) {
+  return `<p class="deck-persona"><strong>${esc(persona.name)}</strong><span>${esc(persona.role)}</span></p>`;
+}
+
+function head(title, intro, right, deck) {
+  const persona = DECK_PERSONAS[deck];
+  const heading = persona ? `<header class="deck-header" data-deck="${deck}">
+    <div class="deck-header-art" aria-hidden="true"></div>
+    <div class="deck-header-copy"><h1>${esc(title)}</h1><p class="intro">${esc(intro || "")}</p>
+      ${right ? `<div class="deck-header-actions">${right}</div>` : ""}</div>
+    ${personaCredit(persona)}
+    </header>` : `<div class="head"><h1>${esc(title)}</h1>${right || ""}</div><p class="intro">${esc(intro || "")}</p>`;
+  return heading +
     (errors.length ? `<section class="card errors"><h2>Not saved: these need fixing</h2><ul>${errors.map(e => "<li>" + esc(e) + "</li>").join("")}</ul></section>` : "");
 }
 
@@ -464,6 +528,7 @@ function draw() {
   const sec = A.sections.find(s => s.id === section);
   if (sec) main.innerHTML = schemaSection(sec);
   else if (section === "graphics") main.innerHTML = SeaTraderGraphics.render();
+  else if (section === "attention") { main.innerHTML = SeaTraderAttention.render(); SeaTraderAttention.enter(); }
   else if (section === "artbible") {
     main.innerHTML = SeaTraderArtBible.render(CFG);
     SeaTraderArtBible.hydrate();
@@ -471,14 +536,19 @@ function draw() {
   else if (section === "cast") main.innerHTML = SeaTraderCast.render();
   else if (section === "clips") { main.innerHTML = SeaTraderClips.render(); SeaTraderClips.enter(); }
   else if (section === "voices") { main.innerHTML = SeaTraderVoices.render(); SeaTraderVoices.enter(); }
+  else if (section === "dreport") { main.innerHTML = SeaTraderDialogue.render(); SeaTraderDialogue.enter(); }
   else if (section === "captains") { main.innerHTML = SeaTraderCaptains.render(); SeaTraderCaptains.enter(); }
   else if (section === "media") { main.innerHTML = SeaTraderMedia.render(); SeaTraderMedia.enter(); }
+  else if (section === "coverage") { main.innerHTML = SeaTraderCoverage.render(); SeaTraderCoverage.enter(); }
   else if (section === "report") { main.innerHTML = SeaTraderReport.render(); SeaTraderReport.enter(); }
   else if (section === "certificate") { main.innerHTML = SeaTraderCertStudio.render(); SeaTraderCertStudio.enter(); }
+  else if (section === "theatre") { main.innerHTML = SeaTraderTheatre.render(); SeaTraderTheatre.enter(); }
   else if (section === "banks") { main.innerHTML = SeaTraderBanks.render(); SeaTraderBanks.enter(); }
+  else if (section === "balance") { main.innerHTML = SeaTraderBalanceLab.render(); SeaTraderBalanceLab.enter(); }
   else if (section === "language") main.innerHTML = languageSection();
   else if (section === "backup") main.innerHTML = backupSection();
   else { section = "live"; main.innerHTML = liveSection(); }
+  $("#shell").dataset.deck = currentDeck();
   if (section === "theme") { const f = $("#preview"); if (f) f.addEventListener("load", previewTheme); }
 }
 
@@ -549,8 +619,8 @@ function backupSection() {
       ${kind === "preset" ? `<button type="button" class="danger confirm" data-presetdel="${esc(p.name)}">Delete</button>` : ""}</td></tr>`).join("") + "</tbody></table>"
     : '<p class="muted">None yet.</p>';
   const host = A.join_url.replace(/^https?:\/\//, "");
-  return head("Backup & Access", "Keep named sets of settings, undo a bad change, move settings between machines and control who can open this page.") +
-    `<section class="card"><h2>Presets</h2><p class="help">A preset is a named copy of every setting (not languages or images). Loading one fills the editor; nothing changes until you save.</p>
+  return head("Backup & Access", "Save or restore settings and manage admin access.", "", "system") +
+    `<div class="deck-folios"><section class="card"><h2>Presets</h2><p class="help">A preset is a named copy of every setting (not languages or images). Loading one fills the editor; nothing changes until you save.</p>
       <div class="row"><input type="text" id="presetname" placeholder="Preset name, e.g. Family night" maxlength="40"><button type="button" data-presetsave="1">Save current settings as a preset</button></div>
       <div style="margin-top:.7rem">${list(A.presets, "preset")}</div></section>
     <section class="card"><h2>Automatic backups</h2><p class="help">Each save keeps the settings it replaced. The newest 30 are kept in config/backups.</p>${list(A.backups.slice(0, 12), "backup")}</section>
@@ -570,62 +640,140 @@ function backupSection() {
       <tr><td class="muted">Game folder</td><td class="mono">${esc(A.server.folder)}</td></tr>
       <tr><td class="muted">Players join at</td><td class="mono">${esc(A.join_url)}</td></tr>
       <tr><td class="muted">Harbor board</td><td class="mono">${esc(A.join_url)}/board</td></tr>
-      <tr><td class="muted">Running on</td><td>${esc(A.server.system)}, Python ${esc(A.server.python)}, since ${when(A.server.started)}</td></tr></tbody></table></section>`;
+      <tr><td class="muted">Running on</td><td>${esc(A.server.system)}, Python ${esc(A.server.python)}, since ${when(A.server.started)}</td></tr></tbody></table></section></div>`;
 }
 
 /* ---------------------------------------------------------------- live -- */
 function liveSection() {
-  if (!LIVE) return head("Live Game", "The game in progress, with nothing hidden.") + '<p class="muted">Loading…</p>';
+  return head("Live Game", "Changes here take effect immediately.",
+    '<a href="/" target="_blank">Player screen</a><a href="/board" target="_blank">Harbor board</a>', "game") +
+    `<div class="live deck-folios">${LIVE ? liveBody() : '<p class="muted">Loading…</p>'}</div>`;
+}
+
+function tradingHouseLedger(players, ports, goods) {
+  const cargoList = cargo => Object.entries(cargo).map(([key, quantity]) =>
+    `<li>${esc(goods[key]?.name || key)} <b>${esc(quantity.toLocaleString())}</b></li>`).join("");
+  const rows = players.map(p => {
+    const pid = esc(p.id);
+    const open = openManifests.has(String(p.id));
+    const state = !p.present ? '<span class="err">Away</span>' : p.ready
+      ? `<span class="ok">Orders: ${esc(ports[p.dest]?.name || p.dest || "Stay")}, ${esc(p.orders)}</span>`
+      : '<span class="warn">In port</span>';
+    const ships = p.ships.map(s => `<li><b>${esc(s.name)}</b><span>${esc(CFG.ships[s.type]?.name || s.type)} · hull ${esc(s.hull)} · ${esc(s.guns)} guns</span></li>`).join("");
+    const cargo = cargoList(p.cargo);
+    const warehouse = cargoList(p.wh);
+    return `<tr class="house-ledger-entry">
+      <th scope="row"><i class="chip" style="background:${CFG.theme.player_colors[p.color % 8]}"></i><b>${esc(p.firm)}</b>
+        <small>${esc(p.name)} · ${Ranks.label(p)}</small><small>${state}</small></th>
+      <td>${esc(ports[p.port]?.name || p.port)}</td>
+      <td class="n">${money(p.cash)}</td><td class="n">${money(p.bank)}</td><td class="n">${money(p.debt)}</td>
+      <td class="n house-worth">${money(p.worth)}</td>
+      <td><button type="button" data-manifest="${pid}" aria-label="Manifest for ${esc(p.firm)}"
+        aria-expanded="${open}" aria-controls="house-manifest-${pid}">Manifest <span aria-hidden="true">${p.ships.length}</span></button></td>
+    </tr>
+    <tr class="house-manifest" id="house-manifest-${pid}" data-pid="${pid}" ${open ? "" : "hidden"}><td colspan="7"><div class="house-manifest-content">
+      <div class="house-manifest-grid">
+        <section><h3>Fleet</h3>${ships ? `<ul class="house-ships">${ships}</ul>` : '<p class="muted">No ships.</p>'}
+          ${p.wrecks ? `<p class="muted">Wrecks: ${esc(p.wrecks)}</p>` : ""}</section>
+        <section><h3>Cargo</h3><p class="muted">Hold: ${esc(p.used)} / ${esc(p.hold)}</p>
+          ${cargo ? `<ul class="house-cargo">${cargo}</ul>` : '<p class="muted">Hold empty.</p>'}
+          ${warehouse ? `<h3>Warehouse</h3><ul class="house-cargo">${warehouse}</ul>` : ""}</section>
+      </div>
+      <div class="house-adjustments"><h3>Adjust house</h3><div class="house-edit-fields">
+        <label>Port<select data-a="port">${Object.entries(ports).map(([key, port]) =>
+          `<option value="${esc(key)}" ${key === p.port ? "selected" : ""}>${esc(port.name)}</option>`).join("")}</select></label>
+        ${[["cash", "Silver"], ["bank", "Bank"], ["debt", "Debt"], ["protect", "Protection (mo)"]].map(([key, label]) =>
+          `<label>${label}<input type="number" data-a="${key}" value="${esc(p[key])}" min="0"></label>`).join("")}
+        </div><div class="row"><button type="button" data-g="adjust">Apply house changes</button>
+        <button type="button" class="danger confirm" data-g="kick">Remove house</button></div>
+      </div></div></td></tr>`;
+  }).join("");
+  return `<section class="card house-ledger"><h2 id="house-ledger-title">Trading houses</h2>
+    ${rows ? `<div class="scroll"><table aria-labelledby="house-ledger-title"><thead><tr>
+      <th scope="col">House</th><th scope="col">Port</th><th scope="col" class="n">Silver</th>
+      <th scope="col" class="n">Bank</th><th scope="col" class="n">Debt</th>
+      <th scope="col" class="n">Net worth</th><th scope="col">Fleet &amp; cargo</th></tr></thead><tbody>${rows}</tbody></table></div>`
+      : '<p class="muted">Nobody has joined yet.</p>'}</section>`;
+}
+
+function marketLedger({ prices, shocks, crackdown }, ports, goods) {
+  const columns = goodsByPrice([...new Set([...Object.keys(goods), ...Object.values(prices).flatMap(Object.keys)])]);
+  const headers = columns.map(key => `<th scope="col" class="n">${esc(goods[key]?.name || key)}</th>`).join("");
+  const rows = Object.entries(prices).map(([port, row]) => {
+    const name = ports[port]?.name || port;
+    const cells = columns.map(key => {
+      if (!Object.hasOwn(row, key)) return '<td class="market-unavailable" title="No price">—</td>';
+      const shock = shocks.find(s => s.port === port && s.good === key);
+      const state = shock ? (shock.mult > 1 ? "Shortage" : "Glut") : "";
+      const detail = shock ? `${state} ×${shock.mult}, ${shock.turns} months left` : "";
+      return `<td class="${state.toLowerCase()}"${detail ? ` title="${esc(detail)}"` : ""}>
+        <input type="number" min="0.01" step="any" value="${esc(row[key])}"
+          data-price="${esc(port)}" data-good="${esc(key)}"
+          aria-label="${esc([name, goods[key]?.name || key, detail].filter(Boolean).join(", "))}">
+        ${state ? `<span class="market-signal" aria-hidden="true">${state}</span>` : ""}</td>`;
+    }).join("");
+    return `<tr><th scope="row">${esc(name)}</th>${cells}<td><input type="number" min="0" max="120"
+      value="${esc(crackdown[port] || 0)}" data-ban="${esc(port)}" aria-label="${esc(name)}, ban months left"></td></tr>`;
+  }).join("");
+  return `<section class="card market-ledger"><h2 id="market-title">Markets</h2>
+    <p class="help" id="market-help">Scroll to see more ports and commodities. Edit a price or ban and press Enter to apply it.
+      A ban of 0 means no ban.</p>
+    <div class="market-scroll" tabindex="0" role="region" aria-labelledby="market-title" aria-describedby="market-help">
+      <table aria-labelledby="market-title"><thead><tr><th scope="col">Port</th>${headers}
+        <th scope="col" class="n">Ban (months)</th></tr></thead><tbody>${rows}</tbody></table>
+    </div></section>`;
+}
+
+function liveBody() {
   const L = LIVE, ports = CFG.ports, goods = CFG.goods;
-  const pname = k => ports[k] ? ports[k].name : k;
-  const gname = k => goods[k] ? goods[k].name : k;
   const phase = L.start_at ? "Opening in progress"
     : { lobby: "Lobby, waiting to start", port: "In progress", ended: "Finished" }[L.phase] || L.phase;
   const stats = [["Status", phase], ["Date", L.date], ["Months left", L.turns_left], ["Length", L.years + " years"],
                  ["Players", L.players.filter(p => p.present).length + " of " + L.players.length + " connected"]]
     .map(s => `<div class="stat"><span>${s[0]}</span><b>${esc(s[1])}</b></div>`).join("");
-  const controls = `<section class="card"><h2>Controls</h2><div class="row" style="margin-top:0">
-      ${L.phase === "lobby" && !L.start_at ? '<button type="button" class="primary" data-g="start">Cue opening</button>' : ""}
-      ${L.phase === "port" ? '<button type="button" class="primary" data-g="force">End the turn now</button><button type="button" class="confirm" data-g="finish">Finish the game now</button>' : ""}
-      <span class="unit"><input type="number" id="gyears" min="1" max="100" value="${L.years}" style="width:5rem"><i>years</i></span>
-      <button type="button" data-g="years">Set length</button>
+  const turnButton = L.phase === "port" ? '<button type="button" class="primary turn-action" data-g="force">End the turn now</button>'
+    : L.phase === "lobby" && !L.start_at ? '<button type="button" class="primary turn-action" data-g="start">Cue opening</button>' : "";
+  const controls = `<section class="card deck-controls"><h2>Controls</h2>
+    <div class="live-control-grid">
+      <section><h3>Turn &amp; game length</h3><div class="row">
+        ${turnButton}<span class="unit"><input type="number" id="gyears" aria-label="Game length in years" min="1" max="100" value="${L.years}"><i>years</i></span>
+        <button type="button" data-g="years">Set length</button>
+      </div><p class="muted">Players join at <b>${esc(L.join_url)}</b></p></section>
+      <section><h3><label for="gnews">Harbor news</label></h3><div class="row">
+        <input type="text" id="gnews" placeholder="Message to every screen" maxlength="240"><button type="button" data-g="news">Post news</button>
+      </div></section>
+    </div>
+    <div class="live-session-actions"><h3>Game session</h3><div class="row">
+      ${L.phase === "port" ? '<button type="button" class="danger confirm" data-g="finish">Finish the game now</button>' : ""}
       <button type="button" class="danger confirm" data-g="new">Start a new game</button>
-      <span class="muted small">Players join at <b>${esc(L.join_url)}</b></span></div>
-      <div class="row"><input type="text" id="gnews" placeholder="Post a line of news to every screen…" maxlength="240" style="flex:1 1 20rem"><button type="button" data-g="news">Post news</button></div></section>`;
-  const players = L.players.length ? L.players.map(p => {
-    const cargo = Object.keys(p.cargo).map(g => p.cargo[g] + " " + gname(g)).join(", ") || "empty";
-    const wh = Object.keys(p.wh).map(g => p.wh[g] + " " + gname(g)).join(", ");
-    const ships = p.ships.map(s => `${esc(s.name)} (${esc((CFG.ships[s.type] || {}).name || s.type)}, hull ${s.hull}, ${s.guns} guns)`).join("<br>");
-    const state = !p.present ? '<span class="err">away</span>' : p.ready ? `<span class="ok">orders: ${p.dest ? esc(pname(p.dest)) : "stay"}, ${p.orders}</span>` : '<span class="warn">in port</span>';
-    return `<tr data-pid="${p.id}"><td><i class="chip" style="background:${CFG.theme.player_colors[p.color % 8]}"></i><b>${esc(p.firm)}</b><br><span class="muted">${esc(p.name)}</span><br>${Ranks.label(p)}<br>${state}</td>
-      <td><select data-a="port">${Object.keys(ports).map(k => `<option value="${k}" ${k === p.port ? "selected" : ""}>${esc(ports[k].name)}</option>`).join("")}</select></td>
-      <td><input type="number" data-a="cash" value="${p.cash}" min="0"></td><td><input type="number" data-a="bank" value="${p.bank}" min="0"></td>
-      <td><input type="number" data-a="debt" value="${p.debt}" min="0"></td>
-      <td><input type="number" data-a="protect" value="${p.protect}" min="0" style="width:4.5rem"></td>
-      <td class="n"><b>${money(p.worth)}</b></td>
-      <td class="small">${ships}<br><span class="muted">Hold ${p.used}/${p.hold}: ${esc(cargo)}${wh ? "<br>Warehouse: " + esc(wh) : ""}${p.wrecks ? "<br>Wrecks: " + p.wrecks : ""}</span></td>
-      <td><button type="button" data-g="adjust">Apply</button> <button type="button" class="danger confirm" data-g="kick">Remove</button></td></tr>`;
-  }).join("") : '<tr><td colspan="9" class="muted">Nobody has joined yet.</td></tr>';
-  const shock = (port, g) => L.shocks.find(s => s.port === port && s.good === g);
-  const prices = Object.keys(L.prices).map(port => `<tr><td><b>${esc(pname(port))}</b></td>` + goodsByPrice(Object.keys(L.prices[port])).map(g => {
-    const s = shock(port, g);
-    return `<td class="${s ? (s.mult > 1 ? "hi" : "lo") : ""}"><input type="number" min="0.01" step="any" value="${L.prices[port][g]}" data-price="${esc(port)}" data-good="${esc(g)}" ${s ? `title="${s.mult > 1 ? "Shortage" : "Glut"} x${s.mult}, ${s.turns} more months"` : ""}></td>`;
-  }).join("") + `<td><input type="number" min="0" max="120" value="${L.crackdown[port] || 0}" data-ban="${esc(port)}" style="min-width:4rem;width:4rem"></td></tr>`).join("");
+    </div></div></section>`;
   const wxNames = [0, 1, 2, 3].map(i => (LANGS[CFG.language.active] && LANGS[CFG.language.active].strings["wx." + i]) || A.strings["wx." + i]);
   const weather = Object.keys(L.weather).map(r => `<div class="f"><label><span>${esc((CFG.regions[r] || {}).name || r)}</span></label>
       <select data-wx="${esc(r)}">${wxNames.map((n, i) => `<option value="${i}" ${i === L.weather[r] ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></div>`).join("");
   const saves = L.saves.length ? "<table><tbody>" + L.saves.slice(0, 10).map(s => `<tr><td class="mono">${esc(s.name)}</td><td class="muted">${when(s.time)}</td>
       <td class="n"><button type="button" class="confirm" data-g="load_save" data-name="${esc(s.name)}">Restore this game</button></td></tr>`).join("") + "</tbody></table>"
     : '<p class="muted">No earlier games yet.</p>';
-  return head("Live Game", "The game in progress, with nothing hidden. Changes here act on the game at once; they are not part of Save & apply.",
-      '<span><a href="/" target="_blank">Player screen</a> · <a href="/board" target="_blank">Harbor board</a></span>') +
-    `<div class="live"><div class="stats">${stats}</div>${controls}
-    <section class="card"><h2>Trading houses</h2><div class="scroll"><table><thead><tr><th>House</th><th>Port</th><th>Silver</th><th>Bank</th><th>Debt</th><th>Protection (mo)</th><th class="n">Net worth</th><th>Fleet and cargo</th><th></th></tr></thead><tbody>${players}</tbody></table></div></section>
-    <section class="card"><h2>Markets</h2><p class="help">Every price in every port. Type a new price and press Enter to set it. Green cells are in a glut, red in a shortage. The last column is months of contraband ban left (0 for none).</p>
-      <div class="scroll"><table class="matrix"><thead><tr><th>Port</th>${goodsByPrice(Object.keys(goods)).map(g => `<th class="n">${esc(goods[g].name)}</th>`).join("")}<th>Ban</th></tr></thead><tbody>${prices}</tbody></table></div></section>
+  return `<div class="stats">${stats}</div>${controls}
+    ${tradingHouseLedger(L.players, ports, goods)}
+    ${marketLedger(L, ports, goods)}
     <section class="card"><h2>Forecast for this month</h2><div class="fields c3">${weather}</div></section>
     <section class="card"><h2>News</h2><ul class="news">${L.news.map(n => "<li>" + esc(n) + "</li>").join("")}</ul></section>
-    <section class="card"><h2>Earlier games</h2><p class="help">Restoring one sets the current game aside in the saves folder first.</p>${saves}</section></div>`;
+    <section class="card"><h2>Earlier games</h2><p class="help">Restoring one sets the current game aside in the saves folder first.</p>${saves}</section>`;
+}
+
+function refreshLiveBody(live) {
+  const scrollAreas = [".house-ledger .scroll", ".market-scroll"];
+  const focused = document.activeElement;
+  const focusedManifest = live.contains(focused) ? focused.dataset.manifest : undefined;
+  const marketFocused = focused?.matches(".market-scroll");
+  const offsets = scrollAreas.map(selector => {
+    const area = $(selector, live);
+    return [area?.scrollLeft || 0, area?.scrollTop || 0];
+  });
+  live.innerHTML = liveBody();
+  scrollAreas.forEach((selector, i) => $(selector, live)?.scrollTo(...offsets[i]));
+  if (focusedManifest) $(`[data-manifest="${CSS.escape(focusedManifest)}"]`, live)?.focus({ preventScroll: true });
+  if (marketFocused) $(".market-scroll", live)?.focus({ preventScroll: true });
 }
 
 async function pollLive() {
@@ -639,8 +787,12 @@ async function pollLive() {
     $("#status").innerHTML = `<span class="st-phase">${esc(phase)}</span>` +
       (res.phase === "lobby" ? "" : `<span class="st-item"><b>${esc(res.date)}</b></span><span class="st-item"><b>${esc(res.turns_left)}</b> months left</span>`) +
       `<span class="st-item${on < res.players.length ? " warn" : ""}"><b>${on}</b>/${res.players.length} players connected</span>`;
-    const typing = document.activeElement && main.contains(document.activeElement) && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);
-    if (section === "live" && Date.now() > liveHold && !typing && !$("[data-armed]", main)) main.innerHTML = liveSection();
+    const focused = document.activeElement;
+    const editing = focused?.matches("input, select, textarea, .deck-controls button, .house-adjustments button") && main.contains(focused);
+    const live = $(".live", main);
+    if (live && section === "live" && Date.now() > liveHold && !editing && !$("[data-armed]", main)) {
+      refreshLiveBody(live);
+    }
   } else {
     $("#status").dataset.phase = "offline";
     $("#status").innerHTML = '<span class="st-phase">Server offline</span><span class="st-item">retrying…</span>';
@@ -650,11 +802,17 @@ async function pollLive() {
 
 async function game(op, extra) {
   const res = await api("game", Object.assign({ op }, extra || {}));
+  if (res.ok && (op === "new" || op === "load_save")) openManifests.clear();
+  if (res.ok && op === "kick") openManifests.delete(extra.pid);
   toast(res.ok ? res.msg : res.error, !res.ok);
   liveHold = 0;
   if (document.activeElement) document.activeElement.blur();
   const st = await api("state");
-  if (st.ok) { LIVE = st; if (section === "live") main.innerHTML = liveSection(); }
+  if (st.ok) {
+    LIVE = st;
+    const live = $(".live", main);
+    if (section === "live" && live) refreshLiveBody(live);
+  }
 }
 
 /* -------------------------------------------------------------- events -- */
@@ -763,6 +921,13 @@ main.addEventListener("click", async e => {
   const el = e.target.closest("button, [data-clear]");
   if (!el || el.disabled) return;
   const d = el.dataset;
+  if (d.manifest) {
+    const open = !openManifests.delete(d.manifest);
+    if (open) openManifests.add(d.manifest);
+    el.setAttribute("aria-expanded", String(open));
+    document.getElementById(el.getAttribute("aria-controls")).hidden = !open;
+    return;
+  }
   if (el.classList.contains("confirm") && !d.armed) {
     d.armed = "1"; d.label = el.textContent; el.textContent = "Click again to confirm";
     setTimeout(() => { if (el.isConnected && d.armed) { delete d.armed; el.textContent = d.label; } }, 3500);

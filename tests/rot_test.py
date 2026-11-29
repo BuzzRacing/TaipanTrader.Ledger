@@ -169,7 +169,11 @@ def test_the_player_screen_gets_the_ages_and_the_grace_period():
     g, p = new_game(cargo={"tea": 100, "silk": 10})
     p["age"] = {"tea": 2.0}
     v = g.view("p1")["me"]["rot"]
-    assert v == {"on": True, "grace": 3, "age": {"tea": 2.0}}
+    assert (v["on"], v["grace"], v["age"]) == (True, 3, {"tea": 2.0})
+    assert (v["preview"], v["confirm"], v["warn_at"], v["hot_at"]) == (True, True, 0.12, 0.30)
+    tea = v["goods"]["tea"]
+    assert tea["product"] == "tea" and tea["dealers"][p["port"]] > 0 and tea["line"]
+    assert "silk" not in v["goods"]
 
 
 def test_same_game_same_rot():

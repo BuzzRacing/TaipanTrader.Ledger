@@ -82,7 +82,6 @@ EN = {
 
     # The Mayor's work
     "l.contract_offer": "The Mayor of {home} has {n} new commission{s} for you, Captain. She says she's been waiting.",
-    "port.todo.contract": "The Mayor has {n} commission{s} on offer for you.",
 }
 
 FAMILY = {

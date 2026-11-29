@@ -172,7 +172,9 @@ def _honours(houses):
     return out
 
 
-def _work(gid):
+def read_closed(gid):
+    """A finished game read up to its game_over event: (seat colours, events, players, houses, prices), or None
+    while the game is still running (or not found). The Voyage Chronicle (chronicle.py) reads the same."""
     game = stats._read(gid)
     if not game:
         return None
@@ -181,11 +183,19 @@ def _work(gid):
     if end is None:
         return None
     events = events[:end + 1]               # free play after the close never changes the book
-    over = events[end]
     ps = stats._players(events, game["colors"])
     if not ps:
         return None
     houses, _worth, prices = stats._walk(events, ps)
+    return game["colors"], events, ps, houses, prices
+
+
+def _work(gid):
+    read = read_closed(gid)
+    if not read:
+        return None
+    _colors, events, ps, houses, prices = read
+    over = events[-1]
     goods, ports = list(engine.GOODS), list(engine.PORTS)
     total = max((len(h.months) for h in houses.values()), default=0)
     order = [q.get("id") for q in over.get("standings") or []]
@@ -209,7 +219,7 @@ def _work(gid):
         r["final_worth"] = int(q.get("worth", r["worth"]))
         r["final_rank"] = q.get("rank") or r["rank"]
         r["final_rank_id"] = _rank_id(r["final_rank"])
-        # The Ledger of the Voyage reads worth and rank, so they carry the closing figures too.
+        # The results screen and the Chronicle read worth and rank, so they carry the closing figures too.
         r["worth"], r["rank"], r["rank_id"] = r["final_worth"], r["final_rank"], r["final_rank_id"]
     turns = [e.get("turn", 0) for e in events if e.get("cat") == "snapshot"]
     first, last = (min(turns), max(turns)) if turns else (0, 0)

@@ -12,6 +12,7 @@ import jail_text as _jail_text
 import promo_text as _promo_text
 import remit_text as _remit_text
 import robbery_text as _robbery_text
+import mayor_commission_text as _mayor_commission_text
 import rot_text as _rot_text
 import legend_text as _legend_text
 import storm_text as _storm_text
@@ -71,7 +72,7 @@ EN = {
     "e.no_bank_here": "There is no bank counter in {port}. Your account is reached in {home} and the ports with a bank.",
     "e.no_warehouse_here": "You have no warehouse in {port}.",
     "e.no_warehouse_port": "No warehouses are let to traders in {port}.",
-    "e.depot_home": "Your home warehouse is yours already, free.",
+    "e.home_wh_expand": "Your home warehouse is already as large as it gets.",
     "e.depot_not_open": "Open a warehouse in {port} first.",
     "e.depot_open_already": "You already keep a warehouse in {port}.",
     "e.nothing_to_sell": "No {good} here to sell.",
@@ -163,7 +164,23 @@ EN = {
     "m.depot_opened": "Opened a warehouse in {port} for {cost}: room for {cap} units.",
     "m.depot_expanded": "Enlarged your {port} warehouse by {qty} units for {cost}. It now holds {cap}.",
     "m.loaded": "Loaded {qty} {good}.",
+    # A new ship. The plain line is the receipt nobody reads aloud; every other purchase draws one of Tang
+    # Wai-lin's banked lines below (engine._act_buy_ship).
     "m.ship_joined": "The {ship} '{name}' joins your fleet.",
+    "m.ship_joined.0": "The {ship} '{name}' joins your fleet. I oiled every inch of her myself, Captain. Try not to look jealous.",
+    "m.ship_joined.1": "The {ship} '{name}' joins your fleet. Knock on that hull. Hear it? Solid all the way through, like her maker.",
+    "m.ship_joined.2": "The {ship} '{name}' joins your fleet. She's never been handled by anyone but me. Show her you've been practising.",
+    "m.ship_joined.3": "The {ship} '{name}' joins your fleet. Teak ribs, tight seams and a very generous bottom. You're welcome, darling.",
+    "m.ship_joined.4": "The {ship} '{name}' joins your fleet. Fresh caulk, still tacky. Mind where you put your hands.",
+    "m.ship_joined.5": "The {ship} '{name}' joins your fleet. She slid down the slip like she couldn't wait to get wet.",
+    "m.ship_joined.6": "The {ship} '{name}' joins your fleet. Good strong keel under her. I never could resist a long, straight one.",
+    "m.ship_joined.7": "The {ship} '{name}' joins your fleet. If she creaks in the night, Captain, that's her telling you she's happy.",
+    "m.ship_joined.8": "The {ship} '{name}' joins your fleet. Break her in however you like. Bring her back to me if anything comes loose.",
+    "m.ship_joined.9": "The {ship} '{name}' joins your fleet. Paid for and all yours. My visits for maintenance are very thorough.",
+    "m.ship_joined.10": "The {ship} '{name}' joins your fleet. Hung her rigging at dawn. Nothing on this coast hangs better, bar my tool belt.",
+    "m.ship_joined.11": "The {ship} '{name}' joins your fleet. I shaved her planks till they were smooth as a promise. Go on, feel.",
+    "m.ship_joined.12": "The {ship} '{name}' joins your fleet. Another one? You are insatiable, Captain. My yard adores you.",
+    "m.ship_joined.13": "The {ship} '{name}' joins your fleet. She takes a heavy load and asks for more. Don't we all, darling.",
     "m.ship_sold": "Sold the '{name}' for {value}.",
     "m.traded_down": "The yard takes the {old} '{name}' and hands you a sound {junk} with {guns} guns and {value} in silver. She keeps her name.",
     "m.gun_mounted": "Mounted a gun on the '{name}'.",
@@ -209,7 +226,6 @@ EN = {
     "l.offcourse": "You were blown far off course and made port in {port} instead.",
     "l.driven_off": "{n} pirate junks closed in, but {pirate}'s fleet drove them off.",
     "l.lord_found": "{pirate}'s fleet found you. You have paid her no tribute.",
-    "l.anchored": "You dropped anchor in {port}.",
     "l.dues": "You paid the Mayor of {port} {total} in harbour dues.",
     "l.slip_away": "You slipped out of {port} at night. The harbour watch never saw you, and the Mayor's {total} went unpaid.",
     "l.gift": "You called on the Mayor of {port} with a purse of {amount}. Your standing there rose by {gain}.",
@@ -321,17 +337,11 @@ EN = {
     "ceremony.house": "House",
     "ceremony.worth": "Net worth",
     "ceremony.details": "Continue to results",
-    "ceremony.free_play": "Continue free play",
-    # The finale's Ledger of the Voyage (web/ceremony.js, finale.py)
+    # The finale's figures and honours (web/ceremony.js, the Voyage Chronicle; finale.py)
     "fin.epithet.breaker": "the Pirate-Breaker", "fin.epithet.shrewd": "the Shrewd",
     "fin.epithet.magnificent": "the Magnificent", "fin.epithet.stormproof": "the Stormproof",
     "fin.epithet.restless": "the Restless", "fin.epithet.unlucky": "the Undaunted", "fin.epithet.bold": "the Bold",
-    "fin.finished": "Finished in {port} · {date}",
     "fin.tale": "Over {months} months, {name} sailed {voyages} passages to {ports} ports and turned {start} into {worth}.",
-    "fin.tale_rank": "Rose as high as {rank}.",
-    "fin.tale_peak": "The fortune crested at {peak} in {date} before the tide turned.",
-    "fin.fortune": "The fortune, month by month",
-    "fin.peak_label": "Peak {value}",
     "fin.honours": "Honours of the Voyage",
     "fin.h.golden_sale": "Golden Sale", "fin.h.golden_sale.d": "{value} profit on one sale",
     "fin.h.sea_wolf": "Sea Wolf", "fin.h.sea_wolf.d": "{value} sea battles won",
@@ -339,35 +349,9 @@ EN = {
     "fin.h.far_sailed": "Far-Sailed", "fin.h.far_sailed.d": "{value} passages",
     "fin.h.weathered": "Weathered", "fin.h.weathered.d": "{value} storms and typhoons survived",
     "fin.h.hard_luck": "Hard Luck", "fin.h.hard_luck.d": "{value} lost to perils",
-    "fin.numbers": "By the Numbers",
-    "fin.f.passages": "Passages", "fin.f.passages_sub": "{ports} ports in {months} months",
-    "fin.f.trades": "Trades", "fin.f.trades_sub": "{pct} of sales at a profit",
-    "fin.f.best_sale": "Best single sale", "fin.f.best_sale_sub": "{qty} {good} in {port}, {date}",
-    "fin.f.best_cargo": "Best cargo", "fin.f.best_cargo_sub": "{profit} profit",
-    "fin.f.battles": "Sea battles won", "fin.f.battles_sub": "{sunk} enemy ships sent down",
-    "fin.f.battles_none": "Never fought at sea",
-    "fin.f.booty": "Prize money", "fin.f.booty_sub": "{pct} of shots hit home",
-    "fin.f.storms": "Storms weathered", "fin.f.storms_sub": "{n} of them typhoons",
-    "fin.f.haunt": "Favourite harbour", "fin.f.haunt_sub": "{n} visits",
-    "fin.f.route": "Busiest passage", "fin.f.route_sub": "Sailed {n} times",
-    "fin.f.losses": "Lost to perils", "fin.f.losses_sub": "{seized} seizures · {robbed} robberies · {wrecks} wrecks",
-    "fin.f.taxes": "Paid to the Port Authority", "fin.f.taxes_sub": "and {interest} in loan interest",
-    "fin.f.score": "Trade score", "fin.f.score_sub": "Bought low, sold high",
-    "fin.f.debt_free": "Debt-free since",
+    "fin.f.passages": "Passages", "fin.f.trades": "Trades", "fin.f.best_sale": "Best single sale",
+    "fin.f.battles": "Sea battles won", "fin.f.storms": "Storms weathered",
     "fin.won_of": "{won} of {n}",
-    "fin.chronicle": "Chronicle", "fin.chronicle_none": "A quiet voyage: nothing for the history books.",
-    "fin.c.rank": "Commissioned {rank}",
-    "fin.c.debt_free": "Paid off the moneylender, every last coin",
-    "fin.c.sale": "Sold {qty} {good} in {port} for {value} profit",
-    "fin.c.prize": "Beat off {count} pirate ships and took {value} in prizes",
-    "fin.c.prize_lord": "Broke a war fleet of {count} ships and took {value} in prizes",
-    "fin.c.peak": "The fortune at its height: {value}",
-    "fin.c.blow_seized": "Cargo seized by the authorities: {value} lost",
-    "fin.c.blow_wreck": "Shipwrecked: {value} lost",
-    "fin.c.blow_robbed": "Robbed of {value}",
-    "fin.cargoes": "The cargoes that made the fortune",
-    "fin.page_next": "Turn the page", "fin.page_prev": "Back",
-    "end.ledger": "Open the Ledger of the Voyage",
     "lobby.wait_title": "Waiting for the host",
     "lobby.wait": "The game runs for {years} years. The host starts it when everyone is in.",
     "lobby.difficulty": "Difficulty: {name}",
@@ -468,6 +452,7 @@ EN = {
     "opt.exit_yes": "Leave this screen", "opt.exit_no": "Stay",
     "opt.exit_done": "You have left the game on this screen.",
     "opt.exit_done_note": "Your House is still in the game. The table waits for you to set sail.",
+    "opt.exit_close": "To finish, close this browser window (Alt+F4 or Ctrl+W).",
     "opt.rejoin": "Take the helm again",
     "advice.eyebrow": "A word in your ear",
     "advice.title": "Advice",
@@ -507,10 +492,6 @@ EN = {
     "market.buy_n": "Buy {n} · {cost}",
     "market.sell_n": "Sell {n} · {cost}",
     "market.paid": "paid {paid} avg",
-    "market.best": "Best known: {port} ≈ +{pct}% · {when}",
-    "market.best_now": "seen this month",
-    "market.best_ago": "{n} mo ago",
-    "market.best_tip": "{good} should fetch about {price} a unit in {port} when you land, after the dealer's cut there. Buying one here costs {cost}. {when}; old prices drift back toward normal, and this allows for that. Harbour dues and the Port Authority's tax are not counted.",
     "market.paid_tip": "You paid {paid} a unit on average for the {good} you hold, aboard and ashore. Selling one here now brings {price}.",
     "market.pl_up": "+{profit}",
     "market.pl_down": "−{profit}",
@@ -566,6 +547,14 @@ EN = {
     "market.all_buy_even_tip": "Buy {n} {good} for {total}: as many as pay their way. Past that, the next unit would cost more here than it fetches in {port} (about {sale} a unit).",
     "market.all_no_profit": "No profit known",
     "market.all_no_profit_tip": "No port you know pays enough for {good} to cover buying it here. Drag the bar to buy anyway.",
+    "market.max": "Max",
+    "market.max_tip_buy": "Line up buying {n} {good}: the quantity with the most expected profit, about {gain}, selling in {port}. Nothing is traded until you press Buy or Trade all cargo.",
+    "market.max_tip_sell": "Line up selling {n} {good}: the units that fetch more here than they should elsewhere, never below what you paid. Nothing is traded until you press Sell or Trade all cargo.",
+    "market.max_tip_hold": "Keep your {good}: selling here would not beat what you paid, or what a port you know should pay.",
+    "market.max_all_tip": "Line up every bar for the most expected profit with your silver and hold: sales first, then the best purchases. Nothing is traded until you press Trade all cargo.",
+    "market.max_none": "No profitable trade known here.",
+    "market.max_done": "Max profit lined up: about {gain} expected on the purchases. Check the bars, then press Trade all cargo.",
+    "market.max_done_sell": "Max profit lined up. Check the bars, then press Trade all cargo.",
     "pulse.title": "Market pulse",
     "pulse.aria": "{good} in {port}: {price} now, over the last {n} months",
     "pulse.roam": "Tap a cargo row to hold it here",
@@ -727,6 +716,8 @@ EN = {
     "port.pl.wh_rent": "Warehouse rent", "port.pl.depot": "Warehouses opened, enlarged and sold back",
     "port.pl.upkeep": "Crew wages and ship upkeep", "port.pl.estate_upkeep": "Upkeep of the great house and patronages",
     "port.pl.bankrupt": "Bankruptcy: everything taken, debt cleared, stake given",
+    "port.pl.rot": "Cargo rotted in the hold (at cost)", "port.pl.legend": "Legends met at sea",
+    "port.pl.jail_drink": "Silver the crew drank while you were in jail", "port.pl.jail_spoil": "Cargo spoiled while you were in jail (at cost)",
     "port.pl.aboard": "Still aboard: {n} units would fetch {worth} here, against {paid} paid ({gain}). Not counted until sold.",
     "port.pl.note": "Cargo counts at what you paid for it on average. Ships and guns bought are not costs: you still own them.",
     "port.owe.title": "Debts and dues",
@@ -826,7 +817,16 @@ EN = {
     "l.tax_holiday_over": "Your tax holiday is over. The Port Authority is waiting.",
     "contract.reward": "Pays {fee} and +{rep} standing in {home}",
     "contract.offered": "On offer",
-    "port.month.offer": "The Mayor asks",
+    "contract.buy.aboard": "Cargo for it is already aboard.",
+    "contract.buy.port": "Buy {n} in {port}: about {cost}.",
+    "contract.buy.usual": "{n} still to buy: about {cost} at the usual price.",
+    "contract.buy.have": "{n} already aboard.",
+    "contract.buy.seen": "{when}.",
+    "contract.mark.chart": "Mayor: {n} {good}",
+    "contract.mark.standing": "Mayor: standing {now}/{target}",
+    "contract.mark.market": "For the Mayor: sell {n} more {good} in {port} by the end of {date}.",
+    "contract.mark.here": "For the Mayor: sell {n} more {good} here by the end of {date}.",
+    "contract.mark.tag": "Mayor",
     "contract.accept": "Take it",
     "contract.decline": "Not now",
     "contract.none": "Nothing on offer just now. The Mayor will have work for you next month.",
@@ -1319,7 +1319,7 @@ EN = {
     "l.registrar_tip.7": "A gift from the register, Captain, and it's worth more than brandy: {goods} at {price} in {where}, this very month.",
     "l.registrar_tip.8": "Everyone's talking about {where}, Captain, but only I know the figure: {goods}, {price}. Written down this month.",
     "l.registrar_tip.9": "I keep a second column for my favourite captains, Captain. In it: {goods}, {price}, {where}, this month.",
-    "l.registrar_logged": "The Registrar's book, home in {port}: {goods} fetched {price} in {where} this month. Noted for Best known on Market and Best on Set sail.",
+    "l.registrar_logged": "The Registrar's book, home in {port}: {goods} fetched {price} in {where} this month. Noted for Best on Set sail.",
     # Her hot tip (engine _registrar_hot): a boom she knows is coming, in a cargo that is cheap in the
     # house's home port just now. No figures, so the same words are shown and spoken.
     "l.registrar_hot.0": "Spectacles up, Captain. {goods} is about to go through the roof in {where}, {when}. It's cheap here. Buy all you can carry and sail.",
@@ -1370,7 +1370,7 @@ EN = {
     "hot.pin_missed": "Missed the boom, Captain. Sorry.",
     "hot.pin_held": "In your hold: {n} {goods}",
     "customs.tip_head": "From her register",
-    "customs.tip_note": "{goods} in {where}: {price}. Noted for Best known on Market and Best on Set sail, as seen this month.",
+    "customs.tip_note": "{goods} in {where}: {price}. Noted for Best on Set sail, as seen this month.",
     "ledger.tip": "Registrar's tip",
     "ledger.tip_seen": "Registrar's tip, {age}",
     "l.customs_free": "{line} {port} is a free port, Captain. Nothing to declare, nothing to pay. Come in.",
@@ -1773,6 +1773,17 @@ EN = {
     "st.b.prize": "prize: {n} units, about {v}", "st.b.asked": "they asked {v} to pass", "st.b.lowball": "they misjudged the hold and asked {v}",
     "st.b.choice": "{o} ×{n}", "st.b.c.fight": "fight on", "st.b.c.run": "run for it", "st.b.c.retreat": "retreat",
     "st.b.c.pay": "paid", "st.b.c.auto": "clock", "st.b.c.skip": "skipped to the end", "st.b.c.refuse": "refused",
+    "st.b.c.pay_cargo": "paid partly in cargo", "st.b.c.pay_wu": "paid on the moneylender's books",
+    "st.b.c.spare": "let them go", "st.b.c.accept": "took their offer",
+    "st.b.ransomed": "They paid you off", "st.b.spared": "Let go for a tip",
+    "st.line.tier_buyout": "Dealers' buyout of retired cargo", "st.line.shares": "Port shares",
+    "st.line.estate": "The great house", "st.line.contracts": "Mayor's contracts", "st.line.tips": "Tips under the counter",
+    "st.line.remit": "Fees and losses sending silver home", "st.line.bankrupt": "Bankruptcy (the books cleared)",
+    "st.line.jail_drink": "Drunk by the crew while you sat in jail", "st.line.rot": "Cargo that rotted",
+    "st.loss.rot_value": "Cargo that rotted", "st.loss.jail_drink": "Drunk by the crew in jail",
+    "st.t.jail": "Months in jail", "st.t.jail_sub": "{n} arrests, crew drank {v}",
+    "st.t.bankrupt": "Bankruptcies", "st.t.bankrupt_sub": "the moneylender took the lot",
+    "st.m.bankrupt": "Bankrupt", "st.m.jail": "Jailed",
     "st.t.prizes": "Prize cargo", "st.t.prizes_sub": "{n} units, about {v}",
     "st.t.bargains": "Paid to pass", "st.t.bargains_sub": "{n} misjudged holds, {v} paid",
     "st.r.biggest_prize": "Richest prize cargo", "st.r.prize_sub": "{n} units, {date}",
@@ -1836,6 +1847,7 @@ EN = {
     "battle.btn.skip": "Skip to the end",
     "battle.btn.skip_sub": "The rest is fought on your standing orders",
     "battle.btn.next": "Next",
+    "battle.pick": "Powder's pick",
     "battle.odds.run": "{pct} to get clear",
     "battle.odds.fight": "Each gun {pct} to hit",
     "battle.odds.enemy": "They take about {points} hull a round",
@@ -2205,6 +2217,20 @@ FAMILY = {
     "m.repaid.under.2": "Repaid {amount}. Back under the line, Captain. Madam Wu breathes easier, and so should you.",
     "m.repaid.clear.1": "Repaid {amount}. Paid in full. Madam Wu will miss you, Captain. Do come back when you need her.",
     "m.repaid.clear.2": "Repaid {amount}. Not a cent owed. Madam Wu is impressed, Captain.",
+    "m.ship_joined.0": "The {ship} '{name}' joins your fleet. I oiled every timber myself, Captain. She's a credit to the yard.",
+    "m.ship_joined.1": "The {ship} '{name}' joins your fleet. Knock on that hull. Hear it? Solid all the way through.",
+    "m.ship_joined.2": "The {ship} '{name}' joins your fleet. Nobody has handled her but me. Show me you can look after her.",
+    "m.ship_joined.3": "The {ship} '{name}' joins your fleet. Teak ribs, tight seams and room to spare. You're welcome, Captain.",
+    "m.ship_joined.4": "The {ship} '{name}' joins your fleet. Fresh caulk, still tacky. Give it a day before you lean on it.",
+    "m.ship_joined.5": "The {ship} '{name}' joins your fleet. She slid down the slip as if she couldn't wait to see the sea.",
+    "m.ship_joined.6": "The {ship} '{name}' joins your fleet. A good straight keel under her. That is the part I am proudest of.",
+    "m.ship_joined.7": "The {ship} '{name}' joins your fleet. If she creaks in the night, Captain, that's only the timber settling.",
+    "m.ship_joined.8": "The {ship} '{name}' joins your fleet. Sail her however you like. Bring her back to me if anything comes loose.",
+    "m.ship_joined.9": "The {ship} '{name}' joins your fleet. Paid for and all yours. My yard does very thorough repairs, remember.",
+    "m.ship_joined.10": "The {ship} '{name}' joins your fleet. Rigging hung at dawn. Nothing on this coast hangs straighter.",
+    "m.ship_joined.11": "The {ship} '{name}' joins your fleet. I planed her till she was smooth as a promise. Go on, feel that rail.",
+    "m.ship_joined.12": "The {ship} '{name}' joins your fleet. Another one, Captain? At this rate I'll need a bigger yard.",
+    "m.ship_joined.13": "The {ship} '{name}' joins your fleet. She carries a heavy load without a grumble. Better than my apprentices.",
     "n.fight_won": "{name} of {firm} drove off all {n} {enemy} off {port}.",
     "n.fight_plundered": "{name} of {firm} was caught by {n} {enemy} off {port} and lost cargo.",
     "battle.cap.sunk": "{sunk} driven off! {left} of {n} still coming.",
@@ -2369,6 +2395,9 @@ FAMILY.update(_remit_text.FAMILY)
 # The Robbery Story's captions and labels (robbery_text.py, 22 Nov 2026).
 EN.update(_robbery_text.EN)
 FAMILY.update(_robbery_text.FAMILY)
+# The Mayor's Commission Notification (mayor_commission_text.py, 27 Nov 2026).
+EN.update(_mayor_commission_text.EN)
+FAMILY.update(_mayor_commission_text.FAMILY)
 # Perishable cargo that rots (rot_text.py).
 EN.update(_rot_text.EN)
 FAMILY.update(_rot_text.FAMILY)
@@ -2389,6 +2418,11 @@ import review4_text as _review4_text  # noqa: E402
 EN.update(_review4_text.EN)
 FAMILY.update(_review4_text.FAMILY)
 EN.setdefault("log.battle_verdict.spared", "we beat a little band and let them go")
+
+# The enemy's offer and what is in their holds (sea_offer_text.py, 27 Nov 2026).
+import sea_offer_text as _sea_offer_text  # noqa: E402
+EN.update(_sea_offer_text.EN)
+FAMILY.update(_sea_offer_text.FAMILY)
 
 # The Fleet tab's monthly cost ledger (fleet_ledger_text.py, 20 Nov 2026): plain screen labels, never read aloud.
 import fleet_ledger_text as _fleet_ledger_text  # noqa: E402
@@ -2413,6 +2447,17 @@ import manual_text as _manual_text  # noqa: E402
 EN.update(_manual_text.EN)
 FAMILY.update(_manual_text.FAMILY)
 
+# The home warehouse is bought and sold (27 Nov 2026).
+EN.update({
+    "e.home_wh_expand": "Your home warehouse is as big as they come, Captain. Any bigger and I'd blush.",
+    "wh.buy": "Buy for {cost}",
+    "wh.offer_home_title": "Warehouse for sale",
+    "wh.sell_home_tip": "Half the buying price. The port takes it back once it is empty.",
+})
+FAMILY.update({
+    "e.home_wh_expand": "Your home warehouse is already as large as it gets.",
+})
+
 # Selling an away warehouse back to the port for half of what it cost (21 Nov 2026).
 EN.update({
     "wh.rent": "Rent {rent} a month{note}.",
@@ -2435,6 +2480,33 @@ FAMILY.update({
 
 EN["l.table_underway"] = "Bound for {port}, Captain. The shore has let go of us. Keep your nerve; the sea can smell hesitation."
 FAMILY["l.table_underway"] = "Bound for {port}, Captain. We have left the harbour. Keep a steady course."
+# More of the same bank (27 Nov 2026). The First Mate only takes the Table's departure line in squalls or a typhoon
+# (table_chatter.py, voice.table_routine.narrator_sea), so these are rough-weather lines.
+EN.update({
+    "l.table_underway.0": "She's rolling hard, Captain. Hold on to me if you must; I'll allow it this once.",
+    "l.table_underway.1": "Bound for {port}, and the sea is in a mood. I'd say she's jealous, Captain.",
+    "l.table_underway.2": "Weather's turning rough, Captain. I've always found you at your best when things get rough.",
+    "l.table_underway.3": "The swell is up and so is my pulse. Keep her nose to it, Captain.",
+    "l.table_underway.4": "Wet decks all the way to {port}, Captain. Mind your footing. I'll mind the rest of you.",
+    "l.table_underway.5": "The wind has its hands in everything today, Captain. I can't say I blame it.",
+    "l.table_underway.6": "Hard going to {port}. Lash down what you want to keep, Captain. I've already tied myself to something sturdy.",
+    "l.table_underway.7": "She's taking it over the bow, Captain, and not complaining. A fine ship. I do admire stamina.",
+})
+FAMILY.update({
+    "l.table_underway.0": "She's rolling hard, Captain. Hold on to the rail.",
+    "l.table_underway.1": "Bound for {port}, and the sea is in a mood. Steady as she goes, Captain.",
+    "l.table_underway.2": "Weather's turning rough, Captain. This is when a good crew shows itself.",
+    "l.table_underway.3": "The swell is up. Keep her nose to it, Captain.",
+    "l.table_underway.4": "Wet decks all the way to {port}, Captain. Mind your footing.",
+    "l.table_underway.5": "The wind is into everything today, Captain. Lash it all down.",
+    "l.table_underway.6": "Hard going to {port}. Lash down what you want to keep, Captain.",
+    "l.table_underway.7": "She's taking it over the bow, Captain, and holding well. A fine ship.",
+})
+
+# The Voyage Chronicle's wording (chronicle_text.py, 28 Nov 2026).
+import chronicle_text as _chronicle_text  # noqa: E402
+EN.update(_chronicle_text.EN)
+FAMILY.update(_chronicle_text.FAMILY)
 
 # The Voyage Certificate's wording and its women's lines (cert_text.py, 21 Nov 2026).
 import cert_text as _cert_text  # noqa: E402
@@ -2443,7 +2515,7 @@ FAMILY.update(_cert_text.FAMILY)
 
 EN.update({
     "threshold.certificate": "Voyage certificate", "threshold.tally": "Tally Book",
-    "threshold.ledger": "Read the voyage ledger", "threshold.open": "Open the voyage",
+    "threshold.open": "Open the voyage",
     "threshold.register": "The harbour register", "threshold.registration": "Registration",
     "threshold.host": "Your host", "threshold.guest": "Guest view",
     "threshold.connected": "Connected", "threshold.board": "Big-screen harbour board",
@@ -2541,6 +2613,11 @@ FAMILY.update({
     "dash.whisper.spread.speech.2": "There's a gap between {origin} and {port} for {good}, Captain. Wide enough to slip through, if you've the nerve and the arithmetic.",
 })
 
+# The second helping of banked lines (spice_text.py, 27 Nov 2026).
+import spice_text as _spice_text  # noqa: E402
+EN.update(_spice_text.EN)
+FAMILY.update(_spice_text.FAMILY)
+
 # The house voice (19 Nov 2026): every spoken line in Madam Shek Yu-lan's style (house_voice.py). The
 # wording it replaces becomes the family-friendly wording. Keep this after every other EN/FAMILY update.
 import house_voice as _house_voice  # noqa: E402
@@ -2556,7 +2633,7 @@ GROUPS = [
     ["l", "Captain's log"], ["n", "News"], ["m", "Confirmations"], ["e", "Rule messages"],
     ["w", "Small words"], ["wx", "Weather"], ["mon", "Months"], ["ui", "Loading and connection"],
     ["st", "Tally Book (statistics)"], ["opt", "Options popup"],
-    ["jail", "Jail"], ["plea", "Jail: the plea deal"], ["promo", "Promotion Story"], ["rob", "Robbery Story"], ["storm", "Storms and damage"], ["legend", "Legends"], ["counter", "Under the Counter"], ["acct", "Accounting Ledger"], ["band", "Standing bands"], ["lot", "Private lots"],
+    ["jail", "Jail"], ["plea", "Jail: the plea deal"], ["promo", "Promotion Story"], ["rob", "Robbery Story"], ["mcn", "Mayor's Commission Notification"], ["storm", "Storms and damage"], ["legend", "Legends"], ["counter", "Under the Counter"], ["acct", "Accounting Ledger"], ["band", "Standing bands"], ["lot", "Private lots"],
 ]
 
 GROUPS.append(["gm", "Game Master (the Table)"])

@@ -6,7 +6,7 @@
 (function () {
   "use strict";
 
-  const st = { open: null, voices: null, voicesErr: "", loading: false, audio: null, playing: "", generating: "" };
+  const st = { use: null, face: null, filter: { q: "", group: "" }, lib: null, libLoading: false, open: null, voices: null, voicesErr: "", loading: false, audio: null, playing: "", generating: "" };
   const $m = () => document.getElementById("main");
   const e = s => esc(s);
   const PLACE = {
@@ -131,23 +131,119 @@
       </div></section>`;
   }
 
+  /* ---- The cast list: everyone with a face, in groups, with a filter. The port faces (each port's Market keeper,
+     Ship master, Mayor and Tax lady) are pictures only: CFG.port_faces, written in port_faces.py. */
+  const F = () => CFG.port_faces || {};
+  const FACE_COLOR = "#75664f";
+  function groupOf(cid) { return S().card_group_of[cid] || "other"; }
+  function matches(text) { const q = st.filter.q.trim().toLowerCase(); return !q || String(text).toLowerCase().includes(q); }
+  function castCard(cid) {
+    const c = C()[cid];
+    return `<article class="cv-card" data-cvopen="${e(cid)}" style="--cv:${e(c.color)}" tabindex="0">
+      ${portrait(cid)}
+      <div class="cv-plate"><b>${e(shown(cid))}</b><span>${e(c.title)}</span></div>
+      <div class="cv-body">
+        <div class="cv-voice"><span>🎙 ${e(voiceLabel(c.voice_id))}</span>${voiceWarn(c.voice_id)}</div>
+        <q>${e(c.catchphrase)}</q>
+        ${bars(c)}
+        <div class="cv-foot">${playBtn(cid, c.catchphrase, "Hear")}<small>${linesFor(cid).length === 1 ? "1 line" : linesFor(cid).length + " lines"}</small></div>
+      </div></article>`;
+  }
+  const faceRole = role => (S().face_roles.find(r => r[0] === role) || [])[1] || role;
+  const portName = port => (CFG.ports[port] || {}).name || port;
+  const faceName = (port, role) => faceRole(role) + " of " + portName(port);
+  /* How often the game has shown each picture (picture_use.py, the /pictures page): {url: times}. */
+  const shownTimes = i => (st.use || {})[i.url] || 0;
+  const is34 = i => i.width > 0 && i.height > 0 && Math.abs(i.width / i.height - 0.75) < 0.03;
+  /* Her most-shown 3:4 picture that is still in use, or null when the game has not shown one yet. */
+  function mostShown(cid) {
+    const best = (st.lib || []).filter(i => i.kind === "persona" && i.subject === cid && i.type === "image"
+      && i.enabled !== false && !i.missing && is34(i) && shownTimes(i) > 0)
+      .sort((a, b) => shownTimes(b) - shownTimes(a) || String(b.added || "").localeCompare(String(a.added || "")))[0];
+    return best || null;
+  }
+  function useMostShown(cid) {
+    const best = mostShown(cid), c = C()[cid];
+    if (!best || !c || (c.portrait === best.url && !c.portrait_video)) return false;
+    c.portrait = best.url;
+    c.portrait_video = "";
+    return true;
+  }
+  /* A port face shows her most-shown picture (3:4 first), then her newest. */
+  function facePics(port, role) {
+    return (st.lib || []).filter(i => i.kind === "port" && i.subject === port && (i.roles || []).includes(role)
+      && i.type === "image" && i.enabled !== false && !i.missing)
+      .sort((a, b) => (is34(b) - is34(a)) || shownTimes(b) - shownTimes(a) || String(b.added || "").localeCompare(String(a.added || "")));
+  }
+  function facePortrait(port, role, big) {
+    const pic = facePics(port, role)[0];
+    return `<div class="cv-portrait${big ? " big" : ""}" style="--cv:${FACE_COLOR}">${pic
+      ? `<img src="${e(pic.url)}" alt="${e(faceName(port, role))}" loading="lazy">`
+      : `<span>${e(faceRole(role).charAt(0))}</span><small>${st.lib ? "No picture yet" : "Looking for her pictures…"}</small>`}</div>`;
+  }
+  function faceCard(port, role) {
+    return `<article class="cv-card" data-cvface="${e(port)}|${e(role)}" style="--cv:${FACE_COLOR}" tabindex="0">
+      ${facePortrait(port, role)}
+      <div class="cv-plate"><b>${e(faceName(port, role))}</b><span>Picture only</span></div>
+      <div class="cv-body"><q>${e(F()[port][role].who)}</q></div></article>`;
+  }
+  async function loadLib() {
+    st.libLoading = true;
+    const [res, use] = await Promise.all([api("media/library"), api("picture-use?n=0")]);
+    st.lib = res && res.ok ? (res.items || []) : [];
+    st.use = {};
+    ((use && use.ok && use.top) || []).forEach(r => { st.use[r.url] = r.n; });
+    st.libLoading = false;
+    if (section !== "cast" || st.open) return;
+    if (st.face) redraw(); else relist();
+  }
+  function listing() {
+    const groups = S().card_groups.map(([g, label]) => [g, label, Object.keys(C())
+      .filter(cid => groupOf(cid) === g && matches([cid, shown(cid), C()[cid].title, C()[cid].origin].join(" "))).map(castCard)]);
+    const faces = [];
+    Object.keys(F()).forEach(port => S().face_roles.forEach(([role]) => {
+      if (matches(faceName(port, role) + " " + F()[port][role].who)) faces.push(faceCard(port, role));
+    }));
+    groups.push(["faces", "Port faces", faces]);
+    return groups.filter(([g, , cards]) => cards.length && (!st.filter.group || st.filter.group === g)).map(([, label, cards]) =>
+      `<h2 class="cv-group">${e(label)} <small class="muted">${cards.length}</small></h2><section class="cv-grid">${cards.join("")}</section>`).join("")
+      || `<p class="muted">Nobody matches.</p>`;
+  }
+  function relist() { const el = document.getElementById("cvlist"); if (el) el.innerHTML = listing(); }
   function grid() {
-    const cards = Object.keys(C()).map(cid => {
-      const c = C()[cid];
-      return `<article class="cv-card" data-cvopen="${e(cid)}" style="--cv:${e(c.color)}" tabindex="0">
-        ${portrait(cid)}
-        <div class="cv-plate"><b>${e(shown(cid))}</b><span>${e(c.title)}</span></div>
-        <div class="cv-body">
-          <div class="cv-voice"><span>🎙 ${e(voiceLabel(c.voice_id))}</span>${voiceWarn(c.voice_id)}</div>
-          <q>${e(c.catchphrase)}</q>
-          ${bars(c)}
-          <div class="cv-foot">${playBtn(cid, c.catchphrase, "Hear")}<small>${linesFor(cid).length === 1 ? "1 line" : linesFor(cid).length + " lines"}</small></div>
-        </div></article>`;
-    }).join("");
-    return `<section class="cv-grid">${cards}
-      <article class="cv-card cv-new"><div><h3>New character</h3><p class="help">A short key: lower-case letters, digits and _.</p>
-        <input type="text" id="cvnewkey" placeholder="e.g. harbourmaster" maxlength="24"><button type="button" data-cvadd="1">Add to the cast</button></div></article>
-    </section>`;
+    if (!st.lib && !st.libLoading) loadLib();
+    const chip = (g, label) => `<button type="button" data-cvgroup="${e(g)}" class="${st.filter.group === g ? "primary" : ""}">${e(label)}</button>`;
+    return `<section class="card cv-filter"><div class="row">
+        <input type="search" id="cvfilter" placeholder="Find by name, title or place" value="${e(st.filter.q)}">
+        ${chip("", "Everyone")}${S().card_groups.map(([g, label]) => chip(g, label)).join("")}${chip("faces", "Port faces")}</div>
+        <div class="row"><button type="button" data-cvmostall="1" title="For each character: her 3:4 picture the game has shown most (the counts on the Pictures page)">Set every portrait to her most-shown picture</button>
+          <span class="help">Uses the counts on the <a href="/pictures" target="_blank" rel="noopener">Pictures page</a>. Only 3:4 pictures still in use. Save &amp; apply to keep them.</span></div></section>
+      <div id="cvlist">${listing()}</div>
+      <section class="cv-grid">
+        <article class="cv-card cv-new"><div><h3>New character</h3><p class="help">A short key: lower-case letters, digits and _.</p>
+          <input type="text" id="cvnewkey" placeholder="e.g. harbourmaster" maxlength="24"><button type="button" data-cvadd="1">Add to the cast</button></div></article>
+      </section>`;
+  }
+
+  function faceDetail(key) {
+    const [port, role] = key.split("|"), f = (F()[port] || {})[role];
+    if (!f) { st.face = null; return overview(); }
+    if (!st.lib && !st.libLoading) loadLib();
+    const n = facePics(port, role).length, was = ((S().face_defaults || {})[port] || {})[role] || null;
+    return `<div class="head"><h1>${e(faceName(port, role))}</h1><button type="button" data-cvback="1">← All characters</button></div>
+      <p class="intro">Picture only. She has no voice or lines of her own: the cast speaks over her picture while the house is in ${e(portName(port))}. Changes apply with Save &amp; apply.</p>
+      <div class="cv-detail" style="--cv:${FACE_COLOR}">
+        <aside>${facePortrait(port, role, true)}
+          <p class="help">${st.lib ? (n === 1 ? "1 picture" : n + " pictures") + " in the Media Gallery." : ""} Her pictures are filed under Ports, ${e(portName(port))}, with the use "${e(faceRole(role))}". Paint or pick them there.</p></aside>
+        <div class="cv-main"><section class="card"><h2>Her look</h2>
+          <p class="help">This is the one place her look is written. The Media Gallery puts her prompt together from these three pieces and adds the props and setting of her role.</p>
+          ${was ? `<p class="help"><b>Left:</b> her wording now. <b>Right:</b> the original she shipped with. Copy from it, or use "put back".</p>` : ""}
+          <div class="fields">${S().face_fields.map(([k, label, help]) => `<div class="f wide"><label><span>${e(label)}</span></label>
+            <div class="${was ? "cv-pair" : ""}"><textarea data-pf="${e(k)}" rows="2" maxlength="400">${e(f[k])}</textarea>
+              ${was ? `<div class="cv-orig"><textarea rows="2" readonly tabindex="-1" aria-label="Original wording of ${e(label)}">${e(was[k] || "")}</textarea>
+                <button type="button" class="link" data-cvfaceorig="${e(k)}" title="Put the original wording back in the box on the left">put back</button></div>` : ""}</div>
+            ${help ? `<small>${e(help)}</small>` : ""}</div>`).join("")}</div>
+        </section></div></div>`;
   }
 
   function whoReads() {
@@ -192,6 +288,90 @@
         <div class="row"><button type="button" data-cvlib="1">Change her voice in the Voice Library</button></div></div>`;
   }
 
+  /* ---- Her look: the Persona Sheet. The server composes every prompt (persona_sheet.py); none is built here. */
+  const pv = { key: "", prompt: "", error: "", words: 0, used: [], timer: 0 };
+  function lookPick() { if (!st.lookPick) st.lookPick = { shot: "portrait", look: S().portrait_look, mood: "", own: "", place: "" }; return st.lookPick; }
+  /* The mood sent to the composer: your own words when written, else the one picked from the list. */
+  const moodNow = () => lookPick().own.trim() || lookPick().mood;
+  function pvKey(cid) { const c = C()[cid]; return JSON.stringify([cid, c.age, c.look, lookPick()]); }
+  function lookFull(c) { return S().look_needed.every(k => String(c.look[k] || "").trim()); }
+  function showPreview() {
+    const box = document.getElementById("cvprompt"), note = document.getElementById("cvpromptnote");
+    if (!box || !note) return;
+    box.value = pv.prompt;
+    note.textContent = pv.error || pv.words + " words. Sent to the AI farm on .213 exactly as shown.";
+    note.style.color = pv.error ? "var(--bad, #e2674f)" : "";
+    // Every field says whether it is in the prompt shown: a change to one that is not would change nothing below.
+    document.querySelectorAll("[data-cvuse]").forEach(el => {
+      const inIt = pv.used.includes(el.dataset.cvuse);
+      el.textContent = pv.error ? "" : inIt ? "in this picture" : "not in this picture";
+      el.classList.toggle("on", inIt && !pv.error);
+      el.closest(".f").classList.toggle("cv-unused", !inIt && !pv.error);
+    });
+  }
+  async function preview(cid) {
+    if (!C()[cid]) return;
+    const key = pvKey(cid), c = C()[cid];
+    const res = await post("cast/prompt", { age: c.age, look: c.look, pick: lookPick().look, shot: lookPick().shot, mood: moodNow(), place: lookPick().place });
+    if (!C()[cid] || key !== pvKey(cid)) return;      // she was edited again while this was on its way
+    Object.assign(pv, { key, prompt: res.ok ? res.prompt : "", error: res.ok ? "" : (res.error || "Could not compose her prompt."), words: res.words || 0, used: res.used || [] });
+    showPreview();
+  }
+  function previewSoon(cid) { clearTimeout(pv.timer); pv.timer = setTimeout(() => preview(cid), 350); }
+
+  function lookCard(cid, c) {
+    if (!c.look) c.look = {};
+    const fresh = pv.key === pvKey(cid);
+    if (!fresh) previewSoon(cid);
+    const groups = [];
+    // The wording she shipped with, shown read-only beside each box so it can always be copied back.
+    const shipped = (S().defaults[cid] || {}).look || null;
+    S().look_fields.forEach(([k, label, group, help]) => {
+      let g = groups.find(x => x[0] === group);
+      if (!g) groups.push(g = [group, []]);
+      const v = e(c.look[k] || ""), need = S().look_needed.includes(k) && !String(c.look[k] || "").trim();
+      const orig = shipped ? String(shipped[k] || "") : null;
+      g[1].push(`<div class="f wide"><label><span>${e(label)}</span>${need ? `<b class="muted">needed</b>` : `<em class="cv-use" data-cvuse="${k}"></em>`}</label>
+        <div class="${orig === null ? "" : "cv-pair"}">
+          ${k === "heritage" ? `<input type="text" data-cl="${k}" value="${v}" maxlength="600">` : `<textarea data-cl="${k}" rows="2" maxlength="600">${v}</textarea>`}
+          ${orig === null ? "" : `<div class="cv-orig"><textarea rows="2" readonly tabindex="-1" aria-label="Original wording of ${e(label)}">${e(orig)}</textarea>
+            <button type="button" class="link" data-cvorig="${k}" title="Put the original wording back in the box on the left">put back</button></div>`}
+        </div>
+        ${help ? `<small>${e(help)}</small>` : ""}</div>`);
+    });
+    const opt = (v, label, cur) => `<option value="${e(v)}" ${v === cur ? "selected" : ""}>${e(label)}</option>`;
+    const cap = s => s.charAt(0).toUpperCase() + s.slice(1).replace(/_/g, " ");
+    const full = st.lookFull = lookFull(c);      // as drawn: a field emptied or filled since then redraws the card
+    return `<section class="card"><h2>Her look</h2>
+      <p class="help"><b>The prompt at the bottom rebuilds as you type.</b> No need to save or reload first. Each box is marked "in this picture" or "not in this picture" for the Shot and Look chosen there: a box marked "not in this picture" does not change that prompt.</p>
+      ${shipped ? `<p class="help"><b>Left:</b> her wording now, yours to change. <b>Right:</b> the original she shipped with, which never changes. Copy from it, or use "put back". You can generate from changed wording without saving it.</p>` : ""}
+      <p class="help">This is the one place this persona's look is written. Every picture is put together from these pieces: the portrait, the wallpaper and the scene pictures. The age comes from Age above; the word "adult" and the age are always added for you. Taipan Trader makes fully dressed, family-friendly pictures only.</p>
+      ${groups.map(([name, rows]) => `<h3>${e(name)}</h3><div class="fields">${rows.join("")}</div>`).join("")}
+      ${c.prompt_before_sheet ? `<details><summary>Your earlier hand-written prompt (kept for reference, not used)</summary><p class="small">${e(c.prompt_before_sheet)}</p></details>` : ""}
+      <h3>Make a portrait</h3>
+      ${full ? `<div class="fields">
+          <div class="f"><label><span>Shot</span></label><select data-cvpick="shot">${opt("portrait", "Portrait, 3:4", lookPick().shot)}${opt("wide", "Wide scene, 16:9 wallpaper", lookPick().shot)}</select></div>
+          <div class="f"><label><span>Mood</span></label><select data-cvpick="mood">${opt("", "Her usual expression", lookPick().mood)}${S().moods.map(m => opt(m, cap(m), lookPick().mood)).join("")}</select></div>
+          <div class="f wide"><label><span>Somewhere else, for this picture</span></label>
+            <textarea data-cvpick="place" rows="2" maxlength="400" placeholder="e.g. riding a motorcycle along the desert roads of Nevada">${e(lookPick().place)}</textarea>
+            <small>What she is doing and where. While this has anything in it she is painted there, with her face, her pose and her clothes. Her home setting, wide scene and light are left out so they cannot fight it. Not saved with her card.</small></div>
+          <div class="f wide"><label><span>Or a mood in your own words</span></label>
+            <input type="text" data-cvpick="own" value="${e(lookPick().own)}" maxlength="200" placeholder="e.g. laughing with her head thrown back, one hand shading her eyes">
+            <small>Used instead of the Mood above while this has anything in it. It goes into the prompt just before the style line.</small></div>
+          <div class="f wide"><label><span>The prompt this makes</span></label>
+            <textarea id="cvprompt" rows="6" class="code" readonly>${fresh ? e(pv.prompt) : ""}</textarea>
+            <small id="cvpromptnote">${fresh ? e(pv.error || pv.words + " words. Sent to the AI farm on .213 exactly as shown.") : "Putting it together…"}</small></div>
+        </div>`
+        : `<div class="fields"><div class="f wide"><label><span>Typed prompt</span></label>
+            <textarea data-cf="portrait_prompt" rows="5" class="code">${e(c.portrait_prompt)}</textarea>
+            <small>Used until every field marked "needed" is filled in. After that her prompt is put together from her look.</small></div></div>`}
+      <div class="row"><button type="button" class="cv-generate" data-cvgenerate="1" ${st.generating ? "disabled" : ""}>
+        ${st.generating === cid ? "Painting portrait…" : full && lookPick().shot === "wide" ? "Paint this wide scene" : "Generate new portrait"}</button>
+        <span class="help">${full && lookPick().shot === "wide" ? "Queued on the AI farm and filed in the Media Gallery as her wallpaper. Her portrait is not changed."
+          : "The finished image becomes this character's portrait. Save &amp; apply to keep it."}
+          ${full && lookPick().place.trim() ? " A picture made somewhere else is filed with her other pictures and can show in the game: switch it off in the Media Gallery if it was only a test." : ""}</span></div></section>`;
+  }
+
   function detail(cid) {
     const c = C()[cid];
     const fld = (k, label, attrs, help) => `<div class="f"><label><span>${e(label)}</span></label><input type="text" data-cf="${k}" value="${e(c[k])}" ${attrs || ""}>${help ? `<small>${e(help)}</small>` : ""}</div>`;
@@ -209,8 +389,9 @@
       <div class="cv-detail" style="--cv:${e(c.color)}">
         <aside>${portrait(cid, true)}
           <div class="row"><button type="button" class="pick cv-pick" data-cvgallery="${e(cid)}" title="Pick from ${e(shown(cid))}'s pictures in the Media Gallery">Choose portrait</button>
+            <button type="button" data-cvmost="${e(cid)}" title="Her 3:4 picture the game has shown most (the counts on the Pictures page)">Use her most-shown</button>
             ${c.portrait || c.portrait_video ? `<button type="button" class="link" data-cvnoimg="1">remove</button>` : ""}</div>
-          <p class="help">Pick from her pictures or video clips in the Media Gallery (3:4 works best), or make a new picture with the prompt below. A clip plays muted and loops; its picture stays her still wherever a picture is needed.</p>
+          <p class="help">Pick from her pictures or video clips in the Media Gallery (3:4 works best), or make a new picture from her look below. A clip plays muted and loops; its picture stays her still wherever a picture is needed.</p>
           ${bars(c)}
           <div class="cv-stats-edit">${S().stat_keys.map(k => `<label><span>${e(S().stat_labels[k])}</span>
             <input type="range" min="0" max="10" step="1" value="${c.stats[k]}" data-cs="${k}"></label>`).join("")}</div>
@@ -240,12 +421,7 @@
             ${area("bio", "Story", 5)}
             ${area("quirk", "Quirk", 2)}${area("vice", "Weakness", 2)}${area("secret", "Secret", 2, "Shown only here, on the Admin page.")}
           </div></section>
-          <section class="card"><h2>Portrait prompt</h2>
-            <p class="help">This is the one place this persona's look is edited. It is sent directly to the AI farm on .213, and the identity (everything before the costume: face, age, origin, setting) also carries into the portrait and wallpaper pictures. Taipan Trader makes fully dressed, family-friendly pictures only.</p>
-            <textarea data-cf="portrait_prompt" rows="5" class="code">${e(c.portrait_prompt)}</textarea>
-            <div class="row"><button type="button" class="cv-generate" data-cvgenerate="1" ${st.generating ? "disabled" : ""}>
-              ${st.generating === cid ? "Painting portrait…" : "Generate new portrait"}</button>
-              <span class="help">The finished image becomes this character's portrait. Save &amp; apply to keep it.</span></div></section>
+          ${lookCard(cid, c)}
           <section class="card"><h2>Lines ${e(shown(cid))} reads</h2>
             ${mine.length ? `<ul class="cv-mylines">${mine.map(([k, t]) => `<li><code>${e(k)}</code> ${e(sample(t))}</li>`).join("")}</ul>`
               : `<p class="muted">None yet. Give them lines under Who reads what.</p>`}
@@ -257,7 +433,7 @@
   function render() {
     if (st.open && !C()[st.open]) st.open = null;
     if (!st.voices && !st.loading && !st.voicesErr && S().key.has_key) loadVoices(false);
-    return (typeof voiceTabs === "function" ? voiceTabs("cast") : "") + `<div id="cast">${st.open ? detail(st.open) : overview()}</div>`;
+    return (typeof voiceTabs === "function" ? voiceTabs("cast") : "") + `<div id="cast">${st.open ? detail(st.open) : st.face ? faceDetail(st.face) : overview()}</div>`;
   }
   function redraw() {
     const m = $m();
@@ -406,14 +582,29 @@
   function onInput(ev) {
     if (section !== "cast") return;
     const el = ev.target, d = el.dataset;
+    if (el.id === "cvfilter") { st.filter.q = el.value; return relist(); }
+    if (d.pf && st.face) { const [port, role] = st.face.split("|"); F()[port][role][d.pf] = el.value; return changed(); }
     if (d.cf && st.open) {
       const c = C()[st.open];
       let v = el.value;
       if (d.cf === "age") { v = parseInt(v, 10); el.classList.toggle("bad", !(v >= 18 && v <= 150)); if (!(v >= 18 && v <= 150)) return; }
       if (d.cf === "speaking_rate") { v = Number(v); const b = el.parentNode.querySelector("label b"); if (b) b.textContent = v.toFixed(2) + "×"; }
       c[d.cf] = v;
+      if (d.cf === "age") previewSoon(st.open);
       if (["name", "brand_link", "color"].includes(d.cf) && ev.type === "change") redraw();
       return changed();
+    }
+    if (d.cl && st.open) {
+      const c = C()[st.open];
+      c.look[d.cl] = el.value;
+      if (ev.type === "change" && st.lookFull !== lookFull(c)) redraw(); else previewSoon(st.open);
+      return changed();
+    }
+    if (d.cvpick && st.open) {
+      lookPick()[d.cvpick] = el.value;
+      // The button and its note say what will be painted: redraw when that changes.
+      if (ev.type === "change" && (d.cvpick === "shot" || d.cvpick === "place")) return redraw();
+      return previewSoon(st.open);
     }
     if (d.cs && st.open) { C()[st.open].stats[d.cs] = parseInt(el.value, 10); if (ev.type === "change") redraw(); return changed(); }
     if (d.cvv) {
@@ -439,7 +630,7 @@
 
   async function onClick(ev) {
     if (section !== "cast") return;
-    const el = ev.target.closest("[data-cvopen], button");
+    const el = ev.target.closest("[data-cvopen], [data-cvface], button");
     if (!el) return;
     const d = el.dataset;
     if (d.cvplay !== undefined) {
@@ -448,14 +639,57 @@
     }
     if (d.cvopen && !ev.target.closest("button, input")) { st.open = d.cvopen; stop(); redraw(); return window.scrollTo(0, 0); }
     if (d.cvlib) { stop(); return go("voices"); }
-    if (d.cvback) { st.open = null; stop(); redraw(); return window.scrollTo(0, 0); }
+    if (d.cvorig && st.open) {
+      const c = C()[st.open], orig = ((S().defaults[st.open] || {}).look || {})[d.cvorig];
+      if (orig === undefined || c.look[d.cvorig] === orig) return;
+      c.look[d.cvorig] = orig;
+      changed();
+      return redraw();
+    }
+    if (d.cvfaceorig && st.face) {
+      const [port, role] = st.face.split("|"), was = ((S().face_defaults || {})[port] || {})[role];
+      if (!was) return;
+      F()[port][role][d.cvfaceorig] = was[d.cvfaceorig] || "";
+      changed();
+      return redraw();
+    }
+    if (d.cvgroup !== undefined) { st.filter.group = d.cvgroup; return redraw(); }
+    if (d.cvface && !ev.target.closest("button, input")) { st.face = d.cvface; stop(); redraw(); return window.scrollTo(0, 0); }
+    if (d.cvback) { st.open = null; st.face = null; stop(); redraw(); return window.scrollTo(0, 0); }
     if (d.cvtry) return play(d.cvtry, document.getElementById("cvtry").value, d.cvtry + "|try");
     if (d.cvtryline) return play(d.cvtryline, document.getElementById("cvline").value, d.cvtryline + "|line");
     if (d.cvgallery) return openGallery(d.cvgallery);
+    if (d.cvmost || d.cvmostall) {
+      if (!st.lib) { if (!st.libLoading) loadLib(); return toast("Still reading the Media Gallery. Try again in a moment.", true); }
+      if (d.cvmost) {
+        const best = mostShown(d.cvmost);
+        if (!best) return toast("The game has not shown a 3:4 picture of her yet.", true);
+        const set = useMostShown(d.cvmost);
+        if (set) changed();
+        redraw();
+        const times = shownTimes(best) === 1 ? "once" : shownTimes(best) + " times";
+        return toast(set ? "Portrait set to her most-shown picture (shown " + times + "). Save & apply to keep it."
+          : "That is already her portrait (shown " + times + ").");
+      }
+      const ids = Object.keys(C()), set = ids.filter(useMostShown).length, none = ids.filter(cid => !mostShown(cid)).length;
+      if (set) changed();
+      redraw();
+      return toast(set + (set === 1 ? " portrait" : " portraits") + " changed" + (none ? ", " + none + " with no shown 3:4 picture left as they were" : "")
+        + (set ? ". Save & apply to keep them." : "."));
+    }
     if (d.cvnoimg) { C()[st.open].portrait = ""; C()[st.open].portrait_video = ""; changed(); return redraw(); }
     if (d.cvgenerate) {
-      const cid = st.open, prompt = (C()[cid].portrait_prompt || "").trim();
-      if (!prompt) return toast("Write a portrait prompt first.", true);
+      const cid = st.open, full = lookFull(C()[cid]);
+      if (full && pv.key !== pvKey(cid)) { clearTimeout(pv.timer); await preview(cid); }
+      if (full && pv.error) return toast(pv.error, true);
+      const prompt = (full ? pv.prompt : C()[cid].portrait_prompt || "").trim();
+      if (!prompt) return toast("Fill in her look first.", true);
+      if (full && lookPick().shot === "wide") {      // her wide scene: a wallpaper job, as tools/queue_master_shots.py files it
+        const look = lookPick().look, clean = look === "clean";
+        const job = await post("media/generate", { kind: "persona", subject: cid, roles: ["wallpaper"], prompt, aspect: "16:9", count: 1,
+          nsfw: clean ? "no" : "yes", tags: "master-shot, wallpaper, " + look + (clean ? ", clean" : "") });
+        return toast(job.ok ? (job.msg || "Queued.") + " Find it in the Media Gallery under her wallpaper pictures." : job.error, !job.ok);
+      }
       st.generating = cid;
       redraw();
       const res = await post("imagegen/portrait", { character: cid, prompt });
@@ -489,7 +723,7 @@
       C()[key] = { name: key.charAt(0).toUpperCase() + key.slice(1).replace(/_/g, " "), title: "", brand_link: "", age: 35,
         origin: "", home_port: "", color: "#" + Math.floor(0x404040 + Math.random() * 0x9f9f9f).toString(16).padStart(6, "0").slice(0, 6),
         portrait: "", voice_id: "", speaking_rate: 1.0, delivery: "", catchphrase: "", bio: "", quirk: "", vice: "", secret: "",
-        stats: { cunning: 5, nerve: 5, charm: 5, greed: 5 }, portrait_prompt: "" };
+        stats: { cunning: 5, nerve: 5, charm: 5, greed: 5 }, portrait_prompt: "", look: {} };
       st.open = key;
       changed();
       redraw();

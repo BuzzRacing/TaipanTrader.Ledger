@@ -1,0 +1,10 @@
+Built-in ImageGen, transparent background enabled.
+Reference: 05-voyage-expanded-map-v01.png
+
+Squall
+
+Game asset for Crimson Ledger. Match the painted maritime chart weather treatment in the supplied mockup, used only as style reference. Single isolated meteorological overlay with real transparent alpha and a clean cutout silhouette. Landscape 3:2, entirely contained with margins on all edges. Designed to be composited over peacock teal water on a live relief chart. Hand-painted realistic storm clouds, readable at small scale, charcoal-blue shadows and silver-gray edges. No map, terrain, sea, ships, labels, border, symbols, compass, UI, lightning, background gradients or rectangle. Preserve genuinely clear alpha outside the clouds and rain. Show a compact squall bank, seen from high above and slightly oblique; several slate cloud lobes with softly tapered thin diagonal rain streaks hanging beneath, feathering into transparent alpha.
+
+Typhoon
+
+Game asset for Crimson Ledger. Match the painted maritime chart weather treatment in the supplied mockup, used only as style reference. Single isolated meteorological overlay with real transparent alpha and a clean cutout silhouette. Landscape 3:2, entirely contained with margins on all edges. Designed to be composited over peacock teal water on a live relief chart. Hand-painted realistic storm clouds, readable at small scale, charcoal-blue shadows and silver-gray edges. No map, terrain, sea, ships, labels, border, symbols, compass, UI, lightning, background gradients or rectangle. Preserve genuinely clear alpha outside the clouds and rain. Show an overhead circular tropical typhoon with an unmistakable dark clear eye, tight curved charcoal and silver cloud bands, outer wisps feather into transparent alpha, dramatic but legible at small scale.

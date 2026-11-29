@@ -1,0 +1,30 @@
+/* Admin > Needs Attention, and its entry at the top of the left menu. */
+#nav .na-nav { display: flex; align-items: center; justify-content: space-between; gap: .6rem; width: 100%; min-height: 52px;
+  margin-bottom: .62rem; padding: .55rem .85rem; text-align: left; color: #f7e6c4; border: 1px solid #6c5335; border-radius: 2px;
+  background: linear-gradient(155deg, #3a2812, #16120e 70%); box-shadow: 0 4px 12px #0007; font: 400 1.15rem/1.1 var(--serif); }
+#nav .na-nav:hover { color: #ffdf94; border-color: #c49b64; }
+#nav .na-nav.on { border-color: #d9b457; box-shadow: inset 3px 0 #d9b457, 0 4px 14px #0009; }
+.na-badge { flex: none; min-width: 1.7rem; padding: .1rem .45rem; border-radius: 999px; background: var(--brass); color: #1b130d;
+  font: 700 .82rem var(--sans); text-align: center; }
+
+.na-row { display: grid; grid-template-columns: 6rem minmax(0, 1fr) auto; gap: 1rem; align-items: start; padding: .9rem 0;
+  border-top: 1px solid var(--line); }
+.na-row:first-of-type { border-top: 0; padding-top: .2rem; }
+.na-count { color: var(--brass); font: 700 2rem/1.1 var(--sans); font-variant-numeric: tabular-nums; text-align: right; }
+.na-body h3 { margin: 0; font-size: 1.1rem; }
+.na-pics { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; }
+.na-pic { width: 84px; height: 112px; padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 3px; cursor: pointer; }
+.na-pic:hover { border-color: var(--brass); }
+.na-pic img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.na-lines { display: grid; gap: .15rem; margin-top: .45rem; }
+.na-line { overflow: hidden; font-size: .86rem; text-overflow: ellipsis; white-space: nowrap; }
+.na-actions { display: grid; gap: .45rem; align-self: center; min-width: 12rem; text-align: center; }
+.na-actions button { white-space: nowrap; }
+.na-note { padding: .6rem .9rem; border: 1px solid var(--green); border-radius: 3px; }
+.na-note.bad { border-color: var(--red); }
+
+@media (max-width: 700px) {
+  .na-row { grid-template-columns: 4rem minmax(0, 1fr); }
+  .na-count { font-size: 1.5rem; }
+  .na-actions { grid-column: 2; justify-self: start; }
+}

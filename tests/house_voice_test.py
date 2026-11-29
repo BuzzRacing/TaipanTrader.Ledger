@@ -63,7 +63,7 @@ def _planner(rating):
 def test_voice_reads_the_new_style_and_family_the_old():
     for rating in ("historical", "family"):
         plan, text = _planner(rating)
-        for key in ("m.bought", "l.robbed", "l.sank_all", "m.gift.warm.3", "l.customs_welcome.4", "m.ship_joined"):
+        for key in ("m.bought", "l.robbed", "l.sank_all", "m.gift.warm.3", "l.customs_welcome.4", "m.ship_sold"):
             fields = {n: "Rice" for n in names(text[key])}
             shown = re.sub(r"\{(\w+)\}", lambda m: "27" if m.group(1) in AMOUNTS else fields[m.group(1)], text[key])
             k, _f = plan.matcher.match(shown)

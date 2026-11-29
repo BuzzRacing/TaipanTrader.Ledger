@@ -18,6 +18,7 @@ function inside(p,polygon){
   return hit;
 }
 const keys=Object.keys(ports), failures=[];
+let safeLanes=0;
 for(const from of keys)for(const to of keys){
   if(from===to)continue;
   const route=Motion.plan(network,ports,from,to);
@@ -29,6 +30,11 @@ for(const from of keys)for(const to of keys){
   const reverse=Motion.plan(network,ports,to,from);
   assert.ok(Math.abs(route.length-reverse.length)<1e-6,'reverse voyages take the same course');
   const frame=Motion.frame(route),tx=Math.min(0,Math.max(1000-1000*frame.zoom,500-frame.cx*frame.zoom)),ty=Math.min(0,Math.max(600-600*frame.zoom,300-frame.cy*frame.zoom));
+  const lane=Motion.intercept(route,polygons);
+  if (lane) {
+    safeLanes++;
+    for (let i=0;i<=100;i++) assert.ok(!polygons.some(poly=>inside(Motion.sample(lane,i/100),poly)),`${from} -> ${to} pirate lane remains at sea`);
+  }
   for(let i=0;i<=Math.ceil(route.length/2);i++){
     const p=Motion.sample(route,i/Math.ceil(route.length/2));
     assert.ok(Object.values(p).every(Number.isFinite));
@@ -39,10 +45,11 @@ for(const from of keys)for(const to of keys){
   }
 }
 assert.deepEqual(failures,[]);
+assert.equal(safeLanes,keys.length*(keys.length-1),'every directed voyage has a safe approach path');
 const west=Motion.plan(network,ports,'calcutta','hongkong');
 assert.ok(west.keys.includes('malacca_south') && west.keys.includes('singapore'),'Bengal voyages round Malaya');
 const gulf=Motion.plan(network,ports,'bangkok','hongkong');
 assert.ok(gulf.keys.includes('vietnam_cape'),'Gulf voyages round southern Vietnam');
 assert.equal(Motion.plan(network,ports,'missing','hongkong'),null);
 assert.throws(()=>Motion.validate({...network,edges:[['missing','bengal']]}),/Invalid sea route edge/);
-console.log(`Table sea routes: ${keys.length*(keys.length-1)} directed voyages, coasts, reverse symmetry, endpoints and camera bounds passed`);
+console.log(`Table sea routes: ${keys.length*(keys.length-1)} directed voyages, ${safeLanes} safe pirate lanes, coasts and camera bounds passed`);

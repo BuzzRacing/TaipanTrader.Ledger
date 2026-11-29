@@ -36,13 +36,13 @@ _CACHE_MAX = 64
 # Actions whose silver change counts as a cost or income line in "where the silver went".
 ACTION_LINES = {"buy_gun": "guns", "buy_cannon": "guns", "fill_cannons": "guns", "sell_gun": "guns_sold", "sell_cannon": "guns_sold",
                 "repair": "repairs", "buy_ship": "ships_bought", "sell_ship": "ships_sold", "trade_down": "ships_sold",
-                "protection": "protection", "gift": "gift", "depot": "depot"}
+                "protection": "protection", "gift": "gift", "depot": "depot", "shares": "shares", "estate": "estate"}
 
 # Who took (or paid) each line, for "who got your silver": a cast member or port role the screen can picture.
 TAKERS = {"dues": "mayor", "gift": "mayor", "customs": "officer", "loan_interest": "lender", "bank_interest": "banker",
           "repairs": "shipwright", "ships_bought": "shipwright", "guns": "shipwright", "protection": "agent",
           "parley": "pirates", "plundered": "pirates", "robbed": "thieves", "wh_robbed": "thieves",
-          "seized": "officer", "depot": "warehouse", "wh_rent": "warehouse"}
+          "seized": "officer", "depot": "warehouse", "wh_rent": "warehouse", "contracts": "mayor", "tips": "officer"}
 
 
 # ------------------------------------------------------------- reading --
@@ -175,8 +175,10 @@ class _House:
                        "escaped": 0, "broke_off": 0, "plundered": 0, "driven_off": 0, "ships_lost": 0,
                        "seizures": 0, "robbed": 0, "wrecks": 0, "booty": 0, "plunder_value": 0,
                        "seized_value": 0, "fines": 0, "robbed_value": 0, "wreck_cash": 0, "wreck_cargo_value": 0,
-                       "cargo_lost_value": 0, "enemy_sunk": 0, "shots": 0, "hits": 0}
+                       "cargo_lost_value": 0, "enemy_sunk": 0, "shots": 0, "hits": 0,
+                       "bankruptcies": 0, "rot_value": 0, "jail_drink": 0}
         self.events = []        # notable moments, for the timeline markers
+        self.blows = []         # every loss with what it cost, for the Voyage Chronicle's worst month
         self.port_month = {}    # (port, turn) -> realised profit
         self.port_good = {}     # (port, good) -> realised profit
         self.port_stats = {}    # port -> visits, sales, buys, profit
@@ -188,6 +190,7 @@ class _House:
         self.tips = []          # hot tips and price tips from the Registrar and the port officers
         self.promotions = []    # commissions from the Mayor
         self.loans = {"borrowed": 0, "repaid": 0, "deposited": 0, "withdrawn": 0}
+        self.jail = {"arrests": 0, "months": 0, "drunk": 0, "spoiled_value": 0}
 
     def _c(self, good):
         return self.cargo.setdefault(good, {"good": good, "bought_qty": 0, "bought_cost": 0, "sold_qty": 0,
@@ -232,6 +235,31 @@ class _House:
             c["profit"] -= v
             value += v
         return value
+
+    def shot(self, hits, turn):
+        """Cargo shot out of the hold by enemy fire (each hit may carry a "cargo" of its own)."""
+        goods = {}
+        for x in hits or ():
+            for g, q in (x.get("cargo") or {}).items():
+                goods[g] = goods.get(g, 0) + int(q or 0)
+        if not goods:
+            return
+        v = self.lose(goods, "shot", turn)
+        self.blow(turn, "battle", v)
+        if self.battle is not None:
+            self.battle["overboard"] = int(self.battle.get("overboard") or 0) + int(round(v))
+        self.perils["cargo_lost_value"] += v
+        self.line("cargo_lost", -v)
+
+    def blow(self, turn, kind, cost=0, **extra):
+        self.blows.append(dict(extra, turn=turn, kind=kind, cost=int(round(cost))))
+
+    def spoil(self, goods, turn):
+        """Cargo that rotted, in the hold or while the Captain sat in jail."""
+        v = self.lose(goods, "rot", turn)
+        self.perils["rot_value"] += v
+        self.line("rot", -v)
+        return v
 
 
 def _fleet_row(f, prices):
@@ -318,15 +346,19 @@ def _walk(events, ps, extra=None):
         if typ in ("seat_new", "seat_reclaim") and e.get("start_port"):
             h.home = e["start_port"]
             continue
-        if cat == "trade" and typ in ("buy", "sell") and e.get("good"):
+        if cat == "trade" and typ in ("buy", "sell", "buy_lot") and e.get("good"):
+            # A private lot (buy_lot) is a purchase at its own price: no dealer's cut and no posted price.
+            lot, typ = typ == "buy_lot", "sell" if typ == "sell" else "buy"
             g, q, total = e["good"], int(e.get("qty") or 0), float(e.get("total") or 0)
             port = e.get("port")
-            market = (e.get("price") or [0])[0]
+            market = (e.get("price") or [(e.get("unit") or 0) if lot else 0])[0]
             c = h._c(g)
             c["trades"] += 1
             ps_ = h._ps(port)
             t = {"turn": turn, "date": _date(turn), "port": port, "side": typ, "good": g, "qty": q,
                  "unit": e.get("unit"), "total": int(total), "market": market, "margin": e.get("margin")}
+            if lot:
+                t["lot"] = True
             m = float(e.get("margin") or 0)
             if typ == "buy":
                 units, cost = h.hold.get(g, (0, 0))
@@ -361,7 +393,7 @@ def _walk(events, ps, extra=None):
                 k2 = (port, g)
                 h.port_good[k2] = h.port_good.get(k2, 0) + profit
                 h.line("sales", total)
-            if e.get("unit") is not None:
+            if e.get("unit") is not None and not lot:
                 h.seen.setdefault(g, []).append((turn, port, e["unit"]))
             h.trades.append(t)
             continue
@@ -418,6 +450,13 @@ def _walk(events, ps, extra=None):
         if typ == "plea" and cat == "finance" and isinstance(e.get("plea"), dict) and e["plea"].get("book") == "pa_fine":
             h.line("customs", -int(e.get("paid") or 0), e["plea"].get("port"))
             continue
+        # A contraband fine answered with jail time: the seizure charged it in full, so give back what was let off.
+        if typ == "plea" and cat == "finance" and isinstance(e.get("plea"), dict) and e["plea"].get("book") == "fines":
+            off = int(e["plea"].get("amount") or 0) - int(e.get("paid") or 0)
+            if off > 0:
+                h.perils["fines"] -= off
+                h.line("seized", off)
+            continue
         if typ == "plea_auto" and cat == "jail" and e.get("book") == "pa_fine":
             h.line("customs", -int(e.get("amount") or 0), e.get("port"))
             continue
@@ -455,11 +494,51 @@ def _walk(events, ps, extra=None):
                            "good": e.get("good"), "mult": e.get("mult"), "lands": e.get("lands"), "ends": e.get("ends"),
                            "price": e.get("price")})
             continue
-        if cat == "players" and typ == "promotion":
+        if cat == "players" and typ in ("promotion", "promotion_passed"):     # passed: earned away, no ceremony
             h.promotions.append({"turn": turn, "date": _date(turn), "rank": e.get("rank"), "port": e.get("port"),
                                  "rank_id": _rank_id(e.get("rank"))})
             continue
-        if typ in ACTION_LINES and e.get("cash"):
+        if cat == "finance" and typ == "contract_done" and isinstance(e.get("contract"), dict):
+            h.line("contracts", int(e["contract"].get("fee") or 0), h.home)
+            continue
+        if cat == "market" and typ == "counter_tip":
+            h.line("tips", -int(e.get("fee") or 0), e.get("port"))
+            continue
+        if cat == "finance" and typ == "remit":
+            h.line("remit", -(float(e.get("fee") or 0) + float(e.get("lost") or 0)), e.get("port"))
+            continue
+        if cat == "finance" and typ == "shares_returned":
+            h.line("shares", int(e.get("cash") or 0))
+            continue
+        if cat == "finance" and typ == "bankrupt":
+            # The moneylender takes everything but what the crew hid: the rest of the cargo is lost at cost,
+            # and the books start again from the stake (the engine's own "bankrupt" line).
+            hid = {g: int(q) for g, q in (e.get("hid") or {}).items() if q}
+            kept = sum(h.avg(g) * q for g, q in hid.items())
+            v = h.lose({g: u - hid.get(g, 0) for g, (u, _c) in list(h.hold.items()) if u - hid.get(g, 0) > 0},
+                       "bankrupt", turn)
+            h.perils["bankruptcies"] += 1
+            h.line("bankrupt", float(e.get("stake") or 0) + float(e.get("hid_cash") or 0) + kept - float(e.get("worth") or 0))
+            h.events.append({"turn": turn, "kind": "bankrupt", "value": int(round(v))})
+            h.blow(turn, "bankrupt", v)
+            continue
+        if cat == "jail" and typ == "jail_arrest":
+            h.jail["arrests"] += 1
+            h.events.append({"turn": turn, "kind": "jail", "value": int(e.get("months") or 0)})
+            continue
+        if cat == "jail" and typ == "jail_month":
+            drunk = int(e.get("drunk") or 0)
+            h.jail["months"] += 1
+            h.jail["drunk"] += drunk
+            h.perils["jail_drink"] += drunk
+            h.line("jail_drink", -drunk, e.get("port"))
+            if e.get("spoiled"):
+                h.jail["spoiled_value"] += h.spoil(e["spoiled"], turn)
+            continue
+        if cat == "rot" and typ == "rot":
+            h.spoil(e.get("lost"), turn)
+            continue
+        if typ in ACTION_LINES and isinstance(e.get("cash"), list):
             was, now = e["cash"]
             h.line(ACTION_LINES[typ], now - was, e.get("port"))
             continue
@@ -495,6 +574,7 @@ def _walk(events, ps, extra=None):
             h.perils["robbed_value"] += v
             h.line("wh_robbed", -v, e.get("port"))
             h.events.append({"turn": turn, "kind": "robbed", "value": int(round(v))})
+            h.blow(turn, "robbed", v, port=e.get("port"))
             continue
         if typ == "robbed":
             lost = int(e.get("lost") or 0)
@@ -502,6 +582,7 @@ def _walk(events, ps, extra=None):
             h.perils["robbed_value"] += lost
             h.line("robbed", -lost)
             h.events.append({"turn": turn, "kind": "robbed", "value": lost})
+            h.blow(turn, "robbed", lost)
             continue
 
         if typ == "sailed":
@@ -517,12 +598,19 @@ def _walk(events, ps, extra=None):
             dmg = sum(x.get("damage", 0) for x in e.get("hits") or ())
             h.perils["storms"] += 1
             h.perils["storm_damage"] += dmg
+            washed = 0
+            if isinstance(e.get("cargo"), dict) and e["cargo"]:      # cargo washed overboard
+                v = h.lose(e["cargo"], "storm", turn)
+                h.perils["cargo_lost_value"] += v
+                h.line("cargo_lost", -v)
+                washed = v
             typhoon = "typhoon" in (e.get("msg") or "")
             if typhoon:
                 h.perils["typhoons"] += 1
             if h.leg is not None:
                 h.leg["perils"].append("typhoon" if typhoon else "storm")
             h.events.append({"turn": turn, "kind": "typhoon" if typhoon else "storm", "value": dmg})
+            h.blow(turn, "typhoon" if typhoon else "storm", washed, port=h.leg.get("dest") if h.leg else None)
             continue
         if typ == "offcourse" and cat == "voyage":
             h.perils["offcourse"] += 1
@@ -556,6 +644,7 @@ def _walk(events, ps, extra=None):
                     b["sunk"] = b["count"] - e.get("enemy_left", b["count"])
                 elif typ == "enemy_fire":
                     b["damage"] += sum(x.get("damage", 0) for x in e.get("hits") or ())
+                    h.shot(e.get("hits"), turn)
                 elif typ == "won":
                     b["result"], b["rounds"], b["booty"], b["sunk"] = "won", e.get("rounds", b["rounds"]), \
                         int(e.get("booty") or 0), b["count"]
@@ -565,6 +654,12 @@ def _walk(events, ps, extra=None):
                 elif typ == "broke_off":
                     b["result"], b["sunk"] = "broke_off", e.get("sunk", b["sunk"])
                     h.perils["broke_off"] += 1
+                elif typ == "ransom":               # Game 9 review: outmatched pirates paid to be let go
+                    b["result"], b["booty"] = "ransomed", int(e.get("booty") or 0)
+                    b["sunk"] = b["count"] - int(e.get("left") or 0)
+                    h.perils["ransomed"] = h.perils.get("ransomed", 0) + 1
+                    h.perils["booty"] += b["booty"]
+                    h.line("booty", b["booty"])
                 elif typ == "spared":               # Game 4 review: a small band let go for a price tip
                     b["result"] = "spared"
                     b["sunk"] = b["count"] - int(e.get("left") or 0)
@@ -574,7 +669,9 @@ def _walk(events, ps, extra=None):
                     v = h.lose(e.get("lost"), "overflow", turn)
                     b["result"], b["sunk"] = "retreated", b["count"] - e.get("enemy_left", b["count"])
                     b["damage"] += sum(x.get("damage", 0) for x in e.get("hits") or ())
-                    b["overboard"] = int(round(v))
+                    b["overboard"] = int(b.get("overboard") or 0) + int(round(v))
+                    h.blow(turn, "battle", v)
+                    h.shot(e.get("hits"), turn)
                     h.perils["retreated"] = h.perils.get("retreated", 0) + 1
                     h.perils["cargo_lost_value"] += v
                     h.line("cargo_lost", -v)
@@ -600,13 +697,27 @@ def _walk(events, ps, extra=None):
                 elif typ == "paid":
                     b["result"], b["paid"] = "paid", int(e.get("price") or 0)
                     h.perils["paid_off"] = h.perils.get("paid_off", 0) + 1
-                    h.line("protection" if e.get("tribute") else "parley", -b["paid"])
+                    how = e.get("how") if isinstance(e.get("how"), dict) else None
+                    paid = b["paid"]
+                    if how:
+                        # Silver and bank notes, plus what went on the moneylender's books (her fee is interest),
+                        # or the cargo the pirates took instead, at what it cost.
+                        paid = int(how.get("cash") or 0) + int(how.get("bank") or 0)
+                        if how.get("way") == "pay_wu":
+                            fee = int(how.get("fee") or 0)
+                            paid += int(how.get("wu") or 0) - fee
+                            h.line("loan_interest", -fee, h.home)
+                        elif how.get("way") == "pay_cargo":
+                            paid += h.lose(how.get("cargo"), "toll", turn)
+                        b["way"] = how.get("way")
+                    h.line("protection" if e.get("tribute") else "parley", -paid)
                 elif typ == "plundered":
                     v = h.lose(e.get("lost"), "plunder", turn)
                     b["result"], b["plundered"] = "plundered", int(round(v))
                     h.perils["plundered"] += 1
                     h.perils["plunder_value"] += v
                     h.line("plundered", -v)
+                    h.blow(turn, "plundered", v)
             continue
         if cat == "dice" and typ == "escape" and e.get("hit") and h.battle is not None:
             h.battle["result"] = "escaped"
@@ -619,11 +730,13 @@ def _walk(events, ps, extra=None):
                 h.battle["ships_lost"] += 1
                 h.battle["result"] = "sunk"
             h.events.append({"turn": turn, "kind": "ship_lost", "name": e.get("name")})
+            h.blow(turn, "ship_lost", 0, name=e.get("name"), ship=e.get("ship"))
             continue
         if typ == "cargo_lost":
             v = h.lose(e.get("lost"), "overflow", turn)
             h.perils["cargo_lost_value"] += v
             h.line("cargo_lost", -v)
+            h.blow(turn, "sunk_cargo", v)
             continue
         if typ == "shipwreck":
             v = h.lose(e.get("cargo"), "wreck", turn)
@@ -635,6 +748,7 @@ def _walk(events, ps, extra=None):
             if h.leg is not None:
                 h.leg["outcome"] = "wrecked"
             h.events.append({"turn": turn, "kind": "wreck", "value": int(cash + v)})
+            h.blow(turn, "wreck", cash + v)
             continue
         if typ == "arrived":
             port = e.get("port")
@@ -658,6 +772,7 @@ def _walk(events, ps, extra=None):
             if h.leg is not None:
                 h.leg["perils"].append("seized")
             h.events.append({"turn": turn, "kind": "seized", "value": int(v + fine)})
+            h.blow(turn, "seized", v + fine, port=e.get("port"))
             continue
     return houses, worth, prices_by_turn
 
@@ -871,7 +986,7 @@ def _house_summary(h, ps_row, prices_by_turn, reveal, goods, ports, months_total
         "booty": perils["booty"],
         "losses": int(round(h.perils["plunder_value"] + h.perils["seized_value"] + h.perils["fines"]
                             + h.perils["robbed_value"] + h.perils["wreck_cash"] + h.perils["wreck_cargo_value"]
-                            + h.perils["cargo_lost_value"])),
+                            + h.perils["cargo_lost_value"] + h.perils["rot_value"] + h.perils["jail_drink"])),
         "accuracy": round(h.perils["hits"] / h.perils["shots"], 3) if h.perils["shots"] else None,
         "enemy_sunk": sum(int(b.get("sunk") or 0) for b in h.battles),
         "prizes": perils.get("prizes", 0), "prize_value": perils.get("prize_value", 0),
@@ -902,7 +1017,7 @@ def _house_summary(h, ps_row, prices_by_turn, reveal, goods, ports, months_total
         "markets": _markets(h, prices_by_turn, reveal, goods, ports),
         "takers": _takers(h), "desk": _desk_summary(h), "dues": dict(h.dues), "loans": dict(h.loans),
         "tips": _tips_scored(h, last["turn"] if last else 0), "windfalls": _windfalls_for(h, windfalls, reveal),
-        "promotions": h.promotions, "fleet": h.ships_now, "home": h.home,
+        "promotions": h.promotions, "fleet": h.ships_now, "home": h.home, "jail": dict(h.jail),
         "books": books,
     }
 

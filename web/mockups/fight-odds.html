@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockups: fight-or-run odds and rot alerts</title>
+<link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="/theme.css">
+<link rel="stylesheet" href="/battle.css">
+<style>
+/* Mockup only. The battle foot (fleet, four buttons) is the game's own battle.css through .sf-scope;
+   everything prefixed x- is new and exists only on this page. */
+:root {
+  --deck-night: #15100c; --deck-lacquer: #2a1b14; --deck-oxblood: #7b2428; --deck-brass: #c9a34e;
+  --deck-jade: #2f6b5a; --deck-ivory: #f1e3c5; --deck-storm: #385467; --deck-leather: #6b452d;
+  --radius: 8px;
+  --title: "Uncial Antiqua", "Palatino Linotype", Palatino, Georgia, serif;
+  --serif: "MedievalSharp", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --sans: "Alegreya", "Palatino Linotype", Palatino, Georgia, serif;
+  --special: "Almendra SC", "Palatino Linotype", Palatino, Georgia, serif;
+}
+body {
+  --glass: color-mix(in srgb, var(--deck-night) 80%, transparent);
+  --glass-2: color-mix(in srgb, var(--deck-night) 34%, transparent);
+  --edge: color-mix(in srgb, var(--deck-brass) 32%, transparent);
+  --edge-hi: color-mix(in srgb, var(--deck-brass) 70%, transparent);
+  --brass-hi: color-mix(in srgb, var(--deck-brass) 70%, #fff3cf);
+  --jade-hi: color-mix(in srgb, var(--deck-jade) 45%, #d9fff0);
+  --blood-hi: color-mix(in srgb, var(--deck-oxblood) 40%, #ffd2c8);
+  --muted: color-mix(in srgb, var(--deck-ivory) 62%, var(--deck-leather));
+  --rule: color-mix(in srgb, var(--deck-brass) 22%, transparent);
+  margin: 0; background: var(--deck-night); color: var(--deck-ivory); font: 1.05rem/1.5 var(--sans);
+}
+button { font: inherit; }
+main { max-width: 72rem; margin: 0 auto; padding: 2rem clamp(1rem, 3vw, 2rem) 5rem; }
+h1 { margin: 0; font: 400 clamp(2rem, 4.5vw, 3.2rem)/1.05 var(--title); color: var(--brass-hi); }
+h2 { margin: 3.5rem 0 .4rem; font: 400 clamp(1.6rem, 3vw, 2.2rem)/1.1 var(--serif); color: var(--brass-hi);
+  padding-bottom: .5rem; border-bottom: 3px double var(--edge-hi); }
+.x-lead { max-width: 62ch; color: var(--muted); margin: .6rem 0 0; }
+.x-lead b { color: var(--deck-ivory); }
+
+/* which fight the mockups show */
+.x-pickbar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; margin: 1.4rem 0 0;
+  padding: .7rem .9rem; border: 1px solid var(--edge); border-radius: var(--radius); background: color-mix(in srgb, var(--deck-night) 94%, transparent); }
+.x-pickbar > span { font: .8rem var(--special); letter-spacing: .1em; text-transform: uppercase; color: var(--brass-hi); }
+.x-pickbar button { padding: .45rem .9rem; border-radius: 99px; border: 1px solid var(--edge-hi); background: none; color: var(--deck-ivory); cursor: pointer; }
+.x-pickbar button[aria-pressed="true"] { background: var(--deck-brass); color: var(--deck-night); font-weight: 700; }
+
+.x-opt { margin-top: 2.6rem; }
+.x-opt > header { display: grid; grid-template-columns: auto 1fr; gap: .2rem 1rem; align-items: baseline; }
+.x-opt > header i { grid-row: span 2; align-self: center; display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 50%;
+  border: 2px solid var(--deck-brass); font: 400 1.5rem var(--serif); font-style: normal; color: var(--brass-hi); }
+.x-opt h3 { margin: 0; font: 400 1.5rem/1.15 var(--serif); }
+.x-opt h3 em { margin-left: .6rem; padding: .15rem .6rem; border-radius: 99px; background: var(--deck-jade); color: #fff;
+  font: normal .7rem var(--special); letter-spacing: .1em; text-transform: uppercase; vertical-align: middle; }
+.x-opt > header p { margin: 0; color: var(--muted); max-width: 70ch; }
+.x-notes { display: grid; grid-template-columns: 1fr 1fr; gap: .3rem 2rem; margin: .8rem 0 0; padding: 0; list-style: none; font-size: .95rem; }
+.x-notes li { padding-left: 1.3rem; position: relative; color: var(--muted); }
+.x-notes li::before { position: absolute; left: 0; font-weight: 700; }
+.x-notes .up::before { content: "+"; color: var(--jade-hi); }
+.x-notes .dn::before { content: "\2212"; color: var(--blood-hi); }
+
+/* the stage: the lower half of the Sea Battle screen */
+.x-stage { position: relative; margin-top: 1rem; padding: 1.2rem 1rem 1rem; border: 1px solid var(--edge); border-radius: calc(var(--radius) * 1.5); overflow: hidden;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--deck-night) 35%, transparent) 0, var(--deck-night) 62%),
+    url("/media/scene/battle/scene-battle-bb73dc92.webp") center 20% / cover; }
+.x-enemy { margin: 0; text-align: center; font-size: .95rem; color: var(--muted); text-shadow: 0 1px 3px #000; }
+.x-cap { margin: .3rem auto .2rem; max-width: 26ch; text-align: center; font: 400 clamp(1.5rem, 3.4vw, 2.3rem)/1.1 var(--serif); color: #fff6e3;
+  text-shadow: 0 2px 4px #000, 0 0 2.2rem rgba(0, 0, 0, .85); text-wrap: balance; }
+.x-stage .sf-tell { margin: 0 auto 1rem; text-align: center; }
+.x-stage .sf-tell.loud { max-width: 52ch; font-size: 1.3rem; color: #fff6e3; }
+.x-stage .sf-foot { align-items: end; }
+.sf-scope .sf-btn { position: relative; }
+
+/* A, B, D: the better choice glows (the Pay button's own "bargain" glow, on whichever button earns it) */
+.sf-scope .sf-btn.x-best { border-color: var(--jade-hi); box-shadow: 0 0 0 1px var(--jade-hi), 0 0 18px color-mix(in srgb, var(--jade-hi) 45%, transparent);
+  animation: xBest 2.4s ease-in-out infinite; }
+@keyframes xBest { 50% { box-shadow: 0 0 0 1px var(--jade-hi), 0 0 30px color-mix(in srgb, var(--jade-hi) 75%, transparent); } }
+.x-tag { position: absolute; top: 0; right: 0; padding: .12rem .55rem .15rem; border-radius: 0 0 0 8px; background: var(--jade-hi); color: var(--deck-night);
+  font: 700 .62rem/1.3 var(--special); letter-spacing: .1em; text-transform: uppercase; }
+.x-tag.bad { background: var(--blood-hi); }
+/* B: the likely cost, in silver, on every button */
+.sf-scope .sf-btn span.x-cost { font: 700 1.08rem/1.15 var(--sans); color: var(--deck-ivory); font-variant-numeric: tabular-nums; }
+.sf-scope .sf-btn.x-best span.x-cost { color: var(--jade-hi); }
+.sf-scope .sf-btn.x-worst span.x-cost { color: var(--blood-hi); }
+/* E: only the lopsided choice is marked */
+.sf-scope .sf-btn.x-worst.x-flag { border-color: var(--blood-hi); box-shadow: inset 0 0 0 1px var(--blood-hi), 0 6px 18px rgba(0, 0, 0, .5); }
+/* C: the scales */
+.x-scales { margin-bottom: .6rem; padding: .5rem .7rem .6rem; border: 1px solid var(--edge); border-radius: var(--radius); background: var(--glass); }
+.x-scales h4 { margin: 0 0 .35rem; display: flex; justify-content: space-between; gap: 1rem; font: 400 .95rem var(--special); color: var(--brass-hi); }
+.x-scales h4 small { font: .8rem var(--sans); color: var(--muted); }
+.x-scales dl { margin: 0; display: grid; grid-template-columns: auto 1fr auto; gap: .28rem .7rem; align-items: center; font-size: .88rem; }
+.x-scales dt { color: var(--deck-ivory); }
+.x-scales dd { margin: 0; font-variant-numeric: tabular-nums; text-align: right; font-weight: 700; }
+.x-scales dd.bar { position: relative; height: .7rem; border-radius: 99px; background: color-mix(in srgb, var(--deck-ivory) 10%, transparent); }
+.x-scales dd.bar i { position: absolute; top: 0; bottom: 0; border-radius: 99px; background: var(--deck-brass); min-width: 5px; }
+.x-scales .best dd.bar i, .x-scales dd.bar.best i { background: var(--jade-hi); }
+.x-scales dd.bar.worst i { background: var(--blood-hi); }
+.x-scales dd.best { color: var(--jade-hi); } .x-scales dd.worst { color: var(--blood-hi); }
+
+/* the three difficulty views of the recommended option */
+.x-tiers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-top: 1rem; }
+.x-tiers > div { padding: .8rem; border: 1px solid var(--edge); border-radius: var(--radius); background: var(--glass-2); }
+.x-tiers h4 { margin: 0 0 .1rem; font: 400 1.1rem var(--serif); color: var(--brass-hi); }
+.x-tiers p { margin: 0 0 .7rem; font-size: .88rem; color: var(--muted); }
+.x-tiers .sf-btn { width: 100%; }
+.x-tiers .sf-tell { margin: 0; min-height: 0; font-size: 1.05rem; color: #fff6e3; }
+
+/* ----------------------------------------------------------------- rot -- */
+.x-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.4rem; margin-top: 1.4rem; }
+.x-card { padding: 1rem 1.1rem 1.1rem; border: 1px solid var(--edge); border-radius: var(--radius); background: var(--glass-2); }
+.x-card h3 { margin: 0; font: 400 1.3rem/1.15 var(--serif); }
+.x-card h3 i { margin-right: .5rem; font: normal 400 1.3rem var(--serif); color: var(--brass-hi); }
+.x-card > p { margin: .3rem 0 .9rem; font-size: .95rem; color: var(--muted); }
+.x-row { display: grid; grid-template-columns: 1fr auto; gap: 1rem; align-items: center; padding: .6rem .8rem; border: 1px solid var(--rule); border-radius: var(--radius);
+  background: color-mix(in srgb, var(--deck-night) 70%, transparent); }
+.x-row + .x-row { margin-top: .4rem; }
+.x-row b.name { display: block; font: 400 1.08rem/1.1 var(--serif); }
+.x-row .price { display: block; text-align: right; font: 800 1.42rem/1 var(--sans); color: var(--brass-hi); font-variant-numeric: tabular-nums; }
+.x-row small { display: block; margin-top: .12rem; font-size: .72rem; line-height: 1.2; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+.x-row small.now { color: var(--blood-hi); }
+.x-fresh { display: flex; align-items: center; gap: .5rem; margin-top: .35rem; font-size: .8rem; color: var(--muted); }
+.x-fresh span { display: flex; gap: 3px; }
+.x-fresh span i { width: 1.5rem; height: .5rem; border-radius: 2px; background: color-mix(in srgb, var(--deck-ivory) 14%, transparent); }
+.x-fresh.f2 span i:nth-child(-n+2) { background: var(--jade-hi); }
+.x-fresh.f1 span i:nth-child(1) { background: var(--deck-brass); }
+.x-fresh.f0 { color: var(--blood-hi); font-weight: 700; }
+.x-fresh.f0 span i { background: var(--blood-hi); animation: xTurn 1.6s ease-in-out infinite; }
+@keyframes xTurn { 50% { opacity: .35; } }
+.x-guard { padding: .9rem 1rem 1rem; border: 2px solid var(--blood-hi); border-radius: var(--radius); background: color-mix(in srgb, var(--deck-oxblood) 30%, var(--deck-night)); }
+.x-guard h4 { margin: 0; font: 400 1.25rem/1.2 var(--serif); }
+.x-guard p { margin: .3rem 0 .8rem; font-size: .95rem; }
+.x-guard p b { color: var(--blood-hi); font-variant-numeric: tabular-nums; }
+.x-guard div { display: flex; flex-wrap: wrap; gap: .5rem; }
+.x-guard button { padding: .55rem .9rem; border-radius: 6px; border: 1px solid var(--edge-hi); background: var(--deck-lacquer); color: var(--deck-ivory); cursor: pointer; }
+.x-guard button.go { background: var(--deck-jade); border-color: var(--jade-hi); font-weight: 700; }
+.x-guard button.plain { background: none; border-color: transparent; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+.x-hold { font-size: .85rem; color: var(--muted); }
+.x-hold header { display: flex; justify-content: space-between; margin-bottom: .3rem; }
+.x-hold header b { color: var(--deck-ivory); }
+.x-hold .bar { display: flex; height: 1.5rem; border-radius: 6px; overflow: hidden; border: 1px solid var(--edge); background: color-mix(in srgb, var(--deck-ivory) 8%, transparent); }
+.x-hold .bar i { display: block; }
+.x-hold .bar .ok { background: color-mix(in srgb, var(--deck-brass) 70%, var(--deck-night)); }
+.x-hold .bar .turn { background: repeating-linear-gradient(135deg, var(--deck-oxblood) 0 6px, #4a1518 6px 12px); animation: xTurn 1.6s ease-in-out infinite; }
+.x-hold footer { margin-top: .4rem; color: var(--blood-hi); font-weight: 700; }
+.x-say { display: grid; grid-template-columns: auto 1fr; gap: .9rem; align-items: center; padding: .8rem 1rem; border-left: 3px solid var(--deck-brass);
+  background: color-mix(in srgb, var(--deck-night) 84%, transparent); border-radius: 0 var(--radius) var(--radius) 0; }
+.x-say > i { display: grid; place-items: center; width: 3.4rem; height: 3.4rem; border-radius: 50%; border: 2px solid var(--deck-brass); font: normal 400 1.5rem var(--serif); color: var(--brass-hi); }
+.x-say b { display: block; font: .8rem var(--special); letter-spacing: .08em; text-transform: uppercase; color: var(--brass-hi); }
+.x-say p { margin: .15rem 0 0; font: italic 1.12rem/1.35 var(--serif); }
+.x-more { margin: 1.6rem 0 0; padding-left: 1.2rem; color: var(--muted); max-width: 75ch; }
+.x-more li { margin-top: .4rem; }
+.x-more b { color: var(--deck-ivory); }
+.x-foot { margin-top: 3rem; font-size: .85rem; color: var(--muted); max-width: 75ch; }
+@media (max-width: 800px) {
+  .x-notes, .x-grid, .x-tiers { grid-template-columns: 1fr; }
+  .x-stage .sf-foot { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) { .sf-scope .sf-btn.x-best, .x-fresh.f0 span i, .x-hold .bar .turn { animation: none; } }
+</style>
+</head>
+<body>
+<main class="sf-scope">
+  <h1>Fight or run: showing the odds</h1>
+  <p class="x-lead">Five ways the Sea Battle screen could set the <b>ask</b> beside the <b>likely loss</b> before the Captain chooses.
+    Each one is drawn on the real fleet panel and the real four buttons. Switch between two fights to see the advice move.</p>
+
+  <div class="x-pickbar" role="group" aria-label="Which fight">
+    <span>Show</span>
+    <button type="button" data-fight="big" aria-pressed="true">Game 8, month 98: 26 war junks ask $2.99M</button>
+    <button type="button" data-fight="small" aria-pressed="false">A small band: 3 junks ask $412k</button>
+  </div>
+
+  <div id="options"></div>
+
+  <h2>The same idea at each difficulty</h2>
+  <p class="x-lead">The game already has a "Sea battle odds shown" setting. The advice should follow it, so Typhoon season does not hand out the answer.</p>
+  <div class="x-tiers" id="tiers"></div>
+
+  <h2>Rot alerts</h2>
+  <p class="x-lead">Today the warning is one small line under the price ("3.0 mo aboard: rots at month end"), a line in the month-end watch list,
+    and a tag on the helm checklist. Four louder ways to say it:</p>
+  <div class="x-grid">
+    <section class="x-card">
+      <h3><i>1</i>Freshness pips, with the silver at stake</h3>
+      <p>Every perishable row carries three pips, one per safe month. They drain, and the last month names the likely loss.</p>
+      <div class="x-row"><div><b class="name">Rice</b><div class="x-fresh f2"><span><i></i><i></i><i></i></span>2 months left</div></div>
+        <div><b class="price">$38</b><small>400 aboard</small></div></div>
+      <div class="x-row"><div><b class="name">Spices</b><div class="x-fresh f1"><span><i></i><i></i><i></i></span>1 month left</div></div>
+        <div><b class="price">$1,240</b><small>220 aboard</small></div></div>
+      <div class="x-row"><div><b class="name">Tea</b><div class="x-fresh f0"><span><i></i><i></i><i></i></span>Turns at month end</div></div>
+        <div><b class="price">$612</b><small>1,800 aboard</small><small class="now">about $55k to $165k will rot</small></div></div>
+    </section>
+
+    <section class="x-card">
+      <h3><i>2</i>Stopped at the gangway</h3>
+      <p>Pressing Set sail with cargo that turns this month opens one card, with the two cures a tap away.</p>
+      <div class="x-guard">
+        <h4>The tea will not last the voyage, Captain</h4>
+        <p>1,800 tea has been aboard 3 months. Month end rots 5 to 15% of it: <b>about $55k to $165k</b>, and again every month after.</p>
+        <div><button type="button" class="go">Sell it here: $1.10M</button><button type="button">Land it in the warehouse</button><button type="button" class="plain">Sail anyway</button></div>
+      </div>
+    </section>
+
+    <section class="x-card">
+      <h3><i>3</i>The hold shows it</h3>
+      <p>The hold gauge on the top bar hatches the share that is turning, so it is in view on every tab, not only the Market.</p>
+      <div class="x-hold">
+        <header><span>Hold</span><b>5,400 / 6,250</b></header>
+        <div class="bar"><i class="ok" style="width:57.6%"></i><i class="turn" style="width:28.8%"></i></div>
+        <footer>1,800 tea turns at month end</footer>
+      </div>
+    </section>
+
+    <section class="x-card">
+      <h3><i>4</i>Powder says it</h3>
+      <p>On arriving in port with cargo in its last safe month, the bosun speaks up once, in her own voice (sample line, not final).</p>
+      <div class="x-say"><i>P</i><div><b>Powder, bosun</b>
+        <p>"That tea's been below three months, Captain. Sell it tonight, or it goes soft on you."</p></div></div>
+    </section>
+  </div>
+  <ul class="x-more">
+    <li><b>A count on the Market tab.</b> A small oxblood "1" on the tab itself while anything turns this month.</li>
+    <li><b>After the fact, with the lesson.</b> The month-end line adds what it cost and what selling would have fetched: "210 tea rotted: $128k at cost. It would have sold here for $141k."</li>
+    <li><b>At the buy.</b> When buying a perishable, the receipt says the date it turns: "Safe aboard until March."</li>
+  </ul>
+
+  <p class="x-foot">Figures: the big fight uses Game 8's real ask ($2,986,965) and its real outcome (5 ships and $11.1M of cargo lost, 3.7 times the ask).
+    The run, retreat and small-band numbers are made up for the drawing. Powder's lines are samples in the house voice, not final copy.</p>
+</main>
+
+<script>
+const FIGHTS = {
+  big: {
+    enemy: "26 war junks · Admiral Li Yue · off Manila",
+    cap: "They want $2,986,965 to let you pass.",
+    best: "pay", worst: "fight", times: "3.7× the ask", scale: 12,
+    fight: { cost: "Likely $9M to $12M", sub: "4 to 6 ships and their cargo", lo: 9, hi: 12, fig: "$9M–12M" },
+    run: { cost: "38% clear · else about $6M", sub: "Free if it works", lo: 0, hi: 6, fig: "$0–6M" },
+    retreat: { cost: "Certain: about $4.2M", sub: "900 units overboard", lo: 4.2, hi: 4.2, fig: "$4.2M" },
+    pay: { label: "Pay $2,986,965", cost: "Certain: $2.99M", sub: "They let you pass", lo: 3, hi: 3, fig: "$3.0M" },
+    tell: "Powder counts twenty-six sails and stops counting. \"Pay the lady, Captain. I love a good pounding, but not this one.\"",
+    line: "Fighting likely costs 3 to 4 times what they ask."
+  },
+  small: {
+    enemy: "3 pirate junks · a small band · off Manila",
+    cap: "They want $412,000 to let you pass.",
+    best: "fight", worst: "pay", times: "5× a fight", scale: 0.412,
+    fight: { cost: "Likely $40k to $90k", sub: "Light hull damage · booty if you win", lo: .04, hi: .09, fig: "$40k–90k" },
+    run: { cost: "71% clear · else about $150k", sub: "Free if it works", lo: 0, hi: .15, fig: "$0–150k" },
+    retreat: { cost: "Certain: about $310k", sub: "120 units overboard", lo: .31, hi: .31, fig: "$310k" },
+    pay: { label: "Pay $412,000", cost: "Certain: $412k", sub: "They let you pass", lo: .412, hi: .412, fig: "$412k" },
+    tell: "Powder laughs out loud. \"Three of them? Run out the guns, Captain. I'll have them on their backs before supper.\"",
+    line: "Paying costs about 5 times what a fight likely would."
+  }
+};
+const SHIPS = [["Typhoon Lily", "escort", 500, 500], ["Dragon's Bride", "escort", 500, 500], ["Jade Empress", "escort", 430, 500], ["Opium Moon", "escort", 500, 500],
+  ["The Jewelry Box", "escort", 500, 500], ["Silk Serpent", "trader", 320, 320], ["Red Lantern", "trader", 320, 320], ["Sweet Revenge", "trader", 70, 320],
+  ["Sweet Seraphina", "trader", 320, 320], ["Plum Blossom", "trader", 320, 320], ["Golden Hind", "trader", 320, 320], ["Ivory Queen", "cargo", 200, 200],
+  ["Pearl of Canton", "cargo", 200, 200], ["Lotus Barge", "cargo", 160, 200], ["Fat Duchess", "cargo", 200, 200], ["Lucky Widow", "cargo", 200, 200]];
+const NAMES = { fight: "Fight on", run: "Run for it", retreat: "Retreat" };
+const PLAIN = { fight: "Every gun fires", run: "Free if it works", retreat: "Certain, at a price", pay: "They let you pass" };
+
+function fleet() {
+  const rows = SHIPS.map(([n, r, h, m]) => `<li class="sf-ship r-${r}${h / m <= .25 ? " low" : ""}"><span class="sf-hull"><i style="width:${Math.round(100 * h / m)}%"></i><b>${n}</b><small>${h}/${m}</small></span></li>`).join("");
+  return `<div class="sf-fleet"><header class="sf-fhead"><h3>Your fleet</h3><span class="sf-key"><span class="r-escort"><i></i>Van</span><span class="r-trader"><i></i>Line</span><span class="r-cargo"><i></i>Rear</span></span></header>
+    <ul class="formed many">${rows}</ul>
+    <p class="sf-stake"><small>At stake</small><span><b>2,100</b> Opium</span><span><b>1,800</b> Tea</span><span><b>900</b> Silk</span><span><b>600</b> Marijuana</span></p></div>`;
+}
+function btn(f, k, o) {
+  const d = f[k], best = f.best === k, worst = f.worst === k;
+  const cls = [k === "pay" ? "pay" : k, o.glow && best ? "x-best" : "", (o.costs || o.flag) && worst ? "x-worst" : "", o.flag && worst ? "x-flag" : ""].join(" ");
+  const tag = o.pick && best ? `<i class="x-tag">${o.pick}</i>` : "";
+  const bad = o.flag && worst ? `<i class="x-tag bad">${f.times}</i>` : "";
+  const body = o.costs ? `<span class="x-cost">${d.cost}</span><span>${d.sub}</span>`
+    : o.flag && worst ? `<span class="x-cost">${d.cost}</span>` : `<span>${PLAIN[k]}</span>`;
+  return `<button type="button" class="sf-btn ${cls}">${tag}${bad}<b>${k === "pay" ? d.label : NAMES[k]}</b>${body}</button>`;
+}
+function scales(f) {
+  const row = (k, name) => {
+    const d = f[k], c = f.best === k ? "best" : f.worst === k ? "worst" : "";
+    return `<dt>${name}</dt><dd class="bar ${c}"><i style="left:${100 * d.lo / f.scale}%;width:${Math.max(1.5, 100 * (d.hi - d.lo) / f.scale)}%"></i></dd><dd class="${c}">${d.fig}</dd>`;
+  };
+  return `<div class="x-scales"><h4>What each choice likely costs <small>${f.line}</small></h4>
+    <dl>${row("pay", "Pay")}${row("retreat", "Retreat")}${row("run", "Run")}${row("fight", "Fight")}</dl></div>`;
+}
+function stage(f, o) {
+  const tell = o.voice ? `<p class="sf-tell loud">${f.tell}</p>` : `<p class="sf-tell">Powder counts their sails twice and chews her lip.</p>`;
+  return `<div class="x-stage"><p class="x-enemy">${f.enemy}</p><p class="x-cap">${f.cap}</p>${tell}
+    <footer class="sf-foot">${fleet()}<div class="sf-acts">${o.scales ? scales(f) : ""}
+      <div class="sf-btns">${btn(f, "fight", o)}${btn(f, "run", o)}${btn(f, "retreat", o)}<div class="sf-slot n1">${btn(f, "pay", o)}</div></div>
+      <p class="sf-skip"><span>No answer in time: your standing orders (fight)</span><button type="button" class="sf-link">Skip to the end &raquo;</button></p>
+    </div></footer></div>`;
+}
+const OPTIONS = [
+  { id: "A", name: "The better button glows", o: { glow: true, pick: "Powder's pick" },
+    what: "Your idea, as asked. The cheapest likely outcome gets the jade halo the Pay button already wears for a bargain, and a small tag saying whose advice it is.",
+    up: ["One glance, no reading", "Reuses a glow the game already has"], dn: ["No reason given: the Captain cannot tell a close call from a rout", "Always on, it plays the fight for you"] },
+  { id: "B", name: "A price on every button", pick: true, o: { glow: true, costs: true },
+    what: "Each button states its likely cost in silver, so the ask and the losses are in the same unit. The cheapest glows; the dearest goes oxblood.",
+    up: ["Answers the Game 8 finding directly: ask against likely loss", "The Captain sees why, and can still gamble"], dn: ["Needs a new silver estimate from the engine", "Most text of the five"] },
+  { id: "C", name: "The scales", o: { scales: true },
+    what: "The buttons stay as they are. One strip above them weighs the four choices on a single scale, as ranges where the outcome is a gamble.",
+    up: ["Shows how wide the gamble is, not only the average", "Buttons keep their familiar wording"], dn: ["Costs a row of height on a screen that never scrolls", "Eyes must travel from strip to button"] },
+  { id: "D", name: "Powder says it", o: { voice: true, glow: true },
+    what: "No numbers. The bosun's line under the caption gives the advice in her own voice, and the button she means glows softly.",
+    up: ["Most in character; can be spoken aloud", "Fits Typhoon season, where figures are hidden"], dn: ["Easy to miss while pictures play", "Needs a set of new lines in the house voice"] },
+  { id: "E", name: "Only warn when it is lopsided", o: { flag: true },
+    what: "Nothing changes in a close fight. When one choice likely costs twice another or worse, that button alone is stamped in oxblood.",
+    up: ["Quiet until it matters; the choice stays the Captain's", "Smallest change to the screen"], dn: ["Says what not to do, not what to do", "Silent in the middle ground"] }
+];
+function render(key) {
+  const f = FIGHTS[key];
+  document.getElementById("options").innerHTML = OPTIONS.map(x => `<section class="x-opt">
+    <header><i>${x.id}</i><h3>${x.name}${x.pick ? "<em>Recommended</em>" : ""}</h3><p>${x.what}</p></header>
+    ${stage(f, x.o)}
+    <ul class="x-notes">${x.up.map(s => `<li class="up">${s}</li>`).join("")}${x.dn.map(s => `<li class="dn">${s}</li>`).join("")}</ul></section>`).join("");
+  const b = f.best;
+  document.getElementById("tiers").innerHTML = `
+    <div><h4>Calm waters</h4><p>Exact odds: the price and the glow (option B).</p>${btn(f, b, { glow: true, costs: true })}</div>
+    <div><h4>Trade winds</h4><p>Bars only: the glow, with the risk meter the buttons already have.</p>
+      <button type="button" class="sf-btn ${b === "pay" ? "pay" : b} x-best"><b>${b === "pay" ? f.pay.label : NAMES[b]}</b><span>${PLAIN[b]}</span><span class="sf-risk"><i style="width:22%"></i></span></button></div>
+    <div><h4>Typhoon season</h4><p>No figures and no glow: only Powder's manner (option D's line).</p><p class="sf-tell">${f.tell}</p></div>`;
+  document.querySelectorAll("[data-fight]").forEach(el => el.setAttribute("aria-pressed", String(el.dataset.fight === key)));
+}
+document.querySelector(".x-pickbar").addEventListener("click", e => { const k = e.target.dataset.fight; if (k) render(k); });
+render("big");
+</script>
+</body>
+</html>

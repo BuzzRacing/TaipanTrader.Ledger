@@ -2,8 +2,7 @@
 
 What it guards (Anthony, 21 Nov 2026): every persona line has a clean family version; no line carries a
 placeholder or an amount; every chapter's persona exists in the cast; every key the page reads exists; the
-page only uses scripts and styles the game serves; and the server answers a seatless visitor with the seat
-refusal rather than the book.
+and the page only uses scripts and styles the game serves.
 """
 import os
 import re
@@ -35,7 +34,14 @@ check("every chapter has a tab, title and kicker",
 check("every spoken line exists", all(k in EN for k in spoken), [k for k in spoken if k not in EN])
 check("every spoken line has a family version", all(k in FAMILY for k in spoken), [k for k in spoken if k not in FAMILY])
 check("family versions only exist for real lines", all(k in EN for k in FAMILY), [k for k in FAMILY if k not in EN])
-check("no placeholders in any manual wording", not [k for k, v in list(EN.items()) + list(FAMILY.items()) if "{" in v or "}" in v])
+# lesson page text is filled with live numbers; persona lines (spoken, or to be) never are
+lessons = ("man.m2.", "man.m3.", "man.a1.", "man.mo.", "man.st.", "man.sb.", "man.fy.", "man.tp.", "man.lt.", "man.lg.", "man.ty.", "man.vc.", "man.fw.", "man.hw.")
+persona = [k for k in EN if k in manual_text.SPEAKER or k == "man.hw.say" or k.startswith(tuple(p + "say." for p in lessons))]
+check("no placeholders except in lesson page text",
+      not [k for k, v in list(EN.items()) + list(FAMILY.items()) if ("{" in v or "}" in v)
+           and (k in persona or not k.startswith(lessons))])
+check("lesson persona lines have family versions and no amounts",
+      all(k in FAMILY and not re.search(r"[$0-9{]", EN[k] + FAMILY[k]) for k in persona if k.startswith(lessons)))
 check("no amount in a spoken line", not [k for k in spoken if re.search(r"[$0-9]", EN[k]) or re.search(r"[$0-9]", FAMILY.get(k, ""))])
 check("family wording differs from the house voice only where it should",
       sum(1 for k in spoken if FAMILY[k] != EN[k]) >= len(spoken) // 2)
@@ -50,7 +56,8 @@ check("each chapter lists its banks", all(c["bank"] and len(c["bank"]["open"]) =
 # the persona keys must exist in the cast (read as text so this test needs no game imports)
 cast_src = read("cast.py") if os.path.exists(os.path.join(ROOT, "cast.py")) else ""
 for c in manual_text.CHAPTERS:
-    check("persona %s exists in cast.py" % c["who"], re.search(r'^    "%s": \{' % re.escape(c["who"]), cast_src, re.M) is not None)
+    check("persona %s exists in cast.py" % c["who"],
+          re.search(r'^    "%s": (\{|dict\()' % re.escape(c["who"]), cast_src, re.M) is not None)
 
 # every man.* key the page asks for by name must exist (keys built from chapter ids are covered above)
 js = read("web", "manual.js")
@@ -68,7 +75,7 @@ for src in re.findall(r'(?:src|href)="/([^"?]+)', html):
 
 # every css class the page's markup uses is defined in manual.css (mn-*)
 css = read("web", "manual.css")
-used = set(re.findall(r'mn-[a-z-]+', js)) - {"mn-say", "mn-vnote", "mn-another", "mn-hear", "mn-voice", "mn-art", "mn-left", "mn-right"}
+used = set(re.findall(r'mn-[a-z-]+', js)) - {"mn-say", "mn-vnote", "mn-another", "mn-hear", "mn-voice", "mn-cardclose", "mn-art", "mn-left", "mn-right"}
 check("every mn- class in manual.js is styled", all(("." + c) in css for c in used), [c for c in used if ("." + c) not in css])
 
 print("\n%d failed" % len(failed) if failed else "\nall passed")

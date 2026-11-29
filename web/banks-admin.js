@@ -3,14 +3,16 @@
    line shown as a spicy / clean pair and audited (no clean twin, {names} that do not match, duplicates, long
    spoken lines, thin banks). Server side: banks.py (GET /api/admin/banks, POST /api/admin/banks/<op>).
    Slice 2: edit, add, remove (retire), restore and reset a line. A change is saved to config/banks/ and goes live
-   in the game at once (decision 22 Nov 2026); it does not wait for Save & apply. Every line keeps its key for good. */
+   in the game at once (decision 22 Nov 2026); it does not wait for Save & apply. Every line keeps its key for good.
+   Statistics (usage.py, 27 Nov 2026): under each line, how often it was delivered and heard, its recording, and your
+   keep / rework / cut mark and note. The "Lines" list shows the most used, never used, stale or marked ones. */
 (function () {
   "use strict";
 
   const st = {
     data: null, err: "", loading: false, off: false,
     owner: "", surface: "", q: "", issues: false, thin: false, thinN: 5, written: false, singles: false,
-    open: new Set(), edit: null, arm: "", voiceOpen: false,
+    open: new Set(), edit: null, arm: "", voiceOpen: false, use: "",
     gen: { busy: "", msg: "", err: "", opts: {}, edits: {}, derr: {}, models: [], open: false, key: "" },
   };
   const e = s => esc(s);
@@ -62,8 +64,68 @@
     if (t) { t.textContent = msg; t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 3500); }
   }
 
+  /* -------------------------------------------------------- statistics -- */
+  const USE_VIEWS = [["", "All, in bank order"], ["most", "Most used first"], ["never", "Never used"],
+    ["stale", "Not heard lately first"], ["marked", "Marked or with a note"]];
+  const counting = () => !!(st.data && st.data.usage);
+  const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
+  const when = s => {
+    const m = /^(\d{4})-(\d\d)-(\d\d) (\d\d:\d\d)/.exec(s || "");
+    return m ? `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${m[4]}` : "";
+  };
+  const times = n => n === 1 ? "once" : n.toLocaleString() + " times";
+  /* The lines of a bank that the "Lines" list asks for, in its order. */
+  function useLines(b) {
+    if (!counting() || !st.use) return b.lines;
+    const live = b.lines.filter(l => !l.retired && l.use);
+    const total = l => l.use.shown + l.use.heard;
+    if (st.use === "never") return live.filter(l => !total(l));
+    if (st.use === "marked") return live.filter(l => l.use.mark || l.use.note);
+    if (st.use === "most") return live.filter(total).sort((a, c) => total(c) - total(a));
+    if (b.kind !== "spoken") return [];
+    return live.slice().sort((a, c) => a.use.heard_last.localeCompare(c.use.heard_last));      // never heard sorts first
+  }
+  /* Where a bank sits when the list is sorted: smaller comes first. */
+  function useRank(b) {
+    const lines = useLines(b);
+    if (st.use === "most") return -Math.max(0, ...lines.map(l => l.use.shown + l.use.heard));
+    if (st.use === "stale" && lines.length) return lines[0].use.heard_last;
+    return 0;
+  }
+  const byRank = (a, c) => { const x = useRank(a), y = useRank(c); return x < y ? -1 : x > y ? 1 : 0; };
+  function useRow(b, l) {
+    const u = l.use;
+    if (!counting() || !u || l.retired) return "";
+    const said = b.kind === "spoken", bits = [];
+    const where = [u.month, u.captain].filter(Boolean).join(", ");
+    bits.push(u.shown ? `<span title="First ${e(u.first)} · last ${e(u.last)} · game ${e(u.game)}"><b>Delivered ${times(u.shown)}</b> · last ${e(when(u.last))}${where ? " · " + e(where) : ""}</span>`
+      : '<span class="bk-never">Not delivered yet</span>');
+    if (said) {
+      bits.push(u.heard ? `<span title="Last ${e(u.heard_last)}"><b>Heard ${times(u.heard)}</b> · last ${e(when(u.heard_last))}</span>` : '<span class="bk-never">Not heard yet</span>');
+      const r = u.rec;
+      bits.push(r ? `<span title="Recordings of the present wording on this server">Recorded${r.n > 1 ? ` ${r.n} versions` : ""} ${e(when(r.last))} · ${e(r.voices.join(", "))} · ${r.chars} characters</span>`
+        : "<span>No recording found</span>");
+    }
+    if (u.past_shown || u.past_heard) bits.push(`<span>Earlier wording: delivered ${u.past_shown}, heard ${u.past_heard}</span>`);
+    return `<tr class="bk-userow"><td></td><td colspan="3"><div class="bk-use">${bits.join("")}
+      <span class="bk-mk"><select data-bkm="mark" data-k="${e(l.key)}" aria-label="Mark for ${e(l.key)}">${[["", "No mark"], ["keep", "Keep"], ["rework", "Rework"], ["cut", "Cut"]]
+        .map(([id, n]) => `<option value="${id}"${u.mark === id ? " selected" : ""}>${n}</option>`).join("")}</select>
+      <input type="text" data-bkm="note" data-k="${e(l.key)}" maxlength="300" value="${e(u.note)}" placeholder="Your note" aria-label="Note for ${e(l.key)}">
+      ${u.mark_old ? '<i class="bk-none">marked before the line was reworded</i>' : ""}</span></div></td></tr>`;
+  }
+  async function saveMark(el) {
+    const key = el.dataset.k, l = findLine(key);
+    if (!l) return;
+    const box = n => main.querySelector(`[data-bkm="${n}"][data-k="${key}"]`);
+    const body = { key, mark: box("mark").value, note: box("note").value };
+    Object.assign(l.use, { mark: body.mark, note: body.note.trim(), mark_old: false });
+    const res = await post("mark", body);
+    note(res.ok ? "Mark saved." : res.error || "That mark could not be saved.");
+  }
+
   /* ------------------------------------------------------------ filter -- */
   function matches(b) {
+    if (counting() && st.use && !useLines(b).length) return false;
     if (st.surface && b.surface !== st.surface) return false;
     if (!st.written && b.kind === "written") return false;
     if (st.issues && !b.issues) return false;
@@ -88,10 +150,13 @@
 
   function summary() {
     const s = st.data.summary;
+    const spoken = st.data.banks.filter(b => b.kind === "spoken").flatMap(b => b.lines.filter(l => !l.retired && l.use));
+    const use = counting() ? stat(spoken.filter(l => l.use.shown || l.use.heard).length, "spoken lines used")
+      + stat(spoken.filter(l => !l.use.shown && !l.use.heard).length, "not used yet") : "";
     return `<div class="bk-summary">${stat(s.banks, "banks")}${stat(s.lines, "lines")}
       ${stat(pct(s.twins, s.lines) + "%", "have a clean twin", s.twins < s.lines)}${stat(s.issues, "lines flagged", s.issues > 0)}
       ${s.edited || s.added || s.retired ? stat(s.edited, "edited") + stat(s.added, "added") + stat(s.retired, "removed") : ""}
-      ${st.data.surfaces.map(x => stat(x.lines, x.name)).join("")}</div>`;
+      ${use}${st.data.surfaces.map(x => stat(x.lines, x.name)).join("")}</div>`;
   }
   function voiceCard() {
     const now = st.data.voice_now;
@@ -99,6 +164,12 @@
       <p class="muted small">Voices are paid for only the first time a line is heard, then replayed free from the cache. Open a spoken bank
       to set its <b>Spoken</b> mode and a cap on new recordings per game; with nothing set a bank behaves as described here.</p>
       <table class="bk-t"><tbody>${st.data.surfaces.map(x => `<tr><th>${e(x.name)}</th><td>${e(now[x.id] || "")}</td></tr>`).join("")}</tbody></table></details>`;
+  }
+  function useControl() {
+    if (!counting()) return '<span class="muted small">Line statistics start when the game server is restarted.</span>';
+    return `<label class="bk-check">Lines <select id="bk-use">${USE_VIEWS.map(([id, n]) =>
+      `<option value="${id}"${st.use === id ? " selected" : ""}>${n}</option>`).join("")}</select></label>
+      <span class="muted small">counted since ${e(when(st.data.usage))}</span>`;
   }
   function controls() {
     const chips = [["", "All"]].concat(st.data.surfaces.map(x => [x.id, x.name]));
@@ -110,7 +181,8 @@
       <label class="bk-check"><input type="checkbox" data-bk="thin" ${st.thin ? "checked" : ""}> fewer than
         <input type="number" id="bk-n" min="2" max="50" value="${st.thinN}" class="bk-num"> lines</label>
       <label class="bk-check"><input type="checkbox" data-bk="singles" ${st.singles ? "checked" : ""}> single lines</label>
-      <label class="bk-check"><input type="checkbox" data-bk="written" ${st.written ? "checked" : ""}> written-only banks</label></div>`;
+      <label class="bk-check"><input type="checkbox" data-bk="written" ${st.written ? "checked" : ""}> written-only banks</label>
+      ${useControl()}</div>`;
   }
   function ownerList(by) {
     const rows = st.data.owners.filter(o => by.has(o.id)).map(o => {
@@ -258,20 +330,22 @@
     const open = st.open.has(b.id), thin = b.active < st.thinN;
     let body = "";
     if (open) {
-      const rows = b.lines.map(l => {
+      const picked = useLines(b);
+      const rows = picked.map(l => {
         const editing = st.edit && st.edit.key === l.key && st.edit.mode === "edit";
         const tags = (l.added ? '<span class="bk-badge new">new</span>' : "") + (l.edited ? '<span class="bk-badge edited">edited</span>' : "") + (l.retired ? '<span class="bk-badge">removed</span>' : "");
         return `<tr class="${l.flags.length ? "flagged" : ""}${l.retired ? " retired" : ""}"><td class="mono">${b.numbered ? l.n : "·"}</td>
         <td>${tags}${l.retired && !l.spicy ? '<span class="muted">(removed)</span>' : field(l.spicy)}</td>
         <td>${l.retired ? '<span class="muted">—</span>' : l.twin ? (l.same ? '<span class="muted">same wording</span>' : field(l.clean)) : '<span class="bk-none">No clean twin</span>'}
           ${l.flags.length ? `<div>${flagChips(l.flags.filter(f => f !== "no_clean"))}</div>` : ""}</td>
-        <td class="bk-act">${lineActions(b, l)}</td></tr>${editing ? `<tr class="bk-editrow"><td></td><td colspan="3">${editForm(b, l)}</td></tr>` : ""}`;
+        <td class="bk-act">${lineActions(b, l)}</td></tr>${useRow(b, l)}${editing ? `<tr class="bk-editrow"><td></td><td colspan="3">${editForm(b, l)}</td></tr>` : ""}`;
       }).join("");
       const adding = st.edit && st.edit.mode === "add" && st.edit.bank === b.id;
       const foot = adding ? `<tr class="bk-editrow"><td></td><td colspan="3">${editForm(b, null)}</td></tr>`
         : b.addable ? `<tr><td></td><td colspan="3"><button type="button" class="bk-mini" data-bk="add" data-v="${e(b.id)}">+ Add a line</button></td></tr>`
         : b.fixed_note ? `<tr><td></td><td colspan="3" class="muted small">${e(b.fixed_note)} You can still reword its lines.</td></tr>` : "";
-      body = voiceRow(b) + genBar(b) + `<table class="bk-lines"><thead><tr><th>#</th><th>Spicy (house voice)</th><th>Clean (Family-friendly)</th><th></th></tr></thead><tbody>${rows}${foot}</tbody></table>`;
+      const part = picked.length < b.lines.length ? `<p class="muted small">Showing ${picked.length} of ${b.lines.length} lines (the “Lines” list above).</p>` : "";
+      body = voiceRow(b) + genBar(b) + part + `<table class="bk-lines"><thead><tr><th>#</th><th>Spicy (house voice)</th><th>Clean (Family-friendly)</th><th></th></tr></thead><tbody>${rows}${foot}</tbody></table>`;
     }
     return `<section class="bk-bank${open ? " open" : ""}">
       <button type="button" class="bk-bhead" data-bk="bank" data-v="${e(b.id)}" aria-expanded="${open}">
@@ -287,7 +361,9 @@
     const o = st.data.owners.find(x => x.id === st.owner);
     if (!o || !by.has(o.id)) return '<p class="muted">Pick a persona or story on the left.</p>';
     const all = by.get(o.id), numbered = all.filter(b => b.numbered), singles = all.filter(b => !b.numbered);
-    const showSingles = st.singles || !numbered.length, list = showSingles ? all : numbered;
+    const showSingles = st.singles || !numbered.length || (counting() && !!st.use);
+    const list = (showSingles ? all : numbered).slice();
+    if (counting() && st.use) list.sort(byRank);
     const hidden = showSingles ? 0 : singles.length;
     return `<div class="bk-ohead"><h2>${e(o.name)}</h2>${o.note ? `<p class="muted">${e(o.note)}</p>` : ""}
       <p class="muted small">${o.kind === "spoken" ? `Voice if every line were heard once: about ${o.chars.toLocaleString()} characters (spicy wording only; the clean wording is recorded separately).` : "Written text; nobody reads it aloud."}</p></div>
@@ -374,6 +450,8 @@
   }, true);
   main.addEventListener("change", ev => {
     if (!here()) return;
+    if (ev.target.dataset && ev.target.dataset.bkm) { saveMark(ev.target); return; }
+    if (ev.target.id === "bk-use") { st.use = ev.target.value; redraw(); return; }
     const gb = ev.target.dataset && ev.target.dataset.bkg;
     if (gb === "count" || gb === "provider") { gopt(ev.target.dataset.b)[gb] = ev.target.value; return; }
     const t = ev.target.closest("[data-bk]");

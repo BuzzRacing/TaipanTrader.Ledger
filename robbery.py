@@ -20,6 +20,8 @@ State on the house:
 Action: {"type": "robbery_ack"} closes it.
 """
 
+import copy
+
 WHO = "thieves"
 DEFAULTS = {
     "enabled": True,
@@ -56,6 +58,8 @@ def other_story(g, p):
     e = E()
     if p.get("robbery"):
         return "an earlier robbery still on screen"
+    if p.get("mayor_commission"):
+        return "the Mayor's Commission Notification"
     if p.get("fights") or p.get("battle") is not None:
         return "a sea battle"
     if e.jail.jailed(p) or e.jail.pending(p) or p.get("jail_freed"):
@@ -90,7 +94,8 @@ def settle(g, p):
     p["robbery"] = story
     g._ev("robbery", "robbery_story", "{}: the Robbery Story ({}, {}, worth {})".format(
         p["name"], story["kind"], e.PORTS[story["port"]]["name"] if story["port"] in e.PORTS else story["port"],
-        e.money(story.get("value") or 0)), p, what=story["kind"], port=story["port"], value=story.get("value"))
+        e.money(story.get("value") or 0)), p, what=story["kind"], port=story["port"], value=story.get("value"),
+        table_report=copy.deepcopy(story))
     return story
 
 

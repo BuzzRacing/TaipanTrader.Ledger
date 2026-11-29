@@ -116,7 +116,7 @@ def test_a_commission_fits_one_hold_for_a_fair_fee():
                 continue
             seen += 1
             assert offer["qty"] <= max(hold, engine.R["contracts"]["min_qty"]), offer
-            assert offer["fee"] <= 0.5 * offer["qty"] * engine.normal_price(offer["good"]) + 100, offer
+            assert offer["fee"] <= engine.R["contracts"]["fee_cap_share"] * offer["qty"] * engine.normal_price(offer["good"]) + 100, offer
     assert seen > 10
 
 
@@ -170,7 +170,7 @@ def test_declaring_nothing_on_a_rich_hold_is_usually_stopped():
 
 # ---- 7. protection ----
 def test_li_yue_prices_what_she_guards_not_the_bank():
-    setup()
+    setup(liyuen__cost_worth_share=0.0)          # the net worth floor (Game 9) is tested in bounty_price_test
     g, p = new_game()
     lean = g.protection_cost(p)
     p["bank"] = 500_000_000

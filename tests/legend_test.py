@@ -294,8 +294,25 @@ def test_legends_are_rare_in_a_real_game():
     while g.s["turn"] < 100 and not p.get("legend"):
         sail(g, p, "nagasaki" if p["port"] != "nagasaki" else "hongkong")
     assert p.get("legend") and g.s["turn"] >= legend.rules()["first_month"]
-    setup(legend__eager=False, legend__per_game=0)
+    setup(legend__eager=False, legend__max_ten=0)
     g, p = new_game()
+    for _ in range(30):
+        sail(g, p, "nagasaki" if p["port"] != "nagasaki" else "hongkong")
+        assert not p.get("legend")
+
+
+@pytest.mark.parametrize("years,most", [(5, 2), (9, 2), (10, 3), (11, 4), (20, 4), (39, 4), (40, 5), (50, 5)])
+def test_the_most_legends_follows_the_game_length(years, most):
+    setup()
+    g, _ = new_game()
+    g.s["years"] = years
+    assert legend.per_game(g) == most
+
+
+def test_no_more_legends_begin_than_the_game_length_allows():
+    setup(legend__eager=False, legend__max_ten=1)
+    g, p = new_game()
+    p["legends"] = {"started": 1}
     for _ in range(30):
         sail(g, p, "nagasaki" if p["port"] != "nagasaki" else "hongkong")
         assert not p.get("legend")

@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Captain’s Command Center | SeaTrader walkthrough</title>
+<style>
+  :root { color-scheme: dark; --ink:#efe2ca; --muted:#c6b495; --gold:#e0b76f; --line:#705538; --paper:#201711; --green:#a9c9a1; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#130e0c; color:var(--ink); font:16px/1.55 system-ui,sans-serif; }
+  main, .hero-inner { width:min(1160px, calc(100% - 36px)); margin:auto; }
+  .hero { background:linear-gradient(90deg,#140d0af5 0%,#140d0ac9 45%,#140d0a45 100%),url('../web/uploads/historical-masthead.webp') center 52%/cover; border-bottom:1px solid var(--line); }
+  .hero-inner { padding:clamp(42px,8vw,94px) 0; }
+  .eyebrow { margin:0 0 8px; color:var(--gold); font-size:.76rem; font-weight:700; letter-spacing:.17em; text-transform:uppercase; }
+  h1,h2,h3 { font-family:Georgia,serif; font-weight:normal; line-height:1.08; margin:0; }
+  h1 { font-size:clamp(2.6rem,7vw,5.8rem); max-width:820px; }
+  h2 { font-size:clamp(1.9rem,4vw,3.15rem); }
+  h3 { font-size:1.55rem; }
+  p { margin:10px 0 0; }
+  .hero p:not(.eyebrow) { max-width:610px; font-size:1.13rem; }
+  .intro { padding:32px 0 24px; max-width:780px; }
+  .mock { border:1px solid var(--line); background:var(--paper); box-shadow:0 16px 40px #0005; }
+  .mast { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px 20px; padding:13px 20px; background:#2c1e15; border-bottom:1px solid var(--line); }
+  .mast strong { font:1.2rem Georgia,serif; color:var(--gold); }
+  .small { font-size:.88rem; color:var(--muted); }
+  .nav { display:flex; flex-wrap:wrap; gap:4px; padding:8px 12px; background:#18110d; border-bottom:1px solid var(--line); }
+  button { font:inherit; }
+  .nav button, .alert button { color:var(--ink); background:transparent; border:1px solid transparent; padding:8px 12px; min-height:44px; cursor:pointer; }
+  .nav button:hover, .alert button:hover { background:#38281b; }
+  .nav [aria-selected="true"] { color:#21150b; background:var(--gold); }
+  :focus-visible { outline:2px solid #ffdd91; outline-offset:3px; }
+  .panel { padding:clamp(16px,3.4vw,36px); }
+  .book { display:grid; grid-template-columns:minmax(0,1.55fr) minmax(0,1fr); gap:clamp(16px,3vw,32px); align-items:start; margin-top:20px; }
+  figure { margin:0; }
+  figure img { width:100%; height:clamp(160px,25vw,285px); display:block; object-fit:cover; border:1px solid var(--line); }
+  figcaption { margin-top:7px; }
+  .decision { margin-top:15px; padding-left:14px; border-left:2px solid var(--gold); }
+  .decision strong { color:var(--gold); }
+  .rows { border-top:1px solid var(--line); margin:0; }
+  .rows > div { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px 14px; padding:11px 0; border-bottom:1px solid #59432d; }
+  .rows dt,.rows dd { margin:0; }
+  .rows dd { text-align:right; font-variant-numeric:tabular-nums; }
+  .rows small { display:block; color:var(--muted); }
+  .em { color:var(--gold); }
+  .positive { color:var(--green); }
+  .alert { border-bottom:1px solid #59432d; padding:9px 0; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:4px 12px; }
+  .alert span { display:block; }
+  .alert button { border-color:var(--line); }
+  .critical { color:#ffb8a5; }
+  progress { width:100%; height:14px; accent-color:var(--gold); margin:8px 0; }
+  .context { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:28px; padding:32px 0; }
+  .context article { border-top:1px solid var(--line); padding-top:15px; }
+  footer { padding:0 0 35px; }
+  a { color:var(--gold); }
+  @media(max-width:690px) { .book,.context { grid-template-columns:1fr; } .hero { background-position:62% center; } }
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="hero-inner">
+    <p class="eyebrow">SeaTrader · Feature walkthrough</p>
+    <h1>Captain’s Command Center</h1>
+    <p>A read-only second screen for running your trading house. Keep it open beside the game to spot a promising cargo, see what next month will cost, or decide whether it’s time to refit.</p>
+  </div>
+</header>
+<main>
+  <section class="intro" aria-labelledby="explore">
+    <p class="eyebrow">Proposed screens · Sample voyage</p>
+    <h2 id="explore">One month aboard</h2>
+    <p>Try the five tabs below. Each shows a different view of the same House in Hong Kong. The artwork is from SeaTrader, and the screens and figures are illustrative.</p>
+  </section>
+  <section class="mock" aria-label="Interactive concept preview">
+    <header class="mast"><strong>House of the Jade Sail</strong><span class="small">Hong Kong · July 1864 · 18 months left</span></header>
+    <div class="nav" role="tablist" aria-label="Command Center views">
+      <button type="button" id="now-tab" role="tab" aria-selected="true" aria-controls="now">Now</button>
+      <button type="button" id="trade-tab" role="tab" aria-selected="false" aria-controls="trade" tabindex="-1">Trade</button>
+      <button type="button" id="treasury-tab" role="tab" aria-selected="false" aria-controls="treasury" tabindex="-1">Treasury</button>
+      <button type="button" id="fleet-tab" role="tab" aria-selected="false" aria-controls="fleet" tabindex="-1">Fleet</button>
+      <button type="button" id="career-tab" role="tab" aria-selected="false" aria-controls="career" tabindex="-1">Career</button>
+    </div>
+    <section class="panel" id="now" role="tabpanel" aria-labelledby="now-tab" tabindex="0">
+      <p class="eyebrow">Now · Ranked alerts</p>
+      <h2>What needs my attention?</h2>
+      <p>The Now tab sorts developments by urgency so you can see what matters before you set sail.</p>
+      <div class="book">
+        <div>
+          <div class="alert"><div><strong class="critical">Critical</strong><span>Jade Wind is at 42% hull.</span></div><button type="button" data-view="fleet">Review fleet</button></div>
+          <div class="alert"><div><strong class="em">Opportunity</strong><span>Silk was recently quoted high in Singapore.</span></div><button type="button" data-view="trade">Review trade</button></div>
+          <div class="alert"><div><strong>Change</strong><span>Your House has been promoted to Merchant.</span></div><button type="button" data-view="career">Review career</button></div>
+          <div class="alert"><div><strong>Record · Wire only</strong><span class="small">Your routine arrival in Hong Kong stays in the event feed.</span></div></div>
+          <p class="decision"><strong>In practice</strong> · A new critical alert can interrupt the rotating Watch Mode once. Opportunities get a gold cue without changing tabs.</p>
+        </div>
+        <figure><img src="../web/uploads/historical-port-hongkong.webp" alt="SeaTrader’s painting of Hong Kong harbor"><figcaption class="small">Hong Kong · Current port</figcaption></figure>
+      </div>
+    </section>
+    <section class="panel" id="trade" role="tabpanel" aria-labelledby="trade-tab" tabindex="0" hidden>
+      <p class="eyebrow">Trade · Trade Exchange</p>
+      <h2>Where could I sell this cargo?</h2>
+      <p>Compare known quotes, what you paid for the cargo, market effects and port restrictions. Dealer purses show how much of a sale can clear before the discount kicks in.</p>
+      <div class="book">
+        <div>
+          <dl class="rows">
+            <div><dt>Silk aboard<small>Average purchase cost per unit</small></dt><dd>100 units<br>$400</dd></div>
+            <div><dt>Hong Kong<small>Current sell quote per unit</small></dt><dd>$490</dd></div>
+            <div><dt>Singapore<small>Last known sell quote · 2 months old</small></dt><dd class="em">$620</dd></div>
+            <div><dt>Extra gross proceeds vs. selling here<small>100 units × $130 before costs and market impact</small></dt><dd class="positive">+$13,000</dd></div>
+          </dl>
+          <p class="decision"><strong>Your call</strong> · Sell here for cash now, or check Singapore’s route risk, tax and quote age before betting on the spread. A stale quote may have changed by arrival.</p>
+        </div>
+        <figure><img src="../web/uploads/historical-port-singapore.webp" alt="SeaTrader’s painting of Singapore harbor"><figcaption class="small">Singapore · Candidate destination</figcaption></figure>
+      </div>
+    </section>
+    <section class="panel" id="treasury" role="tabpanel" aria-labelledby="treasury-tab" tabindex="0" hidden>
+      <p class="eyebrow">Treasury · House accounts</p>
+      <h2>What will next month cost me?</h2>
+      <p>See silver, bank deposits, assets and debt together. A month-ahead statement explains known charges and interest at the current balances.</p>
+      <div class="book">
+        <div>
+          <dl class="rows">
+            <div><dt>Silver on hand</dt><dd>$24,000</dd></div>
+            <div><dt>Crew wages and upkeep</dt><dd>−$6,400</dd></div>
+            <div><dt>Warehouse rent</dt><dd>−$900</dd></div>
+            <div><dt>Loan interest<small>Added to debt</small></dt><dd>−$1,200</dd></div>
+            <div><dt>Projected bank interest<small>Added to the bank balance</small></dt><dd>+$550</dd></div>
+            <div><dt>Projected change in house finances<small>Before trades, voyages and random events</small></dt><dd class="em">−$7,950</dd></div>
+          </dl>
+          <p class="decision"><strong>Your call</strong> · Keep $7,300 in silver for the listed cash bills before committing to cargo or repairs.</p>
+        </div>
+        <figure><img src="../web/uploads/historical-port-shanghai.webp" alt="SeaTrader’s painting of the Shanghai waterfront"><figcaption class="small">The accounts bring obligations across ports into one view.</figcaption></figure>
+      </div>
+    </section>
+    <section class="panel" id="fleet" role="tabpanel" aria-labelledby="fleet-tab" tabindex="0" hidden>
+      <p class="eyebrow">Fleet · Admiralty</p>
+      <h2>Are my ships fit to sail?</h2>
+      <p>See hull, guns, hold capacity, wages and repair options ship by ship, with laid-up vessels listed separately and recorded battles and losses in the log.</p>
+      <div class="book">
+        <div>
+          <dl class="rows">
+            <div><dt>Jade Wind · Clipper<small>6 guns · Active</small></dt><dd class="critical">42% hull</dd></div>
+            <div><dt>Silver Heron · Junk<small>4 guns · Active</small></dt><dd>94% hull</dd></div>
+            <div><dt>Eastern Star · Lorcha<small>Laid up in Hong Kong</small></dt><dd>Out of service</dd></div>
+            <div><dt>Repair quote · Jade Wind<small>At your current yard</small></dt><dd>$8,400</dd></div>
+          </dl>
+          <p class="decision"><strong>Your call</strong> · Repair Jade Wind now, sail with a damaged ship, or review a different route. The Fleet tab gives you the facts for the choice you’ll make in the game.</p>
+        </div>
+        <figure><img src="../web/uploads/historical-ship-clipper.webp" alt="SeaTrader’s painting of a clipper under sail"><figcaption class="small">Clipper · Ship type for Jade Wind</figcaption></figure>
+      </div>
+    </section>
+    <section class="panel" id="career" role="tabpanel" aria-labelledby="career-tab" tabindex="0" hidden>
+      <p class="eyebrow">Career · Captain’s Legacy</p>
+      <h2>What am I building toward?</h2>
+      <p>See your current rank and what the next one requires, with portfolio milestones, honours, Legends and Mayor’s commissions alongside the race standings.</p>
+      <div class="book">
+        <div>
+          <h3>Merchant → Senior Merchant</h3>
+          <progress value="72" max="100" aria-label="Net worth as a share of the sample next rank threshold">72%</progress>
+          <p class="small">$360,000 net worth against an illustrative $500,000 threshold.</p>
+          <dl class="rows" style="margin-top:15px">
+            <div><dt>Mayor’s commission<small>Deliver 200 silk to Singapore</small></dt><dd>100 / 200</dd></div>
+            <div><dt>Time remaining</dt><dd class="em">3 months</dd></div>
+            <div><dt>Latest milestone</dt><dd>Promoted to Merchant</dd></div>
+          </dl>
+          <p class="decision"><strong>Your call</strong> · The same Singapore stop could serve both a trade and a commission. Check the remaining delivery quantity and deadline before counting on the reward.</p>
+        </div>
+        <figure><img src="../web/uploads/historical-port-nagasaki.webp" alt="SeaTrader’s painting of Nagasaki harbor"><figcaption class="small">The Career tab gathers milestones from across the voyage.</figcaption></figure>
+      </div>
+    </section>
+  </section>
+  <section class="context" aria-label="How this fits the game">
+    <article><h3>What SeaTrader already has</h3><p>The dashboard at <code>/dashboard</code> already has the eight-tab shell, Watch Mode, the Captain’s Atlas and the Monsoon Observatory. The proposal fills out the remaining decision views, using server data and the voyage journal where available.</p></article>
+    <article><h3>How you’d use it</h3><p>Leave the Command Center open on a tablet or second monitor and make trades, repairs and sailing orders on your game screen. This concept shows the private solo view. At a competitive table, the shared display keeps private books, tips and plans sealed.</p></article>
+  </section>
+  <footer class="small">Further reading · <a href="dashboard-captain-command-center-plan.md">Full Command Center plan</a> · <a href="dashboard-phase1-build-notes.md">Existing dashboard build notes</a></footer>
+</main>
+<script>
+  const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
+  function showTab(selected) {
+    for (const tab of tabs) {
+      const active = tab === selected;
+      tab.setAttribute('aria-selected', String(active));
+      tab.tabIndex = active ? 0 : -1;
+      document.getElementById(tab.getAttribute('aria-controls')).hidden = !active;
+    }
+    selected.focus();
+  }
+  tabs.forEach((tab, index) => {
+    tab.addEventListener('click', () => showTab(tab));
+    tab.addEventListener('keydown', event => {
+      const next = {
+        ArrowLeft: (index + tabs.length - 1) % tabs.length,
+        ArrowRight: (index + 1) % tabs.length,
+        Home: 0,
+        End: tabs.length - 1
+      }[event.key];
+      if (next === undefined) return;
+      event.preventDefault();
+      showTab(tabs[next]);
+    });
+  });
+  document.querySelectorAll('[data-view]').forEach(button => {
+    button.addEventListener('click', () => showTab(document.getElementById(button.dataset.view + '-tab')));
+  });
+</script>
+</body>
+</html>

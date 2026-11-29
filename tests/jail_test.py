@@ -168,6 +168,33 @@ def test_contraband_seized_can_mean_jail_and_the_desk_is_filed_for_you():
     raise AssertionError("never made port")
 
 
+def test_the_release_card_reports_the_seizure_and_what_the_crew_hid():
+    setup(contraband__seize_chance=1.0, contraband__seize_banned=1.0, contraband__seize_rep_relief=0.0,
+          jail__contraband_chance=1.0, jail__plea=False, hide__min=0.2, hide__max=0.2)
+    for seed in range(30):
+        g, p = new_game(seed=seed, cash=100000)
+        dest = next((k for k in PORTS if k != p["port"] and g.at_risk(k)), None)
+        if not dest:
+            continue
+        good = g.at_risk(dest)[0]
+        p["cargo"], p["basis"] = {good: 50}, {good: GOODS[good]["base"]}
+        sail_to(g, p, dest)
+        if p["port"] != dest:
+            continue
+        month(g)
+        sc = g.view("p1")["me"]["jail"]["freed"]["search"]
+        assert sc["hid"][good] > 0 and sc["hid"][good] + sc["taken"][good] == 50
+        assert sc["fine"] > 0 and not sc["plea"]
+        assert "Hid " in sc["line"] and "{" not in sc["line"]
+        import cast
+        import voice
+        key = voice.Matcher(engine.TEXT).match(sc["line"])[0]
+        assert key.startswith("l.hid_customs.") and cast.LINE_DEFAULTS[key] == "bosun"
+        assert cast.SAY[key] and cast.SAY_FAMILY[key] and "{" not in cast.SAY[key]
+        return
+    raise AssertionError("never made port")
+
+
 def test_bankruptcy_is_three_months_at_home():
     setup()
     g, p = new_game()

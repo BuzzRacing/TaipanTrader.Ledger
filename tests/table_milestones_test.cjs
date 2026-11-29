@@ -1,0 +1,13 @@
+const assert=require('node:assert/strict'),Director=require('../web/table-director.js');
+const d=new Director(()=>{},()=>0),report={id:1,title:'Merchant',port:'hongkong',text:'Recorded congratulations'};
+d.promotion(report,{pid:'p1'},{promotion:[{id:'voice'}]});d.tick();
+assert.equal(d.current.phase,'rank');assert.equal(d.current.text,'');
+d.skip();assert.equal(d.current.kind,'promotion');assert.equal(d.current.report.text,report.text);
+d.skip();assert.equal(d.current.phase,'commission');d.skip();
+d.promotion(report,{pid:'p1'},{});d.tick();assert.equal(d.current,null);
+const tier=new Director(()=>{},()=>0);tier.promotion({...report,kind:'tier'},{pid:'p1'},{});tier.tick();assert.equal(tier.current,null);
+const feed=events=>({game_id:'g',state:{turn:1,players:[]},events});
+const e=new Director(()=>{},()=>0);e.ingest(feed([]));e.ingest(feed([{n:1,type:'estate',pid:'p1',milestone:{stage:2,title:'Mansion'}}]));
+assert.equal(e.current.phase,'estate');e.skip();assert.equal(e.current.phase,'estate-summary');e.skip();assert.equal(e.current,null);
+e.ingest(feed([{n:2,type:'estate',pid:'p1'}]));assert.equal(e.current,null,'metadata-free action must not duplicate upgrade');
+console.log('Milestones: rank/voice/certificate order, deduplication, tier exclusion and estate summaries passed');

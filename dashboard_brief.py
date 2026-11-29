@@ -4,6 +4,7 @@ import json
 
 import banks
 import engine
+import usage
 
 PERSONAS = {'gamemaster', 'narrator', 'bookmaker', 'taxlady', 'mayor', 'bookkeeper',
             'bosun', 'pirate', 'comprador', 'banker', 'lender'}
@@ -73,6 +74,8 @@ def build(feed, snapshot, text=None, goods=None):
     prefix = 'dash.whisper.' + kind + '.speech'
     spoken = banks.pick_stable(prefix, key, text)
     speech = text[spoken].format_map(fields) if spoken else text.get(prefix, '').format_map(fields)
+    if spoken:
+        usage.shown(spoken, speech)
     return {'id': key, 'kind': kind, 'title': line('title'), 'text': line('text'),
             'speech': speech, 'speech_key': spoken or prefix, 'target': target,
             'mood': 'concerned' if kind in ('weather', 'fleet', 'ban') else 'sly'}

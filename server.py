@@ -23,6 +23,7 @@ device it asks for the admin password (set one on the Admin page, or with
 --admin-password).
 """
 import argparse
+import copy
 import json
 import os
 import platform
@@ -39,25 +40,37 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 import artbible
+import attention
+import balance_lab
+import coverage
 import captains
 import cast
+import persona_sheet
+import port_faces
 import certificate
+import chronicle
 import config
 import engine
+import group_shot
 import finale
 import fonts
 import dashboard_feed
 import dashboard_brief
+import dialogue_report
 import harbor_view
 import imagegen
 import journal
+import table_chatter
+import theatre
 import captain_review
 import manual_feed
+import practice_runner
 import media
 import picture_use
 import recipes
 import stats
 import strings
+import usage
 import voice
 import voicefloor
 import voiceclips
@@ -298,6 +311,9 @@ class Hub:
             # and the captain never gets a turn (fixed 19 Nov 2026). Only a captain at a screen sees them.
             if pid in self.present():
                 secs += self._beat_secs(b.get("beat"))
+                top = float(bt.get("round_max_secs", 0) or 0)
+                if top > 0:                    # the whole countdown, pictures and voices included
+                    secs = min(secs, top)
             secs = round(secs, 1)
             if self._storm_holds(pid, p, now):
                 # The storm card is on this captain's screen, in front of the fight: the fight's clock waits and
@@ -439,6 +455,16 @@ class Hub:
                                 ("free", freed.get("dialogue") if not j else None, freed.get("warden"))):
             if text and who:
                 out[slot] = {"text": text, "clip": plan._clip(text, who) if plan.ready() else None}
+        # The release card reads what the crew hid; the arrest month's log is gone by then, so the line is kept.
+        said = ((jv.get("freed") or {}).get("search") or {}).get("line") if not j else None
+        if said:                                    # the warden reads it (owner's decision), quoting the bosun
+            clip = None
+            if plan.ready():
+                key, fields = plan.matcher.match(said)
+                gaol = jv["freed"]["port"]
+                clip = plan._clip(engine.tx("jail.hid_quote", line=plan.spoken(key, fields, said)),
+                                  plan._who("l.jail_release", gaol), "l.jail_release")
+            out["hid"] = {"text": said, "clip": clip}
         return out
 
     def _robbery_story(self, me):
@@ -461,6 +487,81 @@ class Hub:
                 clip = plan.line(text, "log", port) if plan.ready() else None
                 return {"text": text, "clip": clip}
         return {"text": "", "clip": None}
+
+    def _mayor_commission_story(self, me):
+        """The Mayor's line on the Commission Notification (web/mayor-commission.js), read in the home Mayor's voice. {text, clip}
+        (clip is None with voices off); None when no call is on screen."""
+        mc = me.get("mayor_commission")
+        if not mc:
+            return None
+        plan = voice.PLAN
+        clip = plan.line(mc["say"], "log", mc.get("port")) if plan.ready() else None
+        return {"text": mc["say"], "clip": clip}
+
+    def _customs_voice(self, me):
+        """The Port Authority officer's greeting, read by the officer of that port. At a captain's home port the
+        Registrar reads her welcome home and then her price tip (her own lines, cast.py). None with no greeting."""
+        cu = me.get("customs")
+        if not (cu and cu.get("welcome")):
+            return None
+        said = [cu["welcome"]] + ([cu["tip"]["text"]] if (cu.get("tip") or {}).get("text") else [])
+        plans = voice.PLAN.lines(said, "log", port=cu.get("port"), officer=cu.get("officer"))
+        if plans and not cu.get("aloud", True):
+            plans[0] = None                  # a quiet landing: her greeting is shown, not read (her tip still is)
+        return plans
+
+    def _legend_voice(self, me, out):
+        """A Legend (legend.py): one clip for each line on the story screen, said by whoever speaks it (the
+        storyteller or the Legend's own character); web/legend.js plays them in order. And the story of a share
+        just earned (honour.py): the one line said by whoever hands it over."""
+        if me.get("legend") and voice.PLAN.ready():
+            out["legend"] = [voice.PLAN._clip(b["text"], b["who"]) for b in me["legend"].get("beats") or []]
+        if (me.get("honour") or {}).get("say") and me["honour"].get("who") and voice.PLAN.ready():
+            out["honour"] = [voice.PLAN._clip(me["honour"]["say"], me["honour"]["who"])]
+
+    def _promotion_voice(self, promo, out):
+        """The Mayor's congratulations on a promotion (strings m.promote.N), read by the Mayor."""
+        if promo.get("text"):
+            out["promotion"] = voice.PLAN.lines([promo["text"]], "log", port=promo.get("port"))
+
+    def theatre_scene(self, sid, family):
+        """The state of a Scene Theatre scene (theatre.py) as the stage reads it: voiced as view() voices a
+        real Captain's screen. Call with the dialogue counters paused."""
+        view, extra = theatre.state(sid)
+        me = view.get("me") or {}
+        said = {}
+        story = self._jail_story(me)
+        if story:
+            said["jail"] = story
+        self._legend_voice(me, said)
+        for name, told in (("robbery", self._robbery_story(me)), ("mayor_commission", self._mayor_commission_story(me))):
+            if told:
+                said[name] = told
+        if me.get("battle") or me.get("fights"):
+            said["battle"], said["battle_foe"] = self._battle_voice(me), self._battle_foe_voice(me)
+        plans = self._customs_voice(me)
+        if plans is not None:
+            said["customs"] = plans
+        if (me.get("storm") or {}).get("card"):
+            sv = self._storm_voice(me["storm"])
+            if sv:
+                said["storm"] = sv
+        if me.get("promotion"):
+            # the journal a real commission's figures come from does not exist here: a sample stands in
+            me["promotion"] = dict(me["promotion"], achievements={"voyages": theatre.SAMPLE_VOYAGES})
+            self._promotion_voice(me["promotion"], said)
+        view["voice"] = said
+        new = [c for c in theatre.clip_ids(said, family) if not os.path.isfile(voice.clip_path(c))]
+        matcher = getattr(voice.PLAN, "matcher", None)
+        listed = theatre.lines(me, said, matcher.match if matcher else lambda text: (None, {}), extra.pop("beat_keys"),
+                               extra.pop("honour_key"))
+        cast_names = cast.public_cast(engine.CFG)
+        for row in listed:
+            row["name"] = (cast_names.get(row["who"]) or {}).get("name") or row["who"]
+            row["recorded"] = bool(row["clip"]) and os.path.isfile(voice.clip_path(row["clip"]))
+        if family and not media.family(engine.CFG):
+            view = family_view(view)
+        return dict(extra, ok=True, session=sid, state=view, new_clips=len(new), lines=listed)
 
     STORM_VOICE_ORDER = ("open", "cargo", "guns", "hull", "land", "close")
 
@@ -498,6 +599,7 @@ class Hub:
             cid = "narrator"
             if text.startswith("Powder: "):
                 text, cid = text[8:], "bosun"
+            usage.shown(key, text)
             clip = plan._clip(text, cid)
             if not clip:
                 continue
@@ -507,6 +609,8 @@ class Hub:
                 if ftext.startswith("Powder: "):
                     ftext = ftext[8:]
                 fclip = plan._clip(ftext, cid)
+                if fclip:
+                    usage.clip(fclip["u"].rsplit("/", 1)[1][:-4], key)
                 if fclip and fclip.get("u") != clip.get("u"):
                     clip["f"] = fclip["u"]
             out[name] = clip
@@ -572,6 +676,9 @@ class Hub:
         v["cfg"] = self.cfg_version
         # Who reads each line aloud, with a link to the audio (made only when a screen asks for it).
         me = v.get("me") or {}
+        if me.get("id"):
+            seat = self.game.s["players"].get(me["id"]) or {}
+            usage.seen_by(list(me.get("log") or []) + list(v.get("news") or []), seat.get("name"), seat.get("port"))
         # The Captain's Log as shown: the sea battle folded into one report, the standing moves into
         # one line, and only the top couple of lines read aloud (voice.Planner.captains_log).
         if me.get("log") is not None:
@@ -590,24 +697,19 @@ class Hub:
         rstory = self._robbery_story(me)           # the Robbery Story (web/robbery.js): Magpie's line for this robbery
         if rstory:
             v["voice"]["robbery"] = rstory
+        mstory = self._mayor_commission_story(me)        # the Mayor's Commission Notification (web/mayor-commission.js)
+        if mstory:
+            v["voice"]["mayor_commission"] = mstory
         # The storm story (web/storm.js): one clip per line of the report while its card is open.
         if (me.get("storm") or {}).get("card"):
             sv = self._storm_voice(me["storm"])
             if sv:
                 v["voice"]["storm"] = sv
-        # A Legend (legend.py): one clip for each line on the story screen, said by whoever speaks it
-        # (the storyteller or the Legend's own character). web/legend.js plays them in order.
-        if me.get("legend") and voice.PLAN.ready():
-            v["voice"]["legend"] = [voice.PLAN._clip(b["text"], b["who"]) for b in me["legend"].get("beats") or []]
-        # The story of a share just earned (honour.py): the one line said by whoever hands it over.
-        if (me.get("honour") or {}).get("say") and me["honour"].get("who") and voice.PLAN.ready():
-            v["voice"]["honour"] = [voice.PLAN._clip(me["honour"]["say"], me["honour"]["who"])]
+        self._legend_voice(me, v["voice"])
         promo = me.get("promotion") or {}
         if promo:
             me["promotion"] = dict(promo, achievements=stats.promotion_record(v["game_id"], pid, promo))
-        if promo.get("text"):
-            # The Mayor's congratulations on a promotion (strings m.promote.N), read by the Mayor.
-            v["voice"]["promotion"] = voice.PLAN.lines([promo["text"]], "log", port=promo.get("port"))
+        self._promotion_voice(promo, v["voice"])
         if me.get("battle"):
             _key, deadline, secs = self._deadline(pid, self.game.s["players"][pid], time.time())
             me["battle"]["secs_left"] = round(max(0.0, deadline - time.time()), 1)
@@ -621,19 +723,20 @@ class Hub:
             q.update(faces.get(q["id"], {"portrait": "", "crest": ""}))
         if me.get("id"):
             me.update(faces.get(me["id"], {"portrait": "", "crest": ""}))
-        cu = me.get("customs")
-        if cu and cu.get("welcome"):
-            # The Port Authority officer's greeting, read by the officer of that port. At a captain's home
-            # port the Registrar reads her welcome home and then her price tip (her own lines, cast.py).
-            said = [cu["welcome"]] + ([cu["tip"]["text"]] if (cu.get("tip") or {}).get("text") else [])
-            plans = voice.PLAN.lines(said, "log", port=cu.get("port"), officer=cu.get("officer"))
-            if plans and not cu.get("aloud", True):
-                plans[0] = None                  # a quiet landing: her greeting is shown, not read (her tip still is)
+        plans = self._customs_voice(me)
+        if plans is not None:
             v["voice"]["customs"] = plans
         ct = me.get("counter")
         if ct and ct.get("hello"):
             # Under the Counter: her greeting when the tab opens, read by the officer of that port.
             v["voice"]["counter"] = voice.PLAN.lines([ct["hello"]], "log", port=me.get("port"))
+        goods = (me.get("rot") or {}).get("goods") or {}
+        if goods:
+            # The First Mate's warning for a perishable buy (rot.py), read only if the pop-up opens.
+            said = {k: row["line"] for k, row in goods.items() if row.get("line")}
+            plans = voice.PLAN.lines(list(said.values()), "msg", port=me.get("port"))
+            if plans:
+                v["voice"]["rot"] = dict(zip(said, plans))
         if me.get("id"):
             # The Accounting Ledger: the bookkeeper's greeting when it opens, read by her (acct_text.py).
             acct = self._acct_hello(me, v.get("turn", 0))
@@ -1049,11 +1152,12 @@ class Handler(BaseHTTPRequestHandler):
             return self._file("table.html")
         if path == "/dashboard":
             return self._file("dashboard.html")
-        if path in ("/manual", "/Manual"):
+        if path in ("/manual", "/Manual", "/manual/purse"):
             return self._file("manual.html")      # the Captain's Manual (manual_feed.py, manual_text.py)
         if path == "/api/manual":
             with HUB.cond:
-                return self._send(200, manual_feed.view(HUB.game, query.get("token", [""])[0]))
+                return self._send(200, manual_feed.view(HUB.game, query.get("token", [""])[0],
+                                                        query.get("family", [""])[0] == "1"))
         if path == "/api/manual/say":
             with HUB.cond:
                 return self._send(200, manual_feed.say(HUB.game, query.get("token", [""])[0], query.get("key", [""])[0],
@@ -1067,10 +1171,14 @@ class Handler(BaseHTTPRequestHandler):
             return self._file("picture-use.html")        # most-used pictures, friendly page (admin sign-in)
         if path == "/stats":
             return self._file("stats.html")
+        if path == "/chronicle":
+            return self._file("chronicle.html")      # the Voyage Chronicle (chronicle.py)
         if path == "/api/stats":
             return self._stats_get(query)
         if path == "/api/finale":
             return self._finale_get()
+        if path == "/api/chronicle":
+            return self._finale_get(chronicle.book, "Voyage Chronicle")
         if path == "/api/certificate":
             return self._certificate_get(query)
         if path == "/fonts.css":
@@ -1108,7 +1216,10 @@ class Handler(BaseHTTPRequestHandler):
             with HUB.cond:
                 solo = HUB.game.s["order"][0] if len(HUB.game.s["order"]) == 1 else None
                 snapshot = HUB.view(solo)
-                table = harbor_view.view(HUB.game, HUB.present(), snapshot)
+                raw_after = query.get("after", [""])[0]
+                after = int(raw_after) if raw_after.isascii() and raw_after.isdecimal() and len(raw_after) <= 15 else None
+                resume = {"after": after, "game": query.get("game", [""])[0], "level": query.get("level", [""])[0]}
+                table = harbor_view.view(HUB.game, HUB.present(), snapshot, resume=resume)
                 table["version"] = HUB.version
                 name = (table.get("focus") or {}).get("name", "Captain")
                 # The month-open and all-sealed lines are drawn from the whole live bank (Admin > Dialogue Banks), no repeat
@@ -1121,7 +1232,11 @@ class Handler(BaseHTTPRequestHandler):
                         "gm.customs_buyout", "gm.reckoning"]
 
                 def table_line(key, port=None, cid="gamemaster"):
-                    text = engine.tx(key, name=name, port=(engine.PORTS.get(port) or {}).get("name", ""))
+                    # The Table drops and skips scenes, so sending a line is not showing it: it is counted when a
+                    # Table says the line was on screen (/api/table/shown) and when one plays it (/api/voice/heard).
+                    with usage.paused():
+                        text = engine.tx(key, name=name, port=(engine.PORTS.get(port) or {}).get("name", ""))
+                    usage.offer(key, text, port)
                     return {"text": text, "clip": voice.PLAN._clip(text, cid, key) if voice.PLAN.ready() else None}
 
                 here = (table.get("focus") or {}).get("port")
@@ -1129,17 +1244,16 @@ class Handler(BaseHTTPRequestHandler):
                 for alias, real in picked.items():
                     if real:
                         table["host"][alias] = table_line(real, here)
+                quiet = {"text": "", "clip": None, "quiet": True}      # the scene plays with the host saying nothing
                 for event in table["events"]:
                     kind, report = event["type"], event.get("report")
-                    if kind == "sailed":
-                        event["bridge"] = table_line("gm.departure", event.get("dest"))
-                        event["narration"] = table_line("l.table_underway", event.get("dest"), "narrator")
-                    elif kind == "arrived":
-                        event["bridge"] = table_line("gm.arrival", event.get("port"))
-                    elif kind == "customs_declare" and report:
-                        result = report.get("result") or {}
-                        key = "gm.customs_caught" if result.get("caught") else "gm.customs_buyout" if result.get("paid") else "gm.customs_clear"
-                        event["bridge"] = table_line(key, event.get("port"))
+                    if kind in ("sailed", "arrived") or (kind == "customs_declare" and report):
+                        # Routine voyage lines are rationed and drawn from their banks (table_chatter.py).
+                        said = table_chatter.plan(engine.CFG, HUB.game.s.get("game_id"), event)
+                        where = event.get("dest") if kind == "sailed" else event.get("port")
+                        event["bridge"] = table_line(said["host"], where) if said["host"] else quiet
+                        if said["narrator"]:
+                            event["narration"] = table_line(said["narrator"], where, "narrator")
                     if not voice.PLAN.ready():
                         continue
                     if kind == "storm_report" and report:
@@ -1147,6 +1261,8 @@ class Handler(BaseHTTPRequestHandler):
                     elif kind == "battle_result" and report:
                         event["voice"] = {"battle": HUB._battle_voice({"fights": [report]}),
                                           "battle_foe": HUB._battle_foe_voice({"fights": [report]})}
+                    elif kind == "legend_story" and report:
+                        event["voice"] = {"legend": [voice.PLAN._clip(b["text"], b["who"]) for b in report["beats"]]}
                     elif kind == "customs_open" and report and report.get("aloud", True):
                         event["clips"] = voice.PLAN.lines([report["welcome"]], "log", port=report["port"])
                     elif kind == "customs_declare" and report and report.get("line"):
@@ -1184,8 +1300,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._admin_get(path[len("/api/admin/"):], query)
         if media.is_blocked(path, engine.CFG):
             return self._send(404, "Not found", "text/plain")
-        if not query.get("nocount"):
-            picture_use.record(path)      # which pictures get shown most (picture_use.py); the report page asks not to count
+        # Which pictures get shown most (picture_use.py). Admin pages and requests marked nocount are not the game.
+        if not query.get("nocount") and not picture_use.looking(self.headers.get("Referer", "")):
+            picture_use.record(path)
         if path.startswith("/media/") or os.path.splitext(path)[1].lower() in media.VIDEO_EXT:
             return self._stream(path.lstrip("/"))
         return self._file(path.lstrip("/"))
@@ -1194,15 +1311,24 @@ class Handler(BaseHTTPRequestHandler):
         url = urlparse(self.path)
         path = url.path
         at_port = at_desk = None     # where the acting house is and who is at its desk: a refusal is read by her too
+        actor = None
         try:
             if path.startswith("/api/admin/"):
                 return self._admin_post(path[len("/api/admin/"):], parse_qs(url.query))
             body = self._body()
+            if path == "/api/manual/practice":
+                return self._send(200, manual_feed.practice(body))     # no HUB.cond: the game never waits on a lesson
             if path == "/api/voice/floor":
                 once = body.get("clip") if body.get("once") else ""
                 return self._send(200, dict(voicefloor.FLOOR.ask(self._addr(), body.get("id"),
                                                                  body.get("op"), once, role=body.get("role", ""),
                                                                  channels=body.get("channels") or []), ok=True))
+            if path == "/api/table/shown":      # a Table has put one of its own lines on screen (usage.py)
+                usage.shown_on_screen(str(body.get("line") or "")[:1000], body.get("scene"))
+                return self._send(200, {"ok": True})
+            if path == "/api/voice/heard":      # a screen has started playing a line (usage.py)
+                usage.heard("{} {}".format(self._addr(), body.get("id")), body.get("clip"))
+                return self._send(200, {"ok": True})
             if path == "/api/join":
                 if body.get("captain"):
                     return self._join_captain(body)
@@ -1222,7 +1348,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/certificate":
                 return self._certificate_post(body)
             if path == "/api/act":
-                with HUB.cond:
+                with HUB.cond, usage.acting():
                     voice.set_address(None)
                     pid = HUB.game.pid_for_token(body.get("token"))
                     if pid is None:
@@ -1234,6 +1360,7 @@ class Handler(BaseHTTPRequestHandler):
                     # Noted before the action (it may clear the desk): the port, and the officer at the desk there.
                     seat = HUB.game.s["players"].get(pid) or {}
                     voice.set_address(HUB._address_for(pid))   # the reply is spoken to whoever acted
+                    actor = seat.get("name")
                     at_port = seat.get("port")
                     desk = seat.get("customs") or {}
                     at_desk = desk.get("officer") if desk.get("port") == at_port else None
@@ -1252,6 +1379,7 @@ class Handler(BaseHTTPRequestHandler):
                     else:
                         msg = HUB.game.act(pid, body, present)
                         HUB.changed()
+                    usage.seen_by([msg], actor, at_port)
                     said = voice.PLAN.msg(msg, port=HUB.game.s["players"].get(pid, {}).get("port") or at_port,
                                           officer=at_desk)
                 return self._send(200, {"ok": True, "msg": msg, "voice": said})
@@ -1265,6 +1393,7 @@ class Handler(BaseHTTPRequestHandler):
                 threading.Thread(target=self.server.shutdown, daemon=True).start()
                 return
         except GameError as e:
+            usage.seen_by([str(e)], actor, at_port)
             with HUB.cond:
                 said = voice.PLAN.msg(str(e), port=at_port, officer=at_desk)
             return self._send(200, {"ok": False, "error": str(e), "voice": said})
@@ -1412,9 +1541,10 @@ class Handler(BaseHTTPRequestHandler):
         return self._send(200, {"ok": True, "token": token})
 
     # ------------------------------------------------------------- stats --
-    def _finale_get(self):
-        """The finale's Ledger of the Voyage (finale.py): every house's story, worked out from the
-        journal up to the close. Only once the game has ended (or is in free play after the end)."""
+    def _finale_get(self, work=finale.book, what="finale's ledger"):
+        """The finale's figures (finale.py), or the Voyage Chronicle (chronicle.py): every
+        house's story, worked out from the journal up to the close. Only once the game has ended (or is
+        in free play after the end)."""
         with HUB.cond:
             g = HUB.game
             gid = g.s.get("game_id")
@@ -1422,9 +1552,9 @@ class Handler(BaseHTTPRequestHandler):
         if not over:
             return self._send(200, {"ok": False})
         try:
-            data = finale.book(gid)
+            data = work(gid)
         except Exception:
-            crash("Working out the finale's ledger failed", game=gid)
+            crash("Working out the {} failed".format(what), game=gid)
             data = None
         return self._send(200, data or {"ok": False})
 
@@ -1598,9 +1728,77 @@ class Handler(BaseHTTPRequestHandler):
         return self._send(200, {"ok": True, "slot": slot, "example": entry, "history": book[slot]})
 
     # ------------------------------------------------------------- admin --
+    def _theatre_post(self, what, body):
+        """Admin > Scene Theatre: build a scene on a throwaway game, or act on it. Nothing is saved, journalled
+        or counted. HUB.cond keeps the settings still while the engine reads them; the live game is not changed."""
+        family = bool(body.get("family"))
+        try:
+            with HUB.cond, usage.paused():
+                if what == "play":
+                    sid = theatre.play(body.get("scene") or {})
+                elif what == "act":
+                    sid = str(body.get("session") or "")
+                    theatre.act(sid, body.get("action") or {})
+                else:
+                    return self._send(404, {"ok": False, "error": "Not found"})
+                return self._send(200, HUB.theatre_scene(sid, family))
+        except theatre.TheatreError as e:
+            return self._send(200, {"ok": False, "error": str(e)})
+
+    # ------------------------------------------------------------- balance lab --
+    def _balance_status(self):
+        """One run at a time, always "saved" (engine.CFG, as actually live) against "proposed" (what the
+        admin has open but may not have saved) on the same seeds. A finished run's two sides are
+        aggregated fresh on every poll rather than cached: a report is cheap to build and this way it
+        never goes stale if the request arrives mid-run."""
+        st = balance_lab.RUNNER.status()
+        res = dict(st, ok=True)
+        result = balance_lab.RUNNER.result()
+        if result is not None:
+            res["report"] = {"saved": balance_lab.aggregate(result["saved"]),
+                              "proposed": balance_lab.aggregate(result["proposed"])}
+        return res
+
+    def _balance_run(self, body):
+        try:
+            years = int(body.get("years"))
+            n_players = int(body.get("n_players"))
+            games = int(body.get("games"))
+        except (TypeError, ValueError):
+            return {"ok": False, "error": "Choose a game length, a player count and a number of games."}
+        if years not in engine.R["game"]["lengths"]:
+            return {"ok": False, "error": "Choose one of these lengths in years: {}.".format(
+                ", ".join(str(y) for y in engine.R["game"]["lengths"]))}
+        if not 1 <= n_players <= engine.R["game"]["max_players"]:
+            return {"ok": False, "error": "Choose between 1 and {} players.".format(engine.R["game"]["max_players"])}
+        if not 50 <= games <= 500:
+            return {"ok": False, "error": "Choose between 50 and 500 games."}
+        cfg, errors = config.validate(body.get("config"))
+        if errors:
+            return {"ok": False, "errors": errors[:40], "error": "The proposed settings need fixing first."}
+        try:
+            balance_lab.RUNNER.start(copy.deepcopy(engine.CFG), cfg, years, n_players, games)
+        except RuntimeError as e:
+            return {"ok": False, "error": str(e)}
+        journal.log("INFO", "admin", "Balance Lab: started a run of {} games ({} years, {} players)".format(
+            games, years, n_players), **self._via())
+        return {"ok": True}
+
     def _admin_get(self, what, query):
+        if what == "theatre/catalog":
+            with HUB.cond:
+                return self._send(200, dict(theatre.catalog(), ok=True))
         if what == "picture-use":
             return self._send(200, dict(picture_use.report(int((query.get("n") or ["30"])[0] or 30)), ok=True))
+        if what == "coverage":                        # Content Coverage (coverage.py)
+            try:
+                return self._send(200, dict(coverage.build(engine.CFG), ok=True))
+            except Exception as e:
+                journal.log("error", "admin", "content coverage audit failed: {!r}".format(e))
+                return self._send(200, {"ok": False, "error": "The coverage audit failed: {}".format(e)})
+        if what == "attention":                       # Needs Attention (attention.py)
+            return self._send(200, attention.build(engine.CFG, engine.TEXT,
+                                                   log=lambda level, msg: journal.log(level, "admin", msg)))
         if what == "all":
             with HUB.cond:
                 cfg = engine.CFG
@@ -1648,9 +1846,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"ok": True, "voices": voice.list_voices(force=bool(query.get("force")))})
             except voice.VoiceError as e:
                 return self._send(200, {"ok": False, "error": str(e)})
+        if what == "dialogue-report":                 # Voices > Dialogue Results (dialogue_report.py)
+            return self._send(200, dialogue_report.build(engine.CFG, config.load_lang("en")))
         if what == "banks":
             # Dialogue Banks (banks.py): the read-only catalogue of every bank of lines, by persona or story.
-            return self._send(200, banks.view(engine.CFG, config.load_lang("en")))
+            return self._send(200, banks.view(engine.CFG, config.load_lang("en"), stats=True))
         if what == "voice/library":
             return self._send(200, dict(voicelib.public(), ok=True))
         if what == "voice/clips":
@@ -1669,8 +1869,18 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, v)
         if what == "media/jobs":
             return self._send(200, {"ok": True, "jobs": media.JOBS.list(), "queue": media.JOBS.summary()})
+        if what == "balance/status":
+            return self._send(200, self._balance_status())
         if what.startswith("certificate/"):
             return self._certificate_admin(what[len("certificate/"):], query)
+        if what == "chronicle":                  # any finished game's Voyage Chronicle
+            gid = (query.get("game") or [""])[0]
+            try:
+                data = chronicle.book(gid)
+            except Exception:
+                crash("Working out the Voyage Chronicle failed", game=gid)
+                data = None
+            return self._send(200, data or {"ok": False, "error": "That game has no closing standings yet."})
         if what.startswith("journal/"):
             return self._journal_get(what[len("journal/"):], query)
         if what == "export":
@@ -1722,10 +1932,28 @@ class Handler(BaseHTTPRequestHandler):
             return self._captain_upload(query)
 
         body = self._body(4 * 1024 * 1024)
+        if what.startswith("theatre/"):
+            return self._theatre_post(what[len("theatre/"):], body)
+        if what.startswith("coverage/"):                  # Content Coverage: waive a gap, sign off a phone screen
+            try:
+                return self._send(200, coverage.sign(what[len("coverage/"):], body))
+            except coverage.CoverageError as e:
+                return self._send(200, {"ok": False, "error": str(e)})
         if what.startswith("captains/"):
             return self._captains_post(what[len("captains/"):], body)
         if what.startswith("media/"):
             return self._media_post(what[len("media/"):], body)
+        if what == "cast/prompt":        # the Cast card's live preview: her sheet as typed, not yet saved
+            sheet = persona_sheet.tidy(body.get("look"))
+            sheet["age"] = body.get("age") if isinstance(body.get("age"), int) else 0
+            try:
+                look, shot = str(body.get("pick") or ""), str(body.get("shot") or "portrait")
+                place = " ".join(str(body.get("place") or "").split())[:400]
+                prompt = persona_sheet.compose(sheet, look, shot, str(body.get("mood") or "")[:200] or None, place)
+            except ValueError as e:
+                return self._send(200, {"ok": False, "error": str(e)})
+            return self._send(200, {"ok": True, "prompt": prompt, "words": len(prompt.split()),
+                                    "used": persona_sheet.used(look, shot, place)})
         if what == "imagegen/portrait":
             character = str(body.get("character") or "").strip().lower()
             if not re.match(r"^[a-z][a-z0-9_]{0,23}$", character):
@@ -1771,7 +1999,7 @@ class Handler(BaseHTTPRequestHandler):
         if what.startswith("banks/"):
             # Dialogue Banks (banks.py, banks_gen.py): edit, add, remove, restore, reset, set Spoken, generate. Live at once.
             res = banks.handle(what[len("banks/"):], body, engine.CFG)
-            if res.get("ok"):
+            if res.get("ok") and what != "banks/mark":       # a mark or note changes nothing in the game
                 with HUB.cond:
                     HUB.reload_settings()
                 journal.log("INFO", "admin", "Dialogue bank: {} {}".format(what[len("banks/"):], res.get("key", "")), **self._via())
@@ -1780,6 +2008,11 @@ class Handler(BaseHTTPRequestHandler):
             return self._voice_admin(what[len("voice/"):], body)
         if what == "journal":
             return self._journal_post(body)
+        if what == "balance/run":
+            return self._send(200, self._balance_run(body))
+        if what == "balance/cancel":
+            balance_lab.RUNNER.cancel()
+            return self._send(200, {"ok": True})
         if what == "save":
             cfg, errors = config.validate(body.get("config"))
             if errors:
@@ -2047,13 +2280,27 @@ class Handler(BaseHTTPRequestHandler):
             if aspect not in imagegen.ASPECTS:
                 return self._send(200, {"ok": False, "error": "That shape is not supported."})
             prompt = str(body.get("prompt") or "").strip()
+            nsfw = body.get("nsfw") if body.get("nsfw") in ("auto", "yes", "no") else "auto"
+            cast = body.get("cast") if isinstance(body.get("cast"), list) else []
+            if cast:                # a group shot: the game writes the prompt, from the cast (any wording sent is extra)
+                if kind != "scene" or subject not in group_shot.SHAPES:
+                    return self._send(200, {"ok": False, "error": "A cast is for the Chronicle's poster paintings only."})
+                aspect = group_shot.SHAPES[subject]
+                nsfw = "no" if nsfw == "no" else "yes"
+                try:
+                    prompt = group_shot.prompt(cfg, cast, nsfw == "no", prompt, tall=subject == group_shot.TALL)
+                    group_shot.reference_urls(cfg, media.load(cfg)["items"], cast)
+                except group_shot.CastError as e:
+                    return self._send(200, {"ok": False, "error": str(e)})
             if len(prompt) < 20:
                 return self._send(200, {"ok": False, "error": "Write a prompt (at least 20 characters) first."})
             try:
                 count = max(1, min(8, int(body.get("count") or 1)))
             except (TypeError, ValueError):
                 count = 1
-            nsfw = body.get("nsfw") if body.get("nsfw") in ("auto", "yes", "no") else "auto"
+            # Needs Attention's clean twins are filed as family-friendly with nobody reading the prompt first.
+            if body.get("require_clean") and media.nsfw_from_prompt(prompt):
+                return self._send(200, {"ok": False, "error": "That prompt still reads as NSFW; reword it by hand."})
             roles_ok = {r[0] for r in media.KINDS[kind]["roles"]}
             roles = [r for r in body.get("roles") or [] if r in roles_ok]
             w, h = imagegen.ASPECTS[aspect]
@@ -2071,7 +2318,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(200, {"ok": False, "error": str(exc)})
             job = media.JOBS.add(kind, subject, roles, prompt[:6000], w, h, count, nsfw,
                                  tags=media._tags(body.get("tags") or ""), aspect=aspect,
-                                 replaces=str(body.get("replaces") or ""), reference_id=reference_id)
+                                 replaces=str(body.get("replaces") or ""), reference_id=reference_id, cast=cast)
             if job["status"] == "failed":
                 return self._send(200, {"ok": False, "error": job["error"]})
             journal.log("INFO", "admin", "Media library: queued {} picture(s) for {}/{}".format(
@@ -2106,7 +2353,8 @@ class Handler(BaseHTTPRequestHandler):
             nsfw = "yes" if it.get("nsfw") else "no"
             job = media.JOBS.add(kind, it.get("subject") or "", it.get("roles") or [], prompt[:6000], w, h, 1, nsfw,
                                  tags=it.get("tags") or [], aspect=aspect, replaces=iid,
-                                 seed=seed if mode == "same" else None, reference_id=it.get("reference_id") or "")
+                                 seed=seed if mode == "same" else None, reference_id=it.get("reference_id") or "",
+                                 cast=it.get("cast") or ())
             if job["status"] == "failed":
                 return self._send(200, {"ok": False, "error": job["error"]})
             journal.log("INFO", "admin", "Media library: {} {} ({}/{}){}".format(
@@ -2297,7 +2545,11 @@ class Handler(BaseHTTPRequestHandler):
         return dict(self._cast_status(), models=cast.MODELS, stat_keys=cast.STAT_KEYS, stat_labels=cast.STAT_LABELS,
                     groups=cast.SPOKEN_GROUPS, line_defaults=cast.LINE_DEFAULTS, prefix_defaults=cast.PREFIX_DEFAULTS,
                     say_defaults={k: cast.say_default(text, k) for k in cast.spoken_keys(text) if cast.say_default(text, k)},
-                    lines=[[k, text[k]] for k in cast.spoken_keys(text)], defaults=cast.CHARACTERS)
+                    lines=[[k, text[k]] for k in cast.spoken_keys(text)], defaults=cast.CHARACTERS,
+                    look_fields=persona_sheet.FIELDS, looks=persona_sheet.LOOKS, moods=sorted(persona_sheet.MOODS),
+                    portrait_look=cast.PORTRAIT_TIER, look_needed=persona_sheet.NEEDED,
+                    card_groups=cast.GROUPS, card_group_of=cast.GROUP_OF,
+                    face_roles=port_faces.ROLES, face_fields=port_faces.FIELDS, face_defaults=port_faces.FACES)
 
     def _voice_admin(self, what, body):
         if what == "key":
@@ -2482,6 +2734,7 @@ def main():
         print("Started a new game.")
 
     HUB = Hub(game, join_url)
+    usage.start(lambda: (HUB.game.s.get("game_id", ""), engine.date_label(HUB.game.s["turn"])), journal.log)
     journal.open_game(game, reason, *settings_now(), kind=kind)
     backfill_market(game)
     stats.HOUSE_NAMES = captains.firm_names         # the records show each House's name now
@@ -2510,13 +2763,18 @@ def main():
     def stop(*_):
         raise KeyboardInterrupt
     signal.signal(signal.SIGTERM, stop)   # systemd stop on the Pi: save, then exit
+    lessons = practice_runner.Runner(journal.log)     # the Manual's practice process
+    lessons.start()
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
         pass
+    finally:
+        lessons.stop()
     with HUB.cond:
         HUB.save()
         journal.note("system", "server_stop", "The server stopped; the game was saved")
+    usage.stop()
     journal.log("INFO", "server", "Server stopped; game saved", uptime=int(time.time() - STARTED))
     print("Game saved. Goodbye.")
 

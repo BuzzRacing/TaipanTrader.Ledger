@@ -1,0 +1,35 @@
+/* Command Center > Scene Theatre: the picks on the left, the stage on the right. */
+.theatre { display: grid; grid-template-columns: minmax(15rem, 19rem) minmax(0, 1fr); gap: 1.25rem; align-items: start; padding-top: 1.25rem; }
+.th-panel { display: grid; gap: .9rem; }
+.th-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+.th-bar { display: flex; flex-wrap: wrap; gap: .5rem; }
+
+.th-tabs button.on, .th-bar button.on { border-color: var(--brass); background: var(--brass); color: var(--field); }
+.th-field { display: grid; gap: .3rem; }
+.th-field span { color: var(--muted); font-size: .85rem; }
+.th-field select { width: 100%; }
+.th-check { display: flex; align-items: center; gap: .5rem; }
+button.th-go { font-size: 1.05rem; padding: .65rem 1rem; }
+a.th-full { display: block; text-align: center; padding: .65rem 1rem; border: 1px solid currentColor; border-radius: .35rem; color: inherit; text-decoration: none; }
+a.th-full:hover, a.th-full:focus-visible { text-decoration: underline; }
+.th-stage { display: grid; gap: .75rem; min-width: 0; scroll-margin-top: calc(var(--top-height) + .5rem); }
+#th-room { position: relative; overflow: hidden; min-height: 12rem; background: var(--field); border: 1px solid var(--line); border-radius: 10px; }
+#th-empty { padding: 3rem 1.5rem; text-align: center; }
+#th-frame { position: absolute; top: 0; border: 0; transform-origin: 0 0; }
+#th-frame[hidden] { display: none; }
+@media (max-width: 900px) { .theatre { grid-template-columns: 1fr; } }
+.th-lines h2 { margin-top: 0; }
+.th-lines ol { list-style: none; margin: 0; padding: 0; }
+.th-lines li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .6rem 1.25rem; padding: .75rem 0; border-top: 1px solid var(--line); }
+.th-lines li.waiting { opacity: .65; }
+.th-line { flex: 1 1 18rem; min-width: 0; }
+.th-line p { margin: .2rem 0; }
+.th-line small { display: flex; flex-wrap: wrap; gap: .3rem .8rem; color: var(--muted); }
+.th-line small a { color: var(--brass); font-family: var(--mono); overflow-wrap: anywhere; }
+.th-line em { font-style: normal; }
+.th-line em.th-ok { color: var(--green); }
+.th-line em.th-new { color: var(--brass); }
+.th-pics { display: flex; flex-wrap: wrap; align-content: flex-start; gap: .4rem; }
+.th-pics img { display: block; width: 4.5rem; height: 4.5rem; object-fit: cover; border: 1px solid var(--line); border-radius: 6px; }
+.th-pics a:hover img { border-color: var(--brass); }
+.th-pics span:not([title]) { display: grid; place-items: center; width: 4.5rem; height: 4.5rem; border: 1px solid var(--line); border-radius: 6px; }

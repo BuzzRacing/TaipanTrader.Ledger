@@ -370,7 +370,10 @@ const Ledger = (() => {
   }
   function projection() {
     const m = me(), p = projected();
-    const bankInt = p.bank * D.bank_rate, loanInt = p.debt * D.loan_rate, net = bankInt - loanInt;
+    // As the engine charges it: the bank pays by slices, and interest stops adding once the debt is at its cap.
+    const grown = p.debt * (1 + D.loan_rate);
+    const debtNext = m.debt_cap > 0 && grown > m.debt_cap ? Math.max(p.debt, m.debt_cap) : grown;
+    const bankInt = bankInterestOn(p.bank), loanInt = debtNext - p.debt, net = bankInt - loanInt;
     const row = (label, value, cls) => `<div class="ldg-prow ${cls || ""}"><span>${label}</span><b>${value}</b></div>`;
     const c = m.collectors;
     const line = c && c.line ? (p.debt > c.line
@@ -381,7 +384,7 @@ const Ledger = (() => {
     return row(te("acct.proj.bank_int"), esc(signedMoney(bankInt)), "up") +
       (p.debt > 0 || m.debt > 0 ? row(te("acct.proj.loan_int"), esc(signedMoney(-loanInt)), "down") : "") +
       row(te("acct.proj.net_int"), esc(signedMoney(net)), toneOf(net)) +
-      row(te("acct.proj.debt_next"), p.debt > 0 ? esc(money(p.debt * (1 + D.loan_rate))) : te("acct.proj.never"), p.debt > 0 ? "down" : "up") +
+      row(te("acct.proj.debt_next"), p.debt > 0 ? esc(money(debtNext)) : te("acct.proj.never"), p.debt > 0 ? "down" : "up") +
       line +
       row(te("acct.proj.ashore"), esc(money(p.cash)) + ` <small>${risky
         ? te("acct.proj.risk", { lo: Math.round((mug.mug_min || 0) * 100), hi: Math.round((mug.mug_max || 0) * 100) })
@@ -612,5 +615,6 @@ const Ledger = (() => {
   // The quill drawn on the rail button until her pictures are filed.
   const QUILL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 3c-6 1-11 6-13 13l-2 5 2-1c1-3 3-5 5-6l3-1-2-1 3-2-1-1c3-1 5-3 5-6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M4 21h9" stroke="currentColor" stroke-width="1.6"/></svg>';
 
-  return { html, open, close, turnTo, step, after, drag, load, hello, QUILL, SPREADS };
+  return {
+    parts: { waterfall }, html, open, close, turnTo, step, after, drag, load, hello, QUILL, SPREADS };
 })();

@@ -209,7 +209,7 @@ def main():
         homes.add(home)
         cu, me = land(g, "p1", home)
         assert cu["status"] == "welcome" and cu["free"] and cu["home_free"] and cu["rate"] == 0, (home, cu)
-        assert me["home_free"] and me["customs"]["home_free"] and PORTS[home]["name"] in me["customs"]["welcome"]
+        assert me["home_free"] and me["customs"]["home_free"] and me["customs"]["welcome"]   # her banked lines need not name the port
         assert g.tax_rate_for(p, home) == 0
         for away in PORTS:
             if away == home:
@@ -296,7 +296,7 @@ def main():
     voice.PLAN.configure(cfg, engine.TEXT)
     assert voice.PLAN._who("m.customs_clean", "batavia") == "officer_batavia"
     assert voice.PLAN._who("m.customs_clean", None) == "taxlady"
-    assert voice.PLAN._who("l.anchored", "batavia") == cast.speaker_for(cfg, "l.anchored")
+    assert voice.PLAN._who("l.anchor", "batavia") == cast.speaker_for(cfg, "l.anchor")
     # 7. Standing in the port cuts both her buyouts and her audits; low standing raises both.
     g = Game(seed=7)
     g.join("Ann", "")
@@ -317,11 +317,11 @@ def main():
     # 8. Each officer uses their own greetings. A house hears all of an officer's lines
     #    before any comes round again, never the same one twice running, and every one is matched back
     #    to its key and read by that port's officer.
-    keys = ["l.customs_welcome.{}".format(i) for i in range(30)]
-    assert all(k in engine.TEXT for k in keys) and "l.customs_welcome.30" not in engine.TEXT
+    keys = ["l.customs_welcome.{}".format(i) for i in range(59)]    # 30, and 29 more from spice_text.py
+    assert all(k in engine.TEXT for k in keys) and "l.customs_welcome.59" not in engine.TEXT
     words = [len(engine.TEXT[k].split()) for k in keys]
     assert max(words[:10]) <= 9 < min(words[10:20]), words                 # short, then medium
-    assert all("{line}" in engine.TEXT[k] and "{rate}" in engine.TEXT[k] for k in keys[20:])   # full
+    assert all("{line}" in engine.TEXT[k] and "{rate}" in engine.TEXT[k] for k in keys[20:30])   # full
     voice.PLAN.configure(cfg, engine.TEXT)
     chars = cfg["characters"]
     officers = sorted({info.get("officer") for info in PORTS.values() if info.get("officer") in chars} - {"taxlady"})
@@ -331,19 +331,20 @@ def main():
     g.admin("start", {})
     p = g.s["players"]["p1"]
     for officer in officers:
-        own = ["l.customs_welcome.{}.{}".format(officer, i) for i in range(15)]
-        assert all(k in engine.TEXT for k in own) and "l.customs_welcome.{}.15".format(officer) not in engine.TEXT
-        said = [g._pa_greeting(p, officer) for _ in range(45)]
+        own = ["l.customs_welcome.{}.{}".format(officer, i) for i in g._bank("l.customs_welcome." + officer)]
+        assert len(own) >= 15, (officer, len(own))
+        deck = len(own)
+        said = [g._pa_greeting(p, officer) for _ in range(3 * deck)]
         for n in range(3):
-            assert sorted(said[n * 15:(n + 1) * 15]) == sorted(own), officer
+            assert sorted(said[n * deck:(n + 1) * deck]) == sorted(own), officer
         assert all(a != b for a, b in zip(said, said[1:])), officer
-        assert said[:15] != said[15:30]
+        assert said[:deck] != said[deck:2 * deck]                                   # each deck is shuffled afresh
     assert {g._pa_greeting(p, "custom_officer") for _ in keys} == set(keys)
     for port, info in PORTS.items():
         officer = cfg["ports"].get(port, {}).get("officer") or info.get("officer")
         if not officer or officer not in chars:
             continue
-        own = ["l.customs_welcome.{}.{}".format(officer, i) for i in range(15)]
+        own = ["l.customs_welcome.{}.{}".format(officer, i) for i in g._bank("l.customs_welcome." + officer)]
         own.append("l.customs_welcome.{}.clear".format(officer))
         for k in keys + (own if officer != "taxlady" else []):
             line = engine.tx(k, line=chars[officer].get("catchphrase", ""), port=info["name"], rate="3%")

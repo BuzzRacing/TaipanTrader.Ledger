@@ -1,5 +1,5 @@
 /* Captain button > Options. Uses the player screen's state and shared media library.
-   Pages: Table settings and Sound. The x in the title bar closes it. */
+   Pages: Table settings and Sound. The x in the title bar closes it. Exit Game sits at the foot of Table settings. */
 "use strict";
 
 const Options = (() => {
@@ -9,7 +9,7 @@ const Options = (() => {
     sound: '<path d="M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>',
   };
   let dlg = null, info = null, mayorTimer = null, page = "table", opener = null, flip = null, pairs = [], pairIdx = 0;
-  let mayors = [], mayorIndex = 0;
+  let mayors = [], mayorIndex = 0, exiting = false;
 
   const get = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const put = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* private mode */ } };
@@ -160,6 +160,40 @@ const Options = (() => {
   }
   ["fullscreenchange", "webkitfullscreenchange"].forEach(ev => document.addEventListener(ev, () => { if (dlg) draw(["table"]); }));
 
+  /* ------------------------------------------------------------ exit game -- */
+  /* Closes this screen only: the server and the House carry on. A browser may refuse to close a window it did not
+     open (an ordinary tab, a phone); then a curtain covers the game and says to close it by hand. */
+  function exitHtml() {
+    return `<div class="op-fs op-quit"><h4>${tx("opt.exit", "Exit Game")}</h4>
+      <p class="op-note">${tx("opt.exit_note", "Closes the game on this screen only. Your House stays in the game, and the table waits for you to set sail.")}</p>
+      <div class="op-fs-btns">${exiting
+        ? `<button type="button" class="op-btn" data-op="exit_yes">${tx("opt.exit_yes", "Leave this screen")}</button>
+           <button type="button" class="op-btn" data-op="exit_no">${tx("opt.exit_no", "Stay")}</button>`
+        : `<button type="button" class="op-btn" data-op="exit_ask">${tx("opt.exit", "Exit Game")}</button>`}</div></div>`;
+  }
+
+  function leave() {
+    close();
+    try { if (typeof stream !== "undefined" && stream) stream.close(); } catch (e) { /* already closed */ }
+    try { if (typeof Voice !== "undefined") Voice.stop(); } catch (e) { /* ignore */ }
+    try { if (typeof SeaAudio !== "undefined") SeaAudio.shutdown(); } catch (e) { /* ignore */ }
+    window.close();
+    setTimeout(() => { if (!window.closed) curtain(); }, 300);
+  }
+
+  function curtain() {
+    if (fsEl()) fsExit();                    // so the browser's own close button can be reached
+    const c = document.createElement("div");
+    c.className = "op-curtain";
+    c.innerHTML = `<div><p class="op-eyebrow">${esc(typeof brandName === "function" && D && D.brand ? brandName(D.brand) : "")}</p>
+      <h2>${tx("opt.exit_done", "You have left the game on this screen.")}</h2>
+      <p>${tx("opt.exit_done_note", "Your House is still in the game. The table waits for you to set sail.")}</p>
+      <p>${tx("opt.exit_close", "To finish, close this browser window (Alt+F4 or Ctrl+W).")}</p>
+      <button type="button" class="primary">${tx("opt.rejoin", "Take the helm again")}</button></div>`;
+    c.querySelector("button").addEventListener("click", () => location.reload());
+    document.body.appendChild(c);
+  }
+
   function tableHtml() {
     const tableFam = info ? info.table_family : (D && D.rating === "family" && !D.screen_family);
     const safeNow = !!(tableFam || screenFamily());
@@ -172,7 +206,7 @@ const Options = (() => {
         <p class="op-note">${tableFam ? tx("opt.family_table", "Family-friendly is on for the whole table (set in Admin).")
           : tx("opt.family_note", "Hides NSFW pictures and uses the family names of cargo on this screen only. Spoken lines stay as the table has them.")}</p>
         ${tableFam ? "" : `<p class="op-hint">${tx("opt.flip_hint", "Tap the picture to switch.")}</p>`}
-      </div>${flipHtml(safeNow, !!tableFam)}</div>${fsHtml()}`;
+      </div>${flipHtml(safeNow, !!tableFam)}</div>${fsHtml()}${exitHtml()}`;
   }
 
   function soundHtml() {
@@ -260,6 +294,12 @@ const Options = (() => {
     if (op === "close") return close();
     if (op === "fs_enter") { if (!b.disabled) fsEnter(); return; }
     if (op === "fs_exit") { if (!b.disabled) fsExit(); return; }
+    if (op === "exit_ask" || op === "exit_no") {
+      exiting = op === "exit_ask"; draw(["table"]);
+      dlg.querySelector(`[data-op="${exiting ? "exit_no" : "exit_ask"}"]`)?.focus();
+      return;
+    }
+    if (op === "exit_yes") return leave();
     if (op === "famflip") {
       if (!b.disabled) setFamily(!screenFamily());       // back and forth on every tap
       return;
@@ -280,7 +320,7 @@ const Options = (() => {
 
   function open() {
     if (dlg) return;
-    info = null; flip = null; pairs = []; pairIdx = 0; page = "table"; opener = document.activeElement;
+    info = null; flip = null; pairs = []; pairIdx = 0; page = "table"; exiting = false; opener = document.activeElement;
     mayors = Object.entries(D.ports || {}).filter(([, p]) => p.officer && VS.cast && VS.cast[p.officer]);
     mayorIndex = Math.floor(Math.random() * mayors.length);
     dlg = document.createElement("dialog");

@@ -91,3 +91,13 @@
 .bk-dmeta { display: flex; gap: 10px; align-items: center; margin-bottom: 6px; }
 .bk-dlab { display: grid; gap: 4px; }
 .bk-dlab textarea { width: 100%; }
+
+/* Line statistics under each line (usage.py). */
+.bk-lines tr.bk-userow td { border-top: 0; padding-top: 0; }
+.bk-use { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 1.1rem; font-size: .82rem; color: var(--muted); }
+.bk-use b { color: var(--brass); }
+.bk-never { font-style: italic; }
+.bk-mk { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: .4rem; justify-content: flex-end; min-width: 18rem; }
+.bk-mk select, .bk-mk input { font-size: .82rem; padding: .2rem .4rem; }
+.bk-mk select { width: auto; }
+.bk-mk input { flex: 1; min-width: 10rem; max-width: 26rem; }

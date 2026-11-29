@@ -18,8 +18,11 @@ import jail_cast
 import jail_text
 import legend_cast
 import legend_text
+import persona_sheet as _ps
 import strings
+import table_chatter
 import robbery_text
+import spice_text
 import trade_text
 
 STAT_KEYS = ["cunning", "nerve", "charm", "greed"]
@@ -451,9 +454,100 @@ def tier_prompt(cid, tier, mood=None, saved=None):
         return _pp.build(cid, tier, mood, saved=saved)
     return CHARACTERS.get(cid, {}).get("portrait_prompt", "")
 
+
+# Persona Sheets (28 Nov 2026): her look is the "look" on her card, one small field per piece (persona_sheet.FIELDS).
+# Her portrait prompt is no longer typed: clean() composes it from her sheet at PORTRAIT_TIER.
+for _cid, _c in CHARACTERS.items():
+    _c["look"] = _ps.tidy(None, _ps.DEFAULTS.get(_cid))
+    _c["look_version"] = 2
+_OLD_IDENTITY = re.compile(r"^" + _ADULT + r" (.+?) \(age \d+\), (.+)$")
+
+
+# The groups the Admin cast list is shown in. A character added in Admin, in none of these, is listed under "other".
+GROUPS = (("crew", "Crew and company"), ("house", "The House"), ("officers", "Port Authority"),
+          ("wardens", "Wardens"), ("legends", "Storytellers and Legends"), ("other", "Added by you"))
+_HOUSE = ("bookkeeper", "gamemaster", "thieves")
+GROUP_OF = {cid: ("house" if cid in _HOUSE else "officers" if cid.startswith("officer_") else
+                  "wardens" if cid.startswith("warden_") else
+                  "legends" if cid.startswith(("teller_", "legend_")) else "crew") for cid in CHARACTERS}
+
+
+# 2 (29 Nov 2026): Pose goes into every picture; her sultry pose is the opening of her "Wears: sultry".
+LOOK_VERSION = 2
+
+
+def sheets(cfg):
+    """Every character's sheet with her card's age, for persona_sheet.apply()."""
+    return {cid: dict(c.get("look") or {}, age=c.get("age")) for cid, c in cfg["characters"].items()}
+
+
+def _old_parts(cid, old):
+    """The sheet fields a prompt typed in the old single box changes. That box read "An <identity>, <clean
+    costume>, <light><style>", and either the identity or the costume (often both) had been
+    edited by hand. Returns {field: wording}: {"clean": ...} when the costume was reworded, {"heritage", "home"}
+    when her identity was, {} when it is the shipped wording. None when it cannot be told apart (both reworded, or
+    her light changed): the caller keeps the whole prompt for reference instead of guessing."""
+    d = _ps.DEFAULTS.get(cid) or {}
+    if not d.get("home") or not old.startswith("An "):
+        return None
+    at = old.find(", romanticized")
+    body = old[3:at] if at > 0 else old[3:]
+    if not body.endswith(", " + d["light"]):
+        return None
+    body = body[:-len(d["light"]) - 2]
+    who = "{} {} (age {}), {}".format(_ADULT, d["heritage"], d["age"], d["home"])
+    if body.startswith(who + ", "):
+        costume = body[len(who) + 2:].strip()
+        return {} if costume == d["clean"] else {"clean": costume[:_ps.MAX]}
+    if body.endswith(", " + d["clean"]):
+        m = _OLD_IDENTITY.match(body[:-len(d["clean"]) - 2].strip())
+        return {"heritage": m.group(1)[:_ps.MAX], "home": m.group(2)[:_ps.MAX]} if m else None
+    return None
+
+
+def _look(cid, c):
+    """(her saved sheet, an old typed prompt to keep for reference or "").
+
+    A card saved before sheets existed has no "look": it takes the shipped sheet, and what was edited in its old
+    prompt box (her costume or her identity) is carried into the matching fields. An old prompt that cannot be read
+    that way is kept whole, so hand-written wording is never thrown away.
+
+    Repair (28 Nov 2026): the first conversion only carried identity edits, so on the live game 37 cards had their
+    reworded topless costume set aside in prompt_before_sheet, and one whose style line said "completely topless"
+    had costume and style swept into her home field. A card still in that state is converted again from its kept
+    prompt; a field edited since then is left as it is."""
+    default = _ps.DEFAULTS.get(cid)
+    if isinstance(c.get("look"), dict):
+        look, old = _ps.tidy(c["look"], default), str(c.get("prompt_before_sheet") or "").strip()
+        if default and ", romanticized" in look["home"]:      # style swept into her home: rebuild the prompt it came from
+            old = "An {} {} (age {}), {}".format(_ADULT, look["heritage"], c.get("age"), look["home"])
+            look["heritage"], look["home"] = default.get("heritage", ""), default.get("home", "")
+        if not old:
+            return look, ""
+        if not (default or {}).get("home"):      # no full sheet: her typed prompt is still the one in use
+            return look, ""
+        found = _old_parts(cid, old)
+        if found is None:
+            return look, old
+        for field, wording in found.items():
+            if look[field] == default.get(field, ""):
+                look[field] = wording
+        return look, ""
+    look = _ps.tidy(None, default)
+    old = str(c.get("portrait_prompt") or "").strip()
+    if not (default or {}).get("home") or not old or old == CHARACTERS.get(cid, {}).get("portrait_prompt") \
+            or (_pp and _STYLE in old):
+        return look, ""
+    found = _old_parts(cid, old)
+    if found is None:
+        return look, old
+    look.update(found)
+    return look, ""
+
+
 LINE_DEFAULTS = {}
 for _who, _keys in {
-    "narrator": ["l.arrive", "l.anchor", "l.collectors", "l.collectors_warn", "l.sailed", "l.anchored",
+    "narrator": ["l.arrive", "l.anchor", "l.collectors", "l.collectors_warn", "l.sailed",
                  "l.ship_lost", "l.cargo_lost", "l.wrecked", "m.unsail", "m.forced"],
     # Silent (owner's decision, 17 Nov 2026): giving orders can turn the month at once, so "Orders given:
     # sail for ..." was heard after the voyage had already begun, over the sea battle or the captain's log.
@@ -476,18 +570,27 @@ for _who, _keys in {
         for tier in tiers for i in range(3)],
     "pirate": ["l.lord_found", "l.tribute_paid"],
     "agent": ["l.protect_lapsed", "l.protect_low", "m.protected", "e.protect_content", "e.protect_cost"],
-    "banker": ["m.deposited", "m.withdrew", "e.no_deposit", "e.account_empty"],
+    "banker": ["m.deposited", "m.withdrew", "e.no_deposit", "e.account_empty",
+               "m.deposited.0", "m.withdrew.0"],
     "comprador": ["m.bought", "m.sold", "m.stored", "m.loaded", "e.no_room", "e.cost", "e.only_have", "e.sealed",
                   "e.unknown_cargo", "e.nothing_to_store", "e.nothing_to_load", "e.home_only"],
-    "shipwright": ["m.ship_joined", "m.ship_sold", "m.gun_mounted", "m.repaired", "e.unknown_ship", "e.no_shipyard",
+    "shipwright": ["m.ship_sold", "m.gun_mounted", "m.repaired", "e.unknown_ship", "e.no_shipyard",
                    "e.fleet_limit", "e.class_limit.escort", "e.class_limit.cargo", "e.class_locked.escort",
                    "e.class_locked.cargo", "e.last_trader", "e.ship_cost", "e.no_such_ship", "e.last_ship", "e.unload_first",
-                   "e.no_more_guns", "e.gun_cost", "e.nothing_to_repair"],
+                   "e.no_more_guns", "e.gun_cost", "e.nothing_to_repair",
+                   # Arming and selling (27 Nov 2026): these fell to the First Mate.
+                   "m.cannon_mounted", "m.cannons_filled", "m.gun_sold", "m.cannon_sold", "m.traded_down",
+                   "e.no_cannons", "e.no_cannon_room", "e.no_cannon_fill", "e.cannon_cost", "e.weapon_hold",
+                   "e.no_gun_to_sell", "e.no_cannon_to_sell", "e.trade_down_fleet", "e.trade_down_none",
+                   "e.trade_down_cargo", "e.class_locked.flagship", "e.flagship_have", "e.ship_name_taken",
+                   "m.laid_up", "m.recalled", "e.last_ship_lay", "e.last_trader_lay", "e.repair_yard"],
     "customs": ["l.seized", "n.ban", "n.ban_lifted", "n.caught"],
     # The Mayor and the Tax collector speak only when they catch a captain (owner's decision).
     # The Mayor's Parlour: she thanks a Warm or Delighted gift aloud (decision 3).
     "mayor": ["l.slip_caught", "m.gift.warm", "m.gift.delighted", "l.band_hostile", "l.band_favoured"]
              + ["m.gift.{}.{}".format(t, i) for t in ("warm", "delighted") for i in range(10)]
+             # The Mayor's Commission Notification (mayor_commission.py, 27 Nov 2026).
+             + [k for k in strings.EN if k.startswith("l.mayor_commission.")]
              # Her congratulations on a promotion (18 Nov 2026).
              + [k for k in strings.EN if k.startswith("m.promote.") or k.startswith("m.promote_top.")],
     # The Port Authority: every line is read by the officer of the port the house is in
@@ -532,10 +635,18 @@ LINE_DEFAULTS["m.years"] = "gamemaster"
 # The comprador's buy and sell banks (trade_text.py): all hers.
 for _k in trade_text.KEYS:
     LINE_DEFAULTS[_k] = "comprador"
+# What the crew hid from customs (jail_text.py): the bosun's, like l.hid_customs.
+for _k in jail_text.HIDDEN_KEYS:
+    LINE_DEFAULTS[_k] = "bosun"
 # Magpie's banks of robbery lines (robbery_text.py): hers, like l.robbed and l.wh_robbed.
 for _k in robbery_text.KEYS:
     LINE_DEFAULTS[_k] = "thieves"
-WARDEN_KEYS = frozenset(jail_text.WARDEN_KEYS)
+# A new ship: the shipwright's banked lines are read; the plain receipt, used every other purchase, is silent.
+LINE_DEFAULTS["m.ship_joined"] = ""
+for _k in strings.EN:
+    if _k.startswith("m.ship_joined."):
+        LINE_DEFAULTS[_k] = "shipwright"
+WARDEN_KEYS =frozenset(jail_text.WARDEN_KEYS)
 # The Mayor's lines: in a port whose own Mayor (mayor_<port>) has a voice, they are read with hers.
 MAYOR_KEYS = frozenset(_k for _k, _w in LINE_DEFAULTS.items() if _w == "mayor")
 # Cast members who are a different woman in every port: while a line is still theirs by default, it is read in
@@ -547,6 +658,12 @@ OFFICER_KEYS = frozenset(LINE_DEFAULTS_KEYS for LINE_DEFAULTS_KEYS, _w in LINE_D
 for _k in ["l.registrar_home.{}".format(i) for i in range(15)] + ["l.registrar_tip.{}".format(i) for i in range(10)] \
         + ["l.registrar_hot.{}".format(i) for i in range(10)]:
     LINE_DEFAULTS[_k] = "taxlady"
+# The second helping (spice_text.py): each new line is read by whoever reads its bank.
+for _k, _stem in spice_text.STEMS.items():
+    _first = _stem + ".0"
+    LINE_DEFAULTS[_k] = LINE_DEFAULTS[_first]
+    OFFICER_KEYS = OFFICER_KEYS | {_k} if _first in OFFICER_KEYS else OFFICER_KEYS - {_k}
+    MAYOR_KEYS = MAYOR_KEYS | {_k} if _first in MAYOR_KEYS else MAYOR_KEYS - {_k}
 
 # Short spoken versions of lines with amounts in them. The screen still shows the
 # full wording; the voice says this instead, so a line sounds the same however
@@ -685,6 +802,8 @@ SAY.update(jail_text.SAY)
 SAY.update(trade_text.SAY)
 # Magpie's banked robbery lines, without the amounts (robbery_text.py).
 SAY.update(robbery_text.SAY)
+# The second helping of banked lines (spice_text.py).
+SAY.update(spice_text.SAY)
 # The same, for lines whose family-friendly wording differs.
 SAY_FAMILY = {
     "e.counter_cost": "My price is more than you're carrying, Captain. I don't do favours on credit.",
@@ -720,7 +839,9 @@ SAY_FAMILY = {
 # The house voice (house_voice.py): spoken versions of the rewritten lines. The spoken versions they
 # replace go with the old wording, now the family wording, so family-friendly voices keep their clips.
 SAY_FAMILY.update(trade_text.SAY_FAMILY)
+SAY_FAMILY.update(jail_text.SAY_FAMILY)
 SAY_FAMILY.update(robbery_text.SAY_FAMILY)
+SAY_FAMILY.update(spice_text.SAY_FAMILY)
 house_voice.apply_say(SAY, SAY_FAMILY)
 for _k, _v in house_voice.family_gift_say(strings.FAMILY).items():
     SAY_FAMILY.setdefault(_k, _v)
@@ -749,7 +870,7 @@ VOICE_DEFAULTS = {
     "model_id": "inworld-tts-2-flash",
     "temperature": 1.0,
     "read_log": True,
-    "read_routine_log": False,   # sailed / anchored / dues (paid or short) / customs paid: shown, not read
+    "read_routine_log": False,   # sailed / at anchor / dues (paid or short) / customs paid: shown, not read
     "read_news_board": True,
     "read_news_players": False,
     "read_confirmations": True,
@@ -757,6 +878,7 @@ VOICE_DEFAULTS = {
     "custom_news": "crier",
     "lines": {},
     "say": {},    # key -> spoken version ("" = read the line exactly as shown)
+    "table_routine": copy.deepcopy(table_chatter.DEFAULTS),   # how often the Table's routine voyage lines are said
 }
 
 ID_RE = re.compile(r"^[a-z][a-z0-9_]{0,23}$")
@@ -908,7 +1030,19 @@ def clean(cfg, url_re, errors):
             "secret": _text(c.get("secret"), 300),
             "stats": {},
             "portrait_prompt": _saved_prompt(c.get("portrait_prompt"), base.get("portrait_prompt"))[:2000],
+            "prompt_before_sheet": str(c.get("prompt_before_sheet") or "").strip()[:2000],
+            "look_version": LOOK_VERSION,
         }
+        d["look"], kept = _look(cid, c)
+        if isinstance(c.get("look"), dict) and c.get("look_version") != LOOK_VERSION and d["look"]["pose"]:
+            # Saved when Pose meant "her pose in the sultry look": fold it into her sultry wording, word for word,
+            # so her sultry pictures stay as they were. Pose now goes into every picture and starts empty.
+            d["look"]["sultry"] = (d["look"]["pose"] + ", " + d["look"]["sultry"])[:_ps.MAX * 2]
+            d["look"]["pose"] = ""
+        d["prompt_before_sheet"] = kept[:2000]
+        sheet = dict(d["look"], age=d["age"])
+        if not _ps.missing(sheet):      # a persona without a full sheet keeps her typed prompt
+            d["portrait_prompt"] = _ps.compose(sheet, PORTRAIT_TIER)
         if not d["name"] and not d["brand_link"]:
             errors.append("Cast & Voices / {}: give the character a name".format(cid))
         if d["voice_id"] and not VOICE_RE.match(d["voice_id"]):
@@ -943,11 +1077,20 @@ def clean(cfg, url_re, errors):
         if isinstance(key, str) and key.split(".")[0] in SPOKEN_GROUPS and isinstance(txt, str):
             say[key] = _text(txt, 400)
     nv["say"] = say
+    nv["table_routine"] = table_chatter.rules(v.get("table_routine"))
     cfg["voice"] = nv
 
 
 import taipan_text  # noqa: E402  (the voice reads Taipan Trader's overridden lines as shown)
+_respoken = {}
+for _k, _v in taipan_text.OVERRIDES.items():      # a rewritten bank line keeps its spoken opening, without amounts
+    if _k in SAY_FAMILY and _k in strings.FAMILY:
+        _r = taipan_text.respoken(strings.FAMILY[_k], SAY_FAMILY[_k], _v)
+        if _r:
+            _respoken[_k] = _r
 taipan_text.apply_say(SAY)
 taipan_text.apply_say(SAY_FAMILY)
+SAY.update(_respoken)
+SAY_FAMILY.update(_respoken)
 # Screens that read the family wording directly (certificate, manual, storm voice) get Taipan's lines too.
 strings.FAMILY.update({_k: _v for _k, _v in taipan_text.OVERRIDES.items() if _k in strings.EN})

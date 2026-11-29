@@ -48,3 +48,100 @@ battle.skip(); assert.equal(battle.current.who,'liyuen'); assert.equal(battle.cu
 battle.skip(); assert.equal(battle.current.kind,'reckoning');
 battle.skip(); assert.equal(battle.current,null);
 console.log('Table director: cursor, chronology, frozen snapshots, duets, reckoning, pause and reset passed');
+
+const received = [];
+const live = new Director(s => { if (s) received.push(s); }, () => now);
+const page = (from, through, events=[], more=false) => ({
+  ...feed(events), level:'open', delivery:{from, through, latest:through, more, gap:false}
+});
+const voyage = n => ({n, at:1, type:'sailed', pid:'p1', origin:'hongkong', dest:'singapore', visit:{port:'hongkong'}});
+const storm = n => ({n, at:1, type:'storm_report', pid:'p1', turn:n, report:{id:n,turn:n}});
+
+const lossReplay = new Director(()=>{}, () => now);
+lossReplay.ingest(page(0,2,[voyage(1),{n:2,type:'ship_lost',pid:'p1',text:'Hard Ram was sunk.'}],true));
+const survivingLine = {c:'bosun',text:'Hold course.'};
+const lossReport = {
+  id:'loss', kind:'pirates', outcome:'broke_off', ships:[{name:'Hard Ram',lost:true},{name:'Silver Fern',lost:false,hull1:12}],
+  beat:{frames:[
+    {moment:'ship_lost',say:'Hard Ram was sunk.',foe:'One ship fewer.',foe_by:'liyuen'},
+    {moment:'we_are_hit',say:'Hold course.'}
+  ]}
+};
+lossReplay.ingest(page(2,3,[{n:3,type:'battle_result',pid:'p1',report:lossReport,
+  voice:{battle:{loss:[{c:'bosun'},survivingLine]}}}]));
+const lossScenes=[];
+while(lossReplay.current){lossScenes.push(lossReplay.current);lossReplay.skip();}
+assert.deepEqual(lossScenes.map(s=>s.kind),['port-visit','voyage','pirate-approach','battle','reckoning','battle-aftermath','battle-homeward']);
+assert.deepEqual(lossScenes.find(s=>s.kind==='battle').clips,[survivingLine]);
+assert.equal(lossScenes.find(s=>s.kind==='reckoning').report.ships[0].name,'Hard Ram');
+assert.equal(lossReplay.checkpoint(),3);
+
+live.ingest(page(0,0));
+live.ingest(page(0,1,[voyage(1)]));
+assert.equal(live.current.duration,5000);
+assert.equal(live.current.kind,'port-visit');
+now+=4999; live.tick();
+assert.equal(received.length,1,'the full five seconds are held');
+live.visibility(true);
+live.pause();
+now+=300000; live.tick();
+live.visibility(false);
+assert.equal(received.length,1,'unhiding preserves a manual pause');
+live.pause();
+now+=1; live.tick();
+assert.equal(live.current.kind,'departure');
+assert.equal(live.checkpoint(),0,'a reload recovers the incomplete journal group');
+
+for (const months of [20,120,240]) {
+  const shown = [];
+  const screen = new Director(s => { if (s) shown.push(s); }, () => now);
+  screen.ingest(page(0,0));
+  screen.ingest(page(0,2,[voyage(1),storm(2)],true));
+  assert.equal(screen.current,null,'wait for all reconnect pages before staging a scene');
+  const events = [];
+  for (let n=3; n<=months*2; n+=2) events.push(voyage(n),storm(n+1));
+  screen.ingest(page(2,months*2,events));
+  assert.equal(screen.catchUp,2);
+  assert.ok(screen.current.fast);
+  for (let i=0; screen.current && i<months*6; i++) { now+=5000; screen.tick(); }
+  assert.equal(screen.current,null,'catch-up drains after the burst');
+  assert.equal(shown.filter(s=>s.kind==='port-visit').length,months);
+  assert.equal(shown.filter(s=>s.kind==='storm').length,months);
+  assert.equal(screen.checkpoint(),months*2);
+  screen.ingest(page(months*2,months*2,[voyage(1)]));
+  assert.equal(screen.current,null,'overlapping events do not replay');
+}
+
+const legendReport = {id:1, chapter_id:'one', node:'choice', step:1,
+  teller:'narrator', beats:[{who:'narrator', text:'The road home.'}]};
+const story = new Director(()=>{}, () => now);
+story.ingest({...page(0,1,[{n:1,type:'legend_story',pid:'p1',report:legendReport}]),
+  focus:{id:'p1',port:'hongkong',legend:legendReport}});
+assert.equal(story.current.kind,'legend');
+assert.equal(story.queue.length,0,'the live Legend snapshot does not duplicate its journal segment');
+story.skip();
+assert.equal(story.checkpoint(),1);
+
+for (const cadence of [30000,45000,70000,100000]) {
+  let visits = 0, storms = 0;
+  const screen = new Director(s => {
+    if (s?.kind === 'port-visit') visits++;
+    if (s?.kind === 'storm') storms++;
+  }, () => now);
+  screen.ingest(page(0,0));
+  let cursor=0, maximum=0;
+  for (let month=1; month<=120; month++) {
+    const events = [voyage(cursor+1), {n:cursor+2,type:'arrived',pid:'p1',port:'singapore'}];
+    if (month % 3 === 0) events.splice(1,0,storm(cursor+3));
+    const ordered = events.map((event,i) => ({...event,n:cursor+i+1}));
+    screen.ingest(page(cursor,cursor+ordered.length,ordered));
+    cursor += ordered.length;
+    maximum = Math.max(maximum, screen.queue.length);
+    for (let ms=0; ms<cadence; ms+=200) { now+=200; screen.tick(); }
+  }
+  for (let i=0; screen.current && i<300; i++) { now+=5000; screen.tick(); }
+  assert.equal(visits,120);
+  assert.equal(storms,40);
+  assert.ok(maximum < 20,'live cadence keeps the mixed queue bounded');
+  assert.equal(screen.checkpoint(),cursor);
+}

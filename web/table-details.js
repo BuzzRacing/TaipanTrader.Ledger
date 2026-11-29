@@ -1,9 +1,53 @@
 "use strict";
 
 const TableDetails = {
+  stormLosses(report) {
+    const cargo = Array.isArray(report?.cargo) ? report.cargo.filter(item =>
+      typeof item.good === 'string' && Number.isFinite(item.qty) && item.qty > 0) : [];
+    const count = value => Number.isInteger(value) && value >= 0 ? value : null;
+    return {cargo, guns: count(report?.guns_lost), cannons: count(report?.cannons_lost)};
+  },
+  aftermath(report) {
+    if (!Array.isArray(report?.ships) || !report.ships.length) return null;
+    const ships=report.ships.filter(s=>typeof s.type==='string' && typeof s.name==='string' && typeof s.lost==='boolean' && [s.hull0,s.hull1,s.max].every(Number.isFinite) && s.max>0 && s.hull0>=0 && s.hull1>=0)
+      .map(s=>({...s,before:Math.min(1,s.hull0/s.max),after:s.lost?0:Math.min(1,s.hull1/s.max)}));
+    if (ships.length!==report.ships.length) return null;
+    return {ships,lost:ships.filter(s=>s.lost).length,survivors:ships.filter(s=>!s.lost).length};
+  },
+  pirates(scene) {
+    if (!['pirate-approach','battle'].includes(scene?.kind) || !['pirates','lord'].includes(scene.report?.kind)) return null;
+    const count=scene.kind==='pirate-approach' ? scene.report.n ?? scene.report.left : scene.report.left ?? scene.report.n;
+    return {count:Number.isInteger(count)&&count>=0?count:null,orders:['fight','run'].includes(scene.orders || scene.report.orders)?scene.orders || scene.report.orders:null};
+  },
+  routeWeather(passage, origin, destination) {
+    const level = passage?.sea;
+    if (level !== 2 && level !== 3) return null;
+    const region = [origin,destination].find(key => key && passage.weather?.[key] === level) || null;
+    return {level,region};
+  },
+  activity(scene) {
+    if (scene?.kind === 'customs' && scene.report?.status === 'declare') return {kind:'inspection',label:'Customs inspection'};
+    if (scene?.kind !== 'trade') return null;
+    if (scene.type === 'ship' && typeof scene.ship==='string') return {kind:'launch',ship:scene.ship,label:'New ship joins the fleet'};
+    if (['contract_taken','contract_done'].includes(scene.type) && scene.commission && typeof scene.commission.port==='string') {
+      return {kind:'commission',dest:scene.commission.port,label:scene.type==='contract_done'?'Commission completed':'Commission accepted'};
+    }
+    const receipt=this.receipt(scene);
+    if (receipt) return {kind:'cargo',toShip:receipt.buying,label:receipt.buying?'Loading cargo':'Unloading cargo',receipt};
+    if (scene.type === 'repair') return {kind:'repair',label:'Shipyard at work'};
+    const bank=scene.bank;
+    if (scene.type === 'bank' && Array.isArray(bank) && bank.length===2 && bank.every(Number.isFinite) && bank[0]!==bank[1]) {
+      return {kind:'silver',toShip:bank[1]<bank[0],label:bank[1]>bank[0]?'Silver to the bank':'Silver aboard'};
+    }
+    return null;
+  },
+  activityProgress(elapsed,index,reduced=false) {
+    if (reduced) return 1;
+    return Math.max(0,Math.min(1,(elapsed-index*550)/3000));
+  },
   passage(scene) {
     const source = scene?.passage;
-    if (!source || !['departure','voyage'].includes(scene.kind)) return null;
+    if (!source || !['departure','voyage','pirate-approach'].includes(scene.kind)) return null;
     const nonnegative = value => Number.isFinite(value) && value >= 0;
     const m = source.manifest;
     return {

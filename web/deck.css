@@ -701,11 +701,6 @@ body.player .mk-ico .gicon, .mk-ico img, .mk-ico video { display: block; width: 
 .mk-table td.mk-name { width: 1%; white-space: nowrap; }
 .mk-name b { font: 400 1.08rem/1.1 var(--serif); color: var(--deck-ivory); }
 .mk-name .tag { display: block; width: max-content; margin: .1rem 0 0; font-size: .68rem; }
-/* Best known port for this cargo (player.js bestHtml(), 19 Nov 2026; moved from the old Ledger tab).
-   Brass when the price is 4 months old or more. */
-.mk-name .mk-best { display: block; margin-top: .12rem; font-size: .68rem; line-height: 1.1; color: var(--jade-hi); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.mk-name .mk-best.old { color: var(--brass-hi); }
-
 /* price big and bold, what is aboard small beneath it */
 .mk-table td.mk-num { width: 1%; text-align: right; white-space: nowrap; line-height: 1; }
 .mk-price { display: block; font: 800 1.42rem/1 var(--sans); font-variant-numeric: tabular-nums; color: var(--brass-hi); letter-spacing: -.01em;
@@ -1855,6 +1850,17 @@ body.player button.mk-cancel b { font: 700 .72rem/1.05 var(--special); letter-sp
 body.player button.mk-cancel:disabled { background: transparent; box-shadow: none; border-style: dashed; border-color: var(--edge); color: var(--brass-hi); opacity: .55; }
 body.player button.mk-allcargo.lined { color: #fff6e3; border-color: var(--brass-hi);
   background: linear-gradient(180deg, color-mix(in srgb, var(--deck-brass) 55%, #000 10%), color-mix(in srgb, var(--deck-brass) 30%, #000)); }
+/* Max profit (27 Nov 2026): brass, so it reads apart from Trade all. */
+body.player button.mk-max.buy:not(:disabled), body.player button.mk-max.sell:not(:disabled), body.player button.mk-maxall:not(:disabled) { color: #2a1c04; border-color: #ffe3a0;
+  background: linear-gradient(180deg, #f6d886, var(--deck-brass) 60%, color-mix(in srgb, var(--deck-brass) 70%, #000)); }
+body.player button.mk-maxall { margin-right: .35rem; }
+/* Max is a narrow one-word button beside Trade all. */
+.mk-alls { display: flex; gap: .25rem; }
+body.player .mk-alls button.mk-max { width: auto; min-width: 2.7rem; padding: .18rem .3rem; }
+@container pane (max-width: 1000px) {
+  .mk-table .mk-range { min-width: 5.8rem; }
+  .mk-table .mk-act { width: 11.2rem; }
+  body.player .mk-alls button.mk-all:not(.mk-max) { width: 5.3rem; } }
 @container pane (max-width: 620px) {
   body.player button.mk-all { width: 4.8rem; }
   body.player button.mk-all b { font-size: .62rem; }
@@ -2211,8 +2217,21 @@ body.player button.helm-act.coin:hover:not(:disabled) { border-color: #fff; filt
 .mk-act em.mk-pl.back { flex-direction: column; gap: .12rem; padding: 0 .5rem; font-size: .98rem; line-height: 1; }
 .mk-act em.mk-pl.back small { font: 800 .56rem/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; opacity: .8; }
 .mk-act em.mk-pl.back.ok { color: #3b2a0c; background: #f3e7c9; box-shadow: inset 0 0 0 1.5px var(--brass-hi); }
-.mk-act em.mk-pl.back.amber { color: #4a2f00; background: #ffe2a3; box-shadow: inset 0 0 0 1.5px #e0a21f; }
-.mk-act em.mk-pl.back.red { color: #6e0f04; background: #ffe1d8; box-shadow: inset 0 0 0 1.5px var(--blood-hi); }
+/* Danger steps (27 Nov 2026): calm cream, then hot orange, then solid red with white type that throbs. The
+   bar, its thumb and the Buy button's edge take the same colour (tr.heat-amber, tr.heat-red). */
+.mk-act em.mk-pl.back.amber { color: #1f0d00; background: #ff8c00; box-shadow: inset 0 0 0 2px #ffc46b; }
+.mk-act em.mk-pl.back.red { color: #fff; background: #d3140a; box-shadow: inset 0 0 0 2px #ff9a8f; animation: mk-danger 1.1s ease-in-out infinite; }
+.mk-act em.mk-pl.back.amber small, .mk-act em.mk-pl.back.red small { opacity: 1; }
+.mk-act em.mk-pl.back.amber small::before, .mk-act em.mk-pl.back.red small::before { content: "\26A0\FE0E  "; }
+.mk-table tr.heat-amber { --bar-buy: #ff8c00; --heat-edge: #ff8c00; }
+.mk-table tr.heat-red { --bar-buy: #e8190c; --heat-edge: #ff2a1a; }
+.mk-table tbody tr.heat-amber { background: color-mix(in srgb, #ff8c00 18%, transparent); }
+.mk-table tbody tr.heat-red { background: color-mix(in srgb, #e8190c 28%, transparent); }
+.mk-table tr[class*="heat-"] .mk-range::-webkit-slider-thumb { box-shadow: 0 0 0 4px var(--heat-edge), 0 0 14px 4px var(--heat-edge); }
+.mk-table tr[class*="heat-"] .mk-range::-moz-range-thumb { box-shadow: 0 0 0 4px var(--heat-edge), 0 0 14px 4px var(--heat-edge); }
+body.player .mk-table tr[class*="heat-"] button.mk-go.buy { border: 2px solid var(--heat-edge); }
+@keyframes mk-danger { 50% { filter: brightness(1.35); box-shadow: inset 0 0 0 2px #fff, 0 0 12px 2px #ff2a1a; } }
+@media (prefers-reduced-motion: reduce) { .mk-act em.mk-pl.back.red { animation: none; } }
 @container pane (max-width: 620px) {
   .mk-act em.mk-pl.back { font-size: .86rem; padding: 0 .35rem; } }
 .dl-row.back b { color: var(--brass-hi); }
@@ -2235,3 +2254,72 @@ body.player button.helm-act.coin:hover:not(:disabled) { border-color: #fff; filt
 .pt-remit-rows { margin-top: .4rem; font-size: .82rem; }
 .pt-remit-rows tr.warn td { color: var(--vermilion, #a6342a); }
 .pt-remit-rows small { margin-left: .3rem; opacity: .85; }
+/* The Mayor's commissions (27 Nov 2026): the buy estimate, and the markers on the Chart and Market tabs. */
+.pt-commission .pt-commission-buy { color: var(--deck-ivory); }
+.mk-mayor { border-left: 3px solid var(--deck-brass); }
+.mk-mayor.here { color: var(--brass-hi); border-left-width: 6px; }
+.mk-mayor-tag { color: var(--brass-hi); border-color: var(--deck-brass); }
+.dest-mayor { position: absolute; left: .4rem; bottom: 2.6rem; z-index: 1; max-width: calc(100% - .8rem); padding: .2rem .55rem;
+  border: 1px solid var(--deck-brass); border-radius: 999px; background: #15100ce6; color: var(--brass-hi); font: 600 .74rem/1.3 var(--sans); }
+.mayor-seal circle { fill: #7a2418; stroke: #f0d68a; stroke-width: 2; }
+.mayor-seal text { fill: #f0d68a; font: 700 14px serif; }
+
+/* ====================================================================== ROT PREVIEW (28 Nov 2026) == */
+/* The Perishable tag under the cargo's name: jade, olive, orange, then throbbing red. */
+.mk-name .mk-rot { display: table; margin-top: .18rem; padding: .14rem .38rem; border-radius: .25rem; font: 400 .62rem/1 var(--special);
+  letter-spacing: .1em; text-transform: uppercase; }
+.mk-rot.t0 { background: var(--jade-hi); color: #06341f; }
+.mk-rot.t1 { background: #d8cf62; color: #1a1804; }
+.mk-rot.t2 { background: #ff8c00; color: #1f0d00; }
+.mk-rot.t3 { background: #d3140a; color: #fff; animation: mk-danger 1.1s ease-in-out infinite; }
+/* Three dots under the price: months aboard. */
+.mk-pips { display: flex; justify-content: flex-end; gap: .2rem; margin-top: .24rem; cursor: help; }
+.mk-pips i { width: .56rem; height: .56rem; border-radius: 50%; border: 1.5px solid var(--jade-hi); }
+.mk-pips i.used { background: var(--jade-hi); }
+.mk-pips.due i { border-color: #ff6a5c; background: #ff6a5c; animation: mk-pip 1.1s ease-in-out infinite; }
+@keyframes mk-pip { 50% { box-shadow: 0 0 0 4px rgba(255, 106, 92, .3); } }
+/* The mouldy end of the bar creeps, with its flag. */
+.mk-range.rotting { animation: mk-mould 1.4s linear infinite; }
+@keyframes mk-mould { to { background-position: 0 0, 0 0, 14px 0, 0 0; } }
+.mk-barwrap { position: relative; }
+.mk-rotflag { position: absolute; top: -.42rem; transform: translateX(-50%); z-index: 2; pointer-events: none; white-space: nowrap;
+  font: 800 .66rem/1 var(--sans); color: #1a1804; background: #d8cf62; padding: .12rem .34rem; border-radius: .25rem; }
+/* The mouldy Buy button: --r runs 0 (fresh) to 1 (rotten). */
+body.player button.mk-go.buy.rb { position: relative; isolation: isolate; text-shadow: 0 1px 2px #000, 0 0 6px rgba(0, 0, 0, .85);
+  background: linear-gradient(180deg, color-mix(in srgb, #8a8326 calc(var(--r) * 100%), #3d8a74), color-mix(in srgb, #3a3510 calc(var(--r) * 100%), #1f4a3e));
+  border-color: color-mix(in srgb, #d8cf62 calc(var(--r) * 100%), var(--jade-hi)); }
+button.mk-go.rb > b, button.mk-go.rb > small, button.mk-go.rb > em { position: relative; z-index: 2; }
+.rb-fx { position: absolute; inset: 0; z-index: 1; overflow: hidden; border-radius: inherit; pointer-events: none; }
+.rb-fx i { position: absolute; width: 3.2rem; height: 3.2rem; margin: -1.6rem 0 0 -1.6rem; border-radius: 50%; scale: var(--r);
+  background: radial-gradient(circle, #e9efc4 0 9%, #a9b54a 10% 22%, rgba(110, 120, 30, .85) 23% 36%, transparent 62%),
+    radial-gradient(circle at 25% 70%, #cfd89a 0 5%, transparent 14%), radial-gradient(circle at 75% 28%, #cfd89a 0 6%, transparent 15%);
+  animation: rb-breathe 3.2s ease-in-out infinite; }
+.rb-fx i:nth-child(1) { left: 3%; top: 8%; }
+.rb-fx i:nth-child(2) { left: 96%; top: 90%; animation-delay: -1s; }
+.rb-fx i:nth-child(3) { left: 86%; top: 4%; animation-delay: -2s; }
+.rb-fx i:nth-child(4) { left: 14%; top: 100%; animation-delay: -.5s; }
+@keyframes rb-breathe { 50% { filter: brightness(1.3); transform: translateY(-1px) scale(1.08); } }
+/* The warning pop-up: her picture down one side, the sums beside it. */
+.deck .modal.rot-pop { display: grid; grid-template-columns: minmax(0, 18rem) minmax(0, 1fr); width: min(50rem, 100%); max-width: 50rem; margin: auto;
+  align-self: center; padding: 0; overflow: hidden auto; animation: rot-in .5s cubic-bezier(.2, 1.35, .4, 1); }
+@keyframes rot-in { from { transform: scale(.86) translateY(14px); opacity: 0; } }
+.rot-art { position: relative; min-height: 26rem; overflow: hidden; }
+.rot-art .rot-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 15%; }
+.rot-body { display: flex; flex-direction: column; gap: .55rem; padding: 1.1rem 1.3rem 1.2rem; }
+.rot-body p { margin: 0; }
+.rot-body .rot-line { font-style: italic; line-height: 1.35; }
+.rot-body .muted { font-size: .9rem; }
+.rot-body dl { display: grid; grid-template-columns: 1fr auto; gap: .25rem 1rem; margin: 0; cursor: help; }
+.rot-body dt { color: var(--muted); }
+.rot-body dd { margin: 0; text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; }
+.rot-body .rot { color: #d8cf62; }
+.rot-body .net { border-top: 1px solid var(--rule); padding-top: .35rem; font-size: 1.3rem; color: #a8f0c9; }
+.rot-body .net.down { color: #ff8478; }
+.rot-body footer { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: auto; padding-top: .4rem; }
+.rot-body footer > button { flex: 1 1 8rem; min-height: 2.9rem; }
+body.player .rot-body footer button.mk-go { width: auto; }
+body.player .rot-body footer button.primary { color: #eafff6; border-color: var(--jade-hi);
+  background: linear-gradient(180deg, #3d8a74, var(--deck-jade) 60%, #1f4a3e); }
+.dest-rot { display: block; padding: .2rem .65rem; font: 700 .8rem/1.25 var(--sans); color: var(--jade-hi); background: rgba(0, 0, 0, .55); }
+@media (max-width: 700px) { .deck .modal.rot-pop { grid-template-columns: minmax(0, 1fr); } .rot-art { min-height: 15rem; } }
+@media (prefers-reduced-motion: reduce) { .mk-rot.t3, .mk-pips.due i, .mk-range.rotting, .rb-fx i, .deck .modal.rot-pop { animation: none; } }

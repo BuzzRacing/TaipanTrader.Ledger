@@ -21,7 +21,17 @@ DEFAULTS = {
     "enabled": True,
     "grace_months": 3,       # safe for this many month-ends aboard; it rots from the next one
     "min": 0.05, "max": 0.15,    # then this share of the good rots each month
+    # The buy preview on the Market tab (28 Nov 2026): what a lot is likely to lose before it can be sold.
+    "preview": True,
+    "warn_at": 0.12,             # this share likely to rot turns the row orange
+    "hot_at": 0.30,              # this share (or a loss) turns it red
+    "confirm": True,             # a red buy asks first, with the First Mate's picture
 }
+# Cargo keys with pictures and lines of their own; anything else uses the general ones. Maijiuana is porcelain
+# in the older cargo table.
+PRODUCTS = ("marijuana", "rice", "tea", "spices")
+ALIASES = {"porcelain": "marijuana"}
+LINE_BANK = "m.rot_warn"
 
 
 def E():
@@ -118,8 +128,59 @@ def month(g, p, news=None, skip=False):
     return lost
 
 
-def view(p):
-    """What the player screen shows: the grace period and the age (months) of each perishable aboard."""
+def forecast(have, age, buy, rate, grace, share, limit=120):
+    """A lot of have units (average age) plus buy fresh ones, sold at rate units a month from the next landing:
+    the same ageing and blending as add() and month(), with an even share of the lot rotting each month past the
+    grace period. Returns {"lost", "sold": [units sold each month]}. web/market-trade.js rotForecast is the
+    same sum (tests/rot_preview_test.py holds them together)."""
+    left = float(have + buy)
+    if left <= 0 or rate <= 0:
+        return {"lost": 0.0, "sold": []}
+    age = float(age) * have / left
+    lost, sold = 0.0, []
+    while left > 0.5 and len(sold) < limit:
+        age += 1.0                                  # the month-end comes before the landing
+        if age > grace:
+            gone = left * share
+            left -= gone
+            lost += gone
+        cut = min(float(rate), left)
+        left -= cut
+        sold.append(cut)
+    return {"lost": lost, "sold": sold}
+
+
+def product(good):
+    good = ALIASES.get(good, good)
+    return good if good in PRODUCTS else ""
+
+
+def warning_line(g, p, good):
+    """The First Mate's line for this cargo this month: her cargo's own bank and the general one, in turn,
+    so none comes round again until all have been heard. The same all month, and no dice are used."""
+    e = E()
+    banks = ([LINE_BANK + "." + product(good)] if product(good) else []) + [LINE_BANK]
+    keys = ["{}.{}".format(b, i) for b in banks for i in g._bank(b)]
+    if not keys:
+        return ""
+    start = random.Random("{}:{}:{}:rotline".format(g.s.get("game_id", ""), p.get("id", ""), good)).randrange(len(keys))
+    return e.tx(keys[(start + int(g.s.get("turn", 0))) % len(keys)], good=e.GOODS[good]["name"])
+
+
+def dealers(g, good):
+    """{port: silver} the dealers of each port carry for this cargo in an ordinary month (booms left out, so
+    nothing a captain could not know). The preview turns it into units a month."""
+    e = E()
+    m = e.R["market"]
+    depths = float(m.get("purse_depths", 0.75) or 0.75)
+    return {k: int(depths * e.GOODS[good]["depth"] * e.GOODS[good]["base"] * v["mods"].get(good, 1.0)
+                   * float(v.get("purse", 1.0) or 1.0))
+            for k, v in e.PORTS.items() if good in e.goods_of(k)}
+
+
+def view(g, p):
+    """What the player screen shows: the grace period, the age (months) of each perishable aboard, and what the
+    Market tab's buy preview needs for the perishables sold here or aboard."""
     if not on():
         return {"on": False}
     a = p.get("age") if isinstance(p.get("age"), dict) else {}
@@ -127,4 +188,13 @@ def view(p):
     for k in perishables():
         if int(p["cargo"].get(k, 0)) > 0:
             out[k] = round(float(a.get(k, 0.0)), 1)
-    return {"on": True, "grace": int(rules()["grace_months"]), "age": out}
+    r = rules()
+    got = {"on": True, "grace": int(r["grace_months"]), "age": out, "preview": bool(r["preview"]),
+           "confirm": bool(r["confirm"]), "min": float(r["min"]), "max": float(r["max"]),
+           "warn_at": float(r["warn_at"]), "hot_at": float(r["hot_at"]), "goods": {}}
+    here = E().goods_of(p["port"])
+    for k in perishables():
+        if k in here or k in out:
+            got["goods"][k] = {"product": product(k), "dealers": dealers(g, k),
+                               "line": warning_line(g, p, k) if k in here else ""}
+    return got

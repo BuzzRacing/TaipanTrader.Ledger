@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mockup: Powder's pick</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/deck.css">
+<link rel="stylesheet" href="/battle.css">
+<link rel="stylesheet" id="fonts" href="/fonts.css">
+<link rel="stylesheet" id="theme" href="/theme.css">
+<style>
+/* ---- THE ONLY NEW STYLING: this block is what would be added to battle.css ---- */
+/* Powder's pick: a jade rim with a slow, soft pulse, her tag top left, and her picture built into the right
+   side of the button, flush to the edge and fading into the button on the left. */
+:is(#seafight, .sf-scope) .sf-btns .sf-btn.pick { --glow: color-mix(in srgb, var(--jade-hi) 55%, #2dffb2); --h: clamp(5.4rem, 14vh, 7rem);
+  position: relative; z-index: 2; border: 2px solid var(--glow); padding-right: calc(var(--h) * 1.05);
+  animation: sfPick 3s ease-in-out infinite; }
+@keyframes sfPick {
+  0%, 100% { box-shadow: 0 0 0 1px var(--glow), 0 0 8px 1px color-mix(in srgb, var(--glow) 55%, transparent), 0 0 17px 4px color-mix(in srgb, var(--glow) 25%, transparent); }
+  50% { box-shadow: 0 0 0 1px var(--glow), 0 0 14px 4px color-mix(in srgb, var(--glow) 55%, transparent), 0 0 31px 9px color-mix(in srgb, var(--glow) 30%, transparent); } }
+:is(#seafight, .sf-scope) .sf-btn.pick > :is(b, span) { position: relative; z-index: 1; text-shadow: 0 1px 3px #000, 0 0 8px #000; }
+:is(#seafight, .sf-scope) .sf-btn .sf-pick { position: absolute; z-index: 2; top: 0; left: 0; padding: .1rem .6rem .15rem; border-radius: 0 0 8px 0;
+  background: var(--glow); color: var(--deck-night); font: 700 .68rem/1.3 var(--special); font-style: normal; letter-spacing: .1em; text-transform: uppercase; }
+:is(#seafight, .sf-scope) .sf-btn .sf-face-pick { position: absolute; z-index: 0; top: 0; bottom: 0; right: 0; width: min(66%, calc(var(--h) * 1.5)); pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 48%); mask-image: linear-gradient(90deg, transparent 0, #000 48%); }
+:is(#seafight, .sf-scope) .sf-btn .sf-face-pick img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
+/* both pictures: she points, then gives the thumbs up */
+:is(#seafight, .sf-scope) .sf-face-pick.both img + img { animation: sfThumb 6s ease-in-out infinite; }
+:is(#seafight, .sf-scope) .sf-face-pick.both img:first-child { animation: sfPoint 6s ease-in-out infinite; }
+@keyframes sfThumb { 0%, 42% { opacity: 0; } 50%, 92% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes sfPoint { 0%, 42% { opacity: 1; } 50%, 92% { opacity: 0; } 100% { opacity: 1; } }
+@media (orientation: portrait) { :is(#seafight, .sf-scope) .sf-btns .sf-btn.pick { --h: 4.6rem; padding-top: .9rem; }
+  :is(#seafight, .sf-scope) .sf-btn .sf-pick { font-size: .56rem; padding: 0 .5rem .05rem; } }
+@media (prefers-reduced-motion: reduce) {
+  :is(#seafight, .sf-scope) .sf-btns .sf-btn.pick { animation: none; box-shadow: 0 0 0 1px var(--glow), 0 0 14px 4px color-mix(in srgb, var(--glow) 55%, transparent); }
+  :is(#seafight, .sf-scope) .sf-face-pick.both img { animation: none !important; }
+  :is(#seafight, .sf-scope) .sf-face-pick.both img + img { opacity: 0; } }
+
+/* ---- mockup switcher only, not part of the game ---- */
+#mock { position: fixed; z-index: 100; left: 50%; top: .35rem; transform: translateX(-50%); display: flex; align-items: center; gap: .4rem; padding: .35rem;
+  border: 1px dashed #c9a34e; border-radius: 1.2rem; background: #15100cee; white-space: nowrap; width: max-content; max-width: 96vw; flex-wrap: wrap; justify-content: center; }
+#mock button { min-height: 0; padding: .3rem .8rem; border: 0; border-radius: 99px; background: none; box-shadow: none; color: #f1e3c5; font: .85rem system-ui; cursor: pointer; }
+#mock button[aria-pressed="true"] { background: #c9a34e; color: #15100c; font-weight: 700; }
+</style>
+</head>
+<body class="player">
+<div id="app"></div>
+<nav id="mock" aria-label="Mockup switcher">
+  <button type="button" data-show="big">Big fleet: pick Pay</button>
+  <button type="button" data-show="small">Small band: pick Fight</button>
+  <button type="button" data-show="close">Close call: no pick</button>
+  <button type="button" data-show="off">Today's screen</button>
+  <span style="border-left:1px solid #c9a34e66;align-self:stretch"></span>
+  <button type="button" data-face="both">Both pictures</button>
+  <button type="button" data-face="point">Pointing</button>
+  <button type="button" data-face="thumbs">Thumbs up</button>
+</nav>
+<script src="/ranks.js"></script>
+<script src="/wordmark.js"></script>
+<script src="/common.js"></script>
+<script src="/media.js"></script>
+<script>
+/* Stand-ins for what player.js normally provides. Nothing here talks to a game in progress. */
+let D = null, S = null, VS = {}, token = null;
+const post = async () => ({ ok: false, error: "Mockup: the buttons do not play a round." });
+function toast(msg) { const el = document.querySelector("#mock"); el.title = msg; }
+</script>
+<script src="/battle.js"></script>
+<script>
+const SHOW = { big: { fight: "big", pick: "pay" }, small: { fight: "small", pick: "fight" }, close: { fight: "small", pick: null }, off: { fight: "big", pick: null } };
+const FACES = { both: ["point", "thumbs"], point: ["point"], thumbs: ["thumbs"] };
+let face = "both";
+let fights = null, current = location.hash.slice(1) in SHOW ? location.hash.slice(1) : "big";
+
+/* In the game this would be a few lines inside actsHtml() in battle.js, fed by the server's pick. */
+function decorate() {
+  const pick = SHOW[current].pick, root = document.getElementById("seafight");
+  root.querySelectorAll(".sf-btn").forEach(btn => {
+    const on = !!pick && btn.dataset.sf === pick;
+    btn.classList.toggle("pick", on);
+    const tag = btn.querySelector(".sf-pick");
+    let pic = btn.querySelector(".sf-face-pick");
+    if (pic && (!on || pic.dataset.face !== face)) { pic.remove(); pic = null; }
+    if (on && !tag) btn.insertAdjacentHTML("beforeend", '<i class="sf-pick">Powder’s pick</i>');
+    if (on && !pic) btn.insertAdjacentHTML("beforeend", `<i class="sf-face-pick${face === "both" ? " both" : ""}" data-face="${face}" aria-hidden="true">`
+      + FACES[face].map(n => `<img src="powder-${n}.webp?v=2" alt="">`).join("") + `</i>`);
+    if (!on && tag) tag.remove();
+  });
+}
+function draw() {
+  S = Object.assign({ voice: {} }, fights[SHOW[current].fight]);
+  Battle.sync();
+  /* tap past the opening pictures, so the screen rests on the choice */
+  const mid = document.querySelector("#seafight .sf-mid");
+  for (let i = 0; i < 20; i++) mid.click();
+  decorate();
+  press();
+}
+function press() {
+  document.querySelectorAll("#mock button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.show === current || b.dataset.face === face)));
+}
+document.getElementById("mock").addEventListener("click", e => {
+  if (e.target.dataset.face) { face = e.target.dataset.face; decorate(); press(); return; }
+  const key = e.target.dataset.show;
+  if (!key) return;
+  current = key; location.hash = key; draw();
+});
+Promise.all([loadInfo(), fetch("powders-pick-fights.json").then(r => r.json())]).then(([info, data]) => {
+  D = info.data; fights = data; document.title = "Mockup: Powder's pick"; draw();
+  setInterval(decorate, 500);
+});
+</script>
+</body>
+</html>

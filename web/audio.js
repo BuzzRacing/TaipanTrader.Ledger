@@ -508,6 +508,7 @@ const SeaAudio = (() => {
     play, playOnce, forget, stopGroup,
     scene, push, pop,
     duck, attachVoice, test,
+    shutdown() { if (ctx) ctx.close().catch(() => {}); },     // Exit Game: this screen falls silent for good
     dialogueOn: () => audible("dialogue"),
     catalog: () => catalog,
     ready: () => loadCatalog(),

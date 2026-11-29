@@ -300,6 +300,8 @@ def act_plea(g, p, a):
                 None, pl["port"], fresh=False)
     j["fine"] = int(j.get("fine", 0)) + int(pl["amount"])       # for the release card's costs
     j["paid"] = int(j.get("paid", 0)) + int(opt["pay"])
+    if pl.get("search"):
+        j["search"] = dict(pl["search"], plea=True)             # its fine is the plea's: shown once
     return e.tx("m.plea_jail", months=months, s="" if months == 1 else "s", fine=e.money(opt["pay"]))
 
 
@@ -390,7 +392,8 @@ def release(g, p):
     p["ready"] = False
     p["jail_freed"] = {"port": port, "months": int(j.get("months", 0)), "charge": j.get("charge"),
                        "drunk": int(j.get("drunk", 0)), "spoiled": dict(j.get("spoiled") or {}), "turn": g.s["turn"],
-                       "fine": int(j.get("fine", 0)), "paid": int(j.get("paid", 0)), "floor": int(floor)}
+                       "fine": int(j.get("fine", 0)), "paid": int(j.get("paid", 0)), "floor": int(floor),
+                       "search": j.get("search")}
     p["log"].append(e.tx("l.jail_release", port=_port_name(port)))
     g._ev("jail", "jail_release", "{} was released from jail in {} after {} month(s); standing there at least {}".format(
         p["name"], _port_name(port), j.get("served", 0), int(floor)), p, port=port,

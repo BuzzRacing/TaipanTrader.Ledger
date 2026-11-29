@@ -8,7 +8,7 @@
    picture on screen is exactly the PNG that "Save as wallpaper" downloads.
 
      Certificate.show({ state, data, onDone, label })   opens it (the finale calls this between the winner
-                                                        reveal and the Ledger of the Voyage)
+                                                        reveal and the Voyage Chronicle)
      Certificate.open(state, data)                      opens it again from the end-of-game screen
      Certificate.close()                                closes it without calling onDone
 
@@ -36,11 +36,11 @@ var T_FALLBACK = Object.assign(typeof T_FALLBACK !== "undefined" ? T_FALLBACK : 
   "cert.battles": "Battles won", "cert.battles_value": "{won} of {n}", "cert.battles_sub": "{sunk} enemy ships sunk",
   "cert.battles_none": "None fought", "cert.battles_none_sub": "A quiet sea all voyage",
   "cert.signed": "Her Worship the Mayor", "cert.mayor": "Mayor of {port}", "cert.closed": "The books are closed",
-  "cert.save": "Save as wallpaper", "cert.change": "Change the pictures", "cert.continue": "Continue to the Ledger",
+  "cert.save": "Save as wallpaper", "cert.change": "Change the pictures", "cert.continue": "Continue to the Chronicle",
   "cert.close": "Close", "cert.again": "Hear the line again",
   "cert.hold": "On an iPad, press and hold the picture and choose Save to Photos.",
   "cert.working": "Sealing your certificate…",
-  "cert.failed": "The certificate could not be drawn. The Ledger of the Voyage has every figure.",
+  "cert.failed": "The certificate could not be drawn. The Voyage Chronicle has every figure.",
   "cert.saved": "Saved. Set it as your wallpaper from your pictures.",
   "cert.file": "{brand} - Captain {name} - {date}", "end.certificate": "Open your Certificate of the Voyage",
 });

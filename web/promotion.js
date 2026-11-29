@@ -70,13 +70,15 @@ const Promotion = (() => {
   };
 
   /* ---- pictures ----------------------------------------------------------------------------------- */
-  /* The Mayor's picture, best first: this rank's own portrait, then her congratulations pictures (Media Library >
-     Ports > "Mayor congratulations": a new one each ceremony), then her everyday mayor portrait. Only pictures
-     ticked for the role count (no untagged harbour views). A clip of her is chosen as often as the persona rule's
-     video chance allows (Media.pickFace, as the Captain screen does); "Images only" leaves the clips out. */
+  /* The Mayor's picture, best first: this rank's own portrait (Media Library > Ports > "Mayor {rank}": a new one
+     each ceremony when more than one is tagged, so the standing certificate shot and an epic alternate both get
+     a turn), then her congratulations pictures (a new one each ceremony), then her everyday mayor portrait. Only
+     pictures ticked for the role count (no untagged harbour views). A clip of her is chosen as often as the
+     persona rule's video chance allows (Media.pickFace, as the Captain screen does); "Images only" leaves the
+     clips out. */
   function mayorItem(port, rank) {
     const tagged = role => Media.items("port", port, role, true).filter(i => i.r.includes(role));
-    return Media.pickFace(tagged("mayor_" + rank), "mayor", { primary: true })
+    return Media.pickFace(tagged("mayor_" + rank), "mayor")
       || Media.pickFace(tagged("mayor_congrats"), "mayor")
       || Media.choose("port", port, "mayor", { mode: "fixed", strict: true, slot: "promo-mayor" });
   }
@@ -281,7 +283,7 @@ const Promotion = (() => {
     const badge = Ranks.url(p.rank_id);
     const emblem = badge ? `<img src="${esc(badge)}" alt="" onerror="this.remove()">` : `<span>${esc(numeral(b.rankIndex + 1))}</span>`;
     const hear = b.clip && typeof Voice !== "undefined"
-      ? `<button type="button" class="sf-rsay pm-say-btn" data-pm="say" aria-label="${tfb("fleet.promotion_say", "Hear her again")}">${SAY_ICON}</button>` : "";
+      ? `<button type="button" class="sf-rsay pm-say-btn" data-pm="say" aria-label="${tfb("fleet.promotion_say", "Hear the line again")}">${SAY_ICON}</button>` : "";
     const ring = plain("promo.cert.ring", "Mayor of {port} · Commissioned · ", { port }).toUpperCase();
     const date = record.date || S.date || "";
     const house = captain.firm || captain.name;

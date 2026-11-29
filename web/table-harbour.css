@@ -1,0 +1,49 @@
+.hv-port-theatre{position:absolute;inset:98px 32px 244px;z-index:3;pointer-events:none}
+.hv-port-theatre svg{display:block;width:100%;height:100%;filter:drop-shadow(0 12px 25px #0009)}
+.hv-table.is-harbour .hv-board,.hv-table.is-harbour .hv-persona,.hv-table.is-harbour #hv-harbor{display:none}
+.hv-table.is-harbour .hv-story{left:44px;right:44px;bottom:150px;width:auto;padding:20px 24px;background:linear-gradient(90deg,#0e1816ed,#0e1816bd);border-top:1px solid #d4b86e88}
+.hv-table.is-harbour .hv-story h1{font-size:32px}
+.hv-table.is-harbour .hv-details .facts{gap:18px 30px}
+.harbour-marker circle{fill:#143f3866;stroke:#edd69b;stroke-width:2;vector-effect:non-scaling-stroke}
+.harbour-work text{fill:#fff5da;font:24px Georgia,serif;text-anchor:middle;paint-order:stroke;stroke:#112923;stroke-width:5;stroke-linejoin:round}
+.harbour-transfer-path{stroke:#efd394;stroke-width:2;stroke-dasharray:5 10;fill:none;opacity:.45}
+.harbour-crate{fill:#b88449;stroke:#ffe0a2;stroke-width:2}
+.harbour-crate-band{fill:none;stroke:#52351e;stroke-width:2}
+.harbour-silver{fill:#f3ede0;stroke:#af9457;stroke-width:2}
+.harbour-spark{fill:none;stroke:#ffe8a2;stroke-width:3}
+.harbour-hull{fill:#3e3024;stroke:#e1b875;stroke-width:2}
+.harbour-mast{fill:none;stroke:#d5b475;stroke-width:3}
+.harbour-sail{fill:#b88c5b;stroke:#e9d1a0;stroke-width:2}
+.harbour-fleet,.harbour-prop{filter:drop-shadow(0 4px 3px #0009)}
+#app.is-harbour[data-scene=port-visit] .hv-port-theatre{inset:72px 20px 128px;mask-image:linear-gradient(transparent,#000 12%,#000 63%,#0009 86%,transparent)}
+#app.is-harbour[data-scene=port-visit] .hv-board{display:block;left:auto;right:36px;top:96px;width:min(25%,460px);height:auto;max-height:none;z-index:7}
+#app.is-harbour[data-scene=port-visit] .hv-board-edge{height:auto;padding:8px}
+#app.is-harbour[data-scene=port-visit] .hv-chart{height:auto;aspect-ratio:5/3}
+#app.is-harbour[data-scene=port-visit] .hv-map-note,#app.is-harbour[data-scene=port-visit] .hv-story{display:none}
+#app.is-harbour[data-scene=port-visit] #hv-persona{display:block;left:6px;right:auto;top:auto;bottom:99px;width:36%;height:83%}
+#app.is-harbour[data-scene=port-visit] #hv-persona .figure{object-fit:contain;object-position:center bottom;mask-image:linear-gradient(0deg,transparent,#000 14%);filter:drop-shadow(0 7px 12px #160d0acd)}
+.hv-port-ledger{
+  position:absolute;z-index:8;left:36%;right:42px;bottom:144px;color:#f6dfad;
+  background:radial-gradient(ellipse at 20% 0,#6e2d23,#301412 74%);border:4px double #e4b36e;
+  outline:1px solid #57341e;outline-offset:3px;box-shadow:inset 0 0 0 3px #29120c,0 12px 24px #000a;
+  padding:16px 27px 13px;max-height:50%;overflow:auto;
+}
+.hv-port-ledger h1{margin:0;padding:0 0 10px;text-align:center;color:#ffe6b2;font:700 38px/1.15 var(--serif,Georgia,serif);letter-spacing:.08em;font-variant:small-caps}
+.hv-port-ledger-rows:empty{display:none}
+.hv-port-ledger-rows>span{display:grid;grid-template-columns:minmax(120px,1fr) 2.25fr;gap:12px;align-items:baseline;padding:8px 16px;border-top:1px solid #d9a86666;font:24px/1.23 var(--serif,Georgia,serif);overflow-wrap:anywhere}
+.hv-port-ledger-rows>span:first-child{background:linear-gradient(90deg,#193e31,#284132 64%,#17352c);border:1px solid #ccab6c;box-shadow:inset 0 0 0 2px #12241d}
+.hv-port-ledger-rows small{font-size:20px;color:#edd5a2}
+.hv-port-ledger-balances{display:flex;flex-wrap:wrap;gap:8px 24px;border-top:1px solid #d9a86688;margin-top:7px;padding-top:9px;font-family:var(--serif,Georgia,serif)}
+.hv-port-ledger-balances>span{display:flex;gap:7px;align-items:baseline;flex-wrap:wrap;font-size:18px;font-variant-numeric:tabular-nums}
+.hv-port-ledger-balances small{font-size:16px;color:#e5c693}
+
+@media(max-aspect-ratio:3/2){
+  .hv-port-theatre{height:calc((var(--w,1080px) - 64px)*822/1913);bottom:auto}
+  .hv-table.is-harbour .hv-story{left:42px;right:42px;top:calc(130px + (var(--w,1080px) - 64px)*822/1913);bottom:auto}
+  #app.is-harbour[data-scene=port-visit] .hv-port-theatre{inset:185px 10px auto;height:52%;mask-image:linear-gradient(transparent,#000 13%,#000 62%,transparent)}
+  #app.is-harbour[data-scene=port-visit] .hv-board{top:101px;width:43%;right:33px}
+  #app.is-harbour[data-scene=port-visit] #hv-persona{top:17%;bottom:auto;width:46%;height:43%}
+  .hv-port-ledger{left:36px;right:36px;padding:13px 17px}
+  .hv-port-ledger h1{font-size:32px}
+  .hv-port-ledger-rows>span{font-size:22px;padding:6px 11px}
+}

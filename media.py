@@ -40,6 +40,8 @@ import time
 
 import config
 from imagegen import adult_prompt
+import group_shot
+import persona_sheet
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 WEB = os.path.join(ROOT, "web")
@@ -77,7 +79,10 @@ KINDS = {
                           # The Port Authority's result screen (23 Nov 2026, tax_results.py). Shown there and nowhere else.
                           ["tax_good", "Tax result, good: a wide 16:9 picture of her delighted, full-width at her desk when the tax is paid or she buys your cargo (tax ladies only)"],
                           ["tax_bad", "Tax result, bad: a wide 16:9 picture of her furious, full-width at her desk when she catches a lie (tax ladies only)"],
-                          ["weather", "Weather: on the quay in that month's weather, behind the Newspaper's forecast only (tag weather-calm, weather-fair, weather-squalls or weather-typhoon; Tommy's)"]],
+                          ["weather", "Weather: on the quay in that month's weather, behind the Newspaper's forecast only (tag weather-calm, weather-fair, weather-squalls or weather-typhoon; Tommy's)"],
+                          ["rot", "Rotten cargo: on the warning before a perishable buy that will spoil, and nowhere else (tag rot-marijuana, rot-rice, rot-tea, rot-spices or rot-general; the game shows only the First Mate's)"],
+                          ["pick_point", "Pick button, pointing: a pointing pose for the sea battle button, and nowhere else; the game shows only Powder's (wide 3:2, on the right, plain dark left)"],
+                          ["pick_thumbs", "Pick button, thumbs up: the second picture on that button (wide 3:2, on the right, plain dark left)"]],
                 "default_role": "speaking"},
     "port": {"label": "Ports", "one": "Port", "subjects": "ports",
              "roles": [["banner", "Banner at the top of the market and port tabs"],
@@ -88,6 +93,7 @@ KINDS = {
                        ["shipmaster", "Ship master: the woman who runs the fleet, on the stage while the Fleet tab is open"],
                        ["mayor", "Mayor: the town's lady mayor who sees the ships off, on the stage and the tab while Set sail is open"],
                        ["mayor_congrats", "Mayor congratulations: arms open in gratitude, on every promotion certificate in this port (a new one each time; a rank's own Mayor picture still comes first)"],
+                       ["mayor_ask", "Mayor asking for help: shown on the Mayor's Commission Notification only"],
                        *[["mayor_" + rank["id"], "Mayor {}: portrait for this rank's promotion certificate".format(rank["title"])]
                          for rank in config.defaults()["ranks"] if rank["id"] != "debtor"],
                        ["jail_cell", "Jail cell: this port's gaol, behind the warden on the jail screen (one is enough)"],
@@ -141,12 +147,15 @@ KINDS = {
                   "roles": [["reference", "Style reference only: never shown in play"]], "default_role": "reference"},
     "other": {"label": "Unsorted", "one": "Unsorted", "subjects": "free", "roles": [], "default_role": ""},
 }
-SCENES = [["title", "Title & lobby"], ["loading", "Loading / holding screen"], ["storm", "Storm"],
+SCENES = [["holding_nsfw", "Holding NSFW"], ["title", "Title & lobby"], ["loading", "Loading / holding screen"], ["storm", "Storm"],
           ["typhoon", "Typhoon"], ["battle", "Sea battle"], ["pirates", "Pirates sighted"],
           ["seafight_pirates", "Sea battle: pirate junks"], ["seafight_lord", "Sea battle: war junks"],
           ["seafight_flagship", "Sea battle: the flagship"],
           ["wreck", "Shipwreck"], ["seizure", "Customs seizure"], ["robbery", "Robbery"],
           ["victory", "Game over / winner"], ["voyage", "At sea"], ["market", "Trading"],
+          # The Voyage Chronicle's last picture (group_shot.py).
+          ["finale", "Chronicle finale: wide poster (screens)"],
+          ["finale_tall", "Chronicle finale: tall poster (phones)"],
           # Legends (legend.py, 20 Nov 2026): the picture behind a chapter. "legend" is the fallback for any
           # chapter with none of its own; a chapter with no picture at all shows the port by night or the sea.
           ["legend", "Legend: any chapter (fallback)"],
@@ -249,7 +258,37 @@ def _one_time_fixes(lib):
             d["service"] = dict(RULE_DEFAULTS["service"])
         lib["fixes"].append("service_shuffle")
         changed = True
+    if "pick_pictures" not in lib["fixes"] and _file_pick_pictures(lib):
+        lib["fixes"].append("pick_pictures")
+        changed = True
     return changed
+
+
+# Powder's pick button (28 Nov 2026): the four pictures that came with it are filed as her first ones. Copies are
+# filed, so deleting them in Admin never removes the game's own fallback files in web/assets/battle.
+PICK_FILES = [(pose, clean) for pose in ("point", "thumbs") for clean in (False, True)]
+
+
+def _file_pick_pictures(lib):
+    """True once all four are in the library; False (try again later) while the files are not there."""
+    tails = ["powder-{}{}.webp".format(pose, "-clean" if clean else "") for pose, clean in PICK_FILES]
+    sources = [os.path.join(WEB, "assets", "battle", t) for t in tails]
+    if not all(os.path.isfile(p) for p in sources):
+        return False
+    try:
+        for (pose, clean), source, tail in zip(PICK_FILES, sources, tails):
+            target = os.path.join(folder_for("persona", "bosun"), "persona-bosun-pick-" + tail[len("powder-"):])
+            url = _url_for(target)
+            if any(i["url"] == url for i in lib["items"]):
+                continue
+            shutil.copyfile(source, target)
+            lib["items"].append(_make_item(url, "persona", "bosun", ["pick_" + pose],
+                                           ["pick-button", "framed"] + (["clean"] if clean else []), nsfw=not clean,
+                                           source="import", reviewed=True))
+    except OSError as ex:
+        print("media: could not file the pick-button pictures:", ex)
+        return False
+    return True
 
 
 def _write(lib):
@@ -401,6 +440,10 @@ def _clean_item(it):
     reference_id = str(it.get("reference_id") or "")
     if out["type"] == "image" and ITEM_RE.fullmatch(reference_id):
         out["reference_id"] = reference_id
+    # The cast a group shot was painted from, left to right (group_shot.py), so a Regen uses them again.
+    cast = [str(k) for k in it.get("cast") or [] if ID_RE.match(str(k))][:8] if isinstance(it.get("cast"), list) else []
+    if cast:
+        out["cast"] = cast
     # Clips made from a picture (Anthony, 20 Nov 2026: videos in the Media Library). "from_item" is the
     # picture it was made from (its poster), "pair" links the clean and NSFW clips made together.
     if out["type"] == "video":
@@ -1089,6 +1132,8 @@ def public(cfg):
                  "p": it["primary"], "g": it["tags"]}
         if it["type"] == "video" and it.get("from_item"):
             entry["from"] = it["from_item"]
+        if it.get("cast"):                       # who is in a group shot, for the Chronicle's billing line
+            entry["c"] = it["cast"]
         items.setdefault(it["kind"], {}).setdefault(it["subject"], []).append(entry)
     # A clip made from a picture shows that picture as its poster (and while it loads), but only if the
     # picture may be shown on this screen too.
@@ -1194,10 +1239,15 @@ def admin_view(cfg):
             scene_prompts.setdefault(subject, {}).update(entries)
     except Exception as exc:
         scene_notes = ["The tax and weather recipes could not be prepared: {}".format(exc)]
-    return {"scene_prompts": scene_prompts, "virtual_roles": virtual_roles, "scene_notes": scene_notes, "items": items, "rules": lib["rules"], "options": lib["options"], "kinds": KINDS, "modes": MODES,
+    # Her looks, composed from her Persona Sheet: [up to where a mood goes, the style line]. The page only joins them.
+    look_prompts = {k: {look: persona_sheet.parts(k, look) for look in persona_sheet.LOOKS}
+                    for k in persona_sheet.SHEETS if persona_sheet.has_home(k)}
+    return {"look_prompts": look_prompts, "role_moods": persona_sheet.ROLE_MOODS,
+            "group_max": group_shot.MAX, "scene_prompts": scene_prompts, "virtual_roles": virtual_roles, "scene_notes": scene_notes, "items": items, "rules": lib["rules"], "options": lib["options"], "kinds": KINDS, "modes": MODES,
             "prompts": prompts, "promotion_styles": config.promotion_styles(),
             "subjects": subjects(cfg), "in_use": sorted(in_use), "counts": counts, "family": family(cfg),
-            "rule_defaults": RULE_DEFAULTS, "slots": slot_status(cfg), "stand_ins": sorted(STAND_INS)}
+            "rule_defaults": RULE_DEFAULTS, "slots": slot_status(cfg), "stand_ins": sorted(STAND_INS),
+            "nsfw_words": NSFW_WORDS.pattern}
 
 
 # ------------------------------------------------------------ generation --
@@ -1215,6 +1265,20 @@ def _left(job):
     return max(0, int(job.get("count") or 0) - int(job.get("done") or 0) - int(job.get("failed") or 0))
 
 
+def is_failed(job):
+    """A job that painted nothing, or only part of what was asked, and has not been redone or dismissed."""
+    return bool((job["status"] == "failed" or (job["status"] == "done" and job.get("failed"))) and not job.get("handled"))
+
+
+def redo_blocker(job):
+    """Why asking for this job again could not work, or "" when it can."""
+    if _lane(job) == "video":
+        src = path_for(job.get("source_url") or "")
+        if not src or not os.path.isfile(src):
+            return "The picture this clip was to be made from is gone."
+    return ""
+
+
 class Jobs:
     """The render queue. Pictures and clips wait in separate lanes (one worker feeds the farm, pictures first, so a
     picture never sits in the farm's own queue behind a 25-minute clip and times out). The queue is saved to
@@ -1228,7 +1292,8 @@ class Jobs:
         self.wake = threading.Event()
         self.thread = None
         self.render = None      # function(prompt, prefix, width, height, negative, seed=None) -> (bytes, seed)
-        self.render_video = None  # function(image_path, motion, width, height, seconds, seed, prefix, progress) -> (bytes, info)
+        # function(image_path, motion, width, height, seconds, seed, prefix, progress, resume=, submitted=) -> (bytes, info)
+        self.render_video = None
         self.log = None         # function(level, text)
 
     # ------------------------------------------------------------ saving --
@@ -1313,7 +1378,7 @@ class Jobs:
         return job
 
     def add(self, kind, subject, roles, prompt, width, height, count, nsfw, negative=None, tags=(), aspect="",
-            replaces="", seed=None, reference_id=""):
+            replaces="", seed=None, reference_id="", cast=()):
         job = {"id": "j" + secrets.token_hex(4), "kind": kind, "subject": subject, "roles": list(roles),
                "tags": list(tags), "prompt": prompt, "negative": negative, "width": width, "height": height,
                "aspect": aspect, "count": count, "done": 0, "failed": 0, "items": [], "nsfw": nsfw,
@@ -1321,6 +1386,8 @@ class Jobs:
                "replaces": replaces if ITEM_RE.match(replaces or "") else "",
                # Anthony, 20 Nov 2026: a fixed seed re-renders a known picture (Media Library quick "Regen").
                "seed": seed if isinstance(seed, int) and seed >= 0 else None, "reference_id": reference_id}
+        if cast:
+            job["cast"] = list(cast)
         return self._push(job)
 
     def add_video(self, source, motion, seeds, nsfw, tags=(), pair="", seconds=10, loop=True, width=0, height=0):
@@ -1383,7 +1450,7 @@ class Jobs:
             [j for j in reversed(self.jobs) if j["status"] not in ("waiting", "running", "cancelling")]
         out = []
         for j in order:
-            row = {k: v for k, v in j.items() if k not in ("negative", "_pos")}
+            row = {k: v for k, v in j.items() if k not in ("negative", "farm", "_pos")}
             row["lane"] = _lane(j)
             row["left"] = _left(j)
             if j["id"] in plan:
@@ -1476,8 +1543,35 @@ class Jobs:
             self._save_locked()
             return before - len(self.jobs)
 
+    def _take_failed(self, mark, blocked):
+        """Mark the failed jobs that can (blocked False) or cannot (True) be redone as dealt with, and return them."""
+        with self.lock:
+            found = [j for j in self.jobs if is_failed(j) and bool(redo_blocker(j)) == blocked]
+            for j in found:
+                j["handled"] = mark
+            self._save_locked()
+        return found
+
+    def redo_failed(self):
+        """Queue again whatever each failed job did not make. Returns (jobs queued, pictures or clips asked for)."""
+        found, items = self._take_failed("redone", False), 0
+        for j in found:
+            n = max(1, j["count"] - j["done"])
+            items += n
+            if _lane(j) == "video":
+                source = {"id": j["source_id"], "url": j["source_url"], "kind": j["kind"], "subject": j["subject"],
+                          "roles": j["roles"]}
+                self.add_video(source, j["prompt"], j["seeds"][j["done"]:], j["nsfw"], j["tags"], pair=j["pair"],
+                               seconds=j["seconds"], loop=j["loop"], width=j["width"], height=j["height"])
+            else:
+                self.add(j["kind"], j["subject"], j["roles"], j["prompt"], j["width"], j["height"], n, j["nsfw"],
+                         negative=j.get("negative"), tags=j["tags"], aspect=j.get("aspect", ""),
+                         replaces=j.get("replaces", ""), seed=j.get("seed"))
+        return len(found), items
+
     def command(self, body):
-        """One entry point for the admin page: {action: cancel_all|move|pause|resume|clear, job, to, lane}."""
+        """One entry point for the admin page:
+        {action: cancel_all|move|pause|resume|clear|redo_failed|dismiss_failed, job, to, lane}."""
         act, lane = str(body.get("action") or ""), body.get("lane")
         if act == "cancel_all":
             n = self.cancel_all(lane)
@@ -1491,6 +1585,12 @@ class Jobs:
         if act == "clear":
             n = self.clear_finished()
             return {"ok": True, "msg": "Cleared {} finished job{}.".format(n, "" if n == 1 else "s")}
+        if act == "redo_failed":
+            n, items = self.redo_failed()
+            return {"ok": True, "msg": "Queued {} failed job{} again ({} to make).".format(n, "" if n == 1 else "s", items)}
+        if act == "dismiss_failed":
+            n = len(self._take_failed("dismissed", True))
+            return {"ok": True, "msg": "Dismissed {} job{} that could not be redone.".format(n, "" if n == 1 else "s")}
         return {"ok": False, "error": "Unknown queue action."}
 
     # ----------------------------------------------------------- workers --
@@ -1517,10 +1617,20 @@ class Jobs:
             try:
                 def progress(text, _n=n):
                     job["progress"] = "clip {} of {}: {}".format(_n + 1, job["count"], text)
-                t0 = job["item_started"] = time.time()
+                farm = job.get("farm")     # a render sent to the farm before a restart
+                if not (farm and farm.get("clip") == n):
+                    farm = None
+                t0 = job["item_started"] = farm["at"] if farm else time.time()
+
+                def submitted(handle, _n=n):
+                    job["farm"] = dict(handle, clip=_n)
+                    job["item_started"] = handle["at"]
+                    self._save()
                 data, info = self.render_video(src, job["prompt"], job["width"], job["height"], job["seconds"], seed,
                                                "seatrader/video-{}-{}".format(job["kind"], job["subject"] or "item"),
-                                               progress)
+                                               progress, resume=farm, submitted=submitted)
+                if job.get("farm"):        # the render's own start and seed, also right if it had to be sent again
+                    t0, seed = job["farm"]["at"], job["farm"]["seed"]
                 self._note("video", time.time() - t0)
                 if job["nsfw"] in ("yes", "no"):
                     nsfw = job["nsfw"] == "yes"
@@ -1546,22 +1656,26 @@ class Jobs:
                 if self.log:
                     self.log("ERROR", "Media library: clip failed from {}: {}".format(job["source_url"], e))
                 if job["failed"] >= 2 and job["done"] == 0:
+                    job.pop("farm", None)
                     break
+            job.pop("farm", None)
             self._save()
         job["progress"] = ""
 
     def _next(self):
-        """Pictures go first (they are quick); clips run when no picture is waiting. A paused lane is skipped."""
+        """Pictures go first (they are quick); clips run when no picture is waiting. A paused lane is skipped.
+        A clip the farm was already rendering before a restart is collected before anything new is sent, even
+        from a paused lane: otherwise new work waits behind it on the farm and times out."""
         with self.lock:
-            for lane in LANES:
-                if self.paused[lane]:
-                    continue
-                for j in self.jobs:
-                    if j["status"] == "waiting" and _lane(j) == lane:
-                        j["status"] = "running"
-                        j["item_started"] = time.time()
-                        self._save_locked()
-                        return j
+            waiting = [j for j in self.jobs if j["status"] == "waiting"]
+            order = [j for j in waiting if j.get("farm")]
+            order += [j for lane in LANES if not self.paused[lane] for j in waiting if _lane(j) == lane]
+            if order:
+                j = order[0]
+                j["status"] = "running"
+                j["item_started"] = time.time()
+                self._save_locked()
+                return j
         return None
 
     def _finish(self, job):
@@ -1593,6 +1707,9 @@ class Jobs:
                             fixed["reference_path"] = identity_reference(job["reference_id"], job["subject"])
                         if adult_prompt(job["prompt"]) or job.get("nsfw") in (True, "yes"):
                             raise MediaError("Taipan Trader makes family-friendly pictures only.")
+                        if job.get("cast"):       # a group shot is painted from each one's own picture
+                            urls = group_shot.reference_urls(config.load(), load()["items"], job["cast"])
+                            fixed["refs"] = [path_for(u) for u in urls]
                         t0 = job["item_started"] = time.time()
                         data, seed = self.render(job["prompt"], "seatrader/{}-{}".format(job["kind"], job["subject"] or "item"),
                                                  job["width"], job["height"], job["negative"], **fixed)
@@ -1601,7 +1718,8 @@ class Jobs:
                         it = add_bytes(data, ext, job["kind"], job["subject"], job["roles"], job["tags"], False,
                                        "generated", job["prompt"], seed, stem="{}-{}".format(job["kind"], job["subject"]),
                                        reviewed=False, replaces=job.get("replaces") or "",
-                                       extra={"reference_id": job["reference_id"]} if job.get("reference_id") else None)
+                                       extra=({"reference_id": job["reference_id"]} if job.get("reference_id") else
+                                              {"cast": job["cast"]} if job.get("cast") else None))
                         job["items"].append(it["id"])
                         job["done"] += 1
                         if self.log:

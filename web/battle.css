@@ -138,29 +138,67 @@
 .sf-stake span b { font-weight: 700; font-variant-numeric: tabular-nums; }
 .sf-stake .more, .sf-stake .none { color: var(--muted); }
 
-.sf-btns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(.4rem, 1.2vw, .8rem); }
-.sf-btns.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.sf-btns.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-#seafight .sf-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .15rem; min-height: clamp(4.6rem, 14vh, 6.6rem);
+/* Four fixed places, two by two, the same height whatever they say: Fight on top left, Run for it top
+   right, Retreat bottom left, the deals bottom right (owner's request, 27 Nov 2026). */
+.sf-btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, clamp(5.4rem, 14vh, 7rem));
+  gap: clamp(.4rem, 1.2vw, .8rem); }
+.sf-slot { display: flex; flex-direction: column; gap: .3rem; min-height: 0; min-width: 0; }
+.sf-slot > * { flex: 1 1 0; }
+.sf-nodeal { display: grid; place-items: center; padding: .5rem; border: 2px dashed var(--edge); border-radius: calc(var(--radius) * 1.3);
+  color: var(--muted); font-size: .85rem; text-align: center; background: color-mix(in srgb, var(--deck-night) 60%, transparent); }
+:is(#seafight, .sf-scope) .sf-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .15rem; min-height: clamp(4.6rem, 14vh, 6.6rem);
   padding: .5rem .6rem; border-radius: calc(var(--radius) * 1.3); border: 2px solid var(--edge-hi); color: var(--deck-ivory); cursor: pointer;
   background: linear-gradient(180deg, color-mix(in srgb, var(--deck-lacquer) 92%, #fff 0%), var(--deck-night)); box-shadow: 0 6px 18px rgba(0, 0, 0, .5);
   font-family: var(--sans); text-align: center; transition: transform .12s, border-color .12s, opacity .2s; }
-#seafight .sf-btn b { font: 400 clamp(1.15rem, 2.4vw, 1.6rem)/1.1 var(--serif); }
-#seafight .sf-btn span { font-size: .85rem; color: var(--muted); line-height: 1.2; }
-#seafight .sf-btn span small { display: block; font-size: .72rem; opacity: .85; }
-#seafight .sf-btn:hover:not(:disabled), #seafight .sf-btn:focus-visible { transform: translateY(-2px); border-color: var(--brass-hi); outline: none; }
-#seafight .sf-btn:active:not(:disabled) { transform: translateY(1px); }
-#seafight .sf-btn:disabled { opacity: .45; cursor: default; }
-#seafight .sf-btn.fight { border-color: color-mix(in srgb, var(--deck-oxblood) 80%, var(--deck-brass)); background: linear-gradient(180deg, color-mix(in srgb, var(--deck-oxblood) 70%, var(--deck-night)), var(--deck-night)); }
-#seafight .sf-btn.run { border-color: color-mix(in srgb, var(--deck-storm) 70%, var(--deck-ivory)); background: linear-gradient(180deg, color-mix(in srgb, var(--deck-storm) 70%, var(--deck-night)), var(--deck-night)); }
-#seafight .sf-btn.retreat { border-color: color-mix(in srgb, var(--deck-jade) 70%, var(--deck-ivory)); background: linear-gradient(180deg, color-mix(in srgb, var(--deck-jade) 65%, var(--deck-night)), var(--deck-night)); }
-#seafight .sf-btn.pay { border-color: var(--deck-brass); background: linear-gradient(180deg, color-mix(in srgb, var(--deck-brass) 38%, var(--deck-night)), var(--deck-night)); }
+:is(#seafight, .sf-scope) .sf-btn b { font: 400 clamp(1.15rem, 2.4vw, 1.6rem)/1.1 var(--serif); }
+:is(#seafight, .sf-scope) .sf-btn span { font-size: .85rem; color: var(--muted); line-height: 1.2; }
+:is(#seafight, .sf-scope) .sf-btn span small { display: block; font-size: .72rem; opacity: .85; }
+:is(#seafight, .sf-scope) .sf-btn:hover:not(:disabled), :is(#seafight, .sf-scope) .sf-btn:focus-visible { transform: translateY(-2px); border-color: var(--brass-hi); outline: none; }
+:is(#seafight, .sf-scope) .sf-btn:active:not(:disabled) { transform: translateY(1px); }
+:is(#seafight, .sf-scope) .sf-btn:disabled { opacity: .45; cursor: default; }
+:is(#seafight, .sf-scope) .sf-btn.fight { border-color: color-mix(in srgb, var(--deck-oxblood) 80%, var(--deck-brass)); background: linear-gradient(180deg, color-mix(in srgb, var(--deck-oxblood) 70%, var(--deck-night)), var(--deck-night)); }
+:is(#seafight, .sf-scope) .sf-btn.run { border-color: color-mix(in srgb, var(--deck-storm) 70%, var(--deck-ivory)); background: linear-gradient(180deg, color-mix(in srgb, var(--deck-storm) 70%, var(--deck-night)), var(--deck-night)); }
+:is(#seafight, .sf-scope) .sf-btn.retreat { border-color: color-mix(in srgb, var(--deck-jade) 70%, var(--deck-ivory)); background: linear-gradient(180deg, color-mix(in srgb, var(--deck-jade) 65%, var(--deck-night)), var(--deck-night)); }
+:is(#seafight, .sf-scope) .sf-btns .sf-btn { min-height: 0; overflow: hidden; }
+:is(#seafight, .sf-scope) .sf-slot.n2 .sf-btn, :is(#seafight, .sf-scope) .sf-slot.n3 .sf-btn { padding: .15rem .5rem; gap: 0; }
+:is(#seafight, .sf-scope) .sf-slot.n2 .sf-btn b { font-size: 1.05rem; }
+:is(#seafight, .sf-scope) .sf-slot.n3 .sf-btn b { font-size: .95rem; }
+:is(#seafight, .sf-scope) .sf-slot.n2 .sf-btn span { font-size: .72rem; }
+:is(#seafight, .sf-scope) .sf-slot.n2 .sf-btn span small, :is(#seafight, .sf-scope) .sf-slot.n3 .sf-btn span, :is(#seafight, .sf-scope) .sf-slot .sf-risk { display: none; }
+:is(#seafight, .sf-scope) .sf-btn.accept { border-color: var(--jade-hi); background: linear-gradient(180deg, color-mix(in srgb, var(--deck-jade) 45%, var(--deck-brass) 25%), var(--deck-night)); }
+/* Powder's pick (28 Nov 2026): a jade rim with a slow, soft pulse, her tag top left, and her picture built into
+   the right side of the button, flush to the edge and fading into the button on the left. */
+:is(#seafight, .sf-scope) .sf-btns .sf-btn.sf-picked { --glow: color-mix(in srgb, var(--jade-hi) 55%, #2dffb2); --h: clamp(5.4rem, 14vh, 7rem);
+  position: relative; z-index: 2; border: 2px solid var(--glow); padding-right: calc(var(--h) * 1.05); animation: sfPick 3s ease-in-out infinite; }
+@keyframes sfPick {
+  0%, 100% { box-shadow: 0 0 0 1px var(--glow), 0 0 8px 1px color-mix(in srgb, var(--glow) 55%, transparent), 0 0 17px 4px color-mix(in srgb, var(--glow) 25%, transparent); }
+  50% { box-shadow: 0 0 0 1px var(--glow), 0 0 14px 4px color-mix(in srgb, var(--glow) 55%, transparent), 0 0 31px 9px color-mix(in srgb, var(--glow) 30%, transparent); } }
+:is(#seafight, .sf-scope) .sf-btn.sf-picked > :is(b, span) { position: relative; z-index: 1; text-shadow: 0 1px 3px #000, 0 0 8px #000; }
+:is(#seafight, .sf-scope) .sf-btn .sf-pick { position: absolute; z-index: 2; top: 0; left: 0; padding: .1rem .6rem .15rem; border-radius: 0 0 8px 0;
+  background: var(--glow); color: var(--deck-night); font: 700 .68rem/1.3 var(--special); letter-spacing: .1em; text-transform: uppercase; }
+:is(#seafight, .sf-scope) .sf-btn .sf-pick-face { position: absolute; z-index: 0; top: 0; bottom: 0; right: 0; width: min(66%, calc(var(--h) * 1.5)); pointer-events: none;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 48%); mask-image: linear-gradient(90deg, transparent 0, #000 48%); }
+:is(#seafight, .sf-scope) .sf-btn .sf-pick-face img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
+/* a farm render (not yet cut to the button): closer in, her hand clear of the fade */
+:is(#seafight, .sf-scope) .sf-btn .sf-pick-face img.sf-wide { object-position: 50% 0; transform-origin: 0 5%; transform: translateX(6%) scale(1.3); }
+/* two or three deals sharing the fourth place: a smaller tag */
+:is(#seafight, .sf-scope) .sf-slot:is(.n2, .n3) .sf-btn .sf-pick { font-size: .52rem; padding: 0 .4rem; }
+@media (orientation: portrait) { :is(#seafight, .sf-scope) .sf-btns .sf-btn.sf-picked { --h: 4.6rem; padding-top: .9rem; }
+  :is(#seafight, .sf-scope) .sf-btn .sf-pick { font-size: .56rem; padding: 0 .5rem .05rem; } }
+@media (prefers-reduced-motion: reduce) {
+  :is(#seafight, .sf-scope) .sf-btns .sf-btn.sf-picked { animation: none; box-shadow: 0 0 0 1px var(--glow), 0 0 14px 4px color-mix(in srgb, var(--glow) 55%, transparent); } }
+.sf-theirs { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: .1rem .8rem; margin-top: .2rem; font-size: .85rem; }
+.sf-theirs em { flex-basis: 100%; font: .66rem/1.3 var(--special); font-style: normal; letter-spacing: .1em; text-transform: uppercase; color: var(--brass-hi); }
+.sf-reward .sf-theirs b { display: inline; font: 700 .9rem var(--sans); color: var(--deck-ivory); }
+:is(#seafight, .sf-scope) .sf-btn.pay { border-color: var(--deck-brass); background: linear-gradient(180deg, color-mix(in srgb, var(--deck-brass) 38%, var(--deck-night)), var(--deck-night)); }
 .sf-risk { display: block; width: 78%; height: 6px; margin-top: .25rem; border-radius: 3px; overflow: hidden;
   background: linear-gradient(90deg, var(--jade-hi), var(--deck-brass) 55%, var(--blood-hi)); position: relative; }
 .sf-risk i { position: absolute; top: 0; bottom: 0; left: 0; background: transparent; border-right: 3px solid #fff; box-shadow: 2px 0 0 #000; }
-.sf-skip { margin: .4rem 0 0; display: flex; justify-content: space-between; align-items: center; gap: 1rem; font-size: .82rem; color: var(--muted); }
-#seafight .sf-link { background: none; border: 0; box-shadow: none; border-radius: 0; min-height: 0; padding: .2rem .1rem; color: var(--brass-hi); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
-#seafight .sf-link:disabled { opacity: .4; cursor: default; }
+.sf-skip { margin: .4rem 0 0; display: flex; justify-content: space-between; align-items: center; gap: 1rem; font-size: .82rem; color: var(--muted); height: 1.6rem; }
+.sf-skip > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+:is(#seafight, .sf-scope) .sf-link { background: none; border: 0; box-shadow: none; border-radius: 0; min-height: 0; padding: .2rem .1rem; color: var(--brass-hi); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+:is(#seafight, .sf-scope) .sf-link:disabled { opacity: .4; cursor: default; }
 
 /* ----------------------------------------------------------------- waiting -- */
 .sf-wait { grid-row: 2 / 5; align-self: center; justify-self: center; width: min(40rem, 100%); padding: clamp(1rem, 3vw, 1.8rem);
@@ -340,8 +378,7 @@ body.seafighting #app { visibility: hidden; }
   .sf-round { grid-column: 1 / -1; grid-row: 2; }
   .sf-foot { grid-template-columns: 1fr; }
   .sf-fleet ul { grid-template-columns: 1fr 1fr; column-gap: .9rem; }
-  .sf-btns.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .sf-btns.five { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sf-btns { grid-template-rows: repeat(2, 4.6rem); }
   .sf-cols { grid-template-columns: 1fr; }
   .sf-result { display: flex; flex-direction: column; justify-content: center; overflow: hidden; }
   .sf-card { flex: 0 1 auto; }
@@ -361,7 +398,6 @@ body.seafighting #app { visibility: hidden; }
   .sf-plate { margin-bottom: 8rem; }
   .sf-fleet { --fp: .5rem; padding: .35rem var(--fp) 0; }
   .sf-fleet h3, .sf-enemy p { display: none; }
-  #seafight .sf-btn { min-height: 3.4rem; }
   .sf-junks { --j: 1.3rem; }
   .sf-card { gap: .4rem; padding: .7rem; }
   .sf-card h2 { font-size: 1.9rem; }
@@ -399,12 +435,12 @@ body.seafighting #app { visibility: hidden; }
 
 /* They misjudged the hold (18 Nov 2026): the Pay button glows jade; on Trade winds a meter fills with how good
    a bargain it is (full = they think the hold is nearly empty). */
-#seafight .sf-btn.pay.bargain { border-color: var(--jade-hi); box-shadow: 0 0 0 1px var(--jade-hi), 0 0 18px color-mix(in srgb, var(--jade-hi) 45%, transparent);
+:is(#seafight, .sf-scope) .sf-btn.pay.bargain { border-color: var(--jade-hi); box-shadow: 0 0 0 1px var(--jade-hi), 0 0 18px color-mix(in srgb, var(--jade-hi) 45%, transparent);
   animation: sfBargain 2.4s ease-in-out infinite; }
 @keyframes sfBargain { 50% { box-shadow: 0 0 0 1px var(--jade-hi), 0 0 28px color-mix(in srgb, var(--jade-hi) 70%, transparent); } }
 .sf-risk.sf-bargain { background: color-mix(in srgb, var(--deck-ivory) 14%, transparent); position: relative; }
 .sf-risk.sf-bargain i { background: var(--jade-hi); border-right: 0; box-shadow: none; }
-@media (prefers-reduced-motion: reduce) { #seafight .sf-btn.pay.bargain { animation: none; } }
+@media (prefers-reduced-motion: reduce) { :is(#seafight, .sf-scope) .sf-btn.pay.bargain { animation: none; } }
 
 /* ------------------------------------------------- the enemy's seat (18 Nov 2026) -- */
 /* Admiral Li Yue (her war junks) or Madam Shek Yu-lan (the pirate junks) stands on the right, a
@@ -462,10 +498,6 @@ body.seafighting #app { visibility: hidden; }
 .sf-foot, .sf-foot:has(ul.many) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .sf-foot .sf-fleet ul { grid-template-columns: 1fr 1fr; column-gap: 1.1rem; }
 .sf-foot .sf-fleet ul.many { grid-template-columns: 1fr 1fr 1fr; column-gap: .9rem; }
-.sf-btns.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.sf-btns.five { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-.sf-btns.five > * { grid-column: span 2; }
-.sf-btns.five > :nth-child(4) { grid-column: 2 / span 2; }
 @media (orientation: portrait) {
   .sf-foot, .sf-foot:has(ul.many) { grid-template-columns: minmax(0, 1fr); }
 }

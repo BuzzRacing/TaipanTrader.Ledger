@@ -70,6 +70,8 @@ ASPECTS = {
     "3:2": (1248, 832),
     "3:4": (1024, 1360),
     "2:3": (896, 1344),   # movie one-sheet (Art Bible poster)
+    "30:17": (1920, 1088),   # the Chronicle poster, wide (group_shot.py)
+    "13:28": (832, 1792),    # the Chronicle poster, for a phone held upright
 }
 MASTER_SIZES = {"3:4": (1536, 2048), "16:9": (2048, 1152)}
 
@@ -99,9 +101,10 @@ def generate_portrait(prompt, character):
     return data
 
 
-def generate_image(prompt, prefix, width, height, negative=None, seed=None, reference_path=None):
+def generate_image(prompt, prefix, width, height, negative=None, seed=None, reference_path=None, refs=()):
     """Render one image on the farm. Returns (png_bytes, seed). Pass seed to re-render a known picture
-    (Media Library "Regen"); leave it out for a fresh random one."""
+    (Media Library "Regen"); leave it out for a fresh random one. refs are picture files the model paints from
+    ("<image 1>" in the prompt is the first): Qwen Image 2.1 only."""
     prompt = str(prompt or "").strip()
     if len(prompt) < 20:
         raise ImageGenError("Write a prompt before generating.")
@@ -110,6 +113,8 @@ def generate_image(prompt, prefix, width, height, negative=None, seed=None, refe
     if adult_prompt(prompt):
         raise ImageGenError("Use a family-friendly picture prompt.")
     cfg, base, workflow_path = _settings()
+    if reference_path and refs:
+        raise ImageGenError("Use either an identity reference or reference pictures, not both.")
     with open(workflow_path, encoding="utf-8") as f:
         workflow = json.load(f)
     seed = int(seed) if isinstance(seed, int) and 0 <= seed < 2 ** 63 else secrets.randbits(48)
@@ -139,6 +144,11 @@ def generate_image(prompt, prefix, width, height, negative=None, seed=None, refe
                 "vae": ["3", 0],
                 "images.image_1": ["12", 0],
             })
+        elif refs:
+            # The text-to-image enhancer rewrites a prompt that points at <image 1> as a caption.
+            workflow.pop("11", None)
+            workflow.pop("10", None)
+            workflow["4"]["inputs"]["prompt"] = prompt
         elif "11" in workflow:
             workflow["11"]["inputs"]["prompt"] = (
                 "Describe this image as one English paragraph. Preserve the specified people, genders, ages, "
@@ -153,6 +163,14 @@ def generate_image(prompt, prefix, width, height, negative=None, seed=None, refe
         workflow["7"]["inputs"]["steps"] = steps
         workflow["9"]["inputs"]["filename_prefix"] = prefix
 
+    if refs:
+        if (workflow.get("4") or {}).get("class_type") != "TextEncodeQwenImage21":
+            raise ImageGenError("Painting from reference pictures needs the Qwen Image 2.1 workflow.")
+        for n, path in enumerate(refs, 1):
+            node = str(100 + n)
+            workflow[node] = {"class_type": "LoadImage", "inputs": {"image": _upload_image(base, path)}}
+            workflow["4"]["inputs"]["images.image_{}".format(n)] = [node, 0]
+        workflow["4"]["inputs"]["vae"] = ["3", 0]
     result = _json(base + "/prompt", "POST", {"prompt": workflow}, 30)
     if result.get("node_errors"):
         raise ImageGenError("The image farm rejected part of the workflow.")
@@ -320,9 +338,28 @@ def _find_video(history):
     return None
 
 
-def generate_video(image_path, motion, width, height, seconds, seed, prefix, progress=None):
+def _farm_has(base, prompt_id):
+    """True while the farm is still holding a render: queued, running, or finished and in its history."""
+    queue = _json(base + "/queue", timeout=30)
+    rows = (queue.get("queue_running") or []) + (queue.get("queue_pending") or [])
+    if any(isinstance(r, list) and len(r) > 1 and r[1] == prompt_id for r in rows):
+        return True
+    # Asked second: a render that finishes between the two calls has moved here.
+    return bool(_json(base + "/history/" + prompt_id, timeout=30).get(prompt_id))
+
+
+def generate_video(image_path, motion, width, height, seconds, seed, prefix, progress=None, resume=None,
+                   submitted=None):
     """Make one clip from a picture on disk. Returns (video_bytes, info) where info has ext, model,
-    seconds, width, height. motion describes movement only; the look comes from the picture."""
+    seconds, width, height. motion describes movement only; the look comes from the picture.
+    submitted(handle) is called once the farm accepts the render; passing that handle back as `resume`
+    collects the same render instead of starting another, unless the farm no longer has it."""
+    say = progress or (lambda text: None)
+    if resume:
+        v, base, _wf_path = video_settings()
+        say("reconnecting to the render on the farm")
+        if _farm_has(base, resume["prompt_id"]):
+            return _collect_video(v, base, resume["prompt_id"], resume["info"], say)
     motion = " ".join(str(motion or "").split())
     if len(motion) < 10:
         raise ImageGenError("Describe the movement (at least 10 characters) first.")
@@ -336,7 +373,6 @@ def generate_video(image_path, motion, width, height, seconds, seed, prefix, pro
     w, h = video_size(width, height, int(v["short_side"]))
     frames = pass_frame_count(v["pass_frames"])
     seed = int(seed) if isinstance(seed, int) and 0 <= seed < 2 ** 63 else secrets.randbits(48)
-    say = progress or (lambda text: None)
     say("sending the picture")
     name = _upload_image(base, image_path)
     values = {"IMAGE": name, "PROMPT": motion, "NEGATIVE": str(v["negative_prompt"]), "SEED": seed,
@@ -352,6 +388,16 @@ def generate_video(image_path, motion, width, height, seconds, seed, prefix, pro
     prompt_id = str(result.get("prompt_id") or "")
     if not prompt_id:
         raise ImageGenError("The image farm did not accept the video job.")
+    total = 3 * frames - 4  # pass 1 whole, then passes 2 and 3 without their first and last frame
+    info = {"model": str(v["model"])[:40], "seconds": int(round(total / float(play_fps))),
+            "width": int(round(w * upscale)), "height": int(round(h * upscale))}
+    if submitted:
+        submitted({"prompt_id": prompt_id, "seed": seed, "at": time.time(), "info": info})
+    return _collect_video(v, base, prompt_id, info, say)
+
+
+def _collect_video(v, base, prompt_id, info, say):
+    """Wait for a submitted render and download it. Returns (video_bytes, info with ext)."""
     started = time.monotonic()
     deadline = started + int(v["timeout_seconds"])
     found = None
@@ -380,7 +426,4 @@ def generate_video(image_path, motion, width, height, seconds, seed, prefix, pro
     if not data or len(data) > MAX_VIDEO_BYTES:
         raise ImageGenError("The clip file is empty or too large.")
     ext = os.path.splitext(found["filename"])[1].lower()
-    total = 3 * frames - 4  # pass 1 whole, then passes 2 and 3 without their first and last frame
-    return data, {"ext": ext if ext in VIDEO_OUT_EXT else ".mp4", "model": str(v["model"])[:40],
-                  "seconds": int(round(total / float(play_fps))),
-                  "width": int(round(w * upscale)), "height": int(round(h * upscale))}
+    return data, dict(info, ext=ext if ext in VIDEO_OUT_EXT else ".mp4")

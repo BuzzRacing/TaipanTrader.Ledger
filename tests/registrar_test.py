@@ -144,7 +144,7 @@ def test_her_lines_are_hers_and_the_tip_is_spoken_without_the_price():
     assert not [k for k in strings.EN if k.startswith("l.customs_welcome.taxlady.")]
     home = [k for k in strings.EN if k.startswith("l.registrar_home.")]
     tips = [k for k in strings.EN if k.startswith("l.registrar_tip.")]
-    assert len(home) == 15 and len(tips) == 10
+    assert len(home) == 30 and len(tips) == 20
     voice.PLAN.configure(cfg, engine.TEXT)
     for k in home + tips:
         assert cast.speaker_for(cfg, k) == "taxlady", k
@@ -235,7 +235,7 @@ def test_hot_lines_are_hers_and_spoken_whole():
     cfg = setup(hot_enabled=True)
     voice.PLAN.configure(cfg, engine.TEXT)
     hot = [k for k in strings.EN if k.startswith("l.registrar_hot.")]
-    assert len(hot) == 10
+    assert len(hot) == 20
     for k in hot:
         assert cast.speaker_for(cfg, k) == "taxlady" and k not in cast.OFFICER_KEYS, k
         line = engine.tx(k, goods="Silk", where="Calcutta", home="Manila", port="Manila", when="next month")
@@ -357,7 +357,7 @@ def test_officer_hot_lines_are_read_by_the_ports_officer():
     cfg = setup(hot_enabled=True)
     voice.PLAN.configure(cfg, engine.TEXT)
     keys = [k for k in strings.EN if k.startswith("l.officer_hot.")]
-    assert len(keys) == 10
+    assert len(keys) == 20
     for k in keys:
         assert k in cast.OFFICER_KEYS, k                             # handed to the officer of the port
         line = engine.tx(k, goods="Silk", where="Calcutta", home="Manila", port="Manila", when="next month")

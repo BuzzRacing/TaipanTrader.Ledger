@@ -183,6 +183,7 @@ body.ml-active.ml-navmin .ml-navtab { top: calc(var(--top-height) + .6rem); }
 .ml-seg-v { display: flex; flex-direction: column; } .ml-seg-v button { text-align: left; border-left: 0; border-top: 1px solid var(--line); } .ml-seg-v button:first-child { border-top: 0; }
 .ml-tools.ml-top { align-items: center; gap: .5rem; padding: .5rem; position: sticky; top: var(--top-height); z-index: 5; }
 .ml-top .ml-search { flex: 1 1 12rem; min-width: 8rem; } .ml-top .ml-mini { display: flex; flex-direction: row; align-items: center; gap: .3rem; min-width: 0 !important; }
+.ml-top .ml-tagf { width: 9rem; }
 .ml-top .ml-actions { margin-left: auto; } .ml-top > button.on { border-color: var(--brass); color: var(--brass); }
 .ml-chips { display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; margin-bottom: .6rem; }
 .ml-chip { font-size: .78rem; padding: .15rem .25rem .15rem .6rem; border-radius: 999px; border-color: var(--brass); color: var(--brass); background: #2a1f14; } .ml-chip b { margin-left: .25rem; padding: 0 .3rem; opacity: .8; }
@@ -210,6 +211,7 @@ body.ml-active.ml-navmin .ml-navtab { top: calc(var(--top-height) + .6rem); }
 .ml-pickrow img { width: 2.6rem; height: 3.4rem; object-fit: cover; border-radius: 4px; flex: none; } .ml-pickrow b { display: block; font-size: .8rem; } .ml-pickrow small { color: var(--muted); font-size: .72rem; font-weight: 400; }
 .ml-dgrid { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin-bottom: .5rem; }
 .ml-dgrid label { display: flex; flex-direction: column; gap: .2rem; font-size: .72rem; color: var(--muted); min-width: 0; } .ml-dgrid label.wide { grid-column: 1 / -1; }
+.ml-dgrid label.ml-check { align-self: end; min-height: 2.2rem; }
 .ml-rolesbox { margin-bottom: .5rem; } .ml-rolesbox summary { cursor: pointer; font-size: .8rem; } .ml-rolesbox summary small { color: var(--muted); margin-left: .4rem; }
 .ml-prompt-box { width: 100%; margin: .2rem 0 .5rem; resize: vertical; }
 

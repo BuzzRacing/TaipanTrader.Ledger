@@ -432,5 +432,11 @@
     m.addEventListener("input", onInput);
   });
 
-  window.SeaTraderClips = { render, enter: () => { if (st.data) load(true); }, leave: halt };
+  // Needs Attention opens the list already filtered: {view}, {redo: true} or {status}.
+  function show(want) {
+    st.view = want.view || "all";
+    st.f = { persona: "", voice: "", stars: "", redo: !!want.redo, status: want.status || "", group: "", q: "", sort: "new" };
+    st.sel = ""; st.shown = 100;
+  }
+  window.SeaTraderClips = { render, show, enter: () => { if (st.data) load(true); }, leave: halt };
 })();

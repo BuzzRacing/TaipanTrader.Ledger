@@ -18,6 +18,7 @@ import media     # noqa: E402
 
 FAKE_MP4 = b"\x00\x00\x00\x18ftypmp42" + b"\x00" * 200
 SEEN = {"uploads": [], "prompts": []}
+BUSY, LOST = set(), set()     # prompt ids the farm is still rendering (once), or has forgotten
 
 
 class Farm(BaseHTTPRequestHandler):
@@ -47,8 +48,13 @@ class Farm(BaseHTTPRequestHandler):
 
     def do_GET(self):
         u = urlparse(self.path)
+        if u.path == "/queue":
+            return self._json({"queue_running": [[0, p, {}] for p in BUSY], "queue_pending": []})
         if u.path.startswith("/history/"):
             pid = u.path.split("/")[-1]
+            if pid in LOST or pid in BUSY:
+                BUSY.discard(pid)       # finished by the next time it is asked
+                return self._json({})
             return self._json({pid: {"status": {"status_str": "success"},
                                      "outputs": {"22": {"images": [{"filename": "clip_00001.mp4", "subfolder": "seatrader",
                                                                     "type": "output"}], "animated": [True]}}}})
@@ -79,7 +85,7 @@ try:
     media.TRASH_DIR = os.path.join(media.MEDIA_DIR, "_trash")
     media.UPLOAD_DIR = os.path.join(media.WEB, "uploads")
     media.LIB_FILE = os.path.join(tmp, "config", "media.json")
-    media.JOBS_FILE = os.path.join(tmp, "config", "media_jobs.json")
+    media.JOBS_FILE = os.path.join(tmp, "config", "media_jobs.json")     # never the real queue
     os.makedirs(media.UPLOAD_DIR)
     cfg = config.defaults()
     cfg["content"]["rating"] = "historical"
@@ -172,6 +178,57 @@ try:
             break
         time.sleep(0.05)
     assert j2["status"] == "failed" and "gone" in j2["error"]
+
+    # 6. A restart mid-render: the queue file as it stood once the farm accepted the clip.
+    snap = {}
+
+    def spy(*a, submitted=None, **k):
+        def keep(handle):
+            submitted(handle)
+            with open(media.JOBS_FILE, encoding="utf-8") as f:
+                snap["text"] = f.read()
+        return imagegen.generate_video(*a, submitted=keep, **k)
+
+    def run_queue(q, jobs):
+        for _ in range(300):
+            if all(j["status"] in ("done", "failed") for j in jobs):
+                return
+            time.sleep(0.05)
+        raise AssertionError(jobs)
+
+    media.JOBS.render_video = spy
+    j3 = media.JOBS.add_video(nude, "She stands swinging a ring of keys", [77], "auto", width=768, height=1024)
+    run_queue(media.JOBS, [j3])
+    assert "farm" not in j3 and "farm" not in media.JOBS.list()[-1], "the handle goes once the clip is in"
+    saved = json.loads(snap["text"])
+    held = next(j for j in saved["jobs"] if j["id"] == j3["id"])
+    pid = held["farm"]["prompt_id"]
+    assert held["status"] == "running" and held["farm"]["seed"] == 77 and held["farm"]["clip"] == 0, held
+
+    for case, sends in (("still rendering", 0), ("finished while down", 0), ("forgotten by the farm", 1)):
+        BUSY.clear(), LOST.clear()
+        if case == "still rendering":
+            BUSY.add(pid)
+        if case == "forgotten by the farm":
+            LOST.add(pid)
+        media.JOBS_FILE = os.path.join(tmp, "restart-{}.json".format(case.split()[0]))
+        with open(media.JOBS_FILE, "w", encoding="utf-8") as f:
+            json.dump(dict(saved, jobs=[held], paused={"picture": False, "video": True}), f)
+        before = len(SEEN["prompts"])
+        q = media.Jobs()
+        q.start(lambda *a, **k: (PNG, 1), None, render_video=imagegen.generate_video)
+        run_queue(q, q.jobs)
+        got = q.jobs[0]
+        assert got["status"] == "done" and got["done"] == 1 and "farm" not in got, (case, got)
+        assert len(SEEN["prompts"]) - before == sends, (case, len(SEEN["prompts"]) - before)
+        clip = next(i for i in media.load(cfg)["items"] if i["id"] == got["items"][0])
+        assert clip["seed"] == 77 and clip["seconds"] == 12 and (clip["width"], clip["height"]) == (720, 960), (case, clip)
+
+    # 7. The render already on the farm is collected before new work is sent, even ahead of pictures.
+    q = media.Jobs()
+    q.jobs = [{"id": "pic", "status": "waiting"}, dict(held, status="waiting")]
+    media.JOBS_FILE = os.path.join(tmp, "order.json")
+    assert q._next()["id"] == held["id"] and q._next()["id"] == "pic"
     print("OK: media video checks passed ({} farm calls)".format(len(SEEN["prompts"])))
 finally:
     farm.shutdown()

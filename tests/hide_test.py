@@ -108,7 +108,7 @@ def test_customs_seizure_misses_what_the_crew_hid():
             continue                                   # blown off course
         assert p["cargo"], "the crew always hides something from 20 units"
         assert all(2 <= q <= 9 for q in p["cargo"].values()), p["cargo"]
-        assert any("under the ballast" in line for line in p["log"])
+        assert any(line.startswith("Hid ") for line in p["log"]), "the bosun's line (l.hid_customs.N)"
         return
     raise AssertionError("never made port")
 

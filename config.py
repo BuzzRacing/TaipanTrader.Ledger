@@ -17,6 +17,7 @@ import secrets
 import time
 
 import cast
+import port_faces
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 CONFIG_DIR = os.path.join(ROOT, "config")
@@ -128,9 +129,14 @@ DEFAULTS = {
         # Ranks above Taipan (19 Nov 2026). "scales": the worth is for a game of rules.game.rank_years
         # years and grows or shrinks with the game's length (a 5-year game halves it).
         # Game 7 review (23 Nov 2026): the top rank sits at $250M for a 10-year game (was $100M).
-        {"id": "tai_pan_china_seas", "worth": 40000000, "title": "Tai-Pan of the China Seas", "scales": True},
-        {"id": "merchant_lord", "worth": 100000000, "title": "Merchant Lord", "scales": True},
-        {"id": "hong_master", "worth": 250000000, "title": "Hong Master", "scales": True},
+        # 28 Nov 2026: Tai-Pan dropped to $20M (most games weren't reaching it) and Hong Master raised to
+        # $700M, set to sit at the ceiling a well-played 10-year game actually reaches (real finished
+        # games were landing $600-734M), not below it. Merchant Lord nudged to $120M so each of the two
+        # steps above Tai-Pan is an even 6x (was a lopsided 5x then 7x) -- a spacing call, not a measured
+        # one: no real game data points fall in the $100-150M range to confirm it.
+        {"id": "tai_pan_china_seas", "worth": 20000000, "title": "Tai-Pan of the China Seas", "scales": True},
+        {"id": "merchant_lord", "worth": 120000000, "title": "Merchant Lord", "scales": True},
+        {"id": "hong_master", "worth": 700000000, "title": "Hong Master", "scales": True},
     ],
     "rules": {
         "game": {"start_year": 1860, "home": "hongkong", "max_players": 8,
@@ -190,7 +196,7 @@ DEFAULTS = {
                   "cannon_cost": 7.5, "cannon_power": 2, "cannon_slots": 2,
                   # Weapons take cargo space (19 Nov 2026): units of a ship's hold each gun / cannon takes.
                   "gun_hold": 5, "cannon_hold": 10,
-                  "warehouse_cap": 10000, "depot_open_cost": 10000, "depot_cap": 1000,
+                  "warehouse_cap": 10000, "home_open_cost": 10000, "depot_open_cost": 10000, "depot_cap": 1000,
                   "depot_expand_cost": 100000, "depot_expand_cap": 1000,
                   # Monthly warehouse rent (owner's decisions, 21 Nov 2026; engine.depot_rent / Game.warehouse_rents).
                   # An away warehouse pays rent_base; each enlargement adds rent_step more than the one before
@@ -200,6 +206,9 @@ DEFAULTS = {
                   "rent_base": 250, "rent_step": 250, "rent_empty_share": 0.5, "rent_home_share": 0.5,
                   "rent_home_free": 12, "repair_base": 6, "repair_price_div": 4000,
                   "repair_noyard": 1.3, "repair_rep_discount": 0.2, "ship_rep": 2,
+                  # Game 9 review (27 Nov 2026): repairs cost more for a big, rich house (engine repair_scale).
+                  "repair_fleet_step": 0.10, "repair_fleet_free": 3,
+                  "repair_wealth_ref": 10_000_000, "repair_wealth_max": 8.0,
                   # Crew wages and upkeep (Game 3 review, 19 Nov 2026), paid every month: upkeep_rate of each
                   # ship's price plus upkeep_gun for each gun or cannon, times (1 + upkeep_rank for each rank
                   # the house holds above upkeep_rank_from): a famous house's crews expect famous pay.
@@ -223,7 +232,7 @@ DEFAULTS = {
                    # never runs past its own size. Selling into a boom or a shortage uses it up: a sale of
                    # boom_eat_depths x the cargo's depth ends it, a smaller one shrinks it in proportion.
                    "stack_booms": False, "boom_eat_depths": 3.0},
-        "contraband": {"seize_chance": 0.03, "seize_banned": 0.55, "seize_rep_relief": 0.003,
+        "contraband": {"seize_chance": 0.15, "seize_banned": 0.85, "seize_rep_relief": 0.002,
                        "fine_per_unit": 300, "rep_penalty": 15},
         "weather": {"forecast_accuracy": 0.8, "storm_chance": [0.0, 0.02, 0.10, 0.30],
                     "storm_dmg_min": 5, "storm_dmg_max": 20, "typhoon_dmg_min": 20,
@@ -247,10 +256,11 @@ DEFAULTS = {
                   "w_price": 0.5, "w_yard": 0.35, "w_standing": 0.15, "ban_penalty": 0.25,
                   "patch_max": 0.5, "limp_home": True, "after_attack": 0.5},
         # Legends (legend.py, 20 Nov 2026; project doc "SeaTrader Legends Library"). Big stories that break
-        # into the game on a landfall and take no game time: rare (per_game of them begin), told in chapters
+        # into the game on a landfall and take no game time: rare (at most max_short / max_ten / max_long /
+        # max_epic begin, by game length: under 10 years, 10, 11 to 39, 40 and over), told in chapters
         # gap_min..gap_max months apart (for a 10-year game; scaled to the game's length), every effect sized
         # from a stake of stake_share of the house's net worth. enabled off = a game with no Legends.
-        "legend": {"enabled": True, "per_game": 5, "first_month": 6, "max_running": 2, "gap_min": 6, "gap_max": 14,
+        "legend": {"enabled": True, "max_short": 2, "max_ten": 3, "max_long": 4, "max_epic": 5, "first_month": 6, "max_running": 2, "gap_min": 6, "gap_max": 14,
                    "stake_share": 0.06, "stake_min": 2000, "swing": 0.25, "teller": "tale", "eager": False,
                    "tale_palace": True,
                    "tale_jonah": True, "tale_bond": True, "tale_hunger": True, "tale_robe": True,
@@ -270,6 +280,9 @@ DEFAULTS = {
                    # has been carrying (the average hold of the last cost_months sailings, so an empty hold on
                    # the day does not make her cheap), not the bank balance. cost_basis "worth" = the old rule.
                    "cost_basis": "fleet", "cost_share_fleet": 0.06, "cost_months": 8,
+                   # Game 9 review (27 Nov 2026): never under this share of net worth, and dearer each time
+                   # she is paid again.
+                   "cost_worth_share": 0.01, "cost_repeat_step": 0.15, "cost_repeat_max": 2.0,
                    "tribute": True, "tribute_mult": 1.5},
         "wreck": {"cash_loss": 0.5, "debt": 1500, "ship": "junk", "hull": 100, "guns": 2},
         # The crew hides a share before it is taken (owner's decision, 19 Nov 2026): whenever customs
@@ -288,7 +301,8 @@ DEFAULTS = {
                  "customs": True, "desk": True, "pirates": True, "bankrupt": True},
         # Perishable cargo rots (rot.py, 20 Nov 2026): the goods on rules.jail.perishables, aged by the month
         # while aboard (warehouses are safe). Past the grace period a random min..max share rots each month.
-        "rot": {"enabled": True, "grace_months": 3, "min": 0.05, "max": 0.15},
+        "rot": {"enabled": True, "grace_months": 3, "min": 0.05, "max": 0.15,
+                "preview": True, "warn_at": 0.12, "hot_at": 0.30, "confirm": True},
         # The sea battle played on screen (engine.Game, "sea battles"). A captain at a screen chooses
         # each round; the month waits at sea until every fight is over.
         "battle": {"interactive": True, "parley": True, "parley_per_junk": 60, "parley_cargo": 0.05,
@@ -333,6 +347,14 @@ DEFAULTS = {
                    "match_hp_min": 4, "match_hp_max": 12, "match_flag": 2.0,
                    # How keen they are to attack at all: allure = base + cargo x temptation + fame x fame share.
                    "allure_base": 0.6, "allure_cargo": 0.6, "allure_fame": 0.3, "match_booty": 0.8,
+                   # Game 9 review (27 Nov 2026): a rich house wins in proportion (engine _bounty_scale).
+                   "bounty_per_million": 150.0, "bounty_max_share": 0.02,
+                   # The countdown on screen is never longer than this, voices included (0 = no limit).
+                   "round_max_secs": 15,
+                   # Pirates who are outmatched (a fight this lopsided at the sighting, or this little of their
+                   # hull left) offer silver and cargo to be let go: offer_min to offer_max of what winning
+                   # pays, more the more of them are sunk. Never the pirate queen.
+                   "offer": True, "offer_match": 0.85, "offer_hull": 0.6, "offer_min": 0.35, "offer_max": 0.7,
                    # Rich houses draw the big fleets (Game 3 review, 19 Nov 2026). worth share = net worth /
                    # (net worth + worth_ref). It adds match_worth to the match (their guns), match_worth_rounds
                    # to the rounds their hull lasts, allure_worth to their keenness to attack, and lord_worth
@@ -438,14 +460,17 @@ DEFAULTS = {
         # short contract at a time. Kinds: deliveries, supply runs to a port short of a cargo, and
         # standing goals. Paid in silver and home standing; a missed one is only a missed chance.
         "contracts": {"enabled": True, "short_min": 3, "short_max": 5, "supply_months": 3, "offer_months": 3,
-                      "hold_share_short": 0.35, "hold_share_year": 1.0, "min_qty": 10,
+                      "hold_share_short": 0.35, "hold_share_year": 0.6, "min_qty": 10,
                       "fee_share": 0.25, "fee_share_year": 0.35, "supply_mult": 1.5, "shortage_at": 1.35,
                       "standing_short": 10, "standing_year": 25, "standing_fee": 0.0015,
                       "rep_short": 3, "rep_year": 8, "fee_wealth": True,
                       # Game 6 review (22 Nov 2026): jobs grow with net worth, and a yearly goal also carries a perk.
                       "job_scale": True, "job_ref": 5_000_000, "job_exp": 0.5, "job_max": 10.0,
-                      "job_cap_short": 1.0, "job_cap_year": 3.0, "job_one_hold": True, "fee_cap_share": 0.5,
-                      "perks": True, "perk_tax_months": 6, "perk_protect_months": 6, "perk_share": True},
+                      "job_cap_short": 0.35, "job_cap_year": 0.6, "job_one_hold": True, "fee_cap_share": 1.0,
+                      "perks": True, "perk_tax_months": 6, "perk_protect_months": 6, "perk_share": True,
+                      "perk_short_months": 3,
+                      # Mayor's Commission Notification (27 Nov 2026, mayor_commission.py): an excellent offer gets one screen.
+                      "notify": True, "notify_worth": 0.08, "notify_gap": 6},
         # Under the Counter (counter.py, 20 Nov 2026): the port's tax lady sells a tip. Her price is a share
         # of the tip's worth, from fee_min at the lowest rank to fee_max at the top.
         # Hidden for now (20 Nov 2026): Anthony isn't ready for it, so the tab is off until the next phase.
@@ -512,7 +537,7 @@ DEFAULTS = {
                      # Losses (decision 7), each times the band's penalty roll.
                      "seized": 20, "dues_short": 3, "collect_home": 3, "collect_away": 1,
                      "bankrupt_home": 30, "bankrupt_away": 10, "beaten": 3, "dump": 2, "dump_below": 0.6,
-                     "contract_missed": 2,
+                     "contract_missed": 0,
                      # Gains (decision 8), each times the band's reward roll. Pay More is declaring
                      # pay_more_at or more of the true worth; each honest desk in a row after the first adds
                      # honest_run, up to honest_run_max.
@@ -645,6 +670,8 @@ DEFAULTS = {
     # Who reads the game aloud, and how (Admin > Cast & Voices). See cast.py.
     "characters": copy.deepcopy(cast.CHARACTERS),
     "voice": copy.deepcopy(cast.VOICE_DEFAULTS),
+    # Each port's Market keeper, Ship master, Mayor and Tax lady: pictures only (Admin > Cast & Voices). See port_faces.py.
+    "port_faces": copy.deepcopy(port_faces.FACES),
 }
 
 # The three classes of ship (Ships > Class): merchantmen carry cargo and guns, escorts guns only,
@@ -694,7 +721,7 @@ WHOLE = ("goods", "ports", "ships", "regions", "ranks", "ship_names", "escort_na
          "nsfw_ship_names", "nsfw_escort_names", "nsfw_cargo_names", "difficulty.presets",
          "theme.player_colors", "rules.game.lengths", "rules.events.shock_mults",
          "rules.weather.storm_chance", "rules.storm.base", "graphics.goods", "graphics.ports", "graphics.ships",
-         "characters", "voice.lines", "voice.say")
+         "characters", "voice.lines", "voice.say", "port_faces")
 
 
 def F(path, label, kind, help="", **kw):
@@ -826,7 +853,7 @@ SECTIONS = [
                "port they start in.", options_from="ports"),
              F("rules.start.where", "Where players start", "select", "Random gives each player a different port, "
                "drawn afresh every game (ports are shared only when there are more players than ports). The port "
-               "a player starts in is their home port: their bank, lender, warehouse and protection are there.",
+               "a player starts in is their home port: their bank, lender and protection are there, and a warehouse for sale.",
                options=[["random", "A random port each, different every game"], ["home", "Everyone in the home port"]]),
              F("rules.captains.typed", "Players may join without a saved Captain", "bool", "Off: everyone picks a "
                "Captain from Admin > Captains (and types the PIN), or one of the two guest Captains. On: the join "
@@ -895,7 +922,13 @@ SECTIONS = [
              F("rules.rot.grace_months", "Safe aboard for (months)", "int", "It rots from the month-end after this "
                "many.", min=0, max=120),
              _pct("rules.rot.min", "Share that rots each month, least"),
-             _pct("rules.rot.max", "Share that rots each month, most")]},
+             _pct("rules.rot.max", "Share that rots each month, most"),
+             F("rules.rot.preview", "Show the rot preview when buying", "bool", "The Market tab shows how much of a "
+               "lined-up buy is likely to rot before it can be sold, and the likely net return."),
+             _pct("rules.rot.warn_at", "Preview turns orange at this share rotting"),
+             _pct("rules.rot.hot_at", "Preview turns red at this share rotting (or at a loss)"),
+             F("rules.rot.confirm", "Ask before a red perishable buy", "bool", "A pop-up with the First Mate's "
+               "picture and her warning. Pictures: Media Library > Personas > First Mate, role Rotten cargo.")]},
          {"title": "Crew hides a share (before it is taken)", "fields": [
              F("rules.hide.enabled", "The crew hides a share", "bool", "Whenever cargo or silver is about to be "
                "taken, the crew always gets a random share of it out of sight first. It stays aboard."),
@@ -1086,6 +1119,8 @@ SECTIONS = [
                "Each cannon mounted takes this much of her hold. A ship's hold never drops below 0.", min=0, max=10000),
              _pct("rules.fleet.ship_resale", "Ship resale value (sound hull)"),
              F("rules.fleet.warehouse_cap", "Warehouse space (units)", "int", min=0, max=10**8),
+             F("rules.fleet.home_open_cost", "Home warehouse: price to buy", "int",
+               "A house starts without one. It can sell it back, empty, for half this price.", min=0, max=10**9),
              F("rules.fleet.depot_open_cost", "Away warehouse: price to open", "int", min=0, max=10**9),
              F("rules.fleet.depot_cap", "Away warehouse: space when opened (units)", "int", min=0, max=10**8),
              F("rules.fleet.depot_expand_cost", "Away warehouse: price to enlarge", "int", min=0, max=10**9),
@@ -1122,7 +1157,14 @@ SECTIONS = [
              F("rules.fleet.repair_base", "Cost per hull point: base", "num", min=0, max=10000, step=0.5),
              F("rules.fleet.repair_price_div", "Plus ship price divided by", "int", min=1, max=10**7),
              F("rules.fleet.repair_noyard", "Multiplier in ports without a shipyard", "num", min=0.1, max=10, step=0.05),
-             _pct("rules.fleet.repair_rep_discount", "Discount at standing 100")]},
+             _pct("rules.fleet.repair_rep_discount", "Discount at standing 100"),
+             _pct("rules.fleet.repair_fleet_step", "Dearer by this much for each ship beyond the free ones",
+                  "Counts the ships sailing, not those laid up. 0% turns it off.", 0, 1),
+             F("rules.fleet.repair_fleet_free", "Ships that do not raise the price", "int", min=0, max=100),
+             F("rules.fleet.repair_wealth_ref", "Rich houses pay more above this net worth", "int",
+               "The price is multiplied by the square root of (net worth / this).", min=1, max=10**12),
+             F("rules.fleet.repair_wealth_max", "...but never more than this many times", "num",
+               "1 turns it off.", min=1, max=100, step=0.5)]},
          {"title": "Harbour dues (the mayor's bill on leaving port)", "fields": [
              F("rules.dues.anchorage", "Anchorage per ship", "num", min=0, max=10**6, step=1),
              F("rules.dues.tonnage", "Tonnage dues per 100 units of hold", "num", min=0, max=10**6, step=0.5),
@@ -1275,7 +1317,13 @@ SECTIONS = [
                "One of: a tax holiday, the pirate lord's protection, or a free port share (while the house can hold one)."),
              F("rules.contracts.perk_tax_months", "Tax holiday: months with no Port Authority tax", "int", "0 leaves it out of the draw.", min=0, max=60),
              F("rules.contracts.perk_protect_months", "Pirate protection: months", "int", "0 leaves it out of the draw.", min=0, max=60),
-             F("rules.contracts.perk_share", "A free port share can be the perk", "bool")]},
+             F("rules.contracts.perk_share", "A free port share can be the perk", "bool"),
+             F("rules.contracts.fee_cap_share", "A cargo job never pays more than (x the cargo's normal value)", "num", "0 = no limit.", min=0, max=10, step=0.05),
+             F("rules.contracts.perk_short_months", "A short contract's perk: months of tax holiday or protection", "int", "0: short contracts carry no perk.", min=0, max=60),
+             F("rules.contracts.notify", "Mayor's Commission Notification: show it for an excellent offer", "bool",
+               "One screen of its own, when the house is at home and the month has no other story."),
+             _pct("rules.contracts.notify_worth", "Notification: an offer is excellent when the fee is at least this share of net worth (a free port share always counts)", hi=5.0),
+             F("rules.contracts.notify_gap", "Months between Mayor's Commission Notifications, at least", "int", min=1, max=120)]},
          {"title": "The Mayor's Parlour (a gift for standing)", "fields": [
              F("rules.gift.enabled", "Players can call on the Mayor with a gift", "bool",
                "Off: the Call on the Mayor row is hidden on the Port tab."),
@@ -1680,8 +1728,12 @@ SECTIONS = [
          {"title": "Legends in this game", "fields": [
              F("rules.legend.enabled", "Legends are told", "bool", "Off: a game with no Legends at all. A chapter "
                "already on a Captain's screen can still be finished."),
-             F("rules.legend.per_game", "About how many begin in a game", "int", "Rare and big: four to six suits a "
-               "10-year game. Each one that begins runs for several chapters.", min=0, max=50),
+             F("rules.legend.max_short", "Most that begin: games under 10 years", "int", "Rare and big: each one "
+               "that begins runs for several chapters. A short game or an unlucky route may see fewer.",
+               min=0, max=50),
+             F("rules.legend.max_ten", "Most that begin: 10-year games", "int", min=0, max=50),
+             F("rules.legend.max_long", "Most that begin: games of 11 to 39 years", "int", min=0, max=50),
+             F("rules.legend.max_epic", "Most that begin: games of 40 years or more", "int", min=0, max=50),
              F("rules.legend.first_month", "None before month", "int", min=0, max=600),
              F("rules.legend.max_running", "Legends in progress at once, at most", "int", min=1, max=10),
              F("rules.legend.gap_min", "Months between chapters: least", "int", "For a 10-year game; longer and "
@@ -1857,6 +1909,18 @@ SECTIONS = [
              F("rules.battle.match_hp_max", "Shots to sink a junk: most (before the cap above)", "num", min=1, max=1000, step=1),
              F("rules.battle.match_flag", "Their flagship is this many times tougher", "num", min=1, max=10, step=0.1),
              F("rules.battle.match_booty", "Booty from a matched fight (x the usual per-junk booty)", "num", min=0, max=10, step=0.05),
+             F("rules.battle.bounty_per_million", "Rich houses: silver per unit of enemy strength, per million of net worth",
+               "num", "Raises the silver and the prize cargo together, most for big, close fights. 0 turns it off.",
+               min=0, max=10000, step=1),
+             _pct("rules.battle.bounty_max_share", "... but the silver aimed for is never above this share of net worth"),
+             F("rules.battle.round_max_secs", "The countdown is never longer than (seconds)", "int",
+               "Voices and pictures included. 0 = no limit.", min=0, max=600),
+             F("rules.battle.offer", "Outmatched pirates offer to buy their way out", "bool"),
+             F("rules.battle.offer_match", "They offer from the start when the fight is this lopsided or more", "num",
+               "1 is an even fight; lower favours you. 0 turns this off.", min=0, max=5, step=0.05),
+             _pct("rules.battle.offer_hull", "They offer once this little of their fleet's hull is left"),
+             _pct("rules.battle.offer_min", "Their offer: least, as a share of what winning pays"),
+             _pct("rules.battle.offer_max", "Their offer: most (nearly all of them sunk)"),
              F("rules.battle.allure_base", "How keen they are to attack: base", "num",
                "Multiplies the pirate attack chance. An empty hold and no fame gives this.", min=0, max=5, step=0.05),
              F("rules.battle.allure_cargo", "Keener by this much for a rich hold (at the most)", "num", min=0, max=5, step=0.05),
@@ -1908,6 +1972,9 @@ SECTIONS = [
              F("rules.liyuen.protect_months", "Months of protection bought", "int", min=1, max=120),
              _pct("rules.liyuen.protect_save", "Chance her fleet drives off other pirates"),
              _pct("rules.liyuen.cost_share", "Tribute as a share of net worth"),
+             _pct("rules.liyuen.cost_worth_share", "Her price is never under this share of net worth", "0% turns it off."),
+             _pct("rules.liyuen.cost_repeat_step", "Dearer by this much for each time she has been paid before"),
+             F("rules.liyuen.cost_repeat_max", "... but never more than this many times", "num", min=1, max=100, step=0.1),
              F("rules.liyuen.cost_min", "Least tribute", "int", min=0, max=10**9),
              F("rules.liyuen.tribute", "She names her price at sea before the first shot", "bool",
                "An unprotected house she finds may pay tribute there and then, and is protected as if it had paid "
@@ -2418,6 +2485,7 @@ def validate(raw):
     lang = str(cfg["language"].get("active") or "en")
     cfg["language"] = {"active": lang if re.match(r"^[a-z]{2,3}(-[a-z0-9]{2,8})?$", lang) else "en"}
     cast.clean(cfg, URL_RE, errors)
+    port_faces.clean(cfg)
     cast.apply_casting(cfg)
     return cfg, errors
 

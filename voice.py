@@ -36,6 +36,7 @@ from collections import OrderedDict
 
 import cast
 import house_voice
+import usage
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 CACHE_DIR = os.path.join(ROOT, "cache", "voice")
@@ -512,7 +513,7 @@ def clear_cache():
 # -------------------------------------------------------------- matcher --
 # Captain's log lines that turn up on every voyage (or every month at anchor). They stay on the
 # screen, but are not read aloud unless voice.read_routine_log is on, so the log reads only the news.
-ROUTINE_LOG = frozenset({"l.sailed", "l.anchored", "l.anchor", "l.dues", "l.dues_short", "l.customs_paid"})
+ROUTINE_LOG = frozenset({"l.sailed", "l.anchor", "l.dues", "l.dues_short", "l.customs_paid"})
 
 # The Captain's Log on arrival (owner's decision, 19 Nov 2026): only a couple of lines are read aloud,
 # the highest ranked; the sea battle shows as one report and the standing moves as one line.
@@ -522,9 +523,9 @@ BATTLE_OPEN = frozenset({"l.attack", "l.attack_met", "l.attack_noguns", "l.lord_
 BATTLE_KEYS = BATTLE_OPEN | frozenset({
     "l.spite", "l.tribute_paid", "l.parley_paid", "l.retreated", "l.sank_all", "l.outran", "l.long_fight",
     "l.plundered", "l.hid_pirates", "l.prize", "l.prize_left", "l.damage", "l.guns_lost", "l.cannons_lost",
-    "l.cargo_shot", "l.ship_lost", "l.cargo_lost", "l.spared", "l.band_tip", "l.crippled"})
+    "l.cargo_shot", "l.ship_lost", "l.cargo_lost", "l.spared", "l.band_tip", "l.crippled", "l.ransomed"})
 # How a fight ended, worst first: the first found names the report.
-BATTLE_VERDICTS = ["l.plundered", "l.retreated", "l.long_fight", "l.sank_all", "l.spared", "l.outran",
+BATTLE_VERDICTS = ["l.plundered", "l.retreated", "l.long_fight", "l.sank_all", "l.ransomed", "l.spared", "l.outran",
                    "l.parley_paid", "l.tribute_paid"]
 VERDICT_DEFAULT = {
     "l.plundered": "they boarded us and plundered the hold",
@@ -535,6 +536,7 @@ VERDICT_DEFAULT = {
     "l.parley_paid": "we paid them to let us pass",
     "l.tribute_paid": "we paid her tribute and she let us pass",
     "l.spared": "we beat a little band and let them go",
+    "l.ransomed": "they paid us to let them go",
 }
 STANDING_KEYS = frozenset({"l.band_up", "l.band_down", "l.band_drift"})
 STANDING_DEFAULT = {"up": "up in {port} ({tier})", "down": "down in {port} ({tier})",
@@ -697,6 +699,7 @@ class Planner:
         throughout gets the clean clip as u.
         voice: another cast member whose voice (and speed, and delivery) reads it, while the screens still
         show cid (a port's own Mayor speaking as "the Mayor")."""
+        asked = str(text or "")              # before the player's name goes in: what usage.py recognises
         text = addressed(text)               # "Captain" becomes the player's name, for players who have one
         ch = self.cfg["characters"].get(cast.played_by(self.cfg, cid))   # a Brand role speaks as whoever is cast
         own = self.cfg["characters"].get(voice) if voice else None
@@ -715,11 +718,15 @@ class Planner:
         if ((self.cfg.get("content") or {}).get("rating") == "family"):
             text = clean
         by = voice or cid            # the Clips page files a recording under whoever's voice it is
-        out = {"c": cid, "u": "/voice/{}.mp3".format(register(_params(text, ch, vcfg), by, key or ""))}
+        said = register(_params(text, ch, vcfg), by, key or "")
+        usage.clip(said, key, asked)
+        out = {"c": cid, "u": "/voice/{}.mp3".format(said)}
         if voice:
             out["v"] = voice         # whose voice it is, when not c's own: the stage shows her
         if clean != text:
-            out["f"] = "/voice/{}.mp3".format(register(_params(clean, ch, vcfg), by, key or ""))
+            twin = register(_params(clean, ch, vcfg), by, key or "")
+            usage.clip(twin, key, asked)
+            out["f"] = "/voice/{}.mp3".format(twin)
         return out
 
     def _who(self, key, port, officer=None):

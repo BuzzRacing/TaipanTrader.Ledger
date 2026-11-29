@@ -9,14 +9,14 @@
     lib: null, loading: false, kind: "persona", subject: "", role: "", type: "", nsfw: "", review: false, q: "",
     sort: (() => { try { return localStorage.getItem("ml.sort") || "new"; } catch (_) { return "new"; } })(),
     sel: new Set(), last: null, genOpen: false, rulesOpen: false, jobs: [], jobsOpen: (() => { try { return localStorage.getItem("ml.jobsOpen") === "1"; } catch (_) { return false; } })(), poll: null, uploads: [],
-    gen: { kind: "", subject: "", roles: [], aspect: "3:4", count: 2, nsfw: "no", prompt: "", tags: "", forKey: "" },
+    gen: { kind: "", subject: "", roles: [], aspect: "3:4", count: 2, nsfw: "no", prompt: "", tags: "", forKey: "", pose: false },
     // Gallery 2 (Anthony, 21 Nov 2026): filter rail + chips, Pictures/Videos/Pairs toggle, generate drawer, density, left menu collapse.
     port: "", job: "", tag: "", density: (() => { try { return localStorage.getItem("ml.density") || "m"; } catch (_) { return "m"; } })(),
     railOpen: (() => { try { return localStorage.getItem("ml.rail") !== "0"; } catch (_) { return true; } })(),
     navMin: (() => { try { return localStorage.getItem("ml.navmin") !== "0"; } catch (_) { return true; } })(),
     ab: { find: "", alts: "", view: "", expect: 0 }, motion: "",
     dsize: (() => { try { return localStorage.getItem("ml.dsize") || "wide"; } catch (_) { return "wide"; } })(),
-    drawer: { open: false, mode: "gen", src: "" }, pickQ: "", jobsPop: false, cov: false,
+    drawer: { open: false, mode: "gen", src: "" }, pickQ: "", jobsPop: false, jobsFailed: false, cov: false,
     rec: { open: false, draft: null, busy: false, prog: "" }, recipes: [],
     rulesDraft: null, timers: {},
     // Videos use one source picture.
@@ -43,7 +43,12 @@
   }
   function roleName(kind, role) {
     const r = ((kinds()[kind] || {}).roles || []).find(x => x[0] === role);
-    return r ? r[1].split(":")[0] : (kind === "persona" && virtualRoles()[role]) || role;
+    return r ? shortRole(kind, r[1]) : (kind === "persona" && virtualRoles()[role]) || role;
+  }
+  // The words before the colon, unless several roles of the kind share them (the sea battle moments).
+  function shortRole(kind, label) {
+    const head = n => n.split(":")[0];
+    return (((kinds()[kind] || {}).roles) || []).filter(r => head(r[1]) === head(label)).length > 1 ? label : head(label);
   }
   // A recipe's own names for exact pictures (the tax desk tells, the weather looks): recipe_scenes.py.
   const virtualRoles = () => (M.lib && M.lib.virtual_roles) || {};
@@ -167,8 +172,8 @@
   }
 
   const portKeys = () => ((M.lib && M.lib.subjects.port) || []).map(x => x[0]);
-  const JOBS = [["mayor", "Mayor"], ["jailer", "Jailer / warden"], ["taxlady", "Registrar / customs"], ["keeper", "Market keeper"], ["shipmaster", "Ship master"],
-    ["lender", "Moneylender"], ["banker", "Banker"], ["comprador", "Comprador"], ["shipwright", "Shipwright"], ["crier", "Crier"],
+  const JOBS = [["mayor", "Mayor"], ["jailer", "Jailer / warden"], ["taxlady", "Registrar / customs"], ["keeper", "Market keeper (voiced as Comprador)"],
+    ["shipmaster", "Ship master (voiced as Shipwright)"], ["lender", "Moneylender"], ["banker", "Banker"], ["crier", "Crier"],
     ["bookmaker", "Bookmaker"], ["agent", "Pirate queen's agent"], ["pirate", "Pirate queen"], ["bosun", "Bosun"], ["narrator", "First mate"],
     ["thieves", "Thieves (Magpie)"], ["legend", "Legends: storytellers, characters, scenes"], ["bookkeeper", "Bookkeeper"], ["gamemaster", "Game Master"]];
   const jobLabel = j => (JOBS.find(x => x[0] === j) || [0, subjectName("persona", j)])[1];
@@ -180,10 +185,17 @@
     const c = ((typeof CFG !== "undefined" && CFG.characters) || {})[i.subject];
     return (c && c.home_port) || "";
   }
+  // Comprador and Shipwright are voiced Personas, but what the player actually sees on screen is the per-port
+  // "keeper" and "shipmaster" Port roles (web/player.js: market and fleet both show the port's own face while
+  // these two speak). Their pictures were filed as two unrelated jobs, so the Port role never turned up when
+  // you went looking under the Persona's own name. Folding them into the Port role's job key here is what lets
+  // Find by port & job show "the Comprador of Hong Kong" as the same person as "Market keeper, Hong Kong".
+  const PERSONA_JOB_ALIAS = { comprador: "keeper", shipwright: "shipmaster" };
   function jobOf(i) {
     if (i.kind === "persona") {
       const k = i.subject || "";
       if (/^(teller|legend)_/.test(k)) return ["legend"];
+      if (PERSONA_JOB_ALIAS[k]) return [PERSONA_JOB_ALIAS[k]];
       return [k === "mayor" ? "mayor" : /^warden_/.test(k) ? "jailer" : (k === "taxlady" || k === "customs" || /^officer_/.test(k)) ? "taxlady" : k];
     }
     if (i.kind === "scene") return i.roles.some(r => r === "legend" || r.startsWith("legend_")) ? ["legend"] : [];
@@ -208,13 +220,38 @@
     return out;
   }
   const roleHit = (i, r) => i.roles.some(x => x === r || x.startsWith(r + "_")) || i.tags.some(t => String(t).toLowerCase() === r);
-  // Wallpapers, weather pictures and storm pictures belong to a persona’s scenery, not to her port. With a Port or Job
+  // The Role filter's own option list: the current Kind's roles, or every kind's roles grouped when none is chosen.
+  function roleOptions() {
+    const K = kinds()[M.kind];
+    return K ? K.roles.map(([k, n]) => `<option value="${e(k)}"${k === M.role ? " selected" : ""}>${e(shortRole(M.kind, n))}</option>`).join("")
+      : allRoles().map(([g, rs]) => `<optgroup label="${e(g)}">${rs.map(([k, n]) => `<option value="${e(k)}"${k === M.role ? " selected" : ""}>${e(n)}</option>`).join("")}</optgroup>`).join("");
+  }
+  // Many pictures carry a name as a role where another carries it as a tag ("sly"), so anything that looks for a tag
+  // looks at both (28 Nov 2026).
+  const tagNames = i => (i.tags || []).concat(i.roles || []);
+  // How many of these pictures have each tag, as a tag or a role. Only names used as a tag somewhere are listed.
+  function tagCounts(list) {
+    const known = new Set(items().flatMap(i => i.tags).filter(t => t && !String(t).startsWith("motion-")));
+    const count = {};
+    list.forEach(i => new Set(tagNames(i)).forEach(t => { if (known.has(t)) count[t] = (count[t] || 0) + 1; }));
+    return count;
+  }
+  // Every tag in the whole library (not just the current scope's top few), as a datalist for the toolbar Tag box.
+  function tagOptions() {
+    const count = tagCounts(items());
+    return Object.entries(count).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .map(([t, n]) => `<option value="${e(t)}">${e(t)} (${n})</option>`).join("");
+  }
+  // The Tag filter and bulk-tag box both take a comma-separated list now, so several tags (or roles, since a tag
+  // search also matches role names) can be required at once.
+  const tagList = s => String(s || "").split(",").map(x => x.trim()).filter(Boolean);
+  // Wallpapers, weather pictures and storm pictures belong to a persona's scenery, not to their port. With a Port or Job
   // chosen and no Role picked, they stay out of the way; pick the Role (Wallpaper, Weather, Storm) to see them.
-  const SCENERY = ["wallpaper", "weather", "storm", "tax_good", "tax_bad"];
+  const SCENERY = ["wallpaper", "weather", "storm", "tax_good", "tax_bad", "rot", "pick_point", "pick_thumbs"];
   // A persona's scene roles with prompts of their own (the tax ladies' wide result pictures, tax_results.py).
   const scenePrompt = (kind, subject, role) => (kind === "persona" && role && (((M.lib || {}).scene_prompts || {})[subject] || {})[role]) || null;
   const isScenery = i => i.kind === "persona" && ((i.roles.length && i.roles.every(r => SCENERY.includes(r)))
-    || i.tags.some(t => /^(weather|master-shot|wallpaper)/i.test(String(t))));
+    || i.tags.some(t => /^(weather|master-shot|wallpaper|pick-button|rot(-|$))/i.test(String(t))));
   // Only a Port on its own hides scenery: a whole port's cast has hundreds of wallpapers and weather pictures. Once
   // a Job is chosen it is one woman's pictures, so all of hers show (Game Master, Mayor of Hong Kong...).
   const hideScenery = i => !!M.port && !M.job && !M.role && isScenery(i);
@@ -235,9 +272,9 @@
       else if (M.type && i.type !== M.type) return false;
       if (M.nsfw === "off" && i.enabled) return false;
       if (M.review && (i.reviewed || !i.enabled)) return false;   // Taipan: switched-off legacy pictures need no review
-      if (M.tag && !i.tags.includes(M.tag)) return false;
+      if (M.tag) { const need = tagList(M.tag), have = tagNames(i); if (!need.every(n => have.includes(n))) return false; }
       if (M.motion && motionKeyOf(i) !== M.motion) return false;
-      if (q && ![i.title, i.subject, i.url, i.tags.join(" "), i.prompt, i.motion || "", i.model || ""].join(" ").toLowerCase().includes(q)) return false;
+      if (q && ![i.title, i.subject, i.url, i.tags.join(" "), i.prompt, i.motion || "", i.model || "", i.roles.map(r => roleName(i.kind, r)).join(" ")].join(" ").toLowerCase().includes(q)) return false;
       return true;
     }).sort(SORTS[M.sort] || SORTS.new);
   }
@@ -264,18 +301,38 @@
     refreshDirty();
   }
 
-  async function load(quiet) {
-    if (M.loading) return;
-    M.loading = true;
+  // A refresh asked for while one is in flight runs after it: the in-flight answer may predate the change.
+  function load(quiet) {
+    if (M.loading) { M.again = true; return M.loading; }
+    M.loading = (async () => {
+      do { M.again = false; await fetchLibrary(quiet); } while (M.again);
+    })().finally(() => { M.loading = false; });
+    return M.loading;
+  }
+
+  async function fetchLibrary(quiet) {
     const res = await api("media/library");
-    M.loading = false;
     if (!res.ok) { if (!quiet) toast(res.error || "Could not read the media library.", true); return; }
-    M.lib = res;
+    M.lib = res; useLib(res);
     M.jobs = res.jobs || [];
     M.queue = res.queue || M.queue;
     if (res.recipes) M.recipes = res.recipes;
     [...M.sel].forEach(id => { if (!byId(id)) M.sel.delete(id); });
+    // /admin?item=<id>#media (the Most-used pictures page links here): open straight on that item.
+    const want = byId(new URLSearchParams(location.search).get("item"));
+    if (want) {
+      M.kind = want.kind; M.subject = ""; M.role = ""; M.port = ""; M.job = ""; M.type = ""; M.nsfw = ""; M.review = false; M.tag = ""; M.motion = ""; M.q = ""; M.cov = false;
+      M.sel = new Set([want.id]); M.last = want.id;
+      history.replaceState(null, "", location.pathname + location.hash);
+    }
     if (!M.rulesDraft) M.rulesDraft = { rules: clone(res.rules), options: clone(res.options) };
+    if (want) {
+      redraw();
+      const tileEl = document.querySelector(`.ml-tile[data-mlitem="${want.id}"]`);
+      if (tileEl) tileEl.scrollIntoView({ block: "center" });
+      watchJobs();
+      return;
+    }
     // A background refresh must not steal focus while you type in the drawer or search box.
     const ae = document.activeElement;
     if (quiet && ae && ae.closest && ae.closest(".ml-drawer, .ml-top") && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) { watchJobs(); return; }
@@ -297,7 +354,9 @@
   function thumb(i, cls) {
     if (i.missing) return `<div class="${cls} ml-missing">file missing</div>`;
     return i.type === "video"
-      ? `<video class="${cls}" src="${e(i.url)}#t=0.5"${posterOf(i) ? ` poster="${e(posterOf(i))}"` : ""} muted loop playsinline preload="metadata"></video>`
+      // A clip with a poster fetches nothing until hovered: a grid of buffering videos takes every connection
+      // the browser allows this server, and the next save or refresh waits behind them.
+      ? `<video class="${cls}" src="${e(i.url)}#t=0.5"${posterOf(i) ? ` poster="${e(posterOf(i))}" preload="none"` : ` preload="metadata"`} muted loop playsinline></video>`
       : `<img class="${cls}" src="${e(i.url)}" alt="" loading="lazy">`;
   }
 
@@ -338,11 +397,9 @@
     const subs = M.kind ? subjectsFor(M.kind) : [];
     const subBtns = subs.map(([k, n]) => `<button type="button" data-mlsubject="${M.subject === k ? "" : e(k)}" class="${M.subject === k ? "on" : ""}"><span>${e(n)}</span><i>${all.filter(i => i.kind === M.kind && i.subject === k).length}</i></button>`).join("");
     const K = kinds()[M.kind];
-    const roles = K ? K.roles : [];
     const sc = scopeItems();
     const nReview = sc.filter(i => !i.reviewed && i.enabled).length, nClips = sc.filter(i => i.type === "image" && clipsOf(i.id).length).length;
-    const tagCount = {};
-    sc.forEach(i => i.tags.forEach(t => { if (t && !String(t).startsWith("motion-")) tagCount[t] = (tagCount[t] || 0) + 1; }));
+    const tagCount = tagCounts(sc);
     const mcount = {};
     sc.forEach(i => { const k = motionKeyOf(i); if (k) mcount[k] = (mcount[k] || 0) + 1; });
     const mkeys = Object.keys(MOTIONS).concat(Object.keys(mcount).filter(k => !MOTIONS[k])).filter(k => mcount[k] || k === M.motion);
@@ -357,12 +414,12 @@
       ${findBox()}
       <div class="ml-rail-sec"><h3>Kind</h3><div class="ml-list">${kindBtns}<button type="button" data-mlkind="" class="${M.kind === "" ? "on" : ""}"><span>Everything</span><i>${all.length}</i></button></div></div>
       ${subs.length ? `<div class="ml-rail-sec"><h3>${e(K.one)}</h3><div class="ml-list ml-scroll">${subBtns}</div></div>` : ""}
-      <div class="ml-rail-sec"><h3>Role</h3><select data-mlf="role"><option value="">Any</option>${K ? roles.map(([k, n]) => `<option value="${e(k)}"${k === M.role ? " selected" : ""}>${e(n.split(":")[0])}</option>`).join("") : allRoles().map(([g, rs]) => `<optgroup label="${e(g)}">${rs.map(([k, n]) => `<option value="${e(k)}"${k === M.role ? " selected" : ""}>${e(n)}</option>`).join("")}</optgroup>`).join("")}</select></div>
+      <div class="ml-rail-sec"><h3>Role</h3><select data-mlf="role"><option value="">Any</option>${roleOptions()}</select></div>
       <div class="ml-rail-sec"><h3>Status</h3><div class="ml-list">
         <button type="button" data-mlreview="1" class="${M.review ? "on" : ""}"><span>Needs review</span><i>${nReview}</i></button>
         <button type="button" data-mlstatus="hasvid" class="${M.type === "hasvid" ? "on" : ""}"><span>Has clips</span><i>${nClips}</i></button></div></div>
       ${mkeys.length ? `<div class="ml-rail-sec"><h3>Movement</h3><div class="ml-list ml-scroll">${mkeys.map(k => `<button type="button" data-mlmotion="${M.motion === k ? "" : e(k)}" class="${M.motion === k ? "on" : ""}"><span>${e(motionLabel(k))}</span><i>${mcount[k] || 0}</i></button>`).join("")}</div></div>` : ""}
-      ${tags.length ? `<div class="ml-rail-sec"><h3>Tags</h3><div class="ml-tagcloud">${tags.map(([t, n]) => `<button type="button" data-mltag="${e(M.tag === t ? "" : t)}" class="${M.tag === t ? "on" : ""}">${e(t)} <i>${n}</i></button>`).join("")}</div></div>` : ""}
+      ${tags.length ? `<div class="ml-rail-sec"><h3>Tags <small>pick several to require all</small></h3><div class="ml-tagcloud">${tags.map(([t, n]) => `<button type="button" data-mltag="${e(t)}" class="${tagList(M.tag).includes(t) ? "on" : ""}">${e(t)} <i>${n}</i></button>`).join("")}</div></div>` : ""}
     </aside>`;
   }
 
@@ -385,7 +442,7 @@
     if (M.type === "hasvid") add("type", "Has clips");
     if (M.nsfw === "off") add("nsfw", "Switched off");
     if (M.review) add("review", "Needs review");
-    if (M.tag) add("tag", "#" + M.tag);
+    tagList(M.tag).forEach(t => out.push(`<button type="button" class="ml-chip" data-mltagx="${e(t)}" title="Remove this tag">#${e(t)} <b>×</b></button>`));
     if (M.motion) add("motion", "Movement: " + motionLabel(M.motion));
     if (M.q.trim()) add("q", "“" + M.q.trim() + "”");
     return out.length ? `<div class="ml-chips">${out.join("")}<button type="button" class="link" data-mlpreset="clear">clear all</button></div>` : "";
@@ -395,6 +452,9 @@
     return `<div class="ml-tools ml-top">
       <button type="button" data-mlrailtoggle="1" class="${M.railOpen ? "on" : ""}" title="Show or hide the filter rail">☰ Filters</button>
       ${viewToggle()}
+      <label class="ml-mini" title="Some pictures are filed by Role, not Tag — this catches those too">Role<select data-mlf="role"><option value="">Any</option>${roleOptions()}</select></label>
+      <label class="ml-mini" title="Comma separated — a picture must carry all of them, as a tag or a role">Tag<input type="text" id="mltag" list="mltaglist" class="ml-tagf" data-mlf="tag" value="${e(M.tag)}" placeholder="any, comma for several"></label>
+      <datalist id="mltaglist">${tagOptions()}</datalist>
       <input type="search" id="mlq" class="ml-search" data-mlf="q" value="${e(M.q)}" placeholder="Search tag, title, prompt, movement…">
       <label class="ml-mini">Sort<select data-mlf="sort">${SORT_NAMES.map(([k, n]) => `<option value="${k}"${k === M.sort ? " selected" : ""}>${n}</option>`).join("")}</select></label>
       <div class="ml-seg ml-dens" title="Tile size">${[["s", "S"], ["m", "M"], ["l", "L"]].map(([k, t]) => `<button type="button" data-mldens="${k}" class="${M.density === k ? "on" : ""}">${t}</button>`).join("")}</div>
@@ -463,16 +523,24 @@
     return `Ship portrait of ${look}, 1860s China Seas, the whole ship side-on and filling the frame, detailed rigging and weathered hull, calm harbour water, ${SHIP_CREW}, ${style}`;
   }
 
-  const PERSONA_MOODS = {
-    speaking: "caught mid-sentence, lips parted, one hand raised to make a point",
-    happy: "a broad, triumphant, delighted smile, eyes bright, good news written across the face",
-    angry: "narrowed eyes, jaw set, a sharp warning gesture, plainly furious at bad news",
-    sly: "a sly conspiratorial half-smile and a knowing wink, leaning in close as if sharing a secret, one finger raised briefly",
-    idle: "a relaxed, unguarded moment, looking off to one side, lost in thought"
-  };
-  function personaPrompt(subject, mood) {
+  // Mood wording and each persona's looks come from the server (persona_sheet.py): this page writes none of a look itself.
+  const PERSONA_MOODS = {};
+  const useLib = res => { Object.keys(PERSONA_MOODS).forEach(k => delete PERSONA_MOODS[k]); Object.assign(PERSONA_MOODS, (res && res.role_moods) || {}); };
+  // A persona's prompt at one look (Taipan has only "clean") from their Persona Sheet, "" when there is no full sheet.
+  function lookPrompt(subject, look, mood) {
+    const lp = ((((M.lib || {}).look_prompts) || {})[subject] || {})[look];
+    return lp ? lp[0] + (mood ? ", " + mood : "") + lp[1] : "";
+  }
+  const personaLooks = subject => Object.keys((((M.lib || {}).look_prompts) || {})[subject] || {});
+  // The look a prompt is the stock wording of (with or without a mood), "" when it is your own words.
+  function personaLook(subject, prompt) {
+    const moods = [undefined].concat(Object.keys(PERSONA_MOODS));
+    return personaLooks(subject).find(l => moods.some(r => prompt === personaPrompt(subject, r, l))) || "";
+  }
+  function personaPrompt(subject, mood, look) {
     const base = (CFG.characters[subject] || {}).portrait_prompt || "";
     const clause = PERSONA_MOODS[mood];
+    if (look) return lookPrompt(subject, look, clause);
     if (!clause || !base) return base;
     const at = base.indexOf(", romanticized");
     return at > 0 ? base.slice(0, at) + ", " + clause + base.slice(at) : base + ", " + clause;
@@ -567,8 +635,18 @@
     return p;
   }
   const slug = t => String(t || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30);
-  const newRecipe = () => ({ id: "r" + Math.random().toString(36).slice(2, 9), name: "New recipe", kind: M.kind || "persona", subjects: [], roles: [], by: "subject",
-    count: 3, mood: "", pose: true, tag: "", last_run: "", last_made: 0 });
+  const newRecipe = () => ({ id: "r" + Math.random().toString(36).slice(2, 9), name: "New recipe", kind: M.kind || "persona", subjects: [], roles: [], matchTags: "", by: "subject",
+    count: 3, mood: "", pose: true, tag: "", exact: false, cast: [], last_run: "", last_made: 0 });
+  // The Chronicle's poster paintings (group_shot.py): a chosen cast, left to right, wide for screens and tall for phones.
+  const GROUP_SHAPES = { finale: "30:17", finale_tall: "13:28" };
+  const isGroup = r => r.kind === "scene" && r.subjects.length > 0 && r.subjects.every(s => GROUP_SHAPES[s]);
+  const GROUP_MAX = 6;
+  function castPicker(d) {
+    const people = subjectsFor("persona"), picked = d.cast || [];
+    const rows = Array.from({ length: GROUP_MAX }, (_, i) => `<label>${i + 1}<select data-mlreccast="${i}"><option value="">${i < 2 ? "Choose…" : "Nobody"}</option>${people.map(([k, n]) => `<option value="${e(k)}"${picked[i] === k ? " selected" : ""}${picked.includes(k) && picked[i] !== k ? " disabled" : ""}>${e(n)}</option>`).join("")}</select></label>`).join("");
+    return `<div class="ml-rec-pick"><div class="ml-rec-pickhead"><b>Cast of the poster</b> <small>${picked.length} chosen, left to right (2 to ${GROUP_MAX})</small></div>
+      <div class="ml-rec-grid">${rows}</div><p class="help">Four hold their faces best; six is the most. Each one is painted from their own picture in this library. Wide is for screens, tall for phones.</p></div>`;
+  }
   const personRole = r => !!r && (["keeper", "shipmaster", "mayor", "taxlady"].includes(r) || r.startsWith("mayor_"));
 
   function recTargets(r) {
@@ -583,30 +661,50 @@
     return out;
   }
   const recRoleOk = (r, t, roles) => t.role ? roles.includes(t.role) : (r.roles.length ? roles.some(x => r.roles.includes(x)) : true);
+  // A recipe can also require tags on top of role, so "idle + hungry" counts separately from plain idle.
+  const recTagsNeeded = r => String(r.matchTags || "").split(",").map(s => s.trim()).filter(Boolean);
+  const tagsOk = (need, names) => need.every(n => names.some(x => String(x).toLowerCase() === n.toLowerCase()));
   // A recipe's own role stands for one exact picture: the real role it is filed under plus the tags that tell it apart
   // from her other pictures (a desk tell is role idle + tag hungry, not every idle picture). Null for an ordinary role.
   const recSpec = (r, t) => { const sp = scenePrompt(r.kind, t.s, t.role); return sp && sp.role ? { role: sp.role, need: sp.need || [], not: sp.not || [] } : null; };
-  const specHit = (sp, roles, tags) => (roles || []).includes(sp.role) && sp.need.every(n => (tags || []).includes(n)) && sp.not.every(n => !(tags || []).includes(n));
+  const specHit = (sp, roles, tags) => (roles || []).includes(sp.role) && sp.need.every(n => tagNames({ roles, tags }).includes(n)) && sp.not.every(n => !(tags || []).includes(n));
   function recPics(r, t) {
-    const sp = recSpec(r, t);
+    const sp = recSpec(r, t), need = recTagsNeeded(r);
     return items().filter(i => i.type === "image" && !i.missing && i.kind === r.kind && i.subject === t.s
-      && (sp ? specHit(sp, i.roles, i.tags) : recRoleOk(r, t, i.roles)));
+      && (sp ? specHit(sp, i.roles, i.tags) : recRoleOk(r, t, i.roles) && tagsOk(need, tagNames(i))));
   }
   const ACTIVE = ["waiting", "running", "cancelling"];
+  // The server's own test (media.py) for a prompt that reads as NSFW. Clean pictures are filed as family-friendly
+  // with nobody reading the prompt first, so such a prompt is never queued as one.
+  const rudeWords = () => M.lib && M.lib.nsfw_words ? new RegExp(M.lib.nsfw_words, "i") : null;
+  function cleanHeld(r, t) {
+    const rude = rudeWords();
+    if (!rude) return false;
+    const pr = recPrompts(r, t), own = r.pose && pr.variants;
+    return (own && own.length ? own : [pr.prompt || ""]).some(p => rude.test(p));
+  }
   function recPlan(r) {
     return recTargets(r).map(t => {
       const have = recPics(r, t).filter(i => i.enabled);
-      const sp = recSpec(r, t);
+      const sp = recSpec(r, t), need = recTagsNeeded(r);
       const pending = M.jobs.filter(j => j.type !== "video" && j.nsfw !== "yes" && ACTIVE.includes(j.status) && j.kind === r.kind && j.subject === t.s
-        && (sp ? specHit(sp, j.roles, j.tags) : recRoleOk(r, t, j.roles || [])))
+        && (sp ? specHit(sp, j.roles, j.tags) : recRoleOk(r, t, j.roles || []) && tagsOk(need, tagNames(j))))
         .reduce((sum, j) => sum + Math.max(0, (j.count || 0) - (j.done || 0) - (j.failed || 0)), 0);
-      const short = Math.max(0, r.count - have.length - pending);
+      // Exact: no gap-finding, just the number asked for.
+      let short = r.exact ? Math.max(0, r.count || 0) : Math.max(0, r.count - have.length - pending), held = 0;
+      if (short && cleanHeld(r, t)) { held = short; short = 0; }
+      if (isGroup(r) && (r.cast || []).length < 2) short = 0;
       const label = subjectName(r.kind, t.s) + (t.role ? " · " + roleName(r.kind, t.role) : "");
-      return { t, label, have: have.length, pending, short };
+      return { t, label, have: have.length, pending, short, held };
     });
   }
 
   function recPrompts(r, t) {
+    if (isGroup(r)) {       // the game writes this prompt when it queues, from the cast (the mood goes along as extra wording)
+      const who = (r.cast || []).map(k => subjectName("persona", k)).join(", ");
+      const say = (t.s === "finale_tall" ? "Tall phone poster" : "Wide poster") + ", battle on the quay: " + (who || "nobody yet") + ".";
+      return { prompt: say, aspect: GROUP_SHAPES[t.s], person: false, fixed: true, tags: ["chronicle", "chronicle-finale"], variants: null };
+    }
     // Port Authority result art has its own wide framing.
     const sp = scenePrompt(r.kind, t.s, t.role);
     if (sp) return { prompt: sp.clean, aspect: sp.aspect || "16:9", person: false,
@@ -628,8 +726,8 @@
   function recipesPanel() {
     const R = M.rec; if (!R.open) return "";
     const d = R.draft;
-    const list = M.recipes.map(x => `<button type="button" data-mlrec="pick" data-id="${e(x.id)}" class="${d && d.id === x.id ? "on" : ""}"><b>${e(x.name)}</b><small>${e((kinds()[x.kind] || {}).label || x.kind)} · ${x.count + " each"}${x.last_run ? " · ran " + e(x.last_run) : ""}</small></button>`).join("");
-    let form = `<p class="help">Pick a recipe, or start a new one. A recipe counts what is already filed or waiting on the farm and paints only what is short.</p>`, prev = "";
+    const list = M.recipes.map(x => `<button type="button" data-mlrec="pick" data-id="${e(x.id)}" class="${d && d.id === x.id ? "on" : ""}"><b>${e(x.name)}</b><small>${e((kinds()[x.kind] || {}).label || x.kind)} · ${x.exact ? "exactly " : ""}${x.count + " each"}${x.last_run ? " · ran " + e(x.last_run) : ""}</small></button>`).join("");
+    let form = `<p class="help">Pick a recipe, or start a new one. A recipe counts what is already filed or waiting on the farm and paints only what is short, unless it is set to <b>exact count</b>: then it just makes the number you set.</p>`, prev = "";
     if (d) {
       const K = kinds()[d.kind] || { roles: [], one: "Subject", label: d.kind };
       const subs = subjectsFor(d.kind);
@@ -646,11 +744,18 @@
         <button type="button" class="link" data-mlrec="allsubs">all</button><button type="button" class="link" data-mlrec="nosubs">none</button>
         ${ports.length ? `<select data-mlrecport="1"><option value="">By home port…</option>${ports.map(p => `<option value="${e(p)}">${e(subjectName("port", p))}</option>`).join("")}</select>` : ""}</div>
         <div class="ml-rec-checks">${subs.map(([k, n]) => `<label class="ml-check"><input type="checkbox" data-mlrecsub="${e(k)}"${d.subjects.includes(k) ? " checked" : ""}> ${e(n)}</label>`).join("")}</div></div>
+      ${isGroup(d) ? castPicker(d) : ""}
       ${K.roles.length ? `<div class="ml-rec-pick"><div class="ml-rec-pickhead"><b>Roles</b> <small>${d.roles.length ? d.roles.length + " chosen" : "any role"}</small>
         <button type="button" class="link" data-mlrec="allroles">all</button><button type="button" class="link" data-mlrec="noroles">none</button></div>
-        <div class="ml-rec-checks">${K.roles.concat(d.kind === "persona" ? Object.entries(virtualRoles()) : []).map(([k, n]) => `<label class="ml-check" title="${e(n)}"><input type="checkbox" data-mlrecrole="${k}"${d.roles.includes(k) ? " checked" : ""}> ${e(n.split(":")[0])}</label>`).join("")}</div></div>` : ""}
+        <div class="ml-rec-checks">${K.roles.concat(d.kind === "persona" ? Object.entries(virtualRoles()) : []).map(([k, n]) => `<label class="ml-check" title="${e(n)}"><input type="checkbox" data-mlrecrole="${k}"${d.roles.includes(k) ? " checked" : ""}> ${e(shortRole(d.kind, n))}</label>`).join("")}</div></div>` : ""}
+      <div class="ml-rec-grid">
+        <label class="wide">Also require tags <small>(comma separated; only a picture carrying all of them, as a tag or a role, counts as "have", and new ones are tagged with them too — e.g. role idle + tag hungry)</small><input type="text" value="${e(d.matchTags || "")}" data-mlrecf="matchTags" placeholder="e.g. hungry"></label>
+      </div>
       <div class="ml-rec-sliders">
-        <label>Pictures each <b id="mlrecv-count">${d.count}</b><input type="range" min="0" max="20" value="${d.count}" data-mlrecf="count"></label></div>
+        ${d.exact
+          ? `<label>Pictures each, exactly<input type="number" min="0" max="500" step="1" value="${d.count}" data-mlrecf="count"></label>`
+          : `<label>Pictures each <b id="mlrecv-count">${d.count}</b><input type="range" min="0" max="20" value="${d.count}" data-mlrecf="count"></label>`}</div>
+      <div class="ml-rec-grid"><label class="ml-check wide"><input type="checkbox" data-mlrecf="exact"${d.exact ? " checked" : ""}> Exact count: make exactly this number every run (ignore what is already filed or queued, no gap-filling)</label></div>
       <div class="ml-rec-grid">
         <label class="wide">Mood or extra wording <small>(optional, added to every prompt)</small><input type="text" value="${e(d.mood)}" data-mlrecf="mood" placeholder="e.g. hungry, a hungry predatory smile"></label>
         <label>Tag new pictures<input type="text" value="${e(d.tag)}" data-mlrecf="tag" placeholder="${e(slug(d.name) || "recipe")}"></label>
@@ -659,17 +764,19 @@
       <div class="row"><button type="button" class="primary" data-mlrec="save">${saved ? "Save" : "Save recipe"}</button>
         <button type="button" data-mlrec="dup">Save as copy</button>${saved ? `<button type="button" class="danger" data-mlrec="del">Delete</button>` : ""}</div>`;
       const rows = plan.filter(p => p.short || p.pending).slice(0, 80);
+      const held = plan.filter(p => p.held), heldN = held.reduce((a, p) => a + p.held, 0);
       const first = plan.filter(p => p.short).slice(0, 4).map(p => { const pr = recPrompts(d, p.t);
         return `<details class="ml-rec-pr"><summary>${e(p.label)}</summary><p class="mono">${e(pr.prompt)}</p></details>`; }).join("");
-      prev = `<h3>Preview <small>${plan.length} target${plan.length === 1 ? "" : "s"} · ${total ? `<b>${total}</b> picture${total === 1 ? "" : "s"} short` : "nothing short"}</small></h3>
-        ${rows.length ? `<div class="ml-covwrap ml-rec-table"><table class="ml-covtable"><thead><tr><th></th><th>Have</th><th>Waiting</th><th>Short</th></tr></thead><tbody>${rows.map(p => `<tr><th>${e(p.label)}</th>
-          <td>${p.have}</td><td>${p.pending || "–"}</td><td class="${p.short ? "ml-short" : ""}">${p.short}</td></tr>`).join("")}</tbody></table></div>` : `<p class="help">Everything is at or above target (counting pictures waiting on the farm).</p>`}
+      prev = `<h3>Preview <small>${plan.length} target${plan.length === 1 ? "" : "s"} · ${total ? `<b>${total}</b> picture${total === 1 ? "" : "s"} ${d.exact ? "to make" : "short"}` : (d.exact ? "set a number above 0" : "nothing short")}</small></h3>
+        ${heldN ? `<p class="help ml-short"><b>${heldN} picture${heldN === 1 ? "" : "s"} held back:</b> the prompt is not family-friendly yet. Reword it by hand for ${held.slice(0, 12).map(p => e(p.label)).join(", ")}${held.length > 12 ? ` and ${held.length - 12} more` : ""}.</p>` : ""}
+        ${rows.length ? `<div class="ml-covwrap ml-rec-table"><table class="ml-covtable"><thead><tr><th></th><th>Have</th><th>Waiting</th><th>${d.exact ? "Will queue" : "Short"}</th></tr></thead><tbody>${rows.map(p => `<tr><th>${e(p.label)}</th>
+          <td>${p.have}</td><td>${p.pending || "–"}</td><td class="${p.short ? "ml-short" : ""}">${p.short}</td></tr>`).join("")}</tbody></table></div>` : heldN ? "" : `<p class="help">Everything is at or above target (counting pictures waiting on the farm).</p>`}
         ${first ? `<p class="help">Prompts for the first few:</p>${first}` : ""}
         ${d.kind === "persona" && ((M.lib || {}).scene_notes || []).length ? `<p class="help">Left out: ${((M.lib || {}).scene_notes || []).map(e).join(" ")}</p>` : ""}
         <div class="row"><button type="button" class="primary" data-mlrec="run"${total && !R.busy ? "" : " disabled"}>${R.busy ? e(R.prog || "Queueing…") : `Queue ${total} picture${total === 1 ? "" : "s"}`}</button>
-          <span class="help">Only the shortfall is queued, so running it again won't double up.</span></div>`;
+          <span class="help">${d.exact ? "Exact count: every run queues these numbers again, so running it twice makes twice as many." : "Only the shortfall is queued, so running it again won't double up."}</span></div>`;
     }
-    return `<section class="card ml-recipes"><h2>Recipes <small>fill to target</small> <button type="button" class="link" data-mlrec="close">close</button></h2>
+    return `<section class="card ml-recipes"><h2>Recipes <small>fill to target, or exact count</small> <button type="button" class="link" data-mlrec="close">close</button></h2>
       <div class="ml-rec-cols"><div class="ml-rec-list">${list}<button type="button" data-mlrec="new" class="primary">+ New recipe</button></div><div class="ml-rec-edit">${form}</div></div>${prev}</section>`;
   }
   function drawRec() { const el = document.querySelector(".ml-recipes"); if (el) el.outerHTML = recipesPanel(); else redraw(); }
@@ -682,10 +789,19 @@
     const d = M.rec.draft, R = M.rec;
     await load(true);                     // fresh counts, including anything the farm has finished or queued since
     const plan = recPlan(d), total = plan.reduce((a, p) => a + p.short, 0);
-    if (!total) { toast("Nothing is short."); return drawRec(); }
+    if (!total) { toast(plan.some(p => p.held) ? "The prompts are not family-friendly yet: reword them by hand first." : d.exact ? "Set a number above 0 first." : "Nothing is short."); return drawRec(); }
     if (total > 60 && !confirm(`This queues ${total} pictures on the farm. Go ahead?`)) return;
-    R.busy = true; let made = 0, failed = 0, last = "";
-    const tag = d.tag || slug(d.name) || "recipe";
+    R.busy = true;
+    const { made, failed, last } = await recQueue(d, plan, text => { R.prog = text; drawRec(); });
+    R.busy = false; R.prog = "";
+    toast(failed ? `Queued ${made}; ${failed} were refused (${last}).` : `Queued ${made} picture${made === 1 ? "" : "s"}. They file themselves as they finish.`, !!failed);
+    return load(true);
+  }
+  // Queue everything a plan says is short, then note on a saved recipe when it ran.
+  async function recQueue(d, plan, progress) {
+    const total = plan.reduce((a, p) => a + p.short, 0);
+    let made = 0, failed = 0, last = "";
+    const tag = d.tag || slug(d.name) || "recipe", need = recTagsNeeded(d);
     for (const p of plan) {
       if (!p.short) continue;
       const pr = recPrompts(d, p.t), pool = pr.person ? POSES : CAMERAS;
@@ -695,20 +811,19 @@
       const own = pr.variants;
       const jobs = d.pose && own?.length ? Array.from({ length: short }, (_, i) => [1, own[(have + pending + i) % own.length]])
         : d.pose && !pr.fixed ? Array.from({ length: short }, (_, i) => [1, pr.prompt + ", " + pool[(have + pending + i) % pool.length]])
-        : Array.from({ length: Math.ceil(short / 8) }, (_, i) => [Math.min(8, short - i * 8), pr.prompt]);
+        : Array.from({ length: Math.ceil(short / 8) }, (_, i) => [Math.min(8, short - i * 8), pr.prompt]);      // the farm takes at most 8 in one job
       for (const [count, prompt] of jobs) {
         if (!prompt) continue;
-        const tags = pr.tags ? pr.tags.join(", ") : tag;
-        const res = await api("media/generate", { kind: d.kind, subject: p.t.s, roles, prompt, aspect: pr.aspect, count, nsfw: "no", tags });
+        const tags = pr.tags ? pr.tags.join(", ") : [tag].concat(need).filter(Boolean).join(", ");
+        const group = isGroup(d) ? { cast: d.cast, prompt: d.mood } : {};
+        const res = await api("media/generate", Object.assign({ kind: d.kind, subject: p.t.s, roles, prompt, aspect: pr.aspect, count, nsfw: "no", tags, require_clean: true }, group));
         if (res.ok) made += count; else { failed += count; last = res.error || last; }
-        R.prog = "Queued " + made + " of " + total + "…"; drawRec();
+        progress(`Queued ${made} of ${total}…`);
       }
     }
-    R.busy = false; R.prog = "";
     { const n = new Date(), p2 = x => String(x).padStart(2, "0"); d.last_run = `${n.getFullYear()}-${p2(n.getMonth() + 1)}-${p2(n.getDate())} ${p2(n.getHours())}:${p2(n.getMinutes())}`; } d.last_made = made;
     if (M.recipes.some(x => x.id === d.id)) await recStore(M.recipes.map(x => x.id === d.id ? Object.assign({}, d) : x));
-    toast(failed ? `Queued ${made}; ${failed} were refused (${last}).` : `Queued ${made} picture${made === 1 ? "" : "s"}. They file themselves as they finish.`, !!failed);
-    return load(true);
+    return { made, failed, last };
   }
   function recClick(el) {
     const d = el.dataset, R = M.rec, dr = R.draft;
@@ -733,6 +848,12 @@
   }
   function recField(el, ev) {
     const d = el.dataset, dr = M.rec.draft; if (!dr) return;
+    if (d.mlreccast !== undefined) {
+      const cast = Array.from({ length: GROUP_MAX }, (_, i) => (dr.cast || [])[i] || "");
+      cast[Number(d.mlreccast)] = el.value;
+      dr.cast = cast.filter(Boolean);
+      return drawRec();
+    }
     if (d.mlrecsub !== undefined) { dr.subjects = dr.subjects.filter(x => x !== d.mlrecsub); if (el.checked) dr.subjects.push(d.mlrecsub); return drawRec(); }
     if (d.mlrecrole !== undefined) { dr.roles = dr.roles.filter(x => x !== d.mlrecrole); if (el.checked) dr.roles.push(d.mlrecrole); return drawRec(); }
     if (d.mlrecport !== undefined) {
@@ -785,6 +906,7 @@
     const found = !M.pickOpen ? [] : items().filter(i => i.type === "image" && i.prompt && (!q || [i.title, i.subject, i.prompt, i.tags.join(" ")].join(" ").toLowerCase().includes(q)))
       .sort(byAdded).slice(0, 6);
     const noSeed = src && src.seed == null;
+    const looks = kind === "persona" ? personaLooks(subject) : [], lookNow = looks.length ? personaLook(subject, g.prompt) : "";
     return `<div class="ml-dcols"><div class="ml-dleft">
       ${src ? `<div class="ml-src"><img src="${e(src.url)}" alt=""><div><b>${e(src.title || subjectName(src.kind, src.subject))}</b><small>${e(subjectName(src.kind, src.subject))}${src.seed != null ? " · seed " + e(src.seed) : ""}</small>
         <div class="row"><button type="button" data-mlquickredo="${e(src.id)}" data-mode="same" class="${noSeed ? "none" : ""}" title="Same prompt, same seed">↻ Regen</button>
@@ -800,7 +922,9 @@
         <label>Kind<select data-mlgenf="kind">${KIND_ORDER.filter(k => kinds()[k]).map(k => `<option value="${k}"${k === kind ? " selected" : ""}>${e(kinds()[k].one)}</option>`).join("")}</select></label>
         <label>${e(K.one || "Subject")}<select data-mlgenf="subject">${subs.map(([k, n]) => `<option value="${e(k)}"${k === subject ? " selected" : ""}>${e(n)}</option>`).join("")}</select></label>
         <label>Shape<select data-mlgenf="aspect">${aspects.map(a => `<option${a === g.aspect ? " selected" : ""}>${e(a)}</option>`).join("")}</select></label>
+        ${looks.length ? `<label>Look<select data-mlgenf="look" title="The stock prompt at this look, from the persona's card. Picking one replaces the prompt.">${lookNow ? "" : '<option value="" selected>Your own wording</option>'}${looks.map(l => `<option value="${e(l)}"${l === lookNow ? " selected" : ""}>${e(l[0].toUpperCase() + l.slice(1))}</option>`).join("")}</select></label>` : ""}
         <label>How many<input type="number" min="1" max="8" value="${g.count}" data-mlgenf="count"></label>
+        <label class="ml-check"><input type="checkbox" data-mlgenf="pose"${g.pose ? " checked" : ""}> Vary the pose or camera for each picture</label>
         <label class="wide">Tags<input type="text" value="${e(g.tags)}" data-mlgenf="tags" placeholder="night, rain, close-up"></label>
       </div>
       ${K.roles.length ? `<details class="ml-rolesbox"${g.roles.length ? "" : " open"}><summary>Roles <small>${g.roles.length ? g.roles.map(r => e(roleName(kind, r))).join(", ") : "any"}</small></summary><div class="ml-roles">${K.roles.map(([k, n]) => `<label class="ml-check"><input type="checkbox" data-mlgenrole="${k}"${g.roles.includes(k) ? " checked" : ""}> ${e(n)}</label>`).join("")}</div></details>` : ""}
@@ -835,7 +959,7 @@
   }
 
   function jobsPill() {
-    if (!M.jobs.length) return "";
+    if (!M.jobs.length && !M.jobsPop) return "";
     const active = M.jobs.filter(j => LIVE.includes(j.status)), q = M.queue || {};
     const label = active.length ? `⏳ Farm: ${active.length} job${active.length === 1 ? "" : "s"}${q.total_eta_s ? " · " + eta(q.total_eta_s) : ""}` : "Farm idle";
     return `<div class="ml-jobspill"><button type="button" data-mljobspop="1" class="${active.length ? "busy" : ""}">${label}</button>
@@ -866,7 +990,8 @@
     const top = `<div class="ml-qtop"><b>Render queue</b>${live ? `<button type="button" class="danger" data-mlq="cancel_all|">Stop all</button>` : ""}
       <span>Pictures run first, so they never wait behind a clip; the queue survives a restart.</span></div>`;
     const lanes = laneBlock("picture", "Pictures") + laneBlock("video", "Videos") || '<p class="help">Nothing waiting.</p>';
-    const shown = M.jobsOpen ? finishedRows.slice(0, 10) : [];
+    // Needs Attention opens the queue on the failed jobs, however far down the finished list they are.
+    const shown = M.jobsFailed ? finishedRows.filter(j => !j.handled && (j.status === "failed" || (j.status === "done" && j.failed))) : M.jobsOpen ? finishedRows.slice(0, 10) : [];
     const toggle = finishedRows.length ? `<div class="ml-lane-h"><button type="button" class="link ml-jobs-toggle" data-mljobs="1">${M.jobsOpen ? "hide finished" : `show ${finishedRows.length} finished`}</button>${M.jobsOpen ? `<button type="button" class="link" data-mlq="clear|">clear</button>` : ""}</div>` : "";
     const done = shown.length ? `<ul class="ml-jobs">${shown.map(j => `<li class="${e(j.status)}"><b>${e(subjectName(j.kind, j.subject))}</b> <span>${j.type === "video" ? "▶ " : ""}${j.done}/${j.count}${j.failed ? `, ${j.failed} failed` : ""} · ${e(j.status)}</span>${j.error ? `<small>${e(j.error)}</small>` : ""}</li>`).join("")}</ul>` : "";
     return top + lanes + toggle + done;
@@ -937,7 +1062,7 @@
           ? `<input type="text" data-mlfield="subject" value="${e(i.subject)}" placeholder="lower_case_key">`
           : `<select data-mlfield="subject"><option value="">(none)</option>${subs.map(([k, n]) => `<option value="${e(k)}"${k === i.subject ? " selected" : ""}>${e(n)}</option>`).join("")}</select>`}</label>
         ${K.roles.length ? `<div class="ml-roles"><span>Roles <small>(none ticked = any)</small></span>${K.roles.map(([k, n]) =>
-          `<label class="ml-check" title="${e(n)}"><input type="checkbox" data-mlrole="${k}"${i.roles.includes(k) ? " checked" : ""}> ${e(n.split(":")[0])}</label>`).join("")}</div>` : ""}
+          `<label class="ml-check" title="${e(n)}"><input type="checkbox" data-mlrole="${k}"${i.roles.includes(k) ? " checked" : ""}> ${e(shortRole(i.kind, n))}</label>`).join("")}</div>` : ""}
         <label>Title<input type="text" data-mlfield="title" value="${e(i.title)}" maxlength="80"></label>
         <label>Tags<input type="text" data-mlfield="tags" value="${e(i.tags.join(", "))}" placeholder="comma, separated"></label>
         <label>Weight in random picks <b>${i.weight}</b><input type="range" min="1" max="10" value="${i.weight}" data-mlfield="weight"></label>
@@ -972,9 +1097,9 @@
     return `<div class="card ml-bulk"><b>${M.sel.size} selected</b>
       <button type="button" data-mlbulk="on">In rotation</button><button type="button" data-mlbulk="off">Switch off</button>
       <button type="button" data-mlbulk="reviewed">Mark reviewed</button>
-      <input type="text" id="mlbulktag" placeholder="tag">
+      <input type="text" id="mlbulktag" list="mltaglist" placeholder="tag, or tag, tag for several">
       <button type="button" data-mlbulk="addtag">Add tag</button><button type="button" data-mlbulk="deltag">Remove tag</button>
-      ${K && K.roles.length ? `<select id="mlbulkrole">${K.roles.map(([k, n]) => `<option value="${k}">${e(n.split(":")[0])}</option>`).join("")}</select>
+      ${K && K.roles.length ? `<select id="mlbulkrole">${K.roles.map(([k, n]) => `<option value="${k}">${e(shortRole(M.kind, n))}</option>`).join("")}</select>
         <button type="button" data-mlbulk="addrole">Add role</button><button type="button" data-mlbulk="delrole">Remove role</button>` : ""}
       ${M.kind ? `<select id="mlbulkmove">${subjectsFor(M.kind).map(([k, n]) => `<option value="${e(k)}">${e(n)}</option>`).join("")}</select>
         <button type="button" data-mlbulk="move">Move to</button>` : ""}
@@ -1090,7 +1215,13 @@
     if (d.mlview !== undefined) { M.type = d.mlview; M.sel.clear(); return redraw(); }
     if (d.mlstatus) { M.type = M.type === d.mlstatus ? "" : d.mlstatus; M.sel.clear(); return redraw(); }
     if (d.mlmotion !== undefined) { M.motion = d.mlmotion; if (M.motion && M.type !== "video" && M.type !== "pair") M.type = "video"; M.sel.clear(); return redraw(); }
-    if (d.mltag !== undefined) { M.tag = d.mltag; M.sel.clear(); return redraw(); }
+    if (d.mltag !== undefined) {
+      const list = tagList(M.tag), ix = list.indexOf(d.mltag);
+      if (ix >= 0) list.splice(ix, 1); else list.push(d.mltag);
+      M.tag = list.join(", ");
+      M.sel.clear(); return redraw();
+    }
+    if (d.mltagx !== undefined) { M.tag = tagList(M.tag).filter(t => t !== d.mltagx).join(", "); M.sel.clear(); return redraw(); }
     if (d.mlchipx) {
       const f = d.mlchipx;
       if (f === "port") M.port = ""; else if (f === "job") M.job = "";
@@ -1131,13 +1262,16 @@
     if (d.mlstart) {
       const src = byId(M.drawer.src), g = M.gen;
       if (d.mlstart === "blank") g.prompt = "";
-      else if (d.mlstart === "stock") g.prompt = defaultPrompt(g.kind, g.subject);
+      else if (d.mlstart === "stock") {
+        const look = g.kind === "persona" ? personaLook(g.subject, g.prompt) : "";
+        g.prompt = look ? personaPrompt(g.subject, undefined, look) : defaultPrompt(g.kind, g.subject);
+      }
       else if (d.mlstart === "src" && src) g.prompt = src.prompt || "";
       return redraw();
     }
     if (d.mlpickopen) { M.pickOpen = !M.pickOpen; return redraw(); }
     if (d.mluse) { const it = byId(d.mluse); if (it) { M.pickOpen = false; M.pickQ = ""; openGen(it); redraw(); } return; }
-    if (d.mljobspop) { M.jobsPop = !M.jobsPop; return redraw(); }
+    if (d.mljobspop) { M.jobsPop = !M.jobsPop; M.jobsFailed = false; return redraw(); }
     if (d.mlreview) { M.review = !M.review; M.sel.clear(); return redraw(); }
     if (d.mlreviewall) { M.review = true; M.kind = ""; M.subject = ""; M.role = ""; M.sel.clear(); return redraw(); }
     if (d.mlkind !== undefined) { M.kind = d.mlkind; M.subject = ""; M.role = ""; M.tag = ""; M.sel.clear(); return redraw(); }
@@ -1239,7 +1373,7 @@
       M.last = id;
       return redraw();
     }
-    if (d.mljobs) { M.jobsOpen = !M.jobsOpen; try { localStorage.setItem("ml.jobsOpen", M.jobsOpen ? "1" : "0"); } catch (_) {} return redraw(); }
+    if (d.mljobs) { M.jobsOpen = !M.jobsOpen; M.jobsFailed = false; try { localStorage.setItem("ml.jobsOpen", M.jobsOpen ? "1" : "0"); } catch (_) {} return redraw(); }
     if (d.mlrules) { M.rulesOpen = !M.rulesOpen; return redraw(); }
     if (d.mlscan) {
       const res = await api("media/scan", {});
@@ -1250,13 +1384,30 @@
     if (d.mlgo) {
       const [kind, subject] = d.mlgo.split("|");
       const prompt = ($("mlgenprompt") || {}).value || M.gen.prompt;
+      const body = { kind, subject, roles: M.gen.roles.slice(), prompt, aspect: M.gen.aspect, count: M.gen.count, nsfw: "no", tags: M.gen.tags,
+        reference_id: $("mlidentity")?.checked ? M.drawer.src : "", master: !!$("mlmaster")?.checked };
       el.disabled = true;
-      const res = await api("media/generate", { kind, subject, roles: M.gen.roles, prompt, aspect: M.gen.aspect,
-        count: M.gen.count, nsfw: "no", tags: M.gen.tags,
-        reference_id: $("mlidentity")?.checked ? M.drawer.src : "", master: !!$("mlmaster")?.checked });
+      if (!M.gen.pose || !prompt.trim()) {
+        const res = await api("media/generate", body);
+        el.disabled = false;
+        toast(res.ok ? res.msg : res.error, !res.ok);
+        if (res.ok) return load(true);
+        return;
+      }
+      // One job per picture, each with its own pose. Counting what the subject already has moves the next run on to new poses.
+      const pool = kind === "persona" || kind === "captain" || body.roles.some(personRole) ? POSES : CAMERAS;
+      const mine = x => x.kind === kind && x.subject === subject;
+      const have = items().filter(i => i.type === "image" && mine(i)).length
+        + M.jobs.filter(j => j.type !== "video" && ACTIVE.includes(j.status) && mine(j)).reduce((a, j) => a + Math.max(0, (j.count || 0) - (j.done || 0) - (j.failed || 0)), 0);
+      const base = stripPose(prompt.trim());
+      let made = 0, last = "";
+      for (let i = 0; i < body.count; i++) {
+        const res = await api("media/generate", Object.assign({}, body, { prompt: `${base}, ${pool[(have + i) % pool.length]}`, count: 1 }));
+        if (res.ok) made++; else last = res.error || last;
+      }
       el.disabled = false;
-      toast(res.ok ? res.msg : res.error, !res.ok);
-      if (res.ok) return load(true);
+      toast(made === body.count ? `Queued ${made} picture${made === 1 ? "" : "s"}, each with its own pose or camera.` : `Queued ${made} of ${body.count}. ${last}`, made !== body.count);
+      if (made) return load(true);
       return;
     }
     if (d.mlq !== undefined) {
@@ -1317,7 +1468,7 @@
       }
       const map = {
         on: [{ enabled: true }], off: [{ enabled: false }], reviewed: [{ reviewed: true }],
-        addtag: [{}, { add_tags: [tag] }], deltag: [{}, { remove_tags: [tag] }],
+        addtag: [{}, { add_tags: tagList(tag) }], deltag: [{}, { remove_tags: tagList(tag) }],
         addrole: [{}, { add_roles: [role] }], delrole: [{}, { remove_roles: [role] }],
         move: [{ kind: M.kind, subject: move }],
       }[op];
@@ -1342,6 +1493,7 @@
       if (d.mlf === "subject") { M.role = ""; }
       M.sel.clear();
       if (d.mlf === "q") { clearTimeout(M.timers.q); M.timers.q = setTimeout(redraw, 220); return; }
+      if (d.mlf === "tag" && ev.type === "input") { clearTimeout(M.timers.tag); M.timers.tag = setTimeout(redraw, 220); return; }
       return redraw();
     }
     if (d.mlupload && ev.type === "change") { upload(el.files); el.value = ""; return; }
@@ -1352,7 +1504,16 @@
       if (k === "aspect") { M.gen.aspect = el.value; M.gen.master = false; return redraw(); }
       if (k === "subject") { M.gen.subject = el.value; M.gen.forKey = ""; return redraw(); }
       if (k === "kind") { M.gen.kind = el.value; const sb = subjectsFor(el.value); M.gen.subject = sb[0] ? sb[0][0] : ""; M.gen.forKey = ""; return redraw(); }
-      M.gen[k] = k === "count" ? Math.max(1, Math.min(8, parseInt(el.value, 10) || 1)) : el.value;
+      if (k === "look") {
+        if (el.value) {
+          // Keep a mood only when the prompt carries one: the default role is ticked on a portrait that has none.
+          const was = personaLook(M.gen.subject, M.gen.prompt);
+          const mood = was && Object.keys(PERSONA_MOODS).find(r => M.gen.prompt === personaPrompt(M.gen.subject, r, was));
+          M.gen.prompt = personaPrompt(M.gen.subject, mood, el.value);
+        }
+        return redraw();
+      }
+      M.gen[k] = el.type === "checkbox" ? el.checked : k === "count" ? Math.max(1, Math.min(8, parseInt(el.value, 10) || 1)) : el.value;
       if (k === "count" && ev.type === "change") redraw();
       return;
     }
@@ -1375,12 +1536,13 @@
       if (M.gen.kind === "persona" && PERSONA_MOODS[d.mlgenrole]) {
         const pid = M.gen.forKey.split(":")[1] || "";
         const box = $("mlgenprompt"), now = (box && box.value) || M.gen.prompt;
-        const stock = [undefined].concat(Object.keys(PERSONA_MOODS)).some(r => now === personaPrompt(pid, r));
+        const look = personaLook(pid, now);
+        const stock = look || [undefined].concat(Object.keys(PERSONA_MOODS)).some(r => now === personaPrompt(pid, r));
         if (el.checked) {
-          if (!now.trim() || stock) M.gen.prompt = personaPrompt(pid, d.mlgenrole);
+          if (!now.trim() || stock) M.gen.prompt = personaPrompt(pid, d.mlgenrole, look);
           M.gen.roles = [d.mlgenrole]; M.gen.aspect = "3:4";
         } else if (stock) {
-          M.gen.prompt = personaPrompt(pid, M.gen.roles[0]);
+          M.gen.prompt = personaPrompt(pid, M.gen.roles[0], look);
         }
         return redraw();
       }
@@ -1411,7 +1573,7 @@
       }
       return;
     }
-    if (d.mlrecf !== undefined || d.mlrecsub !== undefined || d.mlrecrole !== undefined || d.mlrecport !== undefined) return recField(el, ev);
+    if (d.mlrecf !== undefined || d.mlreccast !== undefined || d.mlrecsub !== undefined || d.mlrecrole !== undefined || d.mlrecport !== undefined) return recField(el, ev);
     if (d.mlpickq) { M.pickQ = el.value; clearTimeout(M.timers.p); M.timers.p = setTimeout(redraw, 200); return; }
     if (d.mlvidf) {
       const k = d.mlvidf;
@@ -1485,11 +1647,87 @@
     m.addEventListener("change", onInput);
     m.addEventListener("keydown", onKey);
     m.addEventListener("mouseover", ev => { const v = ev.target.closest && ev.target.closest(".ml-tile video"); if (v) v.play().catch(() => {}); });
-    m.addEventListener("mouseout", ev => { const v = ev.target.closest && ev.target.closest(".ml-tile video"); if (v) v.pause(); });
+    // A fresh copy of the element once the pointer leaves drops the clip's download, not just its playback.
+    m.addEventListener("mouseout", ev => {
+      const v = ev.target.closest && ev.target.closest(".ml-tile video"); if (!v) return;
+      v.pause();
+      if (!v.poster) return;
+      const idle = v.cloneNode();
+      idle.muted = true;
+      v.replaceWith(idle);
+      v.removeAttribute("src"); v.load();
+    });
   });
 
+  /* Needs Attention. gaps(): how far each gap-filling recipe is from its target (exact-count recipes have no
+     target). fill(): queue one recipe's shortfall. twins() and queueTwins(): nothing to do in Taipan Trader (no
+     NSFW pictures, so no clean twins to make). show(): open the library on one thing, with every other filter cleared. */
+  async function refresh() {
+    const res = await api("media/library");
+    if (!res.ok) throw new Error(res.error || "Could not read the media library.");
+    M.lib = res; useLib(res); M.jobs = res.jobs || []; M.queue = res.queue || M.queue;
+    if (res.recipes) M.recipes = res.recipes;
+    if (!M.rulesDraft) M.rulesDraft = { rules: clone(res.rules), options: clone(res.options) };
+  }
+  async function gaps() {
+    await refresh();
+    return M.recipes.filter(r => !r.exact).map(r => {
+      const plan = recPlan(r), short = plan.filter(p => p.short + p.held > 0);
+      return { id: r.id, name: r.name, short: plan.reduce((n, p) => n + p.short, 0),
+        held: plan.reduce((n, p) => n + p.held, 0), targets: short.map(p => p.label) };
+    });
+  }
+  async function fill(id, progress) {
+    await refresh();                        // fresh counts, so nothing already queued is asked for twice
+    const r = M.recipes.find(x => x.id === id);
+    if (!r) throw new Error("That recipe is no longer saved.");
+    const d = clone(r);
+    return recQueue(d, recPlan(d), progress);
+  }
+  // Taipan Trader keeps no NSFW pictures, so there is never a clean twin to make. Kept for the Needs Attention page.
+  const twins = () => ({ ready: [], waiting: 0, byHand: 0 });
+  async function queueTwins() { return { made: 0, failed: 0, last: "" }; }
+  // Two more pictures for each overworked slot (attention.py), with the recipes' own prompts. A prompt that is
+  // not family-friendly yet is left for rewording by hand.
+  function fresh(slots) {
+    const rude = rudeWords();
+    const out = { ready: [], byHand: 0 };
+    slots.forEach(s => {
+      const d = { id: "fresh", name: "Fresh faces", kind: s.kind, subjects: [s.subject], roles: [s.role], by: "role", mode: "plain",
+        exact: true, clean: 0, nsfw: 0, count: 2, mood: "", pose: true, tag: "fresh-faces" };
+      const plan = recPlan(d), pr = plan.length ? recPrompts(d, plan[0].t) : null;
+      if (!pr || !pr.prompt || !rude || !plan[0].short) { out.byHand++; return; }
+      out.ready.push({ label: plan[0].label, d, pictures: 2 });
+    });
+    return out;
+  }
+  async function paintFresh(slots, progress) {
+    await refresh();
+    const { ready } = fresh(slots);
+    let made = 0, failed = 0, last = "";
+    for (const f of ready) {
+      const done = made;
+      const res = await recQueue(f.d, recPlan(f.d), () => progress(`Queueing ${f.label}…`));
+      made = done + res.made; failed += res.failed; last = res.last || last;
+    }
+    return { made, failed, last };
+  }
+  function show(want) {
+    Object.assign(M, { kind: "", subject: "", role: "", port: "", job: "", type: "", nsfw: "", review: false, tag: "", motion: "", q: "", cov: false, jobsPop: false, jobsFailed: false });
+    M.sel.clear(); M.drawer.open = false; M.vid.open = false; M.rec.open = false;
+    if (want.review) M.review = true;
+    if (want.coverage) M.cov = true;
+    if (want.jobs) { M.jobsPop = true; M.jobsFailed = !!want.failed; }
+    if (want.recipe) {
+      const r = M.recipes.find(x => x.id === want.recipe);
+      if (r) { M.kind = r.kind; M.rec = { open: true, draft: clone(r), busy: false, prog: "" }; }
+    }
+    const it = want.item && byId(want.item);
+    if (it) { M.kind = it.kind; M.sel.add(it.id); M.last = it.id; }
+  }
+
   window.SeaTraderMedia = {
-    render, recPlan, recPrompts, _state: M,   // recPlan and recPrompts are read by tests/tax_weather_recipe_test.cjs
+    render, recPlan, recPrompts, gaps, fill, twins, queueTwins, fresh, paintFresh, show, _state: M,   // recPlan and recPrompts are read by tests/tax_weather_recipe_test.cjs
     enter() { if (M.lib) load(true); },
     leave() { document.body.classList.remove("ml-active", "ml-navmin"); if (M.poll) { clearInterval(M.poll); M.poll = null; } },
   };

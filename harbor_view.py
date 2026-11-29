@@ -12,8 +12,10 @@ Visibility (Harbor View decision 1):
 Later slices (port prices, share rings, trades for the zoom popup) are held back at "public" until the finale.
 """
 import copy
+import math
 import engine
 import journal
+import stats
 
 # Prices at the start of the month, for "movers": kept from the last month's close (module memory; a restart
 # just starts the comparison again from the first prices seen).
@@ -28,7 +30,7 @@ def level(game):
     return "public"
 
 
-def view(game, present=(), seat_view=None):
+def view(game, present=(), seat_view=None, resume=None):
     s = game.s
     houses = {}
     for pid in s["order"]:
@@ -50,18 +52,36 @@ def view(game, present=(), seat_view=None):
     if lvl == "open" and len(s["order"]) == 1 and snapshot.get("me"):
         me = snapshot["me"]
         fields = ("id", "name", "firm", "port", "home", "dest", "ready", "cash", "bank", "debt", "worth",
-                  "ships", "storm", "battle", "fights", "jail", "legend", "customs", "promotion", "log")
+                  "ships", "storm", "battle", "fights", "jail", "legend", "robbery", "customs", "promotion", "log")
         out["focus"] = {k: me.get(k) for k in fields}
         out["voice"] = snapshot.get("voice") or {}
-    out["events"] = story_events(game, lvl)
+        out["campaign"] = campaign(game, me["id"])
+    if resume is None:
+        out["events"] = story_events(game, lvl)
+    else:
+        out["events"], out["delivery"] = delivery(game, lvl, resume)
     return out
+
+
+def campaign(game, pid):
+    p = game.s["players"][pid]
+    history = stats.voyage(game.s.get("game_id"), pid, running=game.s["phase"] != "ended")
+    me = (history or {}).get("me") or {}
+    estate = game.estate_view(p) or {}
+    return {"year": game.s["turn"] // 12 + 1, "home": engine.home_of(p),
+            "estate": {k: estate.get(k) for k in ("stage", "title")},
+            "history_available": bool(history),
+            "visits": {r["port"]: int(r["visits"]) for r in me.get("ports", []) if r.get("port") in engine.PORTS and r.get("visits", 0) > 0},
+            "routes": [{k: r[k] for k in ("origin", "dest", "count")} for r in me.get("routes", [])
+                       if r.get("origin") in engine.PORTS and r.get("dest") in engine.PORTS and r.get("count", 0) > 0]}
 
 
 STORY_TYPES = {"buy", "sell", "bank", "loan", "shares", "estate", "repair", "ship", "guns", "protect",
                "sail", "stay", "arrived", "depart", "offcourse", "storm", "seized", "ship_lost", "shipwreck",
-               "battle", "round", "won", "retreat", "broke_off", "plundered", "paid", "promotion", "promoted",
+               "battle", "round", "won", "ransom", "retreat", "broke_off", "plundered", "paid", "promotion", "promoted",
                "band", "patron", "jail", "released", "gift", "customs", "declare", "tax", "legend",
-               "sailed", "storm_report", "battle_result", "customs_open", "customs_declare"}
+               "sailed", "storm_report", "battle_result", "customs_open", "customs_declare",
+               "contract_taken", "contract_done", "robbery_story", "legend_story"}
 
 
 def story_events(game, lvl):
@@ -71,6 +91,10 @@ def story_events(game, lvl):
         return []
     with journal._lock:
         recent = list(journal._recent)
+    return story_rows(game, recent)[-80:]
+
+
+def story_rows(game, recent):
     rows = []
     for e in recent:
         if e.get("cat") in ("rejected", "dice", "admin") or e.get("type") not in STORY_TYPES:
@@ -82,9 +106,20 @@ def story_events(game, lvl):
                "pid": e["pid"], "port": e.get("port") or a.get("port"),
                "dest": e.get("dest") or a.get("dest"), "text": e.get("result") or e.get("msg") or "",
                "good": e.get("good") or a.get("good"), "qty": e.get("qty") or a.get("qty") or 0}
+        if e["type"] == "promotion" and e.get("promotion_id") is not None:
+            stored = next((r for r in game.s["players"][e["pid"]].get("promotions", []) if r.get("id") == e["promotion_id"]), None)
+            row["milestone"] = copy.deepcopy(stored or {"id": e["promotion_id"], "title": e.get("rank"), "port": row["port"]})
+        if e["type"] == "estate" and isinstance(e.get("stage"), int) and 1 <= e["stage"] <= 3:
+            row["port"] = engine.home_of(game.s["players"][e["pid"]])
+            row["milestone"] = {"stage": e["stage"], "title": engine.tx("estate.stage.{}".format(e["stage"])),
+                                "cost": e.get("cost"), "rep": e.get("rep")}
         for k in ("cash", "bank", "debt", "total"):
             if k in e:
                 row[k] = copy.deepcopy(e[k])
+        if e["type"] == "ship" and isinstance(e.get("ship"), str):
+            row["ship"] = e["ship"]
+        if e["type"] in ("contract_taken", "contract_done") and isinstance(e.get("contract"), dict):
+            row["commission"] = {k: copy.deepcopy(e["contract"][k]) for k in ("kind", "port", "good", "qty", "fee", "due") if k in e["contract"]}
         for k in ("origin", "sea", "ships", "welcome"):
             if k in e:
                 row[k] = e[k]
@@ -100,7 +135,93 @@ def story_events(game, lvl):
             if e.get("table_weather"):
                 row["passage"]["weather"] = copy.deepcopy(e["table_weather"])
         rows.append(row)
-    return rows[-80:]
+    return rows
+
+
+VISIT_KINDS = {"buy_lot": "buy", "buy_ship": "ship", "buy_gun": "guns", "buy_cannon": "guns", "fill_cannons": "guns"}
+VISIT_ACTIONS = {"buy", "sell", "bank", "loan", "shares", "repair", "ship", "guns", "dues", "gift"} | VISIT_KINDS.keys()
+
+
+def port_visit(game, departure, recent):
+    pid, port = departure["pid"], departure.get("origin")
+    end = departure["n"]
+
+    def collect(source):
+        start, arrival, actions = None, None, []
+        for event in reversed(source):
+            if event["n"] >= end or event.get("pid") != pid or event.get("cat") == "rejected":
+                continue
+            if event["type"] in ("arrived", "sailed"):
+                start = event["n"]
+                if event["type"] == "arrived" and event.get("port") == port:
+                    arrival = event.get("table_focus")
+                break
+            if event.get("port") == port and event["type"] in VISIT_ACTIONS:
+                actions.append(event)
+        return start, arrival, actions[::-1]
+
+    start, arrival, actions = collect(recent)
+    if start is None and (not recent or recent[0]["n"] > 1):
+        start, arrival, actions = collect(list(journal._iter(game.s["game_id"])))
+    report = {"port": port, "start": start, "end": end, "buy": {}, "sell": {}, "counts": {}, "dues": 0,
+              "bank_moves": {"deposit": 0, "withdraw": 0}}
+    for event in actions:
+        kind = VISIT_KINDS.get(event["type"], event["type"])
+        report["counts"][kind] = report["counts"].get(kind, 0) + 1
+        if kind in ("buy", "sell"):
+            good = event.get("good") or (event.get("a") or {}).get("good")
+            qty = event.get("qty") or (event.get("a") or {}).get("qty")
+            if good and isinstance(qty, (int, float)) and qty > 0:
+                cargo = report[kind]
+                cargo[good] = cargo.get(good, 0) + qty
+        elif kind == "dues":
+            report["dues"] += event.get("total") or 0
+        elif kind == "bank":
+            bank = event.get("bank")
+            if isinstance(bank, list) and len(bank) == 2 and all(isinstance(v, (int, float)) and math.isfinite(v) for v in bank):
+                delta = bank[1] - bank[0]
+                report["bank_moves"]["deposit" if delta > 0 else "withdraw"] += abs(delta)
+    for field in ("cash", "bank", "debt"):
+        close = (departure.get("focus") or {}).get(field)
+        opening = (arrival or {}).get(field)
+        if opening is None:
+            opening = next((e[field][0] for e in actions if isinstance(e.get(field), list)), None)
+        report[field] = [opening, close]
+    return report
+
+
+def delivery(game, lvl, resume):
+    gid = game.s.get("game_id")
+    with journal._lock:
+        if not journal._cur or journal._cur.get("gid") != gid:
+            return [], {"from": 0, "through": 0, "latest": 0, "more": False, "gap": False}
+        latest = journal._cur["n"]
+        recent = list(journal._recent)
+    requested = resume.get("after") if resume.get("game") == gid and resume.get("level") == lvl else None
+    after = latest if requested is None else min(requested, latest)
+    cursor = after
+    gap = requested is not None and requested > latest
+    page = []
+    if lvl == "open" and after < latest:
+        source = recent if recent and after >= recent[0]["n"] - 1 else journal._iter(gid)
+        for event in source:
+            if not after < event["n"] <= latest:
+                continue
+            gap |= event["n"] != cursor + 1
+            cursor = event["n"]
+            page.append(event)
+            if len(page) == 80:
+                break
+        if len(page) < 80 and cursor < latest:
+            gap, cursor = True, latest
+    else:
+        cursor = latest
+    solo = len(game.s["order"]) == 1
+    rows = story_rows(game, [e for e in page if not solo or e["type"] not in VISIT_ACTIONS])
+    for row in rows:
+        if row["type"] == "sailed" and solo:
+            row["visit"] = port_visit(game, row, recent)
+    return rows, {"from": after, "through": cursor, "latest": latest, "more": cursor < latest, "gap": gap}
 
 
 # What counts as a big deal for the Table's zoom: a trade or money move of at least half the cash the captain

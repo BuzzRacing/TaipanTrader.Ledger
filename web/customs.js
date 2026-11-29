@@ -221,7 +221,7 @@ const Customs = (() => {
   }
 
   /* The Registrar's price tip (Hong Kong): one fresh price from her register, under her greeting.
-     Text only; the price is already noted for Best known (Market) and Best (Set sail). */
+     Text only; the price is already noted for Best on Set sail. */
   function tipHtml(c) {
     const tp = c.tip;
     if (!tp || !D.goods[tp.good] || !D.ports[tp.port]) return "";
