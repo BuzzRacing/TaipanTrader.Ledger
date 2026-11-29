@@ -87,6 +87,27 @@ def test_commission_keeps_award_figures_when_captain_changes(captain_game):
     assert captain["promotions"][-1]["record"]["previous"]["id"] == "merchant"
 
 
+def test_a_rank_passed_while_away_is_still_awarded_without_ceremony(captain_game):
+    game, captain = captain_game
+    events = []
+    game.on_event = events.append
+    captain["cash"] = 240000                    # Clerk's worth has passed Trader and Merchant: Senior Merchant
+    game._check_promotions()
+    assert captain["rank_id"] == "senior_merchant"
+    assert [a["rank_id"] for a in captain["promotions"]] == ["senior_merchant"]      # one ceremony, the highest
+    assert game.shares_earned(captain) == 3                                          # a share for every rank climbed
+    passed = [e for e in events if e["type"] == "promotion_passed"]
+    assert [e["rank"] for e in passed] == ["Trader", "Merchant"]
+    assert all(e["pid"] == captain["id"] and e["port"] == captain["home"] for e in passed)
+    made = [e["rank"] for e in events if e["type"] in ("promotion_passed", "promotion")]
+    assert made == ["Trader", "Merchant", "Senior Merchant"]                         # in the order of the ladder
+
+    seats = [{"type": "seat_new", "pid": captain["id"], "name": captain["name"], "firm": captain["firm"]}]
+    players = stats._players(seats + events, {}, "test")
+    houses, _worth, _prices = stats._walk(seats + events, players)
+    assert [r["rank_id"] for r in houses[captain["id"]].promotions] == ["trader", "merchant", "senior_merchant"]
+
+
 def test_history_stops_at_award_even_with_later_trades_and_voyages(monkeypatch):
     events = [
         {"type": "seat_new", "pid": "p1", "name": "Lin", "firm": "Lin & Co."},

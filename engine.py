@@ -1652,6 +1652,12 @@ class Game:
             # No Captain's Log line for this one (24 Nov 2026): the log is read, and spoken, before the Promotion
             # Story starts in port, so "you earned a share with your promotion" gave the surprise away.
             self.award_shares(p, earned, "promotion", log=None, rank=rank["title"])
+        # A rank passed while away from home is earned all the same (29 Nov 2026): its commission goes on the
+        # record (stats.py, the Voyage Chronicle and the career) with no ceremony. Only the highest has the story.
+        for passed in ranks[current + 1:qualified]:
+            self._ev("players", "promotion_passed", "{} was entered as {} in {}, without ceremony, on the way to {}".format(
+                p["name"], passed["title"], PORTS[p["port"]]["name"], rank["title"]), p, rank=passed["title"],
+                     port=p["port"])
         # The Mayor's words (m.promote.N), one of a bank drawn from this house's own deck.
         # The ranks above Taipan have their own, grander bank (m.promote_top.N, 19 Nov 2026).
         say = self._draw(p, "m.promote_top" if rank.get("scales") and self._bank("m.promote_top") else "m.promote")

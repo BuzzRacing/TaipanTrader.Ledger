@@ -623,9 +623,16 @@
     const lp = ((((M.lib || {}).look_prompts) || {})[subject] || {})[look];
     return lp ? lp[0] + (mood ? ", " + mood : "") + lp[1] : "";
   }
-  function personaPrompt(subject, mood) {
+  const personaLooks = subject => Object.keys((((M.lib || {}).look_prompts) || {})[subject] || {});
+  // The look a prompt is the stock wording of (with or without a mood), "" when it is your own words.
+  function personaLook(subject, prompt) {
+    const moods = [undefined].concat(Object.keys(PERSONA_MOODS));
+    return personaLooks(subject).find(l => moods.some(r => prompt === personaPrompt(subject, r, l))) || "";
+  }
+  function personaPrompt(subject, mood, look) {
     const base = (CFG.characters[subject] || {}).portrait_prompt || "";
     const clause = PERSONA_MOODS[mood];
+    if (look) return lookPrompt(subject, look, clause);
     if (!clause || !base) return base;
     const at = base.indexOf(", romanticized");
     return at > 0 ? base.slice(0, at) + ", " + clause + base.slice(at) : base + ", " + clause;
@@ -1040,6 +1047,7 @@
     const found = !M.pickOpen ? [] : items().filter(i => i.type === "image" && i.prompt && (!q || [i.title, i.subject, i.prompt, i.tags.join(" ")].join(" ").toLowerCase().includes(q)))
       .sort(byAdded).slice(0, 6);
     const noSeed = src && src.seed == null;
+    const looks = kind === "persona" ? personaLooks(subject) : [], lookNow = looks.length ? personaLook(subject, g.prompt) : "";
     return `<div class="ml-dcols"><div class="ml-dleft">
       ${g.twin ? `<p class="ml-twinhint"><b>Clean twin.</b> NSFW tag is set to <b>Never</b> and the tag <i>clean</i> is added. Reword the prompt to remove nudity or erotic styling before painting.</p>` : ""}
       ${src ? `<div class="ml-src"><img src="${e(src.url)}" alt=""><div><b>${e(src.title || subjectName(src.kind, src.subject))}</b><small>${e(subjectName(src.kind, src.subject))}${src.seed != null ? " · seed " + e(src.seed) : ""}</small>
@@ -1056,6 +1064,7 @@
         <label>Kind<select data-mlgenf="kind">${KIND_ORDER.filter(k => kinds()[k]).map(k => `<option value="${k}"${k === kind ? " selected" : ""}>${e(kinds()[k].one)}</option>`).join("")}</select></label>
         <label>${e(K.one || "Subject")}<select data-mlgenf="subject">${subs.map(([k, n]) => `<option value="${e(k)}"${k === subject ? " selected" : ""}>${e(n)}</option>`).join("")}</select></label>
         <label>Shape<select data-mlgenf="aspect">${aspects.map(a => `<option${a === g.aspect ? " selected" : ""}>${e(a)}</option>`).join("")}</select></label>
+        ${looks.length ? `<label>Look<select data-mlgenf="look" title="Her stock prompt at this look, from her card. Picking one replaces the prompt.">${lookNow ? "" : '<option value="" selected>Your own wording</option>'}${looks.map(l => `<option value="${e(l)}"${l === lookNow ? " selected" : ""}>${e(l[0].toUpperCase() + l.slice(1))}</option>`).join("")}</select></label>` : ""}
         <label>How many<input type="number" min="1" max="8" value="${g.count}" data-mlgenf="count"></label>
         <label class="ml-check"><input type="checkbox" data-mlgenf="pose"${g.pose ? " checked" : ""}> Vary the pose or camera for each picture</label>
         <label class="wide">NSFW tag<select data-mlgenf="nsfw">${[["auto", "Read the prompt"], ["yes", "Always NSFW"], ["no", "Never NSFW"]].map(([k, n]) => `<option value="${k}"${k === g.nsfw ? " selected" : ""}>${n}</option>`).join("")}</select></label>
@@ -1405,7 +1414,10 @@
     if (d.mlstart) {
       const src = byId(M.drawer.src), g = M.gen;
       if (d.mlstart === "blank") g.prompt = "";
-      else if (d.mlstart === "stock") g.prompt = defaultPrompt(g.kind, g.subject);
+      else if (d.mlstart === "stock") {
+        const look = g.kind === "persona" ? personaLook(g.subject, g.prompt) : "";
+        g.prompt = look ? personaPrompt(g.subject, undefined, look) : defaultPrompt(g.kind, g.subject);
+      }
       else if (d.mlstart === "src" && src) g.prompt = src.prompt || "";
       return redraw();
     }
@@ -1669,6 +1681,16 @@
       const k = d.mlgenf;
       if (k === "subject") { M.gen.subject = el.value; M.gen.forKey = ""; return redraw(); }
       if (k === "kind") { M.gen.kind = el.value; const sb = subjectsFor(el.value); M.gen.subject = sb[0] ? sb[0][0] : ""; M.gen.forKey = ""; return redraw(); }
+      if (k === "look") {
+        if (el.value) {
+          // Keep a mood only when the prompt carries one: the default role is ticked on a portrait that has none.
+          const was = personaLook(M.gen.subject, M.gen.prompt);
+          const mood = was && Object.keys(PERSONA_MOODS).find(r => M.gen.prompt === personaPrompt(M.gen.subject, r, was));
+          M.gen.prompt = personaPrompt(M.gen.subject, mood, el.value);
+          if (!M.gen.twin) M.gen.nsfw = el.value === "clean" ? "no" : M.gen.nsfw === "no" ? "auto" : M.gen.nsfw;
+        }
+        return redraw();
+      }
       M.gen[k] = el.type === "checkbox" ? el.checked : k === "count" ? Math.max(1, Math.min(8, parseInt(el.value, 10) || 1)) : el.value;
       if (k === "count" && ev.type === "change") redraw();
       return;
@@ -1692,12 +1714,13 @@
       if (M.gen.kind === "persona" && PERSONA_MOODS[d.mlgenrole]) {
         const pid = M.gen.forKey.split(":")[1] || "";
         const box = $("mlgenprompt"), now = (box && box.value) || M.gen.prompt;
-        const stock = [undefined].concat(Object.keys(PERSONA_MOODS)).some(r => now === personaPrompt(pid, r));
+        const look = personaLook(pid, now);
+        const stock = look || [undefined].concat(Object.keys(PERSONA_MOODS)).some(r => now === personaPrompt(pid, r));
         if (el.checked) {
-          if (!now.trim() || stock) M.gen.prompt = personaPrompt(pid, d.mlgenrole);
+          if (!now.trim() || stock) M.gen.prompt = personaPrompt(pid, d.mlgenrole, look);
           M.gen.roles = [d.mlgenrole]; M.gen.aspect = "3:4";
         } else if (stock) {
-          M.gen.prompt = personaPrompt(pid, M.gen.roles[0]);
+          M.gen.prompt = personaPrompt(pid, M.gen.roles[0], look);
         }
         return redraw();
       }

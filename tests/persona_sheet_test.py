@@ -95,7 +95,9 @@ class PersonaSheetTest(unittest.TestCase):
         self.assertEqual(cfg["characters"]["crier"]["portrait_prompt"], GOLD["build"]["crier|topless"])
 
     def test_the_old_tables_read_the_same(self):
-        self.assertEqual(pp.LOOKS, GOLD["looks"])
+        # Her sultry pose is now the opening of her sultry wording (29 Nov 2026); everything else reads as before.
+        want = {k: dict(v, sultry=v["pose"] + ", " + v["sultry"], pose="") for k, v in GOLD["looks"].items()}
+        self.assertEqual(pp.LOOKS, want)
         self.assertEqual(pp.MASTER, GOLD["master_scene"])
         self.assertEqual({k: pp.motion(k) for k in pp.LOOKS}, GOLD["motion"])
         self.assertEqual({k: list(persona_looks.look(k)) for k in ps.SHEETS}, GOLD["portable"])
@@ -119,7 +121,38 @@ class PersonaSheetTest(unittest.TestCase):
         for key, sheet in ps.SHEETS.items():
             if ps.has_home(key):
                 self.assertTrue(fields <= set(sheet) <= fields | {"battle", "battle_clean"}, key)
-                self.assertTrue(all(sheet[f] for f in fields - {"face"}), key)
+                self.assertTrue(all(sheet[f] for f in fields - {"face", "pose"}), key)
+
+    def test_a_pose_goes_into_every_look_and_shot(self):
+        sheet = dict(ps.DEFAULTS["taxlady"], pose="she is riding a motorcycle")
+        for shot in ps.SHOTS:
+            for look in ps.LOOKS:
+                self.assertIn(", she is riding a motorcycle, ", ps.compose(sheet, look, shot), (look, shot))
+
+    def test_a_place_paints_her_somewhere_else(self):
+        s = ps.DEFAULTS["taxlady"]
+        prompt = ps.compose("taxlady", "clean", "portrait", place="riding a motorcycle along the desert roads of Nevada")
+        self.assertIn("riding a motorcycle along the desert roads of Nevada, " + s["clean"], prompt)
+        self.assertTrue(prompt.startswith("An unmistakably adult English woman (age 36), " + s["face"]))
+        for gone in (s["home"], s["light"], s["wide"]):
+            self.assertNotIn(gone, prompt)
+        self.assertTrue(prompt.endswith(ps.STYLE["portrait"]["clean"]))
+        self.assertEqual(ps.used("clean", "portrait", "x"), ("heritage", "face", "pose", "clean"))
+        self.assertEqual(ps.used("nude", "wide"), ("heritage", "home", "pose", "nude", "wide", "light"))
+
+    def test_a_card_saved_when_pose_meant_the_sultry_pose_keeps_its_sultry_picture(self):
+        import config
+        cfg = config.defaults()
+        card = cfg["characters"]["taxlady"]
+        old_pose = GOLD["looks"]["taxlady"]["pose"]
+        card["look"]["pose"], card["look"]["sultry"] = old_pose, GOLD["looks"]["taxlady"]["sultry"]
+        del card["look_version"]
+        cfg, _problems = config.validate(cfg)
+        look = cfg["characters"]["taxlady"]["look"]
+        self.assertEqual((look["pose"], look["sultry"]), ("", old_pose + ", " + GOLD["looks"]["taxlady"]["sultry"]))
+        self.assertEqual(ps.compose(dict(look, age=36), "sultry"), GOLD["build"]["taxlady|sultry"])
+        again, _problems = config.validate(json.loads(json.dumps(cfg)))
+        self.assertEqual(again["characters"]["taxlady"]["look"], look)
 
     def test_a_wrong_look_or_shot_is_refused(self):
         with self.assertRaises(ValueError):

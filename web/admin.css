@@ -562,6 +562,9 @@ input[type=range] { padding: 0; accent-color: var(--brass); }
 .f label b { color: var(--brass); font-variant-numeric: tabular-nums; }
 
 .cv-group { margin: 1.4rem 0 .6rem; }
+.cv-use { font-style: normal; font-size: .72rem; letter-spacing: .04em; text-transform: uppercase; opacity: .55; }
+.cv-use.on { opacity: 1; color: var(--good, #7fc48a); }
+.f.cv-unused > .cv-pair > textarea, .f.cv-unused > .cv-pair > input, .f.cv-unused > textarea, .f.cv-unused > input { opacity: .6; }
 .cv-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .6rem; align-items: start; }
 .cv-pair > textarea, .cv-pair > input { width: 100%; }
 .cv-orig { display: grid; gap: .15rem; justify-items: end; }

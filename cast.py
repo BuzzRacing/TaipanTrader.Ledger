@@ -569,6 +569,7 @@ if _pp:
 # Her portrait prompt is no longer typed: clean() composes it from her sheet at PORTRAIT_TIER.
 for _cid, _c in CHARACTERS.items():
     _c["look"] = _ps.tidy(None, _ps.DEFAULTS.get(_cid))
+    _c["look_version"] = 2
 _OLD_IDENTITY = re.compile(r"^" + _ADULT + r" (.+?) \(age \d+\), (.+)$")
 
 
@@ -579,6 +580,10 @@ _HOUSE = ("bookkeeper", "gamemaster", "thieves")
 GROUP_OF = {cid: ("house" if cid in _HOUSE else "officers" if cid.startswith("officer_") else
                   "wardens" if cid.startswith("warden_") else
                   "legends" if cid.startswith(("teller_", "legend_")) else "crew") for cid in CHARACTERS}
+
+
+# 2 (29 Nov 2026): Pose goes into every picture; her sultry pose is the opening of her "Wears: sultry".
+LOOK_VERSION = 2
 
 
 def sheets(cfg):
@@ -1136,8 +1141,14 @@ def clean(cfg, url_re, errors):
             "stats": {},
             "portrait_prompt": _saved_prompt(c.get("portrait_prompt"), base.get("portrait_prompt"))[:2000],
             "prompt_before_sheet": str(c.get("prompt_before_sheet") or "").strip()[:2000],
+            "look_version": LOOK_VERSION,
         }
         d["look"], kept = _look(cid, c)
+        if isinstance(c.get("look"), dict) and c.get("look_version") != LOOK_VERSION and d["look"]["pose"]:
+            # Saved when Pose meant "her pose in the sultry look": fold it into her sultry wording, word for word,
+            # so her sultry pictures stay as they were. Pose now goes into every picture and starts empty.
+            d["look"]["sultry"] = (d["look"]["pose"] + ", " + d["look"]["sultry"])[:_ps.MAX * 2]
+            d["look"]["pose"] = ""
         d["prompt_before_sheet"] = kept[:2000]
         sheet = dict(d["look"], age=d["age"])
         if not _ps.missing(sheet):      # a persona without a full sheet keeps her typed prompt

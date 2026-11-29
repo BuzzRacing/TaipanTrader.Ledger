@@ -1943,11 +1943,13 @@ class Handler(BaseHTTPRequestHandler):
             sheet = persona_sheet.tidy(body.get("look"))
             sheet["age"] = body.get("age") if isinstance(body.get("age"), int) else 0
             try:
-                prompt = persona_sheet.compose(sheet, str(body.get("pick") or ""), str(body.get("shot") or "portrait"),
-                                               str(body.get("mood") or "")[:200] or None)
+                look, shot = str(body.get("pick") or ""), str(body.get("shot") or "portrait")
+                place = " ".join(str(body.get("place") or "").split())[:400]
+                prompt = persona_sheet.compose(sheet, look, shot, str(body.get("mood") or "")[:200] or None, place)
             except ValueError as e:
                 return self._send(200, {"ok": False, "error": str(e)})
-            return self._send(200, {"ok": True, "prompt": prompt, "words": len(prompt.split())})
+            return self._send(200, {"ok": True, "prompt": prompt, "words": len(prompt.split()),
+                                    "used": persona_sheet.used(look, shot, place)})
         if what == "imagegen/portrait":
             character = str(body.get("character") or "").strip().lower()
             if not re.match(r"^[a-z][a-z0-9_]{0,23}$", character):

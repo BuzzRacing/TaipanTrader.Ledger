@@ -47,7 +47,7 @@ class _Sheets(Mapping):
 LOOKS = _Sheets(lambda s: dict(
     who="{adult} " + "{} (age {}), {}".format(s["heritage"], s["age"], s["home"]),
     sultry=s["sultry"], sultry_v1=s["sultry_plain"] or s["sultry"], boudoir=s["boudoir"], topless=s["topless"],
-    nude=s["nude"], clean=s["clean"], light=s["light"], pose=s["pose"], motion=s["motion"]))
+    nude=s["nude"], clean=s["clean"], light=s["light"], pose=s.get("pose", ""), motion=s["motion"]))
 MASTER = _Sheets(lambda s: s["wide"])
 
 

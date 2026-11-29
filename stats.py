@@ -494,7 +494,7 @@ def _walk(events, ps, extra=None):
                            "good": e.get("good"), "mult": e.get("mult"), "lands": e.get("lands"), "ends": e.get("ends"),
                            "price": e.get("price")})
             continue
-        if cat == "players" and typ == "promotion":
+        if cat == "players" and typ in ("promotion", "promotion_passed"):     # passed: earned away, no ceremony
             h.promotions.append({"turn": turn, "date": _date(turn), "rank": e.get("rank"), "port": e.get("port"),
                                  "rank_id": _rank_id(e.get("rank"))})
             continue

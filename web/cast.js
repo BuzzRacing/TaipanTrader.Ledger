@@ -289,8 +289,8 @@
   }
 
   /* ---- Her look: the Persona Sheet. The server composes every prompt (persona_sheet.py); none is built here. */
-  const pv = { key: "", prompt: "", error: "", words: 0, timer: 0 };
-  function lookPick() { if (!st.lookPick) st.lookPick = { shot: "portrait", look: S().portrait_look, mood: "", own: "" }; return st.lookPick; }
+  const pv = { key: "", prompt: "", error: "", words: 0, used: [], timer: 0 };
+  function lookPick() { if (!st.lookPick) st.lookPick = { shot: "portrait", look: S().portrait_look, mood: "", own: "", place: "" }; return st.lookPick; }
   /* The mood sent to the composer: your own words when written, else the one picked from the list. */
   const moodNow = () => lookPick().own.trim() || lookPick().mood;
   function pvKey(cid) { const c = C()[cid]; return JSON.stringify([cid, c.age, c.look, lookPick()]); }
@@ -301,13 +301,20 @@
     box.value = pv.prompt;
     note.textContent = pv.error || pv.words + " words. Sent to the AI farm on .213 exactly as shown.";
     note.style.color = pv.error ? "var(--bad, #e2674f)" : "";
+    // Every field says whether it is in the prompt shown: a change to one that is not would change nothing below.
+    document.querySelectorAll("[data-cvuse]").forEach(el => {
+      const inIt = pv.used.includes(el.dataset.cvuse);
+      el.textContent = pv.error ? "" : inIt ? "in this picture" : "not in this picture";
+      el.classList.toggle("on", inIt && !pv.error);
+      el.closest(".f").classList.toggle("cv-unused", !inIt && !pv.error);
+    });
   }
   async function preview(cid) {
     if (!C()[cid]) return;
     const key = pvKey(cid), c = C()[cid];
-    const res = await post("cast/prompt", { age: c.age, look: c.look, pick: lookPick().look, shot: lookPick().shot, mood: moodNow() });
+    const res = await post("cast/prompt", { age: c.age, look: c.look, pick: lookPick().look, shot: lookPick().shot, mood: moodNow(), place: lookPick().place });
     if (!C()[cid] || key !== pvKey(cid)) return;      // she was edited again while this was on its way
-    Object.assign(pv, { key, prompt: res.ok ? res.prompt : "", error: res.ok ? "" : (res.error || "Could not compose her prompt."), words: res.words || 0 });
+    Object.assign(pv, { key, prompt: res.ok ? res.prompt : "", error: res.ok ? "" : (res.error || "Could not compose her prompt."), words: res.words || 0, used: res.used || [] });
     showPreview();
   }
   function previewSoon(cid) { clearTimeout(pv.timer); pv.timer = setTimeout(() => preview(cid), 350); }
@@ -324,7 +331,7 @@
       if (!g) groups.push(g = [group, []]);
       const v = e(c.look[k] || ""), need = S().look_needed.includes(k) && !String(c.look[k] || "").trim();
       const orig = shipped ? String(shipped[k] || "") : null;
-      g[1].push(`<div class="f wide"><label><span>${e(label)}</span>${need ? `<b class="muted">needed</b>` : ""}</label>
+      g[1].push(`<div class="f wide"><label><span>${e(label)}</span>${need ? `<b class="muted">needed</b>` : `<em class="cv-use" data-cvuse="${k}"></em>`}</label>
         <div class="${orig === null ? "" : "cv-pair"}">
           ${k === "heritage" ? `<input type="text" data-cl="${k}" value="${v}" maxlength="600">` : `<textarea data-cl="${k}" rows="2" maxlength="600">${v}</textarea>`}
           ${orig === null ? "" : `<div class="cv-orig"><textarea rows="2" readonly tabindex="-1" aria-label="Original wording of ${e(label)}">${e(orig)}</textarea>
@@ -336,6 +343,7 @@
     const cap = s => s.charAt(0).toUpperCase() + s.slice(1).replace(/_/g, " ");
     const full = st.lookFull = lookFull(c);      // as drawn: a field emptied or filled since then redraws the card
     return `<section class="card"><h2>Her look</h2>
+      <p class="help"><b>The prompt at the bottom rebuilds as you type.</b> No need to save or reload first. Each box is marked "in this picture" or "not in this picture" for the Shot and Look chosen there: a box marked "not in this picture" does not change that prompt.</p>
       ${shipped ? `<p class="help"><b>Left:</b> her wording now, yours to change. <b>Right:</b> the original she shipped with, which never changes. Copy from it, or use "put back". You can generate from changed wording without saving it.</p>` : ""}
       <p class="help">This is the one place her look is written. Every picture of her is put together from these pieces: her portrait, her clean and adult looks, her wallpaper, and the scene pictures. Her age comes from Age above. The words "unmistakably adult" and her age are always added for you. Build shared-release art with the Family-friendly rating active.</p>
       ${groups.map(([name, rows]) => `<h3>${e(name)}</h3><div class="fields">${rows.join("")}</div>`).join("")}
@@ -345,6 +353,9 @@
           <div class="f"><label><span>Shot</span></label><select data-cvpick="shot">${opt("portrait", "Portrait, 3:4", lookPick().shot)}${opt("wide", "Wide scene, 16:9 wallpaper", lookPick().shot)}</select></div>
           <div class="f"><label><span>Look</span></label><select data-cvpick="look">${S().looks.map(l => opt(l, cap(l), lookPick().look)).join("")}</select></div>
           <div class="f"><label><span>Mood</span></label><select data-cvpick="mood">${opt("", "Her usual expression", lookPick().mood)}${S().moods.map(m => opt(m, cap(m), lookPick().mood)).join("")}</select></div>
+          <div class="f wide"><label><span>Somewhere else, for this picture</span></label>
+            <textarea data-cvpick="place" rows="2" maxlength="400" placeholder="e.g. riding a motorcycle along the desert roads of Nevada">${e(lookPick().place)}</textarea>
+            <small>What she is doing and where. While this has anything in it she is painted there, with her face, her pose and her clothes. Her home setting, wide scene and light are left out so they cannot fight it. Not saved with her card.</small></div>
           <div class="f wide"><label><span>Or a mood in your own words</span></label>
             <input type="text" data-cvpick="own" value="${e(lookPick().own)}" maxlength="200" placeholder="e.g. laughing with her head thrown back, one hand shading her eyes">
             <small>Used instead of the Mood above while this has anything in it. It goes into the prompt just before the style line.</small></div>
@@ -358,7 +369,8 @@
       <div class="row"><button type="button" class="cv-generate" data-cvgenerate="1" ${st.generating ? "disabled" : ""}>
         ${st.generating === cid ? "Painting portrait…" : full && lookPick().shot === "wide" ? "Paint this wide scene" : "Generate new portrait"}</button>
         <span class="help">${full && lookPick().shot === "wide" ? "Queued on the AI farm and filed in the Media Gallery as her wallpaper. Her portrait is not changed."
-          : "The finished image becomes this character's portrait. Save &amp; apply to keep it."}</span></div></section>`;
+          : "The finished image becomes this character's portrait. Save &amp; apply to keep it."}
+          ${full && lookPick().place.trim() ? " A picture made somewhere else is filed with her other pictures and can show in the game: switch it off in the Media Gallery if it was only a test." : ""}</span></div></section>`;
   }
 
   function detail(cid) {
@@ -591,7 +603,8 @@
     }
     if (d.cvpick && st.open) {
       lookPick()[d.cvpick] = el.value;
-      if (d.cvpick === "shot" && ev.type === "change") return redraw();      // the button under it says what it will paint
+      // The button and its note say what will be painted: redraw when that changes.
+      if (ev.type === "change" && (d.cvpick === "shot" || d.cvpick === "place")) return redraw();
       return previewSoon(st.open);
     }
     if (d.cs && st.open) { C()[st.open].stats[d.cs] = parseInt(el.value, 10); if (ev.type === "change") redraw(); return changed(); }
