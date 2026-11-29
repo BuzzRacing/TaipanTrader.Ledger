@@ -4953,6 +4953,60 @@
    "source": "generated",
    "added": "2026-11-18 19:14",
    "replaces": ""
+  },
+  {
+   "id": "m907129a117",
+   "url": "/assets/branding/taipan-trader-mark.svg",
+   "type": "image",
+   "kind": "brand",
+   "subject": "favicon",
+   "roles": [
+    "main"
+   ],
+   "tags": [
+    "graphics"
+   ],
+   "nsfw": false,
+   "reviewed": true,
+   "enabled": true,
+   "primary": false,
+   "weight": 3,
+   "title": "",
+   "prompt": "",
+   "seed": null,
+   "width": 0,
+   "height": 0,
+   "bytes": 478,
+   "source": "config",
+   "added": "2026-11-26 01:49",
+   "replaces": ""
+  },
+  {
+   "id": "mce6d1cb8a1",
+   "url": "/assets/ceremony-harbor.png",
+   "type": "image",
+   "kind": "brand",
+   "subject": "board_bg",
+   "roles": [
+    "main"
+   ],
+   "tags": [
+    "graphics"
+   ],
+   "nsfw": false,
+   "reviewed": true,
+   "enabled": true,
+   "primary": false,
+   "weight": 3,
+   "title": "",
+   "prompt": "",
+   "seed": null,
+   "width": 1672,
+   "height": 941,
+   "bytes": 2233383,
+   "source": "config",
+   "added": "2026-11-26 01:49",
+   "replaces": ""
   }
  ],
  "rules": {
@@ -5071,11 +5125,11 @@
    ]
   },
   "brand:favicon": {
-   "url": "/assets/branding/crimson-ledger-icon-v01.png",
-   "item": "m1eef99cc65",
-   "since": "2026-11-25 17:11",
-   "bytes": 3006125,
-   "mtime": 1795654730,
+   "url": "/assets/branding/taipan-trader-mark.svg",
+   "item": "m907129a117",
+   "since": "2026-11-26 01:49",
+   "bytes": 478,
+   "mtime": 1795661120,
    "history": [
     {
      "at": "2026-11-16 19:57",
@@ -5104,15 +5158,22 @@
      "to": "/assets/branding/crimson-ledger-icon-v01.png",
      "item": "m1eef99cc65",
      "how": "file"
+    },
+    {
+     "at": "2026-11-26 01:49",
+     "from": "/assets/branding/crimson-ledger-icon-v01.png",
+     "to": "/assets/branding/taipan-trader-mark.svg",
+     "item": "m907129a117",
+     "how": "library"
     }
    ]
   },
   "brand:masthead_bg": {
-   "url": "/uploads/historical-masthead.webp",
-   "item": "mfe9929de0a",
-   "since": "2026-11-16 19:57",
-   "bytes": 355958,
-   "mtime": 1794873807,
+   "url": "/assets/ceremony-harbor.png",
+   "item": "mce6d1cb8a1",
+   "since": "2026-11-26 01:49",
+   "bytes": 2233383,
+   "mtime": 1795654730,
    "history": [
     {
      "at": "2026-11-16 19:57",
@@ -5120,15 +5181,22 @@
      "to": "/uploads/historical-masthead.webp",
      "item": "mfe9929de0a",
      "how": "first"
+    },
+    {
+     "at": "2026-11-26 01:49",
+     "from": "/uploads/historical-masthead.webp",
+     "to": "/assets/ceremony-harbor.png",
+     "item": "mce6d1cb8a1",
+     "how": "library"
     }
    ]
   },
   "brand:page_bg": {
-   "url": "/uploads/historical-page.webp",
-   "item": "me8cd32287c",
-   "since": "2026-11-16 19:57",
-   "bytes": 299148,
-   "mtime": 1794873798,
+   "url": "/assets/ceremony-harbor.png",
+   "item": "mce6d1cb8a1",
+   "since": "2026-11-26 01:49",
+   "bytes": 2233383,
+   "mtime": 1795654730,
    "history": [
     {
      "at": "2026-11-16 19:57",
@@ -5136,15 +5204,22 @@
      "to": "/uploads/historical-page.webp",
      "item": "me8cd32287c",
      "how": "first"
+    },
+    {
+     "at": "2026-11-26 01:49",
+     "from": "/uploads/historical-page.webp",
+     "to": "/assets/ceremony-harbor.png",
+     "item": "mce6d1cb8a1",
+     "how": "library"
     }
    ]
   },
   "brand:board_bg": {
-   "url": "/uploads/historical-board.webp",
-   "item": "m4f90472c08",
-   "since": "2026-11-16 19:57",
-   "bytes": 320948,
-   "mtime": 1794873798,
+   "url": "/assets/ceremony-harbor.png",
+   "item": "mce6d1cb8a1",
+   "since": "2026-11-26 01:49",
+   "bytes": 2233383,
+   "mtime": 1795654730,
    "history": [
     {
      "at": "2026-11-16 19:57",
@@ -5152,6 +5227,13 @@
      "to": "/uploads/historical-board.webp",
      "item": "m4f90472c08",
      "how": "first"
+    },
+    {
+     "at": "2026-11-26 01:49",
+     "from": "/uploads/historical-board.webp",
+     "to": "/assets/ceremony-harbor.png",
+     "item": "mce6d1cb8a1",
+     "how": "library"
     }
    ]
   },
@@ -5584,10 +5666,10 @@
    ]
   },
   "brand:admin_masthead_bg": {
-   "url": "/assets/branding/crimson-ledger-command-center-v01.webp",
-   "item": "mac01411215",
-   "since": "2026-11-25 17:11",
-   "bytes": 252170,
+   "url": "/assets/ceremony-harbor.png",
+   "item": "mce6d1cb8a1",
+   "since": "2026-11-26 01:49",
+   "bytes": 2233383,
    "mtime": 1795654730,
    "history": [
     {
@@ -5603,6 +5685,13 @@
      "to": "/assets/branding/crimson-ledger-command-center-v01.webp",
      "item": "mac01411215",
      "how": "file"
+    },
+    {
+     "at": "2026-11-26 01:49",
+     "from": "/assets/branding/crimson-ledger-command-center-v01.webp",
+     "to": "/assets/ceremony-harbor.png",
+     "item": "mce6d1cb8a1",
+     "how": "library"
     }
    ]
   },
