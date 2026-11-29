@@ -55,6 +55,35 @@ class PersonaSheetTest(unittest.TestCase):
         finally:
             ps.apply({k: dict(s) for k, s in ps.DEFAULTS.items()})
 
+    def test_a_costume_reworded_in_the_old_prompt_box_becomes_her_topless_look(self):
+        import config
+        cfg = config.defaults()
+        card = cfg["characters"]["narrator"]
+        shipped = ps.DEFAULTS["narrator"]["topless"]
+        reworded = pp.build("narrator", "topless").replace(shipped, "bare-breasted under the open frock coat")
+        del card["look"]
+        card["portrait_prompt"] = reworded
+        cfg, _problems = config.validate(cfg)
+        self.assertEqual(cfg["characters"]["narrator"]["look"]["topless"], "bare-breasted under the open frock coat")
+        self.assertEqual(cfg["characters"]["narrator"]["portrait_prompt"], reworded)
+        self.assertEqual(cfg["characters"]["narrator"]["prompt_before_sheet"], "")
+
+    def test_a_card_the_first_conversion_set_aside_is_converted_again(self):
+        import config
+        cfg = config.defaults()
+        shipped = ps.DEFAULTS["narrator"]["topless"]
+        reworded = pp.build("narrator", "topless").replace(shipped, "bare-breasted under the open frock coat")
+        cfg["characters"]["narrator"]["prompt_before_sheet"] = reworded      # as the first conversion left her
+        magpie = cfg["characters"]["thieves"]                                # style swept into her home field
+        magpie["look"]["home"] = "Kamala Pillai, a thief, her own costume, her own light, romanticized 1860 photograph"
+        cfg, _problems = config.validate(cfg)
+        self.assertEqual(cfg["characters"]["narrator"]["look"]["topless"], "bare-breasted under the open frock coat")
+        self.assertEqual(cfg["characters"]["narrator"]["prompt_before_sheet"], "")
+        self.assertEqual(cfg["characters"]["thieves"]["look"]["home"], ps.DEFAULTS["thieves"]["home"])
+        self.assertIn("Kamala Pillai, a thief", cfg["characters"]["thieves"]["prompt_before_sheet"])
+        again, _problems = config.validate(json.loads(json.dumps(cfg)))
+        self.assertEqual(again["characters"], cfg["characters"])
+
     def test_a_reworked_old_prompt_is_kept_for_reference_not_lost(self):
         import config
         cfg = config.defaults()

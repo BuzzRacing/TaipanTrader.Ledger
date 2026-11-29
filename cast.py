@@ -586,35 +586,68 @@ def sheets(cfg):
     return {cid: dict(c.get("look") or {}, age=c.get("age")) for cid, c in cfg["characters"].items()}
 
 
-def _old_identity(cid, old):
-    """(heritage, home) from a prompt typed in the old single box, which read "An <identity>, <topless costume>,
-    <light><style>". None when it was rewritten beyond that shape."""
-    topless = (_ps.DEFAULTS.get(cid) or {}).get("topless")
-    if not topless or not old.startswith("An "):
+def _old_parts(cid, old):
+    """The sheet fields a prompt typed in the old single box changes. That box read "An <identity>, <topless
+    costume>, <light><style>", and either the identity or the costume (often both, on the live game) had been
+    edited by hand. Returns {field: wording}: {"topless": ...} when her costume was reworded, {"heritage", "home"}
+    when her identity was, {} when it is the shipped wording. None when it cannot be told apart (both reworded, or
+    her light changed): the caller keeps the whole prompt for reference instead of guessing."""
+    d = _ps.DEFAULTS.get(cid) or {}
+    if not d.get("home") or not old.startswith("An "):
         return None
-    cut = old.find(", " + topless)
-    if cut < 0:
-        cut = old.find(", completely topless")
-    m = _OLD_IDENTITY.match(old[3:cut].strip()) if cut > 0 else None
-    return m.groups() if m else None
+    at = old.find(", romanticized")
+    body = old[3:at] if at > 0 else old[3:]
+    if not body.endswith(", " + d["light"]):
+        return None
+    body = body[:-len(d["light"]) - 2]
+    who = "{} {} (age {}), {}".format(_ADULT, d["heritage"], d["age"], d["home"])
+    if body.startswith(who + ", "):
+        costume = body[len(who) + 2:].strip()
+        return {} if costume == d["topless"] else {"topless": costume[:_ps.MAX]}
+    if body.endswith(", " + d["topless"]):
+        m = _OLD_IDENTITY.match(body[:-len(d["topless"]) - 2].strip())
+        return {"heritage": m.group(1)[:_ps.MAX], "home": m.group(2)[:_ps.MAX]} if m else None
+    return None
 
 
-def _look(cid, c, kept):
-    """Her saved sheet. A card saved before sheets existed has no "look": it takes the shipped sheet, and an
-    identity edited in the old prompt box is carried over. An old prompt that cannot be read that way is put in
-    kept, so hand-written wording is never thrown away."""
+def _look(cid, c):
+    """(her saved sheet, an old typed prompt to keep for reference or "").
+
+    A card saved before sheets existed has no "look": it takes the shipped sheet, and what was edited in its old
+    prompt box (her costume or her identity) is carried into the matching fields. An old prompt that cannot be read
+    that way is kept whole, so hand-written wording is never thrown away.
+
+    Repair (28 Nov 2026): the first conversion only carried identity edits, so on the live game 37 cards had their
+    reworded topless costume set aside in prompt_before_sheet, and one whose style line said "completely topless"
+    had costume and style swept into her home field. A card still in that state is converted again from its kept
+    prompt; a field edited since then is left as it is."""
     default = _ps.DEFAULTS.get(cid)
     if isinstance(c.get("look"), dict):
-        return _ps.tidy(c["look"], default)
+        look, old = _ps.tidy(c["look"], default), str(c.get("prompt_before_sheet") or "").strip()
+        if default and ", romanticized" in look["home"]:      # style swept into her home: rebuild the prompt it came from
+            old = "An {} {} (age {}), {}".format(_ADULT, look["heritage"], c.get("age"), look["home"])
+            look["heritage"], look["home"] = default.get("heritage", ""), default.get("home", "")
+        if not old:
+            return look, ""
+        if not (default or {}).get("home"):      # no full sheet: her typed prompt is still the one in use
+            return look, ""
+        found = _old_parts(cid, old)
+        if found is None:
+            return look, old
+        for field, wording in found.items():
+            if look[field] == default.get(field, ""):
+                look[field] = wording
+        return look, ""
     look = _ps.tidy(None, default)
     old = str(c.get("portrait_prompt") or "").strip()
-    if old and old != CHARACTERS.get(cid, {}).get("portrait_prompt") and not (_pp and _STYLE in old):
-        m = _old_identity(cid, old)
-        if m:
-            look["heritage"], look["home"] = m[0][:_ps.MAX], m[1][:_ps.MAX]
-        else:
-            kept.append(old)
-    return look
+    if not (default or {}).get("home") or not old or old == CHARACTERS.get(cid, {}).get("portrait_prompt") \
+            or (_pp and _STYLE in old):
+        return look, ""
+    found = _old_parts(cid, old)
+    if found is None:
+        return look, old
+    look.update(found)
+    return look, ""
 
 
 LINE_DEFAULTS = {}
@@ -1104,10 +1137,8 @@ def clean(cfg, url_re, errors):
             "portrait_prompt": _saved_prompt(c.get("portrait_prompt"), base.get("portrait_prompt"))[:2000],
             "prompt_before_sheet": str(c.get("prompt_before_sheet") or "").strip()[:2000],
         }
-        kept = []
-        d["look"] = _look(cid, c, kept)
-        if kept:
-            d["prompt_before_sheet"] = kept[0][:2000]
+        d["look"], kept = _look(cid, c)
+        d["prompt_before_sheet"] = kept[:2000]
         sheet = dict(d["look"], age=d["age"])
         if not _ps.missing(sheet):      # a persona without a full sheet keeps her typed prompt
             d["portrait_prompt"] = _ps.compose(sheet, PORTRAIT_TIER)
