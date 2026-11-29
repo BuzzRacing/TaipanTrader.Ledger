@@ -15,8 +15,10 @@ const TheatreLines = (() => {
     "#robbery-screen": ".rb-quote p, .rb-reason, .rb-tip, .rb-cargo li.none span",
     "#mayor-commission-screen": ".mcn-quote p, .mcn-tip",
     "#standing-screen": "#st-title, .st-why, .st-effect",
+    "#seafight": ".sf-cap, .sf-tell, .sf-rline p, .sf-rreason",
+    ".cx-desk": ".cx-say > div, .cx-tip-say, [data-cx=tell], [data-cx=warn]",
   };
-  const WORDING = /^(jail|legend|storm|promo|freed|plea|fleet\.promotion|m\.promote|l|rob|mcn|band)[._]/;
+  const WORDING = /^(jail|legend|storm|promo|freed|plea|fleet\.promotion|m\.promote|l|rob|mcn|band|battle|customs)[._]/;
   const SETTLE_MS = 1000;       // pictures are noted once the last screen's have faded out
   const rows = [];
   let library = new Map(), patterns = null, sent = "";
@@ -44,8 +46,8 @@ const TheatreLines = (() => {
     (list || []).forEach(l => {
       const text = norm(l.text);
       let row = find(l.key, text);
-      if (!row) rows.push(row = { norm: text, key: l.key, text: l.text, pictures: [], shown: false });
-      Object.assign(row, { key: l.key || row.key, name: l.name || row.name, voiced: !!l.clip, recorded: !!l.recorded });
+      if (!row) rows.push(row = { norm: text, key: l.key || keyOf(text), text: l.text, pictures: [], shown: false });
+      Object.assign(row, { key: l.key || row.key, name: l.name || row.name, voiced: !!l.clip, recorded: !!l.recorded, aloud: !!l.aloud });
     });
     send();
   }
@@ -69,9 +71,9 @@ const TheatreLines = (() => {
   }
 
   const words = el => {
-    if (!el.matches(".jl-say")) return el.textContent;
+    if (!el.matches(".jl-say, .cx-say > div")) return el.textContent;
     const copy = el.cloneNode(true);                 // the speaker's name is not part of her line
-    copy.querySelectorAll("b").forEach(b => b.remove());
+    copy.querySelectorAll("b, .cl-reader").forEach(b => b.remove());
     return copy.textContent;
   };
 
@@ -105,7 +107,7 @@ const TheatreLines = (() => {
 
   function send() {
     const lines = rows.map(r => ({ key: r.key, text: r.text, name: r.name || "", voiced: !!r.voiced,
-      recorded: !!r.recorded, shown: r.shown, pictures: r.pictures }));
+      recorded: !!r.recorded, shown: r.shown, aloud: !!r.aloud, pictures: r.pictures }));
     const now = JSON.stringify(lines);
     if (now === sent || window.parent === window) return;
     sent = now;

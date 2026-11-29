@@ -6,7 +6,7 @@
 (function () {
   "use strict";
 
-  const st = { open: null, voices: null, voicesErr: "", loading: false, audio: null, playing: "", generating: "" };
+  const st = { face: null, filter: { q: "", group: "" }, lib: null, libLoading: false, open: null, voices: null, voicesErr: "", loading: false, audio: null, playing: "", generating: "" };
   const $m = () => document.getElementById("main");
   const e = s => esc(s);
   const PLACE = {
@@ -131,23 +131,93 @@
       </div></section>`;
   }
 
+  /* ---- The cast list: everyone with a face, in groups, with a filter. The port faces (each port's Market keeper,
+     Ship master, Mayor and Tax lady) are pictures only: CFG.port_faces, written in port_faces.py. */
+  const F = () => CFG.port_faces || {};
+  const FACE_COLOR = "#75664f";
+  function groupOf(cid) { return S().card_group_of[cid] || "other"; }
+  function matches(text) { const q = st.filter.q.trim().toLowerCase(); return !q || String(text).toLowerCase().includes(q); }
+  function castCard(cid) {
+    const c = C()[cid];
+    return `<article class="cv-card" data-cvopen="${e(cid)}" style="--cv:${e(c.color)}" tabindex="0">
+      ${portrait(cid)}
+      <div class="cv-plate"><b>${e(shown(cid))}</b><span>${e(c.title)}</span></div>
+      <div class="cv-body">
+        <div class="cv-voice"><span>🎙 ${e(voiceLabel(c.voice_id))}</span>${voiceWarn(c.voice_id)}</div>
+        <q>${e(c.catchphrase)}</q>
+        ${bars(c)}
+        <div class="cv-foot">${playBtn(cid, c.catchphrase, "Hear")}<small>${linesFor(cid).length === 1 ? "1 line" : linesFor(cid).length + " lines"}</small></div>
+      </div></article>`;
+  }
+  const faceRole = role => (S().face_roles.find(r => r[0] === role) || [])[1] || role;
+  const portName = port => (CFG.ports[port] || {}).name || port;
+  const faceName = (port, role) => faceRole(role) + " of " + portName(port);
+  function facePics(port, role) {
+    return (st.lib || []).filter(i => i.kind === "port" && i.subject === port && (i.roles || []).includes(role)
+      && i.type === "image" && i.enabled !== false && !i.missing)
+      .sort((a, b) => String(b.added || "").localeCompare(String(a.added || "")));
+  }
+  function facePortrait(port, role, big) {
+    const pic = facePics(port, role)[0];
+    return `<div class="cv-portrait${big ? " big" : ""}" style="--cv:${FACE_COLOR}">${pic
+      ? `<img src="${e(pic.url)}" alt="${e(faceName(port, role))}" loading="lazy">`
+      : `<span>${e(faceRole(role).charAt(0))}</span><small>${st.lib ? "No picture yet" : "Looking for her pictures…"}</small>`}</div>`;
+  }
+  function faceCard(port, role) {
+    return `<article class="cv-card" data-cvface="${e(port)}|${e(role)}" style="--cv:${FACE_COLOR}" tabindex="0">
+      ${facePortrait(port, role)}
+      <div class="cv-plate"><b>${e(faceName(port, role))}</b><span>Picture only</span></div>
+      <div class="cv-body"><q>${e(F()[port][role].who)}</q></div></article>`;
+  }
+  async function loadLib() {
+    st.libLoading = true;
+    const res = await api("media/library");
+    st.lib = res && res.ok ? (res.items || []) : [];
+    st.libLoading = false;
+    if (section !== "cast" || st.open) return;
+    if (st.face) redraw(); else relist();
+  }
+  function listing() {
+    const groups = S().card_groups.map(([g, label]) => [g, label, Object.keys(C())
+      .filter(cid => groupOf(cid) === g && matches([cid, shown(cid), C()[cid].title, C()[cid].origin].join(" "))).map(castCard)]);
+    const faces = [];
+    Object.keys(F()).forEach(port => S().face_roles.forEach(([role]) => {
+      if (matches(faceName(port, role) + " " + F()[port][role].who)) faces.push(faceCard(port, role));
+    }));
+    groups.push(["faces", "Port faces", faces]);
+    return groups.filter(([g, , cards]) => cards.length && (!st.filter.group || st.filter.group === g)).map(([, label, cards]) =>
+      `<h2 class="cv-group">${e(label)} <small class="muted">${cards.length}</small></h2><section class="cv-grid">${cards.join("")}</section>`).join("")
+      || `<p class="muted">Nobody matches.</p>`;
+  }
+  function relist() { const el = document.getElementById("cvlist"); if (el) el.innerHTML = listing(); }
   function grid() {
-    const cards = Object.keys(C()).map(cid => {
-      const c = C()[cid];
-      return `<article class="cv-card" data-cvopen="${e(cid)}" style="--cv:${e(c.color)}" tabindex="0">
-        ${portrait(cid)}
-        <div class="cv-plate"><b>${e(shown(cid))}</b><span>${e(c.title)}</span></div>
-        <div class="cv-body">
-          <div class="cv-voice"><span>🎙 ${e(voiceLabel(c.voice_id))}</span>${voiceWarn(c.voice_id)}</div>
-          <q>${e(c.catchphrase)}</q>
-          ${bars(c)}
-          <div class="cv-foot">${playBtn(cid, c.catchphrase, "Hear")}<small>${linesFor(cid).length === 1 ? "1 line" : linesFor(cid).length + " lines"}</small></div>
-        </div></article>`;
-    }).join("");
-    return `<section class="cv-grid">${cards}
-      <article class="cv-card cv-new"><div><h3>New character</h3><p class="help">A short key: lower-case letters, digits and _.</p>
-        <input type="text" id="cvnewkey" placeholder="e.g. harbourmaster" maxlength="24"><button type="button" data-cvadd="1">Add to the cast</button></div></article>
-    </section>`;
+    if (!st.lib && !st.libLoading) loadLib();
+    const chip = (g, label) => `<button type="button" data-cvgroup="${e(g)}" class="${st.filter.group === g ? "primary" : ""}">${e(label)}</button>`;
+    return `<section class="card cv-filter"><div class="row">
+        <input type="search" id="cvfilter" placeholder="Find by name, title or place" value="${e(st.filter.q)}">
+        ${chip("", "Everyone")}${S().card_groups.map(([g, label]) => chip(g, label)).join("")}${chip("faces", "Port faces")}</div></section>
+      <div id="cvlist">${listing()}</div>
+      <section class="cv-grid">
+        <article class="cv-card cv-new"><div><h3>New character</h3><p class="help">A short key: lower-case letters, digits and _.</p>
+          <input type="text" id="cvnewkey" placeholder="e.g. harbourmaster" maxlength="24"><button type="button" data-cvadd="1">Add to the cast</button></div></article>
+      </section>`;
+  }
+
+  function faceDetail(key) {
+    const [port, role] = key.split("|"), f = (F()[port] || {})[role];
+    if (!f) { st.face = null; return overview(); }
+    if (!st.lib && !st.libLoading) loadLib();
+    const n = facePics(port, role).length;
+    return `<div class="head"><h1>${e(faceName(port, role))}</h1><button type="button" data-cvback="1">← All characters</button></div>
+      <p class="intro">Picture only. She has no voice or lines of her own: the cast speaks over her picture while the house is in ${e(portName(port))}. Changes apply with Save &amp; apply.</p>
+      <div class="cv-detail" style="--cv:${FACE_COLOR}">
+        <aside>${facePortrait(port, role, true)}
+          <p class="help">${st.lib ? (n === 1 ? "1 picture" : n + " pictures") + " in the Media Gallery." : ""} Her pictures are filed under Ports, ${e(portName(port))}, with the use "${e(faceRole(role))}". Paint or pick them there.</p></aside>
+        <div class="cv-main"><section class="card"><h2>Her look</h2>
+          <p class="help">This is the one place her look is written. The Media Gallery puts her prompt together from these three pieces and adds the props and setting of her role.</p>
+          <div class="fields">${S().face_fields.map(([k, label, help]) => `<div class="f wide"><label><span>${e(label)}</span></label>
+            <textarea data-pf="${e(k)}" rows="2" maxlength="400">${e(f[k])}</textarea>${help ? `<small>${e(help)}</small>` : ""}</div>`).join("")}</div>
+        </section></div></div>`;
   }
 
   function whoReads() {
@@ -310,7 +380,7 @@
   function render() {
     if (st.open && !C()[st.open]) st.open = null;
     if (!st.voices && !st.loading && !st.voicesErr && S().key.has_key) loadVoices(false);
-    return (typeof voiceTabs === "function" ? voiceTabs("cast") : "") + `<div id="cast">${st.open ? detail(st.open) : overview()}</div>`;
+    return (typeof voiceTabs === "function" ? voiceTabs("cast") : "") + `<div id="cast">${st.open ? detail(st.open) : st.face ? faceDetail(st.face) : overview()}</div>`;
   }
   function redraw() {
     const m = $m();
@@ -459,6 +529,8 @@
   function onInput(ev) {
     if (section !== "cast") return;
     const el = ev.target, d = el.dataset;
+    if (el.id === "cvfilter") { st.filter.q = el.value; return relist(); }
+    if (d.pf && st.face) { const [port, role] = st.face.split("|"); F()[port][role][d.pf] = el.value; return changed(); }
     if (d.cf && st.open) {
       const c = C()[st.open];
       let v = el.value;
@@ -500,7 +572,7 @@
 
   async function onClick(ev) {
     if (section !== "cast") return;
-    const el = ev.target.closest("[data-cvopen], button");
+    const el = ev.target.closest("[data-cvopen], [data-cvface], button");
     if (!el) return;
     const d = el.dataset;
     if (d.cvplay !== undefined) {
@@ -509,7 +581,9 @@
     }
     if (d.cvopen && !ev.target.closest("button, input")) { st.open = d.cvopen; stop(); redraw(); return window.scrollTo(0, 0); }
     if (d.cvlib) { stop(); return go("voices"); }
-    if (d.cvback) { st.open = null; stop(); redraw(); return window.scrollTo(0, 0); }
+    if (d.cvgroup !== undefined) { st.filter.group = d.cvgroup; return redraw(); }
+    if (d.cvface && !ev.target.closest("button, input")) { st.face = d.cvface; stop(); redraw(); return window.scrollTo(0, 0); }
+    if (d.cvback) { st.open = null; st.face = null; stop(); redraw(); return window.scrollTo(0, 0); }
     if (d.cvtry) return play(d.cvtry, document.getElementById("cvtry").value, d.cvtry + "|try");
     if (d.cvtryline) return play(d.cvtryline, document.getElementById("cvline").value, d.cvtryline + "|line");
     if (d.cvgallery) return openGallery(d.cvgallery);

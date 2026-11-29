@@ -1,18 +1,20 @@
 "use strict";
 
 /* Scene Theatre stage (Admin > Scene Theatre, theatre.py): plays one scene on the real story screens (jail.js,
-   legend.js, storm.js, promotion.js, robbery.js, mayor-commission.js, standing.js) with the art and voices in
-   force. The story screens read S, D, VS and call act(), as on the player screen; here act() goes to the
-   throwaway game. */
+   legend.js, storm.js, promotion.js, robbery.js, mayor-commission.js, standing.js, battle.js) and the Port
+   Authority desk (customs.js) with the art and voices in force. The story screens read S, D, VS and call act(),
+   as on the player screen; here act() goes to the throwaway game. */
 let S = null, D = null, VS = {};
 const app = document.getElementById("app");
-let session = "", nextChapter = null, newClips = 0, playing = false, muted = false, standingTold = false;
+let session = "", nextChapter = null, newClips = 0, playing = false, muted = false, standingTold = false, refused = "";
+const KIND = STAGE.get("kind");
 
 const SCENE_KEYS = ["kind", "port", "charge", "stage", "months", "tale", "chapter", "teller", "flag",
-  "band", "ship", "fleet", "rank", "what", "slot", "from", "to", "why", "honour"];
+  "band", "ship", "fleet", "rank", "what", "slot", "from", "to", "why", "honour", "enemy", "hold"];
 
 /* What the story screens borrow from the player screen (player.js): the Promotion Story's wording, the heat of a
-   standing band, and what a Mayor's cargo job still needs bought. */
+   standing band, what a Mayor's cargo job still needs bought, and the desk's buttons, port names, percentages and
+   the note that says an order was refused. */
 const tfb = (key, fb, vars) => T[key] == null ? esc(t(fb, vars)) : te(key, vars);
 const STANDING_HEAT = [4, 26, 44, 78, 122];
 const standingHeat = i => `hsl(${STANDING_HEAT[i]} 72% ${i === 2 ? 50 : 46}%)`;
@@ -20,7 +22,7 @@ function jobBuy(k) {
   const b = k.buy;
   if (!b) return "";
   if (!b.need) return `<small class="pt-commission-buy">${te("contract.buy.aboard")}</small>`;
-  const port = b.port && D.ports[b.port] ? D.ports[b.port].name : b.port || "";
+  const port = b.port ? portName(b.port) : "";
   const months = b.age === 1 ? t("ledger.month") : t("ledger.months", { n: b.age });
   const seen = b.age === 0 ? t("ledger.fresh") : b.age >= 4 ? t("ledger.old", { age: months }) : months;
   const parts = [b.have ? te("contract.buy.have", { n: b.have.toLocaleString() }) : "",
@@ -28,10 +30,26 @@ function jobBuy(k) {
     b.port && b.age ? te("contract.buy.seen", { when: seen }) : ""];
   return `<small class="pt-commission-buy">${parts.filter(Boolean).join(" ")}</small>`;
 }
-const token = "theatre", ui = {};
+const DECK_ICONS = { speech_on: '<svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>' };   // deck.js
+const portName = k => D.ports[k] ? D.ports[k].name : k;
+const pct = (x, digits) => (x * 100).toFixed(digits == null ? 1 : digits).replace(/\.0+$/, "");
+const btn = (label, action, data, cls, disabled) =>
+  `<button type="button" class="${cls || ""}" data-act="${action}" ${data || ""} ${disabled ? "disabled" : ""}>${label}</button>`;
+let toastTimer = null;
+function toast(msg, bad) {
+  const el = document.getElementById("toast");
+  el.textContent = msg || "";
+  el.className = "show" + (bad ? " bad" : "");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.className = ""; }, bad ? 4200 : 2600);
+}
+const token = "theatre", ui = { vals: {} };
+/* The screens that send their own orders (the sea battle, the desk's Continue, the commission card). */
 async function post(path, body) {
-  const ok = await act(body.type, { id: body.id });
-  return { ok, error: ok ? "" : "The commission could not be accepted." };
+  const data = Object.assign({}, body);
+  delete data.token; delete data.type;
+  const ok = await act(body.type, data);
+  return { ok, error: ok ? "" : refused };
 }
 function render() { draw(); }
 const spec = () => SCENE_KEYS.reduce((o, k) => (STAGE.get(k) ? Object.assign(o, { [k]: STAGE.get(k) }) : o), {});
@@ -61,6 +79,7 @@ function take(res) {
 
 /* Every story screen, in the order the player screen calls them. */
 function syncAll() {
+  Battle.sync();
   Jail.sync();
   Storm.sync();
   Legend.sync();
@@ -78,7 +97,8 @@ function card(title, lines, buttons) {
 
 function showTrouble(message) {
   if (S) {                       // a story screen covers the whole stage: clear it so the message can be read
-    S = Object.assign({}, S, { me: {} });
+    S = Object.assign({}, S, { me: {}, phase: "port" });
+    app.innerHTML = "";
     syncAll();
   }
   card("The scene could not play", [message], [["replay", "Try again"]]);
@@ -95,12 +115,29 @@ function watchStanding() {
   }, 300);
 }
 
+/* The Port Authority desk is not a screen of its own: the player screen draws it in its "over" layer, keeps it
+   in place while it changes (Customs.keep) and passes it the taps. The stage does the same. True while it is up. */
+function drawDesk() {
+  const html = Customs.html();
+  if (!html) return false;
+  if (!(app.querySelector(".cx-desk") && Customs.keep(html))) {
+    app.innerHTML = `<div class="deck th-deck" id="deck"><div class="dk-over" data-r="over">${html}</div></div>`;
+  }
+  return true;
+}
+
 /* When no story screen has anything left, the scene is over. */
 function draw() {
-  app.innerHTML = "";
+  const desk = drawDesk();
+  if (!desk) app.innerHTML = "";
   syncAll();
+  if (desk) {                         // her greeting, and a ruling with nothing left to decide clears itself
+    Customs.speak();
+    Customs.auto();
+    return;
+  }
   // a squall's notice has no screen of its own, and a promotion may wait a moment for quiet: the report says so
-  if (Jail.busy() || Storm.busy() || Legend.busy() || S.me.storm || S.me.promotion || S.me.robbery || S.me.mayor_commission) return;
+  if (Battle.busy() || Jail.busy() || Storm.busy() || Legend.busy() || S.me.storm || S.me.promotion || S.me.robbery || S.me.mayor_commission) return;
   // The Standing Story is the browser's own: it opens once the screen has been quiet for a few seconds, as in the
   // game, and calls render() when "Understood" is pressed.
   if ((S.me.bands || []).length) {
@@ -119,7 +156,9 @@ async function act(type, data) {
   const res = await ask("act", { session, action: Object.assign({}, data, { type }) });
   if (!res.ok) {
     console.error("Scene Theatre:", res.error);
-    showTrouble(res.error);
+    refused = res.error;
+    // an order the game refuses in a fight or at the desk (no silver for their price, say) is part of the scene
+    if (KIND === "battle" || KIND === "desk") toast(res.error, true); else showTrouble(res.error);
     return false;
   }
   take(res);
@@ -128,6 +167,8 @@ async function act(type, data) {
 }
 
 app.addEventListener("click", e => {
+  const desk = e.target.closest('[data-act^="cx_"]');
+  if (desk) { Customs.click(desk.dataset); return; }
   const b = e.target.closest("[data-th]");
   if (!b) return;
   if (b.dataset.th === "replay") location.reload();

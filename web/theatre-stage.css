@@ -7,3 +7,9 @@
 .th-actions button { font: inherit; font-size: 1.05rem; padding: .7rem 1.4rem; cursor: pointer; color: #f1e6cc;
   background: #2c2018; border: 1px solid #e2b24a; border-radius: 8px; }
 .th-actions button.primary { background: #e2b24a; color: #17110c; }
+/* No round clock runs on a throwaway game, so the sea battle's is put away; a refused order is said over the fight. */
+#seafight .sf-clock { display: none; }
+#toast { z-index: 20000; }
+/* The desk stands in the player screen's main column, between the tab rail and the speaker's stage. Here it has
+   the whole stage to itself. */
+.deck.th-deck { display: grid; grid-template: "main" minmax(0, 1fr) / minmax(0, 1fr); height: 100vh; height: 100dvh; padding: 0; gap: 0; }

@@ -572,6 +572,15 @@ for _cid, _c in CHARACTERS.items():
 _OLD_IDENTITY = re.compile(r"^" + _ADULT + r" (.+?) \(age \d+\), (.+)$")
 
 
+# The groups the Admin cast list is shown in. A character added in Admin, in none of these, is listed under "other".
+GROUPS = (("crew", "Crew and company"), ("house", "The House"), ("officers", "Port Authority"),
+          ("wardens", "Wardens"), ("legends", "Storytellers and Legends"), ("other", "Added by you"))
+_HOUSE = ("bookkeeper", "gamemaster", "thieves")
+GROUP_OF = {cid: ("house" if cid in _HOUSE else "officers" if cid.startswith("officer_") else
+                  "wardens" if cid.startswith("warden_") else
+                  "legends" if cid.startswith(("teller_", "legend_")) else "crew") for cid in CHARACTERS}
+
+
 def sheets(cfg):
     """Every character's sheet with her card's age, for persona_sheet.apply()."""
     return {cid: dict(c.get("look") or {}, age=c.get("age")) for cid, c in cfg["characters"].items()}

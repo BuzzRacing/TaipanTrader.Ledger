@@ -46,6 +46,13 @@ OFFER_TRIES = 400               # the Mayor's dice rolled while looking for an o
 HOUSE_SILVER = (250000, 60000, 20000, 6000)     # the houses she is tried on: what is excellent depends on its worth
 SHARES = (("flag", "Li Yue's Flag"), ("legend", "A Legend's share"))
 FLAG_FLEET = 6                  # war junks in each of Li Yue's fleets sunk for her flag
+ENEMIES = (("pirates", "Pirate junks"), ("lord", "The pirate lord's war fleet"))
+SEA_ROLLS = {"pirates": "pirates", "lord": "pirate_lord"}       # the engine's roll (engine._chance) for each enemy
+SEA_ROLLS_OFF = ("storm", "protection")                           # and the rolls that would spoil the meeting
+HOLDS = (("legal", "Honest cargo"), ("contraband", "Contraband aboard"))
+DESK_GOODS = ("silk", "tea", "rice")
+DESK_SHIP, DESK_FLEET = "lorcha", 3     # a hold big enough for a manifest worth lying about
+AFTER_BATTLE = ("customs", "robbery", "mayor_commission", "promotion", "storm", "legend")   # the landing's own stories
 
 _sessions = OrderedDict()
 _lock = threading.Lock()
@@ -84,6 +91,10 @@ def catalog():
             "share": {"kinds": [{"id": k, "name": n} for k, n in SHARES], "tellers": tellers, "ports": ports,
                       "tales": [{"id": t["id"], "title": t["title"], "teller": t["teller"]} for t in tales
                                 if len(_right_answers(t["id"])) >= honour.legend_need()]},
+            "battle": {"enemies": [{"id": k, "name": n} for k, n in ENEMIES],
+                       "ships": [{"id": k, "name": s["name"]} for k, s in engine.SHIPS.items()],
+                       "fleets": list(FLEETS), "ports": ports},
+            "desk": {"holds": [{"id": k, "name": n} for k, n in HOLDS], "ports": ports},
             "chronicle": {"games": _chronicles()}}
 
 
@@ -399,8 +410,67 @@ def _share(g, p, spec):
         raise TheatreError("That share cannot be earned under the rules in force.")
 
 
+def _battle(g, p, spec):
+    """A fleet puts to sea and the real month is turned with its Captain at the screen: the three rolls that
+    decide what a voyage meets are settled beforehand (no storm, and the enemy asked for), and everything after
+    that is the engine's own, from the muster to the Reckoning and the landing."""
+    enemy = spec.get("enemy") or "pirates"
+    if enemy not in dict(ENEMIES):
+        raise TheatreError("There is no enemy called {}.".format(enemy))
+    kind = spec.get("ship") or "lorcha"
+    if kind not in engine.SHIPS:
+        raise TheatreError("There is no ship called {}.".format(kind))
+    try:
+        fleet = max(1, min(int(spec.get("fleet") or 3), max(FLEETS)))
+    except (TypeError, ValueError):
+        raise TheatreError("The fleet must be a number of ships.")
+    dest = _port(spec) if spec.get("port") else random.choice([k for k in engine.PORTS if k != p["port"]])
+    if dest == p["port"]:
+        p["port"] = next(k for k in engine.PORTS if k != dest)
+    p["ships"] = [g._new_ship(kind, guns=engine.SHIPS[kind]["slots"]) for _ in range(fleet)]
+    goods = [k for k in STORM_GOODS if k in engine.GOODS]
+    each = max(1, int(g.capacity(p) * 0.8) // max(1, len(goods)))
+    p["cargo"] = {k: each for k in goods}
+    p["basis"] = {k: engine.GOODS[k]["base"] for k in goods}
+    p["protect"], p["dest"], p["ready"], p["orders"] = 0, dest, True, "fight"
+    meets = SEA_ROLLS[enemy]
+    roll = g._chance
+
+    def settled(odds, what, label, who=None, **data):
+        if what in SEA_ROLLS.values() or what in SEA_ROLLS_OFF:
+            odds = 1.0 if what == meets else 0.0
+        return roll(odds, what, label, who, **data)
+    g._chance = settled               # for the whole voyage: the other enemy does not turn up after the fight
+    g.resolve("all_ready", present=[PID])
+    if g.battle_view(p) is None:
+        raise TheatreError("No fight began: sea battles at the Captain's screen are switched off in the rules, "
+                           "or friends in port warned the fleet off.")
+
+
+def _desk(g, p, spec):
+    """A loaded fleet drops anchor in a port that is not its home, and the engine sets the Port Authority's desk."""
+    hold = spec.get("hold") or "legal"
+    if hold not in dict(HOLDS):
+        raise TheatreError("There is no hold called {}.".format(hold))
+    port = _port(spec, "shanghai")
+    if not engine.R["customs"]["enabled"]:
+        raise TheatreError("The Port Authority is switched off in the rules.")
+    p["home"] = next(k for k in engine.PORTS if k != port)
+    p["port"] = port
+    p["ships"] = [g._new_ship(DESK_SHIP, guns=0) for _ in range(DESK_FLEET)] if DESK_SHIP in engine.SHIPS else p["ships"]
+    goods = [k for k in DESK_GOODS if k in engine.GOODS] + (engine.contraband()[:1] if hold == "contraband" else [])
+    each = max(1, int(g.capacity(p) * 0.8) // max(1, len(goods)))
+    p["cargo"] = {k: each for k in goods}
+    p["basis"] = {k: engine.GOODS[k]["base"] for k in goods}
+    p["log"] = []
+    g._open_customs(p)
+    if (p.get("customs") or {}).get("status") != "declare":
+        raise TheatreError("{} asks no tax of this cargo under the rules in force, so no desk is set.".format(
+            engine.PORTS[port]["name"]))
+
+
 BUILD = {"jail": _jail, "legend": _legend, "storm": _storm, "promotion": _promotion, "robbery": _robbery,
-         "commission": _commission, "standing": _standing, "share": _share}
+         "commission": _commission, "standing": _standing, "share": _share, "battle": _battle, "desk": _desk}
 
 
 def play(spec):
@@ -437,14 +507,20 @@ def act(sid, a):
     p = g.s["players"][PID]
     kind = a.get("type")
     try:
-        if s["kind"] == "jail" and kind == "plea":
+        if s["kind"] in ("jail", "desk") and kind == "plea":       # a lie caught at the desk may end in a plea
             p["log"] = []
             jail.act_plea(g, p, a)
-        elif s["kind"] == "jail" and kind == "jail_serve":
+        elif s["kind"] in ("jail", "desk") and kind == "jail_serve":
             jail.act_jail(g, p, kind)
             _serve(g, p)
-        elif s["kind"] == "jail" and kind == "jail_free":
+        elif s["kind"] in ("jail", "desk") and kind == "jail_free":
             jail.act_jail(g, p, kind)
+        elif s["kind"] == "battle" and kind == "sea":
+            g.act(PID, dict(a, type=kind), present=[PID])
+        elif s["kind"] == "desk" and kind in g.CUSTOMS_ACTS:
+            g.act(PID, dict(a, type=kind), present=[PID])
+        elif s["kind"] == "battle" and kind == "legend" and a.get("share_done") is not None:
+            legend.act(g, p, a)                                     # Li Yue's Flag, if this fight earned it
         elif s["kind"] in ("legend", "share") and kind == "legend":
             legend.act(g, p, a)
         elif s["kind"] == "robbery" and kind == "robbery_ack":
@@ -491,6 +567,11 @@ def state(sid):
     view["game_id"] = g.s["game_id"]
     extra = {"next_chapter": None, "beat_keys": [k for _who, k in legend.speakers(p["legend"])] if p.get("legend") else [],
              "honour_key": (honour.pending(p) or {}).get("say") or ""}
+    if s["kind"] == "battle":
+        # The fight over, the month turns and the fleet lands: what the port then has to say is another scene.
+        me = view["me"]
+        me.update({k: None for k in AFTER_BATTLE})
+        me["jail"] = {k: None for k in me.get("jail") or {}}
     if s["kind"] == "standing":
         # the engine sends the band moves only while the story is switched on; the theatre shows it either way
         view["me"]["bands"] = [dict(e) for e in p.get("bands") or []]
@@ -521,7 +602,7 @@ def clip_ids(said, family=False):
 
 def lines(me, said, match, beat_keys=(), honour_key=""):
     """Every keyed line this state of the scene holds: [{key, who, text, clip}], clip being the id of its
-    recording or "". `said` is the S.voice tree; `match` finds the wording key of a finished line
+    recording or "" (and aloud: True for a line that is only ever heard). `said` is the S.voice tree; `match` finds the wording key of a finished line
     (voice.PLAN.matcher.match); `beat_keys` are the keys of a Legend's lines on screen and `honour_key` that of the
     line said over a share just earned (state()). Captions the
     screen draws from its own banks are found by the stage."""
@@ -564,6 +645,21 @@ def lines(me, said, match, beat_keys=(), honour_key=""):
             if text.startswith("Powder: "):
                 text, who = text[len("Powder: "):], "bosun"
             add(key, text, who, (said.get("storm") or {}).get(name))
+    # A sea battle: the step just played, and the closing pictures of each fight that is over.
+    fights = [("now", me["battle"])] if me.get("battle") else []
+    for name, fight in fights + [(f["id"], f) for f in me.get("fights") or []]:
+        for i, frame in enumerate((fight.get("beat") or {}).get("frames") or []):
+            for words, who, clips in ((frame.get("say"), "bosun", said.get("battle")),
+                                      (frame.get("foe"), frame.get("foe_by"), said.get("battle_foe"))):
+                got = (clips or {}).get(name) or []
+                if words:
+                    add(match(words)[0], words, (got[i] or {}).get("c") if i < len(got) and got[i] else who,
+                        got[i] if i < len(got) else None)
+                    out[-1]["aloud"] = True          # a fight's lines are heard over its pictures, never printed
+    desk = me.get("customs") or {}
+    for i, words in enumerate([desk.get("welcome"), (desk.get("tip") or {}).get("text")]):
+        if words:
+            add(match(words)[0], words, desk.get("officer"), nth("customs", i))
     taken = said.get("robbery") or {}
     if me.get("robbery") and taken.get("text"):
         add(match(taken["text"])[0], taken["text"], robbery.WHO, taken.get("clip"))

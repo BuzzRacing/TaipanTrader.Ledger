@@ -1,5 +1,5 @@
 """Scene Theatre (theatre.py, Admin > Scene Theatre): every storm, jail story, promotion, Legend, robbery, Mayor's
-commission, standing move and share earned plays to its end on a throwaway game, voiced and listed as the stage shows it, and the live game and the dialogue counts are left
+commission, standing move, share earned, sea battle and Port Authority desk plays to its end on a throwaway game, voiced and listed as the stage shows it, and the live game and the dialogue counts are left
 exactly as they were.
 
 Run from the project folder:  python -m pytest tests/theatre_test.py
@@ -226,7 +226,64 @@ def test_li_yues_flag_is_earned_by_sinking_her_fleets():
     assert tap(sid, {"type": "legend", "share_done": gift["id"]})["state"]["me"]["honour"] is None
 
 
+@pytest.mark.parametrize("fleet", [1, 6])
+@pytest.mark.parametrize("enemy,order", [("pirates", "fight"), ("pirates", "run"), ("pirates", "retreat"),
+                                         ("lord", "fight"), ("lord", "retreat")])
+def test_every_sea_battle_is_fought_to_its_reckoning(enemy, order, fleet):
+    sid, res = scene({"kind": "battle", "enemy": enemy, "ship": "lorcha", "fleet": fleet, "port": "manila"})
+    state = res["state"]
+    fight = state["me"]["battle"]
+    assert state["phase"] == "sea" and fight["kind"] == enemy and fight["where"] == "Manila" and not fight["auto"]
+    opening = fight["beat"]["frames"]
+    assert len(state["voice"]["battle"]["now"]) == len(opening) and state["voice"]["battle"]["now"][0]["c"] == "bosun"
+    spoken = [row for row in res["lines"] if row["clip"]]
+    assert spoken and spoken[0]["text"] == opening[0]["say"] and spoken[0]["who"] == "bosun"
+    for _ in range(80):
+        if state["phase"] != "sea":
+            break
+        state = tap(sid, {"type": "sea", "choice": order})["state"]
+    me = state["me"]
+    done, = me["fights"]
+    assert state["phase"] == "port" and me["battle"] is None and done["kind"] == enemy and done["beat"]["frames"]
+    assert state["voice"]["battle"][done["id"]]
+    # the landing's own stories are another scene
+    assert not any(me[k] for k in theatre.AFTER_BATTLE) and not any(me["jail"].values())
+
+
+def test_an_order_the_fight_refuses_leaves_the_fight_open():
+    sid, res = scene({"kind": "battle", "enemy": "pirates"})
+    with pytest.raises(theatre.TheatreError):
+        tap(sid, {"type": "sea", "choice": "board"})
+    with pytest.raises(theatre.TheatreError):
+        tap(sid, {"type": "robbery_ack"})
+    assert tap(sid, {"type": "sea", "choice": "fight"})["state"]["me"]["battle"]["step"] == 1
+
+
+@pytest.mark.parametrize("port", ["shanghai", "calcutta"])
+@pytest.mark.parametrize("hold", [h for h, _name in theatre.HOLDS])
+@pytest.mark.parametrize("choice", ["nothing", "less", "correct", "more"])
+def test_every_answer_at_the_port_authority_desk_is_ruled_on(choice, hold, port):
+    sid, res = scene({"kind": "desk", "port": port, "hold": hold})
+    me = res["state"]["me"]
+    desk = me["customs"]
+    assert desk["status"] == "declare" and desk["port"] == port == me["port"] and desk["officer"] == "officer_" + port
+    assert len(desk["lines"]) >= 2 and ("opium" in [ln["good"] for ln in desk["lines"]]) == (hold == "contraband")
+    assert res["state"]["voice"]["customs"][0]["c"] == desk["officer"]
+    row = res["lines"][0]
+    assert row["text"] == desk["welcome"] and row["key"].startswith("l.") and row["clip"]
+    res = tap(sid, {"type": "customs_declare", "choice": choice, "sealed": []})
+    assert res["state"]["me"]["customs"]["status"] == "verdict" and res["state"]["me"]["customs"]["result"]
+    if res["state"]["me"]["jail"]["plea"]:                       # caught lying: the desk waits behind the plea
+        res = finish_jail(sid, res)
+    if res["state"]["me"]["customs"]:
+        res = tap(sid, {"type": "customs_done"})
+    assert res["state"]["me"]["customs"] is None
+
+
 def test_the_catalog_offers_the_newer_stories():
+    cat = theatre.catalog()
+    assert [e["id"] for e in cat["battle"]["enemies"]] == ["pirates", "lord"] and cat["battle"]["fleets"] == list(theatre.FLEETS)
+    assert [h["id"] for h in cat["desk"]["holds"]] == ["legal", "contraband"]
     cat = theatre.catalog()
     assert [k["id"] for k in cat["robbery"]["kinds"]] == ["street", "house"]
     assert [s["id"] for s in cat["commission"]["slots"]] == ["year", "short"]
@@ -256,7 +313,9 @@ def test_the_line_list_names_the_jail_lines():
                                   {"kind": "robbery", "what": "piracy"}, {"kind": "robbery", "port": "atlantis"},
                                   {"kind": "commission", "slot": "decade"}, {"kind": "standing", "from": 2, "to": 2},
                                   {"kind": "standing", "from": 2, "to": 7}, {"kind": "standing", "why": "weather"},
-                                  {"kind": "share", "honour": "medal"},
+                                  {"kind": "share", "honour": "medal"}, {"kind": "battle", "enemy": "kraken"},
+                                  {"kind": "battle", "ship": "ark"}, {"kind": "battle", "port": "atlantis"},
+                                  {"kind": "desk", "hold": "stowaways"}, {"kind": "desk", "port": "atlantis"},
                                   {"kind": "share", "honour": "legend", "tale": "none"}])
 def test_a_scene_that_does_not_exist_is_refused(spec):
     with pytest.raises(theatre.TheatreError):
@@ -284,6 +343,11 @@ def test_the_live_game_and_the_counts_are_untouched(table):
     sid, res = scene({"kind": "commission", "slot": "year"})
     tap(sid, {"type": "mayor_commission_ack", "op": "accept"})
     scene({"kind": "standing", "from": 2, "to": 0})
+    sid, res = scene({"kind": "battle", "enemy": "lord"})
+    while res["state"]["phase"] == "sea":
+        res = tap(sid, {"type": "sea", "choice": "fight"})
+    sid, res = scene({"kind": "desk", "hold": "contraband"})
+    tap(sid, {"type": "customs_declare", "choice": "less", "sealed": []})
     sid, res = scene({"kind": "share", "honour": "flag"})
     tap(sid, {"type": "legend", "share_done": res["state"]["me"]["honour"]["id"]})
     assert live.s == state and live.rng.getstate() == dice and not events

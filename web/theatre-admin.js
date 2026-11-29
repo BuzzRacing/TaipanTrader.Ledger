@@ -10,6 +10,8 @@
      #theatre/commission/<year or short>/<port>
      #theatre/standing/<port>/<band it was, 0-4>/<band it is now, 0-4>/<why>
      #theatre/share/<flag or legend>/<tale or ->/<teller or ->
+     #theatre/battle/<pirates or lord>/<ship>/<ships>/<port sailed for or ->
+     #theatre/desk/<port>/<legal or contraband>
      #theatre/chronicle/<game id or ->/<poster 1-4 or ->/<poster or top>
    The Chronicle is not played: the stage opens that finished game's own page (chronicle.html).
    Below the stage, the line list: what the stage reports of every line (theatre-lines.js). */
@@ -25,12 +27,14 @@ const SeaTraderTheatre = (() => {
     commission: { slot: "year", port: "hongkong" },
     standing: { port: "hongkong", from: 2, to: 1, why: "" },
     share: { honour: "flag", tale: "", teller: "" },
+    battle: { enemy: "pirates", ship: "lorcha", fleet: 3, port: "" },
+    desk: { port: "shanghai", hold: "legal" },
     chronicle: { game: "", poster: "", start: "poster" },
   };
   const POSTERS = [{ id: "", name: "Random, as a player gets it" }, { id: "1", name: "1. The blockbuster" },
     { id: "2", name: "2. Names in lights" }, { id: "3", name: "3. The magazine cover" }, { id: "4", name: "4. The premiere banner" }];
   const STARTS = [{ id: "poster", name: "The poster (last page)" }, { id: "top", name: "The cover (first page)" }];
-  const KINDS = [["storm", "Storm"], ["jail", "Jail"], ["promotion", "Promotion"], ["legend", "Legend"], ["robbery", "Robbery"],
+  const KINDS = [["battle", "Sea Battle"], ["desk", "Port Authority"], ["storm", "Storm"], ["jail", "Jail"], ["promotion", "Promotion"], ["legend", "Legend"], ["robbery", "Robbery"],
     ["commission", "Mayor's Commission"], ["standing", "Standing"], ["share", "Share earned"], ["chronicle", "Chronicle"]];
   let cat = null, fromHash = false, onStage = "", watching = null;
 
@@ -55,6 +59,15 @@ const SeaTraderTheatre = (() => {
       const [rank, port] = rest;
       pick.kind = kind;
       Object.assign(pick.promotion, rank && { rank }, port && { port });
+    } else if (kind === "battle") {
+      const [enemy, ship, fleet, port] = rest;
+      pick.kind = kind;
+      Object.assign(pick.battle, enemy && { enemy }, ship && { ship }, fleet && { fleet: Number(fleet) || 3 },
+        { port: port && port !== "-" ? port : "" });
+    } else if (kind === "desk") {
+      const [port, hold] = rest;
+      pick.kind = kind;
+      Object.assign(pick.desk, port && { port }, hold && { hold });
     } else if (kind === "robbery") {
       const [what, port] = rest;
       pick.kind = kind;
@@ -82,6 +95,7 @@ const SeaTraderTheatre = (() => {
     const j = pick.jail, l = pick.legend, s = pick.storm, p = pick.promotion, ch = pick.chronicle;
     const r = pick.robbery, mc = pick.commission, st = pick.standing, sh = pick.share;
     const parts = { jail: [j.port, j.charge, j.stage, j.months],
+      battle: [pick.battle.enemy, pick.battle.ship, pick.battle.fleet, pick.battle.port || "-"], desk: [pick.desk.port, pick.desk.hold],
       robbery: [r.what, r.port], commission: [mc.slot, mc.port], standing: [st.port, st.from, st.to, st.why],
       share: [sh.honour, sh.honour === "legend" ? sh.tale : "-", sh.honour === "legend" ? sh.teller : "-"],
       legend: [l.tale, l.chapter + 1, l.teller, l.flag || "-", l.port || "-"],
@@ -113,6 +127,13 @@ const SeaTraderTheatre = (() => {
     pr.rank = first(cat.promotion.ranks, pr.rank);
     pr.port = first(cat.promotion.ports, pr.port);
     const r = pick.robbery, mc = pick.commission, st = pick.standing, sh = pick.share;
+    const b = pick.battle, d = pick.desk;
+    b.enemy = first(cat.battle.enemies, b.enemy);
+    b.ship = first(cat.battle.ships, b.ship);
+    if (!cat.battle.fleets.includes(b.fleet)) b.fleet = cat.battle.fleets[0];
+    if (b.port && !cat.battle.ports.some(p => p.id === b.port)) b.port = "";
+    d.port = first(cat.desk.ports, d.port);
+    d.hold = first(cat.desk.holds, d.hold);
     r.what = first(cat.robbery.kinds, r.what);
     r.port = first(cat.robbery.ports, r.port);
     mc.slot = first(cat.commission.slots, mc.slot);
@@ -172,6 +193,20 @@ const SeaTraderTheatre = (() => {
     return select("rank", "New rank", options(c.ranks, p.rank)) + select("port", "Home port (and its Mayor)", options(c.ports, p.port));
   }
 
+  function battleFields() {
+    const b = pick.battle, c = cat.battle;
+    const fleets = c.fleets.map(n => ({ id: n, name: n === 1 ? "1 ship" : `${n} ships` }));
+    const ports = [{ id: "", name: "Any port" }].concat(c.ports);
+    return select("enemy", "Enemy", options(c.enemies, b.enemy))
+      + select("ship", "Class of ship", options(c.ships, b.ship))
+      + select("fleet", "Fleet", options(fleets, b.fleet))
+      + select("port", "Sailing for", options(ports, b.port))
+      + `<p class="muted">No round clock runs here: the fight waits for each order.</p>`;
+  }
+  function deskFields() {
+    const d = pick.desk, c = cat.desk;
+    return select("port", "Port (and its officer)", options(c.ports, d.port)) + select("hold", "In the hold", options(c.holds, d.hold));
+  }
   function robberyFields() {
     const r = pick.robbery, c = cat.robbery;
     return select("what", "Robbery", options(c.kinds, r.what)) + select("port", "Port", options(c.ports, r.port));
@@ -208,7 +243,7 @@ const SeaTraderTheatre = (() => {
   function controls() {
     const tab = (id, label) => `<button type="button" data-kind="${id}" class="${pick.kind === id ? "on" : ""}" aria-pressed="${pick.kind === id}">${label}</button>`;
     const check = (key, label) => `<label class="th-check"><input type="checkbox" data-th="${key}"${pick[key] ? " checked" : ""}> ${label}</label>`;
-    const fields = { jail: jailFields, legend: legendFields, storm: stormFields, promotion: promotionFields, robbery: robberyFields,
+    const fields = { battle: battleFields, desk: deskFields, jail: jailFields, legend: legendFields, storm: stormFields, promotion: promotionFields, robbery: robberyFields,
       commission: commissionFields, standing: standingFields, share: shareFields, chronicle: chronicleFields };
     const quiet = pick.kind === "chronicle", none = quiet && !cat.chronicle.games.length;
     return `<div class="th-tabs" role="group" aria-label="Kind of scene">${KINDS.map(([id, label]) => tab(id, label)).join("")}</div>
@@ -276,10 +311,10 @@ const SeaTraderTheatre = (() => {
       return p.id ? `<a href="/admin?item=${encodeURIComponent(p.id)}#media" target="_blank" title="${esc(label)}: open in the Media Library">${face}</a>`
         : `<span title="${esc(label)}">${face}</span>`;
     }).join("");
-    return `<li class="${l.shown ? "" : "waiting"}">
+    return `<li class="${l.shown || l.aloud ? "" : "waiting"}">
       <div class="th-line"><b>${esc(l.name || "Caption")}</b><p>${esc(l.text)}</p>
         <small>${l.key ? `<a href="/admin?wording=${encodeURIComponent(l.key)}#language" target="_blank" title="Open in Language &amp; Text">${esc(l.key)}</a>` : "No wording key"}
-          <em class="th-${status[0]}">${status[1]}</em>${l.shown ? "" : "<em>Not on screen yet</em>"}</small></div>
+          <em class="th-${status[0]}">${status[1]}</em>${l.shown ? "" : l.aloud ? "<em>Heard, not shown</em>" : "<em>Not on screen yet</em>"}</small></div>
       <div class="th-pics">${pics}</div></li>`;
   }
   function showLines(list) {

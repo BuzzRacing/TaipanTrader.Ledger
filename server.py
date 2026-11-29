@@ -46,6 +46,7 @@ import coverage
 import captains
 import cast
 import persona_sheet
+import port_faces
 import certificate
 import chronicle
 import config
@@ -494,6 +495,18 @@ class Hub:
         clip = plan.line(mc["say"], "log", mc.get("port")) if plan.ready() else None
         return {"text": mc["say"], "clip": clip}
 
+    def _customs_voice(self, me):
+        """The Port Authority officer's greeting, read by the officer of that port. At a captain's home port the
+        Registrar reads her welcome home and then her price tip (her own lines, cast.py). None with no greeting."""
+        cu = me.get("customs")
+        if not (cu and cu.get("welcome")):
+            return None
+        said = [cu["welcome"]] + ([cu["tip"]["text"]] if (cu.get("tip") or {}).get("text") else [])
+        plans = voice.PLAN.lines(said, "log", port=cu.get("port"), officer=cu.get("officer"))
+        if plans and not cu.get("aloud", True):
+            plans[0] = None                  # a quiet landing: her greeting is shown, not read (her tip still is)
+        return plans
+
     def _legend_voice(self, me, out):
         """A Legend (legend.py): one clip for each line on the story screen, said by whoever speaks it (the
         storyteller or the Legend's own character); web/legend.js plays them in order. And the story of a share
@@ -521,6 +534,11 @@ class Hub:
         for name, told in (("robbery", self._robbery_story(me)), ("mayor_commission", self._mayor_commission_story(me))):
             if told:
                 said[name] = told
+        if me.get("battle") or me.get("fights"):
+            said["battle"], said["battle_foe"] = self._battle_voice(me), self._battle_foe_voice(me)
+        plans = self._customs_voice(me)
+        if plans is not None:
+            said["customs"] = plans
         if (me.get("storm") or {}).get("card"):
             sv = self._storm_voice(me["storm"])
             if sv:
@@ -702,14 +720,8 @@ class Hub:
             q.update(faces.get(q["id"], {"portrait": "", "crest": ""}))
         if me.get("id"):
             me.update(faces.get(me["id"], {"portrait": "", "crest": ""}))
-        cu = me.get("customs")
-        if cu and cu.get("welcome"):
-            # The Port Authority officer's greeting, read by the officer of that port. At a captain's home
-            # port the Registrar reads her welcome home and then her price tip (her own lines, cast.py).
-            said = [cu["welcome"]] + ([cu["tip"]["text"]] if (cu.get("tip") or {}).get("text") else [])
-            plans = voice.PLAN.lines(said, "log", port=cu.get("port"), officer=cu.get("officer"))
-            if plans and not cu.get("aloud", True):
-                plans[0] = None                  # a quiet landing: her greeting is shown, not read (her tip still is)
+        plans = self._customs_voice(me)
+        if plans is not None:
             v["voice"]["customs"] = plans
         ct = me.get("counter")
         if ct and ct.get("hello"):
@@ -2526,7 +2538,9 @@ class Handler(BaseHTTPRequestHandler):
                     say_defaults={k: cast.say_default(text, k) for k in cast.spoken_keys(text) if cast.say_default(text, k)},
                     lines=[[k, text[k]] for k in cast.spoken_keys(text)], defaults=cast.CHARACTERS,
                     look_fields=persona_sheet.FIELDS, looks=persona_sheet.LOOKS, moods=sorted(persona_sheet.MOODS),
-                    portrait_look=cast.PORTRAIT_TIER, look_needed=persona_sheet.NEEDED)
+                    portrait_look=cast.PORTRAIT_TIER, look_needed=persona_sheet.NEEDED,
+                    card_groups=cast.GROUPS, card_group_of=cast.GROUP_OF,
+                    face_roles=port_faces.ROLES, face_fields=port_faces.FIELDS)
 
     def _voice_admin(self, what, body):
         if what == "key":

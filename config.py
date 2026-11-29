@@ -17,6 +17,7 @@ import secrets
 import time
 
 import cast
+import port_faces
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 CONFIG_DIR = os.path.join(ROOT, "config")
@@ -128,9 +129,14 @@ DEFAULTS = {
         # Ranks above Taipan (19 Nov 2026). "scales": the worth is for a game of rules.game.rank_years
         # years and grows or shrinks with the game's length (a 5-year game halves it).
         # Game 7 review (23 Nov 2026): the top rank sits at $250M for a 10-year game (was $100M).
-        {"id": "tai_pan_china_seas", "worth": 40000000, "title": "Tai-Pan of the China Seas", "scales": True},
-        {"id": "merchant_lord", "worth": 100000000, "title": "Merchant Lord", "scales": True},
-        {"id": "hong_master", "worth": 250000000, "title": "Hong Master", "scales": True},
+        # 28 Nov 2026: Tai-Pan dropped to $20M (most games weren't reaching it) and Hong Master raised to
+        # $700M, set to sit at the ceiling a well-played 10-year game actually reaches (real finished
+        # games were landing $600-734M), not below it. Merchant Lord nudged to $120M so each of the two
+        # steps above Tai-Pan is an even 6x (was a lopsided 5x then 7x) -- a spacing call, not a measured
+        # one: no real game data points fall in the $100-150M range to confirm it.
+        {"id": "tai_pan_china_seas", "worth": 20000000, "title": "Tai-Pan of the China Seas", "scales": True},
+        {"id": "merchant_lord", "worth": 120000000, "title": "Merchant Lord", "scales": True},
+        {"id": "hong_master", "worth": 700000000, "title": "Hong Master", "scales": True},
     ],
     "rules": {
         "game": {"start_year": 1860, "home": "hongkong", "max_players": 8,
@@ -664,6 +670,8 @@ DEFAULTS = {
     # Who reads the game aloud, and how (Admin > Cast & Voices). See cast.py.
     "characters": copy.deepcopy(cast.CHARACTERS),
     "voice": copy.deepcopy(cast.VOICE_DEFAULTS),
+    # Each port's Market keeper, Ship master, Mayor and Tax lady: pictures only (Admin > Cast & Voices). See port_faces.py.
+    "port_faces": copy.deepcopy(port_faces.FACES),
 }
 
 # The three classes of ship (Ships > Class): merchantmen carry cargo and guns, escorts guns only,
@@ -713,7 +721,7 @@ WHOLE = ("goods", "ports", "ships", "regions", "ranks", "ship_names", "escort_na
          "nsfw_ship_names", "nsfw_escort_names", "nsfw_cargo_names", "difficulty.presets",
          "theme.player_colors", "rules.game.lengths", "rules.events.shock_mults",
          "rules.weather.storm_chance", "rules.storm.base", "graphics.goods", "graphics.ports", "graphics.ships",
-         "characters", "voice.lines", "voice.say")
+         "characters", "voice.lines", "voice.say", "port_faces")
 
 
 def F(path, label, kind, help="", **kw):
@@ -2487,6 +2495,7 @@ def validate(raw):
     lang = str(cfg["language"].get("active") or "en")
     cfg["language"] = {"active": lang if re.match(r"^[a-z]{2,3}(-[a-z0-9]{2,8})?$", lang) else "en"}
     cast.clean(cfg, URL_RE, errors)
+    port_faces.clean(cfg)
     cast.apply_casting(cfg)
     return cfg, errors
 
