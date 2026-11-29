@@ -563,6 +563,8 @@ LOG_RANK = {
 JAIL_RANK = {"l.jail_contraband": 90, "l.jail_debt": 90, "l.jail_desk": 90, "l.jail_hostile": 90,
              "l.jail_slip": 90, "l.jail_standing": 90, "l.jail_bankrupt": 90, "l.jail_release": 60}
 _MONEY = re.compile(r"\$\s?([\d,]+)")
+# A figure the voice never says: silver, or a number of three digits or more (the game's years, 1860-1879, are fine).
+FIGURE = re.compile(r"\$\s?\d|\d,\d{3}|(?<![\d,.])(?!18[67]\d(?!\d))\d{3,}")
 
 
 def _biggest_sum(text):
@@ -709,6 +711,10 @@ class Planner:
         else:
             voice = None
         if not ch or not ch.get("voice_id") or not speech_text(text):
+            return None
+        if FIGURE.search(text):
+            # A sum or a big count makes every recording a one-off, paid for and never heard again (29 Nov 2026).
+            _log("INFO", "Line shown, not voiced: it still says a figure aloud", key=key or "", text=text[:160])
             return None
         if key:
             import banks
