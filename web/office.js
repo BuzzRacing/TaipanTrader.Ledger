@@ -75,9 +75,11 @@ const OF = (() => {
       ["roles", "Leading roles", ["=Who plays whom|brand.lender_cast,brand.pirate_cast,rules.legend.teller"]] ] },
     brand: { intro: "The game's name and the names it gives its bank and its winner.", tabs: [
       ["name", "Name", ["brand:Name", "=Places and titles|brand.bank,brand.winner"]] ] },
-    server: { intro: "What the server keeps, and where everything lives.", tabs: [
-      ["records", "Records", ["game:Records", "*server"]] ] },
+    server: { intro: "What the server keeps, where everything lives, and the switches for testing.", tabs: [
+      ["records", "Records", ["game:Records", "=For testing only|rules.legend.eager", "*server"]] ] },
   };
+  /* single settings shown somewhere other than their own group */
+  const MOVED = new Set(["rules.legend.eager"]);
   /* where a group that no page names ends up */
   const OWNER = { game: "voyage", ratings: "voyage", economy: "money", danger: "pirates", weather: "sea", goods: "trade", ports: "trade",
     ships: "fleet", legends: "town", brand: "brand" };
@@ -116,6 +118,11 @@ const OF = (() => {
   }
 
   /* ------------------------------------------------------ composing -- */
+  const trims = new Map();
+  function trimmed(g) {           // the group without its moved settings; the same object each time it is asked for
+    if (!trims.has(g)) trims.set(g, Object.assign({}, g, { fields: g.fields.filter(f => !MOVED.has(f.path)), whole: g }));
+    return trims.get(g);
+  }
   function groupsFor(spec) {
     const out = [];
     if (spec === "*server") return [{ server: true }];
@@ -131,9 +138,9 @@ const OF = (() => {
       if (rest === "matrix") return sec.matrix ? [{ matrix: sec.matrix, sec }] : [];
       return (sec.tables || []).filter(t => t.path === rest).map(table => ({ table, sec }));
     }
-    const groups = sec.groups || [];
+    const groups = (sec.groups || []).map(g => g.fields.some(f => MOVED.has(f.path)) ? trimmed(g) : g);
     if (rest === "*") {
-      groups.forEach(group => out.push({ group, sec }));
+      groups.filter(g => g.fields.length).forEach(group => out.push({ group, sec }));
       (sec.tables || []).forEach(table => out.push({ table, sec }));
       return out;
     }
@@ -153,7 +160,7 @@ const OF = (() => {
       cache[page] = L.tabs.map(([id, label, specs]) => {
         const parts = specs.flatMap(groupsFor);
         parts.forEach(p => {
-          if (p.group) { used.add(p.group); p.group.fields.forEach(f => claimed.add(f.path)); }
+          if (p.group) { used.add(p.group.whole || p.group); p.group.fields.forEach(f => claimed.add(f.path)); }
           if (p.table) used.add(p.table);
           if (p.matrix) used.add(p.matrix);
         });

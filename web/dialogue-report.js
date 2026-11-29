@@ -404,7 +404,7 @@
         C.bars(thin.map(r => item(r, r.per, one(r.per))), [{ name: unit() + " a line", cls: "c4" }], { lollipop: true, left: 190, empty: "No bank has been used three times in this slice yet." }), t(thin))}
       ${card("deep", "Deep banks barely touched", "Banks of ten lines or more, by the share of their lines used so far. More writing here will not be heard soon.",
         C.bars(deep.map(r => item(r, Math.round(100 * pct(r.used, r.lines)), `${num(r.used)} of ${num(r.lines)}`)), [{ name: "% of lines used", cls: "c1" }], { lollipop: true, left: 190, max: 100, empty: "No bank of ten lines or more in this slice." }), t(deep))}
-      ${routine.length ? card("routine", "Rationed at the Table", "The routine voyage lines and how often the Table says them (voice.table_routine in the settings).", rationed, null, "wide") : ""}
+      ${routine.length ? card("routine", "Rationed at the Table", "The routine voyage lines and how often the Table says them (set on the Cast page, under How often).", rationed, null, "wide") : ""}
     </div>`;
   }
 

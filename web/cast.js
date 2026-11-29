@@ -281,13 +281,45 @@
   }
   function relines() { const el = document.getElementById("cvlines"); if (el) el.innerHTML = lineGroups(Object.keys(S().groups), lineOptions); }
 
-  const VIEWS = [["people", "The characters"], ["lines", "Who reads what"], ["key", "Voice service"]];
+  const VIEWS = [["people", "The characters"], ["lines", "Who reads what"], ["rations", "How often"], ["key", "Voice service"]];
+
+  /* How often the chattiest lines are read aloud: voice.receipts (receipt_ration.py) and voice.table_routine
+     (table_chatter.py). Everything still shows on screen; these only ration the voice. Saved with Save & apply. */
+  const SEAS = ["Any sea, even calm", "Squalls or worse", "Storms or worse", "Typhoons only", "Never: the host always speaks"];
+  const dig = path => path.reduce((o, k) => (o == null ? o : o[k]), V());
+  function often(path, label, help, lo, hi, unit, pct) {
+    const raw = dig(path), v = pct ? Math.round(Number(raw || 0) * 100) : raw;
+    return `<div class="f frow"><div class="fl"><label>${e(label)}</label><small>${e(help)}</small></div>
+      <div class="fc"><span class="fld num"><button type="button" data-step="-1" aria-label="Less">−</button>
+        <input type="number" data-cvnum="${e(path.join("|"))}" ${pct ? 'data-cvpct="1"' : ""} min="${lo}" max="${hi}" step="1" data-nudge="${pct ? 5 : 1}" value="${v == null ? "" : v}" aria-label="${e(label)}">
+        ${unit ? `<em>${unit}</em>` : ""}<button type="button" data-step="1" aria-label="More">+</button></span></div></div>`;
+  }
+  function rationCards() {
+    const r = V().receipts, t = V().table_routine;
+    if (!r || !t) return `<section class="card"><p class="muted">Restart the game server to change these.</p></section>`;
+    const beat = (id, name, always) => `<h3>${name}</h3>${always ? `<p class="help">${always}</p>` : ""}
+      ${often(["table_routine", id, "chance"], "Chance it is said", "On a voyage where it is allowed.", 0, 100, "%", true)}
+      ${often(["table_routine", id, "gap"], "Rests for this many voyages", "After it is said, per captain.", 0, 50, "")}`;
+    return `<section class="card"><h2>Receipts<small>the answer to something a player did</small></h2>
+        ${often(["receipts", "per_visit"], "Times each kind is read in one port visit", "0 keeps receipts silent.", 0, 50, "")}
+        ${often(["receipts", "single_gap"], "Months before a one-wording receipt repeats", "For receipts that only have one way of saying it.", 0, 120, "")}
+        ${r.chance && r.chance["m.customs_clean"] != null ? often(["receipts", "chance", "m.customs_clean"], "Chance a clean customs visit is read", "Every visit was too much.", 0, 100, "%", true) : ""}
+      </section>
+      <section class="card"><h2>The Table's routine lines<small>Harbor View</small></h2>
+        ${beat("departure", "Leaving port", "Only the host or the narrator speaks, never both.")}
+        <div class="f frow"><div class="fl"><label>The narrator takes the departure when the sea is</label></div>
+          <div class="fc"><select data-cvnum="table_routine|narrator_sea" aria-label="When the narrator speaks">${SEAS.map((n, i) => `<option value="${i}" ${t.narrator_sea === i ? "selected" : ""}>${n}</option>`).join("")}</select></div></div>
+        ${beat("arrival", "Landfall", "A captain's first landfall in a port is always said.")}
+        ${beat("customs_clear", "A clean customs desk", "A desk passed with cargo hidden is always said.")}
+      </section>`;
+  }
   const folder = (attr, list, now) => list.map(([id, label]) =>
     `<button type="button" ${attr}="${id}" class="ftab${now === id ? " on" : ""}"${now === id ? ' aria-current="page"' : ""}>${label}</button>`).join("");
   function overview() {
     return head("Cast", "The characters who read the game aloud. Pick one to edit her; Save & apply when you are done.", "",
         { tabs: folder("data-cvview", VIEWS, st.view) }) +
-      (st.view === "key" ? keyCard() : st.view === "lines" ? whoReads() : (S().key.has_key ? "" : keyCard()) + grid());
+      (st.view === "key" ? keyCard() : st.view === "lines" ? whoReads() : st.view === "rations" ? `<div class="cv-rations">${rationCards()}</div>`
+        : (S().key.has_key ? "" : keyCard()) + grid());
   }
 
   /* The profile shows her voice; choosing one is done on the Voice Library page, where every voice can be heard. */
@@ -442,6 +474,7 @@
   }
 
   function render() {
+    if (subtab === "rations") { st.view = "rations"; st.open = null; st.face = null; subtab = ""; }
     if (st.open && !C()[st.open]) st.open = null;
     if (!st.voices && !st.loading && !st.voicesErr && S().key.has_key) loadVoices(false);
     return (typeof voiceTabs === "function" ? voiceTabs("cast") : "") + `<div id="cast">${st.open ? detail(st.open) : st.face ? faceDetail(st.face) : overview()}</div>`;
@@ -594,6 +627,14 @@
     if (section !== "cast") return;
     const el = ev.target, d = el.dataset;
     if (el.id === "cvfilter") { st.filter.q = el.value; return relist(); }
+    if (d.cvnum) {
+      const path = d.cvnum.split("|"), last = path.pop(), n = Number(el.value);
+      const ok = el.value.trim() !== "" && Number.isFinite(n) && (el.tagName === "SELECT" || (n >= Number(el.min) && n <= Number(el.max)));
+      el.classList.toggle("bad", !ok);
+      if (!ok) return;
+      dig(path)[last] = d.cvpct ? Math.round(n) / 100 : Math.round(n);
+      return changed();
+    }
     if (d.pf && st.face) { const [port, role] = st.face.split("|"); F()[port][role][d.pf] = el.value; return changed(); }
     if (d.cf && st.open) {
       const c = C()[st.open];

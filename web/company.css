@@ -159,3 +159,10 @@ button.vl-mark.on { background: linear-gradient(180deg, #f0d48a, #c9a34e); color
 .cv-mylines { max-height: 68vh; overflow-y: auto; scrollbar-width: thin; }
 #main #ckp .ck-summary { align-items: center; }
 #main .vl-needs .vl-personas { scrollbar-width: thin; scrollbar-color: #8d6b31 #100c09; }
+
+/* how often */
+.cv-rations { max-width: 62rem; }
+.cv-rations h3 { margin: 1rem 0 0; color: var(--brass-hi); }
+.cv-rations .frow .fc > select { width: 19rem; max-width: 100%; }
+.cv-rations .frow { grid-template-columns: minmax(0, 1fr) auto; }
+@media (max-width: 600px) { .cv-rations .frow { grid-template-columns: minmax(0, 1fr); } }

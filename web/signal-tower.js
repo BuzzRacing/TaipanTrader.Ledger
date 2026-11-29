@@ -12,7 +12,7 @@ const SeaTraderTower = (() => {
       links: [["theme", "Board colours"], ["graphics", "Board picture"], ["cast", "Read-aloud voices"]] },
     { url: "/table", name: "Harbor View", who: "The table", art: "table", main: true, count: true, live: true,
       text: "The living chart: ships under way, weather, pirates and arrivals.",
-      links: [["graphics", "Pictures"], ["theatre", "Scene Theatre"]] },
+      links: [["graphics", "Pictures"], ["cast/rations", "How often it speaks"], ["theatre", "Scene Theatre"]] },
     { url: "/dashboard", name: "Dashboard", who: "A second screen", art: "dashboard", count: true, live: true,
       text: "The timing tower: leaders, trades, weather, fleet and the wire.", links: [["banks", "Its lines"]] },
     { url: "/stats", name: "Tally Book", who: "Any captain", art: "tally", text: "Each house's statistics and charts.", links: [] },
