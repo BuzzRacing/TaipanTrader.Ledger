@@ -380,33 +380,43 @@ const Battle = (() => {
     return `<button type="button" class="sf-btn ${cls || ""}" data-sf="${choice}" ${disabled ? "disabled" : ""}>
       <b>${label}</b><span>${sub || ""}</span>${extra || ""}</button>`;
   }
-  /* Powder's pick (28 Nov 2026; powder.py): the button the server names carries her tag and her picture,
-     pointing at it and then giving the thumbs up. Each pose is drawn at random from her Media Library pictures
-     (roles pick_point / pick_thumbs) and kept for that moment of the fight, so a redraw never swaps it. A screen
-     that is not family-friendly keeps to the ones not tagged clean when it has any; a family-friendly one is only
-     ever sent clean ones. With none filed, the pictures that came with the game show. */
-  const posePick = {};             // pose -> {key, url}
-  function posePicture(pose) {
+  /* Powder's pick (28 Nov 2026; powder.py): the button the server names carries her tag and her picture. One
+     picture, pointing or thumbs up, is drawn at random from her Media Library pictures (roles pick_point /
+     pick_thumbs) and stays for the whole battle, whichever button she picks: no swapping, round to round or after
+     a reload. A screen that is not family-friendly keeps to the ones not tagged clean when it has any; a
+     family-friendly one is only ever sent clean ones. A pose with none filed offers the picture that came with
+     the game. */
+  const POSES = ["point", "thumbs"];
+  let pickHeld = null;             // {key: this battle, url}
+  function pickPicture() {
     const family = D.rating === "family" || (typeof Media !== "undefined" && Media.family && Media.family());
-    const fallback = `/assets/battle/powder-${pose}${family ? "-clean" : ""}.webp`;
-    const all = typeof Media !== "undefined" && Media.items
-      ? Media.items("persona", "bosun", "", false, "pick").filter(i => i.r.includes("pick_" + pose)) : [];
-    const open = family ? [] : all.filter(i => !(i.g || []).includes("clean"));
-    const urls = (open.length ? open : all).map(i => i.u);
-    const key = [S.turn, (S.me.fights || []).length, S.me.battle ? S.me.battle.step : 0].join(":");
-    const last = posePick[pose];
-    if (!last || last.key !== key || !(urls.length ? urls.includes(last.url) : last.url === fallback)) {
-      posePick[pose] = { key, url: urls.length ? shuffled(urls, last && last.url)[0] : fallback };
+    const filed = typeof Media !== "undefined" && Media.items ? Media.items("persona", "bosun", "", false, "pick") : [];
+    const bundled = POSES.map(pose => `/assets/battle/powder-${pose}${family ? "-clean" : ""}.webp`);
+    const pool = POSES.flatMap((pose, n) => {
+      const all = filed.filter(i => i.r.includes("pick_" + pose));
+      const open = family ? [] : all.filter(i => !(i.g || []).includes("clean"));
+      const urls = (open.length ? open : all).map(i => i.u);
+      return urls.length ? urls : [bundled[n]];
+    });
+    const key = [S.me.id, S.turn, (S.me.fights || []).length].join(":");    // a battle joins fights when it is over
+    if (!pickHeld) {
+      try { pickHeld = JSON.parse(sessionStorage.getItem("sfPickFace")); } catch (e) { /* private window */ }
     }
-    const url = posePick[pose].url, item = all.find(i => i.u === url);
+    // a bundled picture drawn before the library arrived is kept too, so it never changes mid-battle
+    if (!pickHeld || pickHeld.key !== key || !(pool.includes(pickHeld.url) || bundled.includes(pickHeld.url))) {
+      pickHeld = { key, url: shuffled(pool, pickHeld && pickHeld.url)[0] };
+      try { sessionStorage.setItem("sfPickFace", JSON.stringify(pickHeld)); } catch (e) { /* kept in memory */ }
+    }
+    const item = filed.find(i => i.u === pickHeld.url);
     // The pictures that came with the game are already cut to the button (tag framed); a render straight from the
     // farm is drawn from further back, so the button brings it in closer (battle.css .sf-wide).
-    return { url, wide: !!item && !(item.g || []).includes("framed") };
+    return { url: pickHeld.url, wide: !!item && !(item.g || []).includes("framed") };
   }
   function picked(html) {
-    const pics = ["point", "thumbs"].map(posePicture).map(p => `<img${p.wide ? ' class="sf-wide"' : ""} src="${a(p.url)}" alt="">`).join("");
+    const p = pickPicture();
+    const pic = `<img${p.wide ? ' class="sf-wide"' : ""} src="${a(p.url)}" alt="">`;
     return html.replace('class="sf-btn ', 'class="sf-btn sf-picked ')
-      .replace("</button>", `<i class="sf-pick">${te("battle.pick")}</i><i class="sf-pick-face" aria-hidden="true">${pics}</i></button>`);
+      .replace("</button>", `<i class="sf-pick">${te("battle.pick")}</i><i class="sf-pick-face" aria-hidden="true">${pic}</i></button>`);
   }
   function actsHtml(b, silver = money) {
     const o = b.odds, exact = b.view === "exact", bar = b.view === "bar";

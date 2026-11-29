@@ -517,6 +517,9 @@ class Hub:
         if story:
             said["jail"] = story
         self._legend_voice(me, said)
+        for name, told in (("robbery", self._robbery_story(me)), ("mayor_commission", self._mayor_commission_story(me))):
+            if told:
+                said[name] = told
         if (me.get("storm") or {}).get("card"):
             sv = self._storm_voice(me["storm"])
             if sv:
@@ -528,7 +531,8 @@ class Hub:
         view["voice"] = said
         new = [c for c in theatre.clip_ids(said, family) if not os.path.isfile(voice.clip_path(c))]
         matcher = getattr(voice.PLAN, "matcher", None)
-        listed = theatre.lines(me, said, matcher.match if matcher else lambda text: (None, {}), extra.pop("beat_keys"))
+        listed = theatre.lines(me, said, matcher.match if matcher else lambda text: (None, {}), extra.pop("beat_keys"),
+                               extra.pop("honour_key"))
         cast_names = cast.public_cast(engine.CFG)
         for row in listed:
             row["name"] = (cast_names.get(row["who"]) or {}).get("name") or row["who"]

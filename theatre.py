@@ -1,7 +1,8 @@
 """Scene Theatre (Admin > Scene Theatre): pick a story and play it on the real game screen.
 
 Each scene is a throwaway game with one Captain, driven through the real entry points (jail.py, legend.py,
-storm.py, engine._check_promotions), so the lines, figures and pictures are what a player would get. web/theatre-stage.html shows it.
+storm.py, engine._check_promotions, robbery.py, mayor_commission.py, honour.py and the engine's own standing
+bands), so the lines, figures and pictures are what a player would get. web/theatre-stage.html shows it.
 
 Nothing here touches the live game: the throwaway game has no on_event (so no journal), it is never saved, and
 the server builds it with the dialogue counters paused (usage.paused). It uses the settings in force and never
@@ -15,11 +16,14 @@ from collections import OrderedDict
 
 import cast
 import engine
+import honour
 import jail
 import journal
 import legend
 import legend_cast
 import legend_tales
+import mayor_commission
+import robbery
 import storm
 
 KEEP = 12                       # scenes remembered, so "Serve the month" and the Legend's choices have a game to act on
@@ -36,6 +40,12 @@ STORM_GOODS = ("silk", "tea", "rice", "opium")
 STORM_TRIES = 900               # dice rolled while looking for the storm that was asked for
 STORM_ORDER = ("open", "cargo", "guns", "hull", "land", "close")      # as the report reads
 SAMPLE_VOYAGES = 14             # a real commission counts these from the journal; the theatre has none
+ROBBERIES = (("street", "Robbed in the street"), ("house", "The warehouse broken into"))
+ROBBERY_STOCK = {"tea": 120, "silk": 60, "rice": 200}
+OFFER_TRIES = 400               # the Mayor's dice rolled while looking for an offer worth a notification
+HOUSE_SILVER = (250000, 60000, 20000, 6000)     # the houses she is tried on: what is excellent depends on its worth
+SHARES = (("flag", "Li Yue's Flag"), ("legend", "A Legend's share"))
+FLAG_FLEET = 6                  # war junks in each of Li Yue's fleets sunk for her flag
 
 _sessions = OrderedDict()
 _lock = threading.Lock()
@@ -65,7 +75,34 @@ def catalog():
                       "fleets": list(FLEETS), "ports": ports},
             "promotion": {"ranks": [{"id": r["id"], "name": r["title"]} for r in engine.CFG["ranks"][1:]],
                           "ports": ports},
+            "robbery": {"kinds": [{"id": k, "name": n} for k, n in ROBBERIES], "ports": ports},
+            "commission": {"slots": [{"id": k, "name": engine.TEXT.get("contract.slot." + k, k)} for k in ("year", "short")],
+                           "ports": ports},
+            "standing": {"bands": [{"id": i, "name": engine.TEXT.get("stat.standing_" + b, b)}
+                                   for i, b in enumerate(engine.Game.BANDS)],
+                         "whys": [{"id": w, "name": engine.TEXT["band.why." + w]} for w in _whys()], "ports": ports},
+            "share": {"kinds": [{"id": k, "name": n} for k, n in SHARES], "tellers": tellers, "ports": ports,
+                      "tales": [{"id": t["id"], "title": t["title"], "teller": t["teller"]} for t in tales
+                                if len(_right_answers(t["id"])) >= honour.legend_need()]},
             "chronicle": {"games": _chronicles()}}
+
+
+def _whys():
+    """The reasons a standing band moves that have a line of their own on the Standing Story."""
+    return sorted(k[len("band.why."):] for k in engine.TEXT
+                  if k.startswith("band.why.") and not k.endswith("_word") and k != "band.why.other")
+
+
+def _right_answers(tid):
+    """One rightly answered question from each chapter of a Legend that has one, as legend.act keeps them."""
+    out = []
+    for i, ch in enumerate(legend_tales.TALES[tid]["chapters"]):
+        for node, choices in sorted((ch.get("right") or {}).items()):
+            if choices:
+                out.append({"ch": i, "chapter": ch["id"], "node": node, "choice": choices[0], "right": True,
+                            "port": ch.get("where")})
+                break
+    return out
 
 
 def _chronicles():
@@ -263,7 +300,98 @@ def _promotion(g, p, spec):
             ranks[at]["title"]))
 
 
-BUILD = {"jail": _jail, "legend": _legend, "storm": _storm, "promotion": _promotion}
+def _robbery(g, p, spec):
+    """Magpie's month: the mugging as the month's end does it, or the engine's own warehouse break-in with the
+    odds set aside. robbery.settle then tells it, as it does when the month has no other story."""
+    what = spec.get("what") or "street"
+    if what not in dict(ROBBERIES):
+        raise TheatreError("There is no robbery called {}.".format(what))
+    port = _port(spec)
+    b = engine.R["bank"]
+    p["home"] = p["port"] = port
+    p["log"] = []
+    if what == "street":
+        lost = int(p["cash"] * g.rng.uniform(b["mug_min"], b["mug_max"]))
+        p["cash"] -= lost
+        p["log"].append(engine.tx(g._draw(p, "l.robbed") or "l.robbed", lost=engine.money(lost)))
+        robbery.note(g, p, "street", port, value=lost, silver=int(lost), left=int(p["cash"]))
+    else:
+        p["wh"] = {k: v for k, v in ROBBERY_STOCK.items() if k in engine.GOODS}
+        p["basis"] = dict(p.get("basis") or {}, **{k: engine.GOODS[k]["base"] for k in p["wh"]})
+        g._rob_warehouses(p, [], dict(b, whrob_chance=2.0, whrob_rep=0.0), g.rng)
+    if not robbery.settle(g, p):
+        raise TheatreError("No Robbery Story can be told: it is switched off in the rules.")
+
+
+def _commission(g, p, spec):
+    """The home Mayor's own offers, rolled until one is worth a notification to a house that can just afford it.
+    mayor_commission.settle decides, as at the end of a real month."""
+    slot = spec.get("slot") or "year"
+    if slot not in ("year", "short"):
+        raise TheatreError("The Mayor has no commission called {}.".format(slot))
+    if mayor_commission.rules() is None:
+        raise TheatreError("The Mayor's Commission Notification is switched off in the rules.")
+    p["home"] = p["port"] = _port(spec)
+    p["contracts"], p["log"], p["bank"], p["debt"] = [], [], 0.0, 0.0
+    for n in range(OFFER_TRIES):
+        g.s["seed"] = secrets.randbits(62)
+        p["cash"] = float(HOUSE_SILVER[n % len(HOUSE_SILVER)])
+        offer = g._new_offer(p, slot)
+        p["offers"] = {"year": None, "short": None, slot: offer}
+        if offer and mayor_commission.settle(g, p):
+            return
+    raise TheatreError("The commission rules in force never produced an offer worth a notification.")
+
+
+def _standing(g, p, spec):
+    """Standing in a port carried from one band to another by the engine's own sum (_gain_rep)."""
+    if not g.standing_on():
+        raise TheatreError("Standing bands are switched off in the rules.")
+    port = _port(spec)
+    try:
+        was, now = int(spec.get("from", 2)), int(spec.get("to", 1))
+    except (TypeError, ValueError):
+        raise TheatreError("A standing band is a number from 0 to 4.")
+    last = len(g.BANDS) - 1
+    if not (0 <= was <= last and 0 <= now <= last) or was == now:
+        raise TheatreError("Standing must move from one band to another.")
+    why = spec.get("why") or _whys()[0]
+    if why not in _whys():
+        raise TheatreError("Standing never moves for {}.".format(why))
+    p["port"] = port
+    p["log"], p["bands"] = [], []
+    p["rep"][port] = was * 20 + 10.0
+    g._gain_rep(p, port, (now - was) * 20.0, why)
+
+
+def _share(g, p, spec):
+    """An honour earned the way the game earns it: Li Yue's war fleet sunk often enough, or a Legend answered
+    rightly, each step reported to honour.py."""
+    kind = spec.get("honour") or "flag"
+    if kind not in honour.KINDS:
+        raise TheatreError("There is no share called {}.".format(kind))
+    port = _port(spec)
+    p["port"] = port
+    if kind == "flag":
+        for _ in range(honour.flag_need(g)):
+            g.s["turn"] += 2
+            honour.on_lord_win(g, p, {"dest": port, "n": FLAG_FLEET})
+    else:
+        tid = spec.get("tale") or next(iter(legend_tales.TALES))
+        tale = legend_tales.TALES.get(tid)
+        if not tale:
+            raise TheatreError("There is no Legend called {}.".format(tid))
+        teller = spec.get("teller") or tale.get("teller")
+        if teller not in legend_cast.STORYTELLERS:
+            teller = legend_cast.STORYTELLERS[0]
+        answers = [dict(a, port=a["port"] or port) for a in _right_answers(tid)]
+        honour.on_legend_closed(g, p, {"tale": tid, "teller": teller, "port": port}, {"answers": answers})
+    if not honour.pending(p):
+        raise TheatreError("That share cannot be earned under the rules in force.")
+
+
+BUILD = {"jail": _jail, "legend": _legend, "storm": _storm, "promotion": _promotion, "robbery": _robbery,
+         "commission": _commission, "standing": _standing, "share": _share}
 
 
 def play(spec):
@@ -308,8 +436,12 @@ def act(sid, a):
             _serve(g, p)
         elif s["kind"] == "jail" and kind == "jail_free":
             jail.act_jail(g, p, kind)
-        elif s["kind"] == "legend" and kind == "legend":
+        elif s["kind"] in ("legend", "share") and kind == "legend":
             legend.act(g, p, a)
+        elif s["kind"] == "robbery" and kind == "robbery_ack":
+            robbery.act_ack(g, p, a)
+        elif s["kind"] == "commission" and kind == "mayor_commission_ack":
+            mayor_commission.act_ack(g, p, a)
         elif s["kind"] == "legend" and kind == "next_chapter":
             _next_chapter(g, p)
         elif s["kind"] == "storm" and kind == "storm_ack":
@@ -348,7 +480,12 @@ def state(sid):
     p = g.s["players"][PID]
     view = g.view(PID, {PID})
     view["game_id"] = g.s["game_id"]
-    extra = {"next_chapter": None, "beat_keys": [k for _who, k in legend.speakers(p["legend"])] if p.get("legend") else []}
+    extra = {"next_chapter": None, "beat_keys": [k for _who, k in legend.speakers(p["legend"])] if p.get("legend") else [],
+             "honour_key": (honour.pending(p) or {}).get("say") or ""}
+    if s["kind"] == "standing":
+        # the engine sends the band moves only while the story is switched on; the theatre shows it either way
+        view["me"]["bands"] = [dict(e) for e in p.get("bands") or []]
+        extra["muted"] = not g.standing_popup_on()
     found = _next(p) if s["kind"] == "legend" else None
     if found:
         extra["next_chapter"] = legend_tales.TALES[found[0]]["chapters"][found[1]]["title"]
@@ -373,10 +510,11 @@ def clip_ids(said, family=False):
     return list(dict.fromkeys(out))
 
 
-def lines(me, said, match, beat_keys=()):
+def lines(me, said, match, beat_keys=(), honour_key=""):
     """Every keyed line this state of the scene holds: [{key, who, text, clip}], clip being the id of its
     recording or "". `said` is the S.voice tree; `match` finds the wording key of a finished line
-    (voice.PLAN.matcher.match); `beat_keys` are the keys of a Legend's lines on screen (state()). Captions the
+    (voice.PLAN.matcher.match); `beat_keys` are the keys of a Legend's lines on screen and `honour_key` that of the
+    line said over a share just earned (state()). Captions the
     screen draws from its own banks are found by the stage."""
     out = []
 
@@ -400,7 +538,7 @@ def lines(me, said, match, beat_keys=()):
             add("legend.{}.{}.{}.c.{}".format(L["tale"], L["chapter_id"], L["node"], c["key"]), c["label"])
     gift = me.get("honour")
     if gift and gift.get("say"):
-        add(match(gift["say"])[0], gift["say"], gift.get("who"), nth("honour", 0))
+        add(honour_key or match(gift["say"])[0], gift["say"], gift.get("who"), nth("honour", 0))
     report = me.get("storm")
     if report:
         landing = report.get("landing") or {}
@@ -417,6 +555,12 @@ def lines(me, said, match, beat_keys=()):
             if text.startswith("Powder: "):
                 text, who = text[len("Powder: "):], "bosun"
             add(key, text, who, (said.get("storm") or {}).get(name))
+    taken = said.get("robbery") or {}
+    if me.get("robbery") and taken.get("text"):
+        add(match(taken["text"])[0], taken["text"], robbery.WHO, taken.get("clip"))
+    offer = me.get("mayor_commission")
+    if offer:
+        add(offer.get("line"), offer["say"], "mayor", (said.get("mayor_commission") or {}).get("clip"))
     promo = me.get("promotion")
     if promo and promo.get("text"):
         add(match(promo["text"])[0], promo["text"], "mayor", nth("promotion", 0))

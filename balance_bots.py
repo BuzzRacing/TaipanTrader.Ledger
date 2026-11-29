@@ -133,6 +133,41 @@ class Bot:
             if price >= best_else * threshold * 0.85 or price > GOODS[g]["base"] * 1.4:
                 self.act({"type": "sell", "good": g, "qty": q - self.g.sealed(p, g)})
 
+    # ---- windfalls: every captain reads the same news, not just the Speculator -----------------
+    def sell_into_boom(self):
+        """A boom under her own bow is free money sitting in the hold; no captain, however cautious,
+        would let that ride instead of selling."""
+        p, here = self.p, self.p["port"]
+        for w in self.g.s.get("windfalls", []):
+            if w["port"] == here and w["kind"] == "boom":
+                g = w["good"]
+                q = p["cargo"].get(g, 0)
+                if q and g in self.g.s["prices"][here]:
+                    self.act({"type": "sell", "good": g, "qty": q - self.g.sealed(p, g)})
+
+    def chase_boom(self, goods_ok=None):
+        """Buy a hold of whatever's booming elsewhere (within goods_ok, if given) and sail for it, so
+        long as it'll still be running when she'd arrive. Returns True if she changed course for one,
+        so the caller can skip its usual plan/sail this turn.
+        """
+        p, here = self.p, self.p["port"]
+        target = None
+        for w in self.g.s.get("windfalls", []):
+            if w["kind"] != "boom" or w["port"] == here or w["turns"] < 2:
+                continue
+            if goods_ok and w["good"] not in goods_ok:
+                continue
+            target = w
+        if not target:
+            return False
+        g = target["good"]
+        if g not in self.g.banned(target["port"]) and engine.sold_here(here, g):
+            qty = min(self.g.capacity(p) - self.g.used(p), int(GOODS[g]["depth"]))
+            if qty > 0:
+                self.buy(g, qty)
+        self.sail(target["port"])
+        return True
+
     def plan(self, goods_ok=None, budget_share=0.92):
         """Best (good, dest, qty) by expected profit per trip."""
         p, here = self.p, self.p["port"]
@@ -249,17 +284,9 @@ class Merchant(Bot):
     orders = "run"
 
     def turn(self):
-        p, s = self.p, self.g.s
+        p = self.p
         self.customs()
-        here = p["port"]
-        # EXPERIMENT (28 Nov 2026, balance gap dig): a boom at the current port is sold into like any
-        # other captain would notice it; this is the one piece of Cy's windfall-chasing lifted onto Ada,
-        # to isolate whether that mechanic (not leverage) is what drives the win-rate gap.
-        for w in s.get("windfalls", []):
-            if w["port"] == here and w["kind"] == "boom":
-                for g, q in list(p["cargo"].items()):
-                    if g == w["good"] and g in self.g.s["prices"][here]:
-                        self.act({"type": "sell", "good": g, "qty": q - self.g.sealed(p, g)})
+        self.sell_into_boom()
         self.sell_all_good()
         self.repair()
         if self.at_home():
@@ -275,19 +302,10 @@ class Merchant(Bot):
             gv = self.g.gift_view(p)
             if not gv["given"] and gv["max"] >= gv["min"]:
                 self.act({"type": "gift", "amount": max(gv["min"], int(gv["max"] * 0.3) // 50 * 50)})
-        target = None
-        for w in s.get("windfalls", []):
-            if w["kind"] == "boom" and w["port"] != here and w["turns"] >= 2:
-                target = w
-        if target:
-            g = target["good"]
-            if not GOODS[g].get("contraband"):
-                qty = self.g.capacity(p) - self.g.used(p)
-                if g not in self.g.banned(target["port"]) and engine.sold_here(here, g):
-                    self.buy(g, min(qty, int(GOODS[g]["depth"])))
-                self.sail(target["port"])
-                return
-        plan = self.plan(goods_ok=[g for g in GOODS if not GOODS[g].get("contraband")])
+        goods_ok = [g for g in GOODS if not GOODS[g].get("contraband")]
+        if self.chase_boom(goods_ok=goods_ok):
+            return
+        plan = self.plan(goods_ok=goods_ok)
         if plan:
             _, g, dest, qty = plan
             self.buy(g, qty)
@@ -330,6 +348,7 @@ class Smuggler(Bot):
     def turn(self):
         p = self.p
         self.customs()
+        self.sell_into_boom()
         self.sell_all_good(threshold=0.95)
         self.repair()
         if self.at_home():
@@ -340,6 +359,8 @@ class Smuggler(Bot):
         self.maybe_ship(["clipper", "lorcha"], keep=40000)
         self.guns_up(keep=30000, max_per_ship=6)
         self.banking(keep=40000)
+        if self.chase_boom(goods_ok=["opium", "gold", "silk"]):
+            return
         plan = self.plan(goods_ok=["opium", "gold", "silk"]) or self.plan()
         if plan:
             _, g, dest, qty = plan
@@ -439,6 +460,7 @@ class Admiral(Bot):
     def turn(self):
         p = self.p
         self.customs()
+        self.sell_into_boom()
         self.sell_all_good()
         self.repair()
         if self.at_home():
@@ -449,6 +471,8 @@ class Admiral(Bot):
         self.guns_up(keep=8000)
         self.maybe_ship(["barque", "lorcha"], keep=15000)
         self.banking(keep=50000)
+        if self.chase_boom():
+            return
         plan = self.plan()
         if plan:
             _, g, dest, qty = plan

@@ -243,8 +243,8 @@
      Kind > Subject rail could never show "the Mayor of Hong Kong" or "the Jailer of Bangkok" in one view.
      portOf() and jobOf() read both places, so Port + Job pull every picture of her together. */
   const portKeys = () => ((M.lib && M.lib.subjects.port) || []).map(x => x[0]);
-  const JOBS = [["mayor", "Mayor"], ["jailer", "Jailer / warden"], ["taxlady", "Tax lady / customs"], ["keeper", "Market keeper"], ["shipmaster", "Ship master"],
-    ["lender", "Moneylender"], ["banker", "Banker"], ["comprador", "Comprador"], ["shipwright", "Shipwright"], ["crier", "Crier"],
+  const JOBS = [["mayor", "Mayor"], ["jailer", "Jailer / warden"], ["taxlady", "Tax lady / customs"], ["keeper", "Market keeper (voiced as Comprador)"],
+    ["shipmaster", "Ship master (voiced as Shipwright)"], ["lender", "Moneylender"], ["banker", "Banker"], ["crier", "Crier"],
     ["bookmaker", "Bookmaker"], ["agent", "Pirate queen's agent"], ["pirate", "Pirate queen"], ["bosun", "Bosun"], ["narrator", "First mate"],
     ["thieves", "Thieves (Magpie)"], ["legend", "Legends: storytellers, characters, scenes"], ["bookkeeper", "Bookkeeper"], ["gamemaster", "Game Master"]];
   const jobLabel = j => (JOBS.find(x => x[0] === j) || [0, subjectName("persona", j)])[1];
@@ -256,10 +256,17 @@
     const c = ((typeof CFG !== "undefined" && CFG.characters) || {})[i.subject];
     return (c && c.home_port) || "";
   }
+  // Comprador and Shipwright are voiced Personas, but what the player actually sees on screen is the per-port
+  // "keeper" and "shipmaster" Port roles (web/player.js: market and fleet both show the port's own woman while
+  // these two speak). Their pictures were filed as two unrelated jobs, so the Port role never turned up when
+  // you went looking under the Persona's own name. Folding them into the Port role's job key here is what lets
+  // Find by port & job show "the Comprador of Hong Kong" as the same woman as "Market keeper, Hong Kong".
+  const PERSONA_JOB_ALIAS = { comprador: "keeper", shipwright: "shipmaster" };
   function jobOf(i) {
     if (i.kind === "persona") {
       const k = i.subject || "";
       if (/^(teller|legend)_/.test(k)) return ["legend"];
+      if (PERSONA_JOB_ALIAS[k]) return [PERSONA_JOB_ALIAS[k]];
       return [k === "mayor" ? "mayor" : /^warden_/.test(k) ? "jailer" : (k === "taxlady" || k === "customs" || /^officer_/.test(k)) ? "taxlady" : k];
     }
     if (i.kind === "scene") return i.roles.some(r => r === "legend" || r.startsWith("legend_")) ? ["legend"] : [];
