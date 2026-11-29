@@ -46,6 +46,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import theme_guard  # noqa: E402
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import persona_sheet  # noqa: E402
+import live_sheets  # noqa: E402
 
 ARGV = sys.argv[1:]
 ARGS, OPT, i = [], {}, 0
@@ -223,6 +224,7 @@ def jobs():
 
 
 def main():
+    live_sheets.use(SERVER)
     try:
         sys.stdout.reconfigure(errors="replace")
     except Exception:

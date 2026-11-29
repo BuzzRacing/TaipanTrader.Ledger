@@ -210,3 +210,16 @@ game working.
    and keepers, ship masters and per-port tax ladies are removed unless their pictures still show.
 3. **How fine the identity fields are.** Recommend the split in the table. Fewer fields is easier to
    fill in but brings back the second description for scene pictures.
+
+## Phase 4 status (28 Nov)
+
+Built: `tools/live_sheets.py` puts the live game's cast cards in force for any picture tool run on the dev
+box; the saved-prompt plumbing and `identity_from_prompt` are gone (the old-prompt reading survives only in
+`cast.py`, for cards saved before sheets). The battle, crier, storm, shipyard, battle-seat and warden-clean
+tools read her face from her sheet. The Mayor tools follow each port Mayor's card (`follow_cards`).
+
+Still hand-written: `queue_nagasaki_mayor_pictures.py`, `queue_admin_persona_headers.py`,
+`queue_table_story_art.py`, the battle dress in `group_shot.py`, and the scene costumes and short role
+phrases inside each scene tool. `queue_port_persona_fill.py`, `queue_family_flip_pictures.py` and
+`queue_jail_pictures.py` still reword her composed portrait prompt with regex; the Recipes screen now does
+their job from the sheet. No `Queue_*.bat` file was removed.

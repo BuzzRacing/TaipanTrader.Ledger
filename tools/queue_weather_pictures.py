@@ -36,6 +36,8 @@ _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _ROOT not in sys.path:      # a tool run from tools/ does not have the game folder on its path
     sys.path.append(_ROOT)
 import persona_sheet  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import live_sheets  # noqa: E402
 
 ARGV = sys.argv[1:]
 ARGS, OPT, i = [], {}, 0
@@ -178,6 +180,7 @@ def jobs():
 
 
 def main():
+    live_sheets.use(SERVER)
     todo = jobs()
     if not todo:
         print("Nothing to queue with those options.")

@@ -100,11 +100,11 @@ def load_cast(server):
 
 
 def warden_clean_prompts():
-    """The wardens' dressed prompts (their cast prompts are nude), from queue_jail_clean_pictures.py."""
+    """The wardens' dressed prompts (their cast prompts are nude): each one's clean look from her Persona Sheet."""
     argv, sys.argv = sys.argv, sys.argv[:1]
     try:
         import queue_jail_clean_pictures as j
-        return {k: (j.ADULT + d[3:] if d.startswith("An ") else j.ADULT + d) for k, d in j.PROMPTS.items()}
+        return j.prompts()
     except Exception:
         return {}
     finally:

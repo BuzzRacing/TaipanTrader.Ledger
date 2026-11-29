@@ -8,14 +8,22 @@ Run from BIGBOX (the Pi trusts its Admin requests): Queue_Li_Yue_Battle_Pictures
     python tools/queue_li_yue_battle_pictures.py [server]      (default http://192.168.1.69:8765)
 """
 import json
-import sys
 import urllib.request
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import live_sheets  # noqa: E402  (also puts the game folder on the path)
+import persona_sheet  # noqa: E402
 
 SERVER = (sys.argv[1] if len(sys.argv) > 1 else "http://192.168.1.69:8765").rstrip("/")
 
-HEAD = ("An unmistakably adult Cantonese woman (age 48), formidable Qing-era pirate queen Admiral Li Yue, "
-        "dark quilted silk robe falling open over sculpted leather armour and a daring bare décolletage, "
-        "oxblood sash, elaborate pinned hair")
+def head():
+    """Who she is: her face from her Persona Sheet, then her part and dress in these scenes."""
+    return (persona_sheet.scene_who("pirate") + ", formidable Qing-era pirate queen, dark quilted silk robe "
+            "falling open over sculpted leather armour and a daring bare décolletage, oxblood sash")
+
+
 TAIL = (", every sailor and warrior in the scene is a woman, no men, romanticized cinematic historical realism, "
         "China Seas 1860, humid salt haze, natural skin, weathered maritime materials, lacquer black, oxblood silk, "
         "antique brass, imperial jade, private-release adult erotic glamour, nudity including exposed breasts, "
@@ -50,9 +58,10 @@ SCENES = [
 
 
 def main():
+    live_sheets.use(SERVER)
     ok = 0
     for i, (mood, scene) in enumerate(SCENES, 1):
-        job = {"kind": "persona", "subject": "pirate", "roles": [mood], "prompt": HEAD + ", " + scene + TAIL,
+        job = {"kind": "persona", "subject": "pirate", "roles": [mood], "prompt": head() + ", " + scene + TAIL,
                "aspect": "3:4", "count": 1, "nsfw": "auto", "tags": "battle-scene li-yue-battle"}
         req = urllib.request.Request(SERVER + "/api/admin/media/generate", data=json.dumps(job).encode("utf-8"),
                                      headers={"Content-Type": "application/json", "X-SeaTrader": "admin"})

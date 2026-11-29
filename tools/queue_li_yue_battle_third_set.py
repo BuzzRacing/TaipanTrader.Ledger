@@ -11,15 +11,24 @@ Run from BIGBOX (the Pi trusts its Admin requests): Queue_Li_Yue_Battle_Third_Se
     python tools/queue_li_yue_battle_third_set.py [server] [--dry]      (default http://192.168.1.69:8765)
 """
 import json
-import sys
 import urllib.request
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import live_sheets  # noqa: E402  (also puts the game folder on the path)
+import persona_sheet  # noqa: E402
 
 ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 DRY = "--dry" in sys.argv[1:]
 SERVER = (ARGS[0] if ARGS else "http://192.168.1.69:8765").rstrip("/")
 
-HEAD = ("An unmistakably adult Cantonese woman (age 48), formidable Qing-era pirate queen Admiral Li Yue, "
-        "elaborate pinned hair, oxblood sash, a single white peony pinned at her collar")
+def head():
+    """Who she is: her face from her Persona Sheet, then her part and dress in these scenes."""
+    return (persona_sheet.scene_who("pirate") + ", formidable Qing-era pirate queen, oxblood sash, a single "
+            "white peony pinned at her collar")
+
+
 NUDE = ("completely naked except for a dark quilted silk robe slipping from her shoulders and falling open, her "
         "breasts and body shown openly, the oxblood sash tied low on her naked hips")
 TAIL = (", every sailor and warrior in the scene is a woman, no men, romanticized cinematic historical realism, "
@@ -59,12 +68,13 @@ def queue(job):
 
 
 def main():
+    live_sheets.use(SERVER)
     jobs = [(mood, "nsfw", {"kind": "persona", "subject": "pirate", "roles": [mood],
-                             "prompt": HEAD + ", " + scene + ", " + NUDE + TAIL, "aspect": "3:4", "count": 1,
+                             "prompt": head() + ", " + scene + ", " + NUDE + TAIL, "aspect": "3:4", "count": 1,
                              "nsfw": "yes", "tags": "battle-scene li-yue-battle-3"}) for mood, scene in SCENES]
     mood, scene = CLEAN_SCENE
     jobs.append((mood, "clean", {"kind": "persona", "subject": "pirate", "roles": [mood],
-                                 "prompt": HEAD + ", " + scene + CLEAN, "aspect": "3:4", "count": 1,
+                                 "prompt": head() + ", " + scene + CLEAN, "aspect": "3:4", "count": 1,
                                  "nsfw": "no", "tags": "battle-scene li-yue-battle-3, clean"}))
     ok = 0
     for i, (mood, kind, job) in enumerate(jobs, 1):

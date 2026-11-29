@@ -14,8 +14,13 @@ Run from BIGBOX (the Pi trusts its Admin requests): Queue_Shek_LiYue_Battle_Four
 (default server http://192.168.1.69:8765)
 """
 import json
-import sys
 import urllib.request
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import live_sheets  # noqa: E402  (also puts the game folder on the path)
+import persona_sheet  # noqa: E402
 
 ARGV = sys.argv[1:]
 DRY = "--dry" in ARGV
@@ -42,11 +47,15 @@ TAIL_CLEAN = ", fully and modestly clothed, no nudity, no cleavage, " + COMMON +
 TAIL_NSFW = (", sultry adult glamour pin-up styling, confident and teasing, tasteful and suggestive, "
              "no nudity, nothing explicit, " + COMMON + ", knees-up 3:4 portrait")
 
+def head(w):
+    """Who she is: her face from her Persona Sheet, then her part in these scenes."""
+    return persona_sheet.scene_who(w["subject"]) + ", " + w["part"]
+
+
 WOMEN = {
     "shek": {
         "name": "Madam Shek Yu-lan", "subject": "agent", "tag": "shek-battle-4",
-        "head": ("An unmistakably adult Macanese-Chinese woman (age 37), Madam Shek Yu-lan, the pirate queen's "
-                 "dangerously glamorous agent, sleek black hair pinned with jade combs, a red silk protection "
+        "part": ("the pirate queen's dangerously glamorous agent, jade combs in her hair, a red silk protection "
                  "token tied at her wrist"),
         "clean": ", wearing a fitted oxblood Qing-era silk jacket buttoned to a high collar over dark trousers",
         "nsfw_a": (", wearing an oxblood silk jacket with sheer sleeves slipping off one shoulder over a plunging "
@@ -78,8 +87,7 @@ WOMEN = {
     },
     "liyue": {
         "name": "Admiral Li Yue", "subject": "pirate", "tag": "li-yue-battle-4",
-        "head": ("An unmistakably adult Cantonese woman (age 48), formidable Qing-era pirate queen Admiral Li Yue, "
-                 "elaborate pinned hair, oxblood sash, a single white peony pinned at her collar"),
+        "part": "formidable Qing-era pirate queen, oxblood sash, a single white peony pinned at her collar",
         "clean": ", wearing a dark quilted silk robe fastened to a high collar over sculpted leather armour",
         "nsfw_a": (", wearing a dark quilted silk robe slipping off her shoulders over a plunging neckline, the "
                    "oxblood sash tied low at her hips, one bare shoulder gleaming"),
@@ -130,17 +138,18 @@ def build_jobs():
             base = {"kind": "persona", "subject": w["subject"], "roles": [mood], "aspect": "3:4", "count": 1}
             if ONLY_KIND in ("", "clean"):
                 jobs.append((w["name"], n, mood, "clean", dict(
-                    base, prompt=w["head"] + ", " + scene + w["clean"] + TAIL_CLEAN, nsfw="no",
+                    base, prompt=head(w) + ", " + scene + w["clean"] + TAIL_CLEAN, nsfw="no",
                     tags="battle-scene " + w["tag"] + ", clean")))
             if ONLY_KIND in ("", "nsfw"):
                 for label, outfit in (("nsfw-A", w["nsfw_a"]), ("nsfw-B", w["nsfw_b"])):
                     jobs.append((w["name"], n, mood, label, dict(
-                        base, prompt=w["head"] + ", " + scene + outfit + TAIL_NSFW, nsfw="yes",
+                        base, prompt=head(w) + ", " + scene + outfit + TAIL_NSFW, nsfw="yes",
                         tags="battle-scene " + w["tag"])))
     return jobs
 
 
 def main():
+    live_sheets.use(SERVER)
     jobs = build_jobs()
     if not jobs:
         print("Nothing to queue (check --only shek|liyue and --only-kind clean|nsfw).")

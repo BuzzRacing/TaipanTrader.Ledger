@@ -8,14 +8,23 @@ Run from BIGBOX (the Pi trusts its Admin requests): Queue_Powder_Battle_Pictures
     python tools/queue_powder_battle_pictures.py [server]      (default http://192.168.1.69:8765)
 """
 import json
-import sys
 import urllib.request
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import live_sheets  # noqa: E402  (also puts the game folder on the path)
+import persona_sheet  # noqa: E402
 
 SERVER = (sys.argv[1] if len(sys.argv) > 1 else "http://192.168.1.69:8765").rstrip("/")
 
-HEAD = ("An unmistakably adult Irish woman (age 34), voluptuous pirate bosun and master gunner Peggy \"Powder\" "
-        "O'Rourke, fitted tobacco-leather waistcoat, her naked breasts exposed, oxblood sash, red hair whipping loose, "
-        "powder smudges on bare arms and cleavage")
+def head():
+    """Who she is: her face from her Persona Sheet, then her part and dress in these scenes."""
+    return (persona_sheet.scene_who("bosun") + ", voluptuous pirate bosun and master gunner, fitted "
+            "tobacco-leather waistcoat, her naked breasts exposed, oxblood sash, hair whipping loose, powder smudges "
+            "on bare arms and cleavage")
+
+
 TAIL = (", every sailor and warrior in the scene is a woman, no men, romanticized cinematic historical realism, "
         "China Seas 1860, humid salt haze, natural skin, weathered maritime materials, lacquer black, oxblood silk, "
         "antique brass, imperial jade, private-release adult erotic glamour, nudity including exposed breasts, "
@@ -48,9 +57,10 @@ SCENES = [
 
 
 def main():
+    live_sheets.use(SERVER)
     ok = 0
     for i, (mood, scene) in enumerate(SCENES, 1):
-        job = {"kind": "persona", "subject": "bosun", "roles": [mood], "prompt": HEAD + ", " + scene + TAIL,
+        job = {"kind": "persona", "subject": "bosun", "roles": [mood], "prompt": head() + ", " + scene + TAIL,
                "aspect": "3:4", "count": 1, "nsfw": "auto", "tags": "battle-scene powder-battle"}
         req = urllib.request.Request(SERVER + "/api/admin/media/generate", data=json.dumps(job).encode("utf-8"),
                                      headers={"Content-Type": "application/json", "X-SeaTrader": "admin"})

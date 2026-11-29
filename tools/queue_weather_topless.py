@@ -76,6 +76,7 @@ def jobs():
 
 
 def main():
+    q.live_sheets.use(q.SERVER)
     todo = jobs()
     if not todo:
         print("Nothing to queue with those options.")

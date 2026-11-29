@@ -27,7 +27,7 @@ import urllib.request
 
 _argv, sys.argv = sys.argv, sys.argv[:1]          # queue_mayor_pictures reads argv[1] as the server at import
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from queue_mayor_pictures import PROMPTS          # noqa: E402  (each port's mayor, as the Media Library writes her)
+from queue_mayor_pictures import PROMPTS, follow_cards  # noqa: E402  (each port's mayor, as the Media Library writes her)
 sys.argv = _argv
 
 OLD_SETTING = ", standing in her harbour-office parlour and congratulating the viewer on a hard-won promotion: "
@@ -122,6 +122,7 @@ def main():
     ap.add_argument("--dry", action="store_true")
     a = ap.parse_args()
     server = a.server.rstrip("/")
+    follow_cards(server)
     ok = total = 0
     for port, label, job in jobs(a.only, a.port):
         total += 1

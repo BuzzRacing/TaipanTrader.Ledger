@@ -11,15 +11,24 @@ Run from BIGBOX (the Pi trusts its Admin requests): Queue_Shek_Battle_Pictures.b
     python tools/queue_shek_battle_pictures.py [server] [--dry]      (default http://192.168.1.69:8765)
 """
 import json
-import sys
 import urllib.request
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import live_sheets  # noqa: E402  (also puts the game folder on the path)
+import persona_sheet  # noqa: E402
 
 ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 DRY = "--dry" in sys.argv[1:]
 SERVER = (ARGS[0] if ARGS else "http://192.168.1.69:8765").rstrip("/")
 
-HEAD = ("An unmistakably adult Macanese-Chinese woman (age 37), Madam Shek Yu-lan, the pirate queen's dangerously "
-        "glamorous agent, sleek black hair pinned with jade combs, a red silk protection token tied at her wrist")
+def head():
+    """Who she is: her face from her Persona Sheet, then her part and dress in these scenes."""
+    return (persona_sheet.scene_who("agent") + ", the pirate queen's dangerously glamorous agent, jade combs in "
+            "her hair, a red silk protection token tied at her wrist")
+
+
 NUDE = ("completely naked except for an oxblood silk jacket with sheer sleeves slipping from her shoulders and falling "
         "open, her breasts and body shown openly, jade earrings and a gold coin belt low on her naked hips")
 TAIL = (", every sailor and warrior in the scene is a woman, no men, romanticized cinematic historical realism, "
@@ -72,12 +81,13 @@ def queue(job):
 
 
 def main():
+    live_sheets.use(SERVER)
     jobs = [(mood, "nsfw", {"kind": "persona", "subject": "agent", "roles": [mood],
-                             "prompt": HEAD + ", " + scene + ", " + NUDE + TAIL, "aspect": "3:4", "count": 1,
+                             "prompt": head() + ", " + scene + ", " + NUDE + TAIL, "aspect": "3:4", "count": 1,
                              "nsfw": "yes", "tags": "battle-scene shek-battle"}) for mood, scene in SCENES]
     mood, scene = CLEAN_SCENE
     jobs.append((mood, "clean", {"kind": "persona", "subject": "agent", "roles": [mood],
-                                 "prompt": HEAD + ", " + scene + CLEAN, "aspect": "3:4", "count": 1,
+                                 "prompt": head() + ", " + scene + CLEAN, "aspect": "3:4", "count": 1,
                                  "nsfw": "no", "tags": "battle-scene shek-battle, clean"}))
     ok = 0
     for i, (mood, kind, job) in enumerate(jobs, 1):

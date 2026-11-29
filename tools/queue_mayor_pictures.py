@@ -3,16 +3,21 @@
   - profile:          role "mayor"           (the Set sail stage and tab), tags "mayor-set profile"
   - congratulations:  role "mayor_congrats"  (arms open in gratitude, on the promotion certificate),
                       tags "mayor-set congratulations"
-Each prompt is the Media Library's own starting prompt for that role and port (web/media-admin.js
-PORT_WOMEN + defaultPrompt, 19 Nov 2026), so each woman keeps her own look in both pictures.
+Each prompt is the Media Library's own starting prompt for that role and port (19 Nov 2026), written here with
+the shipped wording of port_faces.py. follow_cards() swaps in her card as it now reads on the live game.
 
 The Pi must already run the code that knows "mayor_congrats" (Deploy_To_Pi.bat), or it drops the role.
 Run from BIGBOX (the Pi trusts its Admin requests): Queue_Mayor_Pictures.bat, or
     python tools/queue_mayor_pictures.py [server]      (default http://192.168.1.69:8765)
 """
 import json
+import os
 import sys
 import urllib.request
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import live_sheets  # noqa: E402  (also puts the game folder on the path)
+import port_faces  # noqa: E402
 
 SERVER = (sys.argv[1] if len(sys.argv) > 1 else "http://192.168.1.69:8765").rstrip("/")
 PROMPTS = {
@@ -60,7 +65,24 @@ PROMPTS = {
 TAGS = {"mayor": "mayor-set profile", "mayor_congrats": "mayor-set congratulations"}
 
 
+def follow_cards(server):
+    """Reword PROMPTS, in place, so each Mayor is as her card now reads on the live game (Admin > Cast & Voices >
+    Port faces). PROMPTS above is written with the shipped wording of port_faces.py: who she is, her hair and her
+    dress are swapped for the card's. The other Mayor tools read PROMPTS, so they follow too. Also puts the live
+    game's Persona Sheets in force. If the game cannot be read, the shipped wording stays."""
+    cfg = live_sheets.use(server)
+    if not cfg:
+        return
+    for port, roles in PROMPTS.items():
+        shipped, card = port_faces.FACES[port]["mayor"], (cfg["port_faces"].get(port) or {}).get("mayor")
+        for role in roles if card else ():
+            for piece in ("who", "hair", "dress"):
+                if card[piece]:
+                    roles[role] = roles[role].replace(shipped[piece], card[piece])
+
+
 def main():
+    follow_cards(SERVER)
     ok = total = 0
     for port, roles in PROMPTS.items():
         for role, prompt in roles.items():

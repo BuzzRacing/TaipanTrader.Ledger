@@ -20,12 +20,14 @@ import sys
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from queue_roxana_crier_pictures import HEAD as _CRIER_HEAD, TAIL  # noqa: E402  (the house wording)
+import live_sheets  # noqa: E402
+from queue_roxana_crier_pictures import head as _crier_head, TAIL  # noqa: E402  (the house wording)
 
 SERVER = (sys.argv[1] if len(sys.argv) > 1 and sys.argv[1].startswith("http") else "http://192.168.1.69:8765").rstrip("/")
 ONLY = next((a for a in sys.argv[1:] if a in ("roxana", "ships")), "")
 
-HEAD = _CRIER_HEAD.replace(" acting as the port's town crier", " after a storm at sea") + ", bruised and battered"
+def head():
+    return _crier_head().replace(" acting as the port's town crier", " after a storm at sea") + ", bruised and battered"
 
 SCENES = [
     "clinging to the splintered mainmast rail in a lightning night, her corset seam torn, coat slipping off one shoulder, "
@@ -74,7 +76,7 @@ def jobs():
     if ONLY in ("", "roxana"):
         for i, scene in enumerate(SCENES, 1):
             out.append(("roxana {}".format(i), {"kind": "persona", "subject": "narrator", "roles": ["storm"],
-                        "prompt": HEAD + ", " + scene + TAIL, "aspect": "3:4", "count": 1, "nsfw": "auto",
+                        "prompt": head() + ", " + scene + TAIL, "aspect": "3:4", "count": 1, "nsfw": "auto",
                         "tags": "storm roxana-storm"}))
     if ONLY in ("", "ships"):
         for key, desc in SHIPS:
@@ -85,6 +87,7 @@ def jobs():
 
 
 def main():
+    live_sheets.use(SERVER)
     todo = jobs()
     ok = 0
     for name, job in todo:

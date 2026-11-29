@@ -8,14 +8,23 @@ Run from BIGBOX (the Pi trusts its Admin requests): Queue_Roxana_Crier_Pictures.
     python tools/queue_roxana_crier_pictures.py [server]      (default http://192.168.1.69:8765)
 """
 import json
-import sys
 import urllib.request
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import live_sheets  # noqa: E402  (also puts the game folder on the path)
+import persona_sheet  # noqa: E402
 
 SERVER = (sys.argv[1] if len(sys.argv) > 1 else "http://192.168.1.69:8765").rstrip("/")
 
-HEAD = ("An unmistakably adult Parsi woman (age 41), commanding pirate first mate Roxana Cama acting as the port's "
-        "town crier, fitted lacquer-black frock coat open over an ivory angrakha-cut corset, oxblood sash, black Parsi "
-        "topi, sensual calculating gaze")
+def head():
+    """Who she is: her face from her Persona Sheet, then her part and dress. queue_storm_pictures.py rewords the town crier and corset phrases, so keep them."""
+    return (persona_sheet.scene_who("narrator") + ", commanding pirate first mate acting as the port's town "
+            "crier, fitted lacquer-black frock coat open over an ivory angrakha-cut corset, oxblood sash, sensual "
+            "calculating gaze")
+
+
 TAIL = (", everyone in the scene is a woman, no men, romanticized cinematic historical realism, "
         "China Seas 1860, humid salt haze, natural skin, weathered maritime materials, lacquer black, oxblood silk, "
         "antique brass, imperial jade, private-release adult erotic glamour, nudity including exposed breasts, "
@@ -48,9 +57,10 @@ SCENES = [
 
 
 def main():
+    live_sheets.use(SERVER)
     ok = 0
     for i, (mood, scene) in enumerate(SCENES, 1):
-        job = {"kind": "persona", "subject": "narrator", "roles": [mood], "prompt": HEAD + ", " + scene + TAIL,
+        job = {"kind": "persona", "subject": "narrator", "roles": [mood], "prompt": head() + ", " + scene + TAIL,
                "aspect": "3:4", "count": 1, "nsfw": "auto", "tags": "town-crier roxana-crier"}
         req = urllib.request.Request(SERVER + "/api/admin/media/generate", data=json.dumps(job).encode("utf-8"),
                                      headers={"Content-Type": "application/json", "X-SeaTrader": "admin"})

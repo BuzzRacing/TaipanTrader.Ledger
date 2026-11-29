@@ -26,7 +26,7 @@ import sys
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from queue_mayor_promotion_pairs import PROMPTS, clean_style, pieces          # noqa: E402
+from queue_mayor_promotion_pairs import PROMPTS, clean_style, follow_cards, pieces  # noqa: E402
 
 SCENE = ("in her private harbour-office parlour by lamplight, a sealed commission with a red wax seal in her hand, "
          "asking the viewer for help with an urgent job")
@@ -85,6 +85,7 @@ def main():
     if a.port and a.port not in PROMPTS:
         ap.error("unknown port '{}'; choose from {}".format(a.port, ", ".join(PROMPTS)))
     server = a.server.rstrip("/")
+    follow_cards(server)
     ok = total = 0
     for port, label, job in jobs(a.only, a.port):
         total += 1

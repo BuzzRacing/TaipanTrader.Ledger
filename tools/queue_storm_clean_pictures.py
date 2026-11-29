@@ -13,7 +13,8 @@ import sys
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from queue_storm_pictures import HEAD, SERVER, post  # noqa: E402
+from queue_storm_pictures import head as storm_head, SERVER, post  # noqa: E402
+import live_sheets  # noqa: E402
 
 STYLE = (", fully and modestly clothed, no nudity, romanticized cinematic historical realism, China Seas 1860, "
          "humid salt haze, natural skin, weathered maritime materials, lacquer black, oxblood silk, antique brass, "
@@ -36,8 +37,9 @@ SCENES = [
 
 
 def main():
-    # Clean HEAD: the house HEAD describes a corset; keep it dressed.
-    head = HEAD.replace("open over an ivory angrakha-cut corset", "buttoned over an ivory angrakha blouse")
+    live_sheets.use(SERVER)
+    # Clean head: the house head describes a corset; keep it dressed.
+    head = storm_head().replace("open over an ivory angrakha-cut corset", "buttoned over an ivory angrakha blouse")
     head = head.replace("sensual calculating gaze", "calculating gaze")
     ok = 0
     for i, scene in enumerate(SCENES, 1):

@@ -20,7 +20,7 @@ import sys
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from queue_mayor_pictures import PROMPTS          # noqa: E402  (each port's mayor, as the Media Library writes her)
+from queue_mayor_pictures import PROMPTS, follow_cards  # noqa: E402  (each port's mayor, as the Media Library writes her)
 
 OLD_SETTING = ", standing in her harbour-office parlour and congratulating the viewer on a hard-won promotion: "
 LOOK = re.compile(r"direct eye contact, (.*?), worn open at the throat")
@@ -73,6 +73,7 @@ def main():
     ap.add_argument("--dry", action="store_true")
     a = ap.parse_args()
     server = a.server.rstrip("/")
+    follow_cards(server)
     ok = total = 0
     for port, job in jobs(a.port):
         total += 1

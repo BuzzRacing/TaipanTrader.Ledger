@@ -20,7 +20,7 @@ import sys
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from queue_mayor_pictures import PROMPTS          # noqa: E402  (each port's mayor, as the Media Library writes her)
+from queue_mayor_pictures import PROMPTS, follow_cards  # noqa: E402  (each port's mayor, as the Media Library writes her)
 
 SERVER = (sys.argv[1] if len(sys.argv) > 1 else "http://192.168.1.69:8765").rstrip("/")
 ONLY = sys.argv[2] if len(sys.argv) > 2 else ""
@@ -62,6 +62,7 @@ def rank_prompt(congrats, rank):
 
 
 def main():
+    follow_cards(SERVER)
     ok = total = 0
     for rank in RANKS:
         if ONLY and rank != ONLY:

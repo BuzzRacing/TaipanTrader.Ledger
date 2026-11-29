@@ -31,6 +31,8 @@ _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _ROOT not in sys.path:      # a tool run from tools/ does not have the game folder on its path
     sys.path.append(_ROOT)
 import persona_sheet  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import live_sheets  # noqa: E402
 
 WHO = "narrator"
 # The recipe can paint anyone else too (persona_looks.py describes her). This command line and the game's pop-up
@@ -152,6 +154,7 @@ def ready(server):
 def main(argv):
     server, opt = options(argv)
     dry = bool(opt.get("dry"))
+    live_sheets.use(server)
     todo = jobs(opt)
     if not todo:
         print("Nothing to queue with those options.")

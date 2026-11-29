@@ -21,7 +21,7 @@ import sys
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from queue_mayor_commission_pictures import PROMPTS, SCENE, FRAME, style, pieces          # noqa: E402
+from queue_mayor_commission_pictures import PROMPTS, SCENE, FRAME, follow_cards, style, pieces  # noqa: E402
 
 BEG = ("up on the heavy teak desk itself, having swept her ledgers and papers aside to kneel there amid the "
        "scattered pages, both hands pressed together in front of her chest as if in prayer, leaning in and "
@@ -57,6 +57,7 @@ def main():
     if a.port and a.port not in PROMPTS:
         ap.error("unknown port '{}'; choose from {}".format(a.port, ", ".join(PROMPTS)))
     server = a.server.rstrip("/")
+    follow_cards(server)
     ok = total = 0
     for port, job in jobs(a.port):
         total += 1

@@ -11,16 +11,24 @@ Run from BIGBOX (the Pi trusts its Admin requests): Queue_Tang_Shipyard_Pictures
     python tools/queue_tang_shipyard_pictures.py [server] [--dry]      (default http://192.168.1.69:8765)
 """
 import json
-import sys
 import urllib.request
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import live_sheets  # noqa: E402  (also puts the game folder on the path)
+import persona_sheet  # noqa: E402
 
 ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 DRY = "--dry" in sys.argv[1:]
 SERVER = (ARGS[0] if ARGS else "http://192.168.1.69:8765").rstrip("/")
 
-HEAD = ("An unmistakably adult Cantonese woman (age 56), Tang Wai-lin, muscular master shipwright and dockyard "
-        "pirate queen, silver-streaked hair tied back, strong forearms and weathered hands, sawdust on "
-        "sun-warmed skin")
+def head():
+    """Who she is: her face from her Persona Sheet, then her part and dress in these scenes."""
+    return (persona_sheet.scene_who("shipwright") + ", master shipwright and dockyard pirate queen, strong "
+            "forearms and weathered hands, sawdust on sun-warmed skin")
+
+
 NUDE = ("completely naked except for a fitted leather waist cincher and a linen shirt hanging wide open off her "
         "shoulders, her breasts and body shown openly, a leather tool belt slung low on her naked hips")
 TAIL = (", every shipwright and sailor in the scene is a woman, no men, romanticized cinematic historical realism, "
@@ -78,11 +86,12 @@ def queue(job):
 
 
 def main():
+    live_sheets.use(SERVER)
     jobs = [(mood, "nsfw", {"kind": "persona", "subject": "shipwright", "roles": [mood],
-                             "prompt": HEAD + ", " + scene + ", " + NUDE + TAIL, "aspect": "3:4", "count": 1,
+                             "prompt": head() + ", " + scene + ", " + NUDE + TAIL, "aspect": "3:4", "count": 1,
                              "nsfw": "yes", "tags": "shipyard tang-shipyard"}) for mood, scene in SCENES]
     jobs += [(mood, "clean", {"kind": "persona", "subject": "shipwright", "roles": [mood],
-                              "prompt": HEAD + ", " + scene + CLEAN, "aspect": "3:4", "count": 1,
+                              "prompt": head() + ", " + scene + CLEAN, "aspect": "3:4", "count": 1,
                               "nsfw": "no", "tags": "shipyard tang-shipyard, clean"}) for mood, scene in CLEAN_SCENES]
     ok = 0
     for i, (mood, kind, job) in enumerate(jobs, 1):
