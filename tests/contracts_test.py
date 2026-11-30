@@ -1,14 +1,11 @@
-"""The Mayor's commissions (late game, 19 Nov 2026): the home Mayor offers one yearly goal and one
-short contract at a time; deliveries, supply runs and standing goals; silver and home standing when
-done; nothing lost when missed. Smaller, better-paid jobs and the Mayor's Commission Notification for an excellent one (27 Nov 2026)."""
-import copy
-
-import pytest
-
+"""The Mayor's Dilemma (29 Nov 2026): rare, at home, one cargo and two buyers with a deadline; a side taken is a
+delivery job; declining brings one blow from the back-stab deck."""
 import config
 import engine
 import mayor_commission
+import pytest
 import strings
+from mayor_dilemmas import DILEMMAS
 
 
 @pytest.fixture
@@ -20,253 +17,206 @@ def house():
     game = engine.Game(seed=8)
     pid = game.pid_for_token(game.join("Sun", "Golden Tide"))
     game.act(pid, {"type": "start"})
+    p = game.s["players"][pid]
+    p["port"], p["cash"], p["customs"] = engine.home_of(p), 2_000_000, None
+    game.s["turn"] = 20
+    _quiet(p)
     try:
-        yield game, game.s["players"][pid]
+        yield game, p
     finally:
         engine.configure(original)
 
 
-def _offer(game, p, slot, **fields):
-    o = {"id": 99, "slot": slot, "turn": game.s["turn"], "until": game.s["turn"] + 3, "got": 0,
-         "rep": 3.0 if slot == "short" else 8.0, "fee": 12345}
-    o.update(fields)
-    p.setdefault("offers", {})[slot] = o
-    return o
-
-
-def test_first_offers_made_at_start(house):
-    game, p = house
-    offers = p.get("offers") or {}
-    assert offers.get("year") and offers.get("short")
-    for o in offers.values():
-        assert o["kind"] in ("delivery", "supply", "standing")
-        assert o["port"] != engine.home_of(p) and o["fee"] > 0
-    v = game.view(p["id"])["me"]["commissions"]
-    assert v["home"] and set(v["offers"]) == {"year", "short"}
-
-
-def test_take_at_home_only(house):
-    game, p = house
-    other = next(k for k in engine.PORTS if k != engine.home_of(p))
-    _offer(game, p, "short", kind="delivery", port=other, good="tea", qty=20, due=game.s["turn"] + 3)
-    p["port"] = other
-    with pytest.raises(engine.GameError):
-        game.act(p["id"], {"type": "contract", "op": "accept", "slot": "short"})
-    p["port"] = engine.home_of(p)
-    game.act(p["id"], {"type": "contract", "op": "accept", "slot": "short"})
-    assert [k["slot"] for k in p["contracts"]] == ["short"]
-    assert p["offers"]["short"] is None
-
-
-def test_delivery_pays_silver_and_home_standing(house):
-    game, p = house
-    home = engine.home_of(p)
-    other = next(k for k in engine.PORTS if k != home and engine.sold_here(k, "tea"))
-    _offer(game, p, "short", kind="delivery", port=other, good="tea", qty=20, due=game.s["turn"] + 3)
-    game.act(p["id"], {"type": "contract", "op": "accept", "slot": "short"})
-    p["port"] = other
-    p["cargo"]["tea"] = 25
-    rep0, cash0 = p["rep"][home], p["cash"]
-    game.act(p["id"], {"type": "sell", "good": "tea", "qty": 10})
-    assert p["contracts"][0]["got"] == 10 and p["cash"] - cash0 < 12345
-    gain_cash = p["cash"]
-    game.act(p["id"], {"type": "sell", "good": "tea", "qty": 10})
-    assert not p["contracts"]
-    assert p["cash"] - gain_cash > 12345 - 1               # the fee came with the sale
-    assert p["rep"][home] == pytest.approx(min(100, rep0 + 3))
-    assert p["contract_tally"]["done"] == 1
-
-
-def test_selling_elsewhere_does_not_count(house):
-    game, p = house
-    home = engine.home_of(p)
-    ports = [k for k in engine.PORTS if k != home and engine.sold_here(k, "tea")]
-    _offer(game, p, "short", kind="delivery", port=ports[0], good="tea", qty=20, due=game.s["turn"] + 3)
-    game.act(p["id"], {"type": "contract", "op": "accept", "slot": "short"})
-    p["port"] = ports[1]
-    p["cargo"]["tea"] = 30
-    game.act(p["id"], {"type": "sell", "good": "tea", "qty": 30})
-    assert p["contracts"][0]["got"] == 0
-
-
-def test_standing_goal(house):
-    game, p = house
-    home = engine.home_of(p)
-    other = next(k for k in engine.PORTS if k != home)
-    p["rep"][other] = 50.0
-    _offer(game, p, "year", kind="standing", port=other, target=60, due=game.s["turn"] + 11)
-    game.act(p["id"], {"type": "contract", "op": "accept", "slot": "year"})
-    assert p["contracts"]
-    p["rep"][other] = 61.0
-    cash0 = p["cash"]
-    game._check_contracts(p)
-    assert not p["contracts"] and p["cash"] == cash0 + 12345
-
-
-def test_missed_is_only_a_missed_chance(house):
-    game, p = house
-    home = engine.home_of(p)
-    other = next(k for k in engine.PORTS if k != home)
-    _offer(game, p, "short", kind="delivery", port=other, good="tea", qty=20, due=game.s["turn"])
-    game.act(p["id"], {"type": "contract", "op": "accept", "slot": "short"})
-    rep, cash, debt = dict(p["rep"]), p["cash"], p["debt"]
-    game.s["turn"] += 1
-    game._contracts_month(p)
-    assert not p["contracts"] and p["contract_tally"]["missed"] == 1
-    assert p["rep"] == rep and p["cash"] == cash and p["debt"] == debt
-    assert p["offers"]["short"]                              # and a new offer follows
-
-
-def test_one_of_each_at_a_time(house):
-    game, p = house
-    home = engine.home_of(p)
-    other = next(k for k in engine.PORTS if k != home)
-    _offer(game, p, "short", kind="delivery", port=other, good="tea", qty=20, due=game.s["turn"] + 3)
-    game.act(p["id"], {"type": "contract", "op": "accept", "slot": "short"})
-    game._contracts_month(p)
-    assert p["offers"].get("short") is None                  # no second contract while one is open
-
-
-def test_decline_and_reload(house):
-    game, p = house
-    game.act(p["id"], {"type": "contract", "op": "decline", "slot": "year"})
-    assert p["offers"]["year"] is None
-    again = engine.Game(copy.deepcopy(game.s), seed=1)
-    assert again.view(p["id"])["me"]["commissions"]["offers"].keys() == {"short"}
-
-
-def test_offers_survive_a_full_year_of_play(house):
-    game, p = house
-    for _ in range(14):
-        if engine.jail.jailed(p) or engine.jail.pending(p):    # a seeded year can end in gaol
-            break
-        game.act(p["id"], {"type": "sail", "dest": engine.home_of(p)})
-        game.resolve()
-        if game.s["phase"] == "sea":
-            game._sea_force()
-        if engine.jail.jailed(p) or engine.jail.pending(p):
-            continue
-        for slot, o in (p.get("offers") or {}).items():
-            if o and not any(k["slot"] == slot for k in p.get("contracts") or []) and p["port"] == engine.home_of(p):
-                game.act(p["id"], {"type": "contract", "op": "accept", "slot": slot})
-    assert len([k for k in p.get("contracts") or [] if k["slot"] == "year"]) <= 1
-    assert len([k for k in p.get("contracts") or [] if k["slot"] == "short"]) <= 1
-
-
 def _quiet(p):
-    for key in ("robbery", "promotions", "fights", "storm", "legend", "honour_queue", "mayor_commission", "mayor_commission_turn"):
+    for key in ("robbery", "promotions", "fights", "storm", "legend", "honour_queue", "mayor_commission",
+                "mayor_commission_turn", "mayor_revenge", "revenge_due"):
         p.pop(key, None)
     p["battle"] = None
 
 
-def _tea_job(game, p, **fields):
-    home = engine.home_of(p)
-    other = next(k for k in engine.PORTS if k != home and engine.sold_here(k, "tea"))
-    base = dict(kind="delivery", port=other, good="tea", qty=20, due=game.s["turn"] + 3)
-    base.update(fields)
-    return other, _offer(game, p, "short", **base)
+def _take(game, p, key="famine", op="b"):
+    note = mayor_commission.open_dilemma(game, p, key)
+    assert note
+    game.act(p["id"], {"type": "mayor_commission_ack", "op": op})
+    return note
 
 
-def test_jobs_are_a_slice_of_the_hold_with_a_perk(house):
+@pytest.mark.parametrize("key", [d["key"] for d in DILEMMAS])
+def test_every_dilemma_can_be_staged_and_shown(house, key):
     game, p = house
-    p["cash"] = 50_000_000
-    hold = game.capacity(p)
-    floor = engine.R["contracts"]["min_qty"]
-    for turn in range(40):
-        game.s["turn"] = turn
-        for slot, share in (("short", 0.35), ("year", 0.6)):
-            o = game._new_offer(p, slot)
-            if not o:
-                continue
-            assert o.get("perk")
-            if slot == "short":
-                assert o["perk"] in ("tax_holiday", "protection") and o["perk_months"] == 3
-            if o["kind"] != "standing":
-                assert o["qty"] <= max(floor, int(round(hold * share / 10.0)) * 10)
-
-
-def test_nothing_is_due_after_the_game_ends(house):
-    game, p = house
-    last = game.s["years"] * 12 - 1
-    for turn in (last - 3, last - 1, last):
-        game.s["turn"] = turn
-        for slot in ("short", "year"):
-            o = game._new_offer(p, slot)
-            assert o is None if turn == last else (o is None or o["due"] <= last)
-
-
-def test_cargo_bought_in_the_jobs_port_delivers_nothing(house):
-    game, p = house
-    other, _ = _tea_job(game, p)
-    game.act(p["id"], {"type": "contract", "op": "accept", "slot": "short"})
-    p["port"], p["cash"] = other, 10_000_000
-    p["cargo"] = {}
-    game.act(p["id"], {"type": "buy", "good": "tea", "qty": 10})
-    game.act(p["id"], {"type": "sell", "good": "tea", "qty": 10})
-    assert p["contracts"][0]["got"] == 0
-    p["cargo"]["tea"] = 20
-    game.act(p["id"], {"type": "sell", "good": "tea", "qty": 20})
-    assert not p["contracts"]
-
-
-def test_buy_estimate_uses_only_prices_the_house_has_seen(house):
-    game, p = house
-    other, o = _tea_job(game, p)
-    p["known"], p["tips"], p["cargo"] = {}, {}, {"tea": 5}
-    p["port"] = other                                      # the only live price is the job's own port
-    buy = game._job_buy(p, o)
-    assert buy["have"] == 5 and buy["need"] == 15 and buy["port"] is None and buy["cost"] > 0
-    source = next(k for k in engine.PORTS if k != other and engine.sold_here(k, "tea"))
-    p["known"] = {source: {"turn": game.s["turn"] - 2, "prices": {"tea": 100}}}
-    buy = game._job_buy(p, o)
-    assert buy["port"] == source and buy["age"] == 2 and 1500 <= buy["cost"] < 2500
-
-
-def test_an_excellent_offer_raises_the_notification(house):
-    game, p = house
-    _quiet(p)
-    p["port"], p["cash"] = engine.home_of(p), 10_000_000
-    p["offers"] = {}
-    _, o = _tea_job(game, p, fee=int(game.worth(p) * 0.2))
-    call = mayor_commission.settle(game, p)
-    assert call and call["offer"] == o["id"]
+    note = mayor_commission.open_dilemma(game, p, key)
+    assert note, key
+    a, b = note["sides"]["a"], note["sides"]["b"]
+    assert len({a["port"], b["port"], engine.home_of(p)}) == 3
+    for side in (a, b):
+        assert engine.sold_here(side["port"], note["good"]) and side["fee"] > 0 and side["due"] > game.s["turn"]
+    assert note["qty"] * engine.normal_price(note["good"]) <= engine.R["contracts"]["cost_cap"] * game.worth(p) + 1
     view = game.view(p["id"])["me"]["mayor_commission"]
-    assert view["job"]["text"] and view["say"] == engine.tx(call["line"])
-    game.act(p["id"], {"type": "mayor_commission_ack", "op": "later"})
-    assert "mayor_commission" not in p and p["offers"]["short"]
-    assert mayor_commission.settle(game, p) is None              # once per offer, and not again so soon
+    assert view["say"] == engine.tx("l.mayor_commission." + key) and view["sides"]["a"]["buy"] is not None
+    for part in ("title", "story", "a", "b"):
+        assert "md.{}.{}".format(key, part) in strings.EN
+    assert "l.mayor_commission." + key in strings.FAMILY
 
 
-def test_every_line_is_heard_before_one_comes_round_again(house):
+def test_prizes_are_shares_of_net_worth(house):
     game, p = house
-    lines = ["l.mayor_commission.{}".format(i) for i in game._bank(mayor_commission.BANK)]
-    assert len(lines) == 14 and all(k in strings.FAMILY for k in lines)
-    assert sorted(game._draw(p, mayor_commission.BANK) for _ in lines) == sorted(lines)
+    worth = game.worth(p)
+    note = mayor_commission.open_dilemma(game, p, "famine")
+    assert note["sides"]["a"]["fee"] == pytest.approx(0.10 * worth, abs=100)
+    assert note["sides"]["b"]["fee"] == pytest.approx(0.40 * worth, abs=100)
 
 
-def test_accepting_the_notification_takes_the_job(house):
+def test_the_famine_lifts_the_price_where_it_strikes(house):
     game, p = house
-    _quiet(p)
-    p["port"], p["cash"] = engine.home_of(p), 10_000_000
-    p["offers"] = {}
-    _tea_job(game, p, fee=int(game.worth(p) * 0.2))
-    assert mayor_commission.settle(game, p)
-    game.act(p["id"], {"type": "mayor_commission_ack", "op": "accept"})
-    assert [k["slot"] for k in p["contracts"]] == ["short"] and "mayor_commission" not in p
+    before = {k: v.get("rice") for k, v in game.s["prices"].items()}
+    note = mayor_commission.open_dilemma(game, p, "famine")
+    port = note["sides"]["a"]["port"]
+    assert game.s["prices"][port]["rice"] > before[port]
+    assert any(sh["port"] == port and sh["good"] == "rice" for sh in game.s["shocks"])
 
 
-def test_no_notification_for_a_plain_offer_a_busy_month_or_away_from_home(house):
+def test_it_appears_rarely_at_home_and_without_repeats(house):
     game, p = house
-    _quiet(p)
-    p["port"], p["cash"] = engine.home_of(p), 10_000_000
-    p["offers"] = {}
-    _, o = _tea_job(game, p, fee=100)
-    assert mayor_commission.settle(game, p) is None              # a small fee
-    o["fee"] = int(game.worth(p) * 0.2)
+    note = mayor_commission.settle(game, p)
+    assert note
+    assert mayor_commission.settle(game, p) is None                   # one is already on screen
+    p.pop("mayor_commission")
+    game.s["turn"] += 11
+    assert mayor_commission.settle(game, p) is None                   # too soon
+    game.s["turn"] += 1
+    again = mayor_commission.settle(game, p)
+    assert again and again["dilemma"] != note["dilemma"]
+
+
+def test_not_early_away_from_home_or_in_a_busy_month(house):
+    game, p = house
+    game.s["turn"] = 3
+    assert mayor_commission.settle(game, p) is None
+    game.s["turn"] = 20
     p["storm"] = {"card": True}
-    assert mayor_commission.settle(game, p) is None              # the month has its story
+    assert mayor_commission.settle(game, p) is None
     p.pop("storm")
-    p["port"] = o["port"]
-    assert mayor_commission.settle(game, p) is None              # away
+    p["port"] = next(k for k in engine.PORTS if k != engine.home_of(p))
+    assert mayor_commission.settle(game, p) is None
     p["port"] = engine.home_of(p)
     assert mayor_commission.settle(game, p)
+
+
+def test_taking_a_side_snubs_the_other_and_pays_on_delivery(house):
+    game, p = house
+    note = mayor_commission.open_dilemma(game, p, "famine")
+    other, mine = note["sides"]["a"]["port"], note["sides"]["b"]
+    was = p["rep"][other]
+    game.act(p["id"], {"type": "mayor_commission_ack", "op": "b"})
+    assert p["rep"][other] == pytest.approx(was - 15)
+    assert [k["slot"] for k in p["contracts"]] == ["dilemma"]
+    game.s["turn"] += 12
+    assert mayor_commission.settle(game, p) is None                   # not while a job is open
+    p["port"], p["cargo"] = mine["port"], {"rice": note["qty"]}
+    cash, home = p["cash"], p["rep"][engine.home_of(p)]
+    game.act(p["id"], {"type": "sell", "good": "rice", "qty": note["qty"]})
+    assert not p["contracts"] and p["cash"] - cash >= mine["fee"]
+    assert p["rep"][engine.home_of(p)] > home
+
+
+def test_the_kind_side_earns_standing_there_and_a_perk(house):
+    game, p = house
+    note = _take(game, p, "ashes", "a")
+    side = note["sides"]["a"]
+    assert side["perk"] in ("share", "tax_holiday")
+    p["port"], p["cargo"] = side["port"], {"general": note["qty"]}
+    p["rep"][side["port"]] = 40.0
+    game.act(p["id"], {"type": "sell", "good": "general", "qty": note["qty"]})
+    assert not p["contracts"] and p["rep"][side["port"]] >= 64
+
+
+def test_a_missed_job_costs_home_standing_and_pays_nothing(house):
+    game, p = house
+    note = _take(game, p)
+    rep, cash = p["rep"][engine.home_of(p)], p["cash"]
+    game.s["turn"] = note["sides"]["b"]["due"] + 1
+    game._contracts_month(p)
+    assert not p["contracts"] and p["cash"] == cash and p["rep"][engine.home_of(p)] < rep
+
+
+def test_declining_brings_one_blow_one_or_two_months_later(house):
+    game, p = house
+    _take(game, p, op="decline")
+    assert not p.get("contracts")
+    due = p["revenge_due"]
+    assert due - game.s["turn"] in (1, 2)
+    assert mayor_commission.strike(game, p, []) is None               # not yet
+    assert mayor_commission.settle(game, p) is None                   # nothing new while one hangs over you
+    game.s["turn"] = due
+    blow = mayor_commission.strike(game, p, [])
+    assert blow["card"] in mayor_commission.CARDS and "revenge_due" not in p
+    assert mayor_commission.strike(game, p, []) is None               # one blow, never two
+
+
+@pytest.mark.parametrize("card", ["standing", "robbery", "seizure", "gouge"])
+def test_each_blow_does_its_harm_and_says_so(house, card):
+    game, p = house
+    p["cargo"] = {"tea": 100}
+    rep, silver = p["rep"][engine.home_of(p)], p["cash"] + p["bank"]
+    mayor_commission.strike(game, p, [], card=card)
+    view = game.view(p["id"])["me"]["mayor_commission"]
+    assert view["card"] == card and view["what"] and view["say"]
+    if card == "standing":
+        assert p["rep"][engine.home_of(p)] == pytest.approx(rep - 15)
+    if card == "robbery":
+        assert 0.09 * silver <= silver - p["cash"] - p["bank"] <= 0.26 * silver
+    if card == "seizure":
+        assert p["cargo"]["tea"] == 75
+    game.act(p["id"], {"type": "mayor_commission_ack", "op": "ok"})
+    assert game.view(p["id"])["me"]["mayor_commission"] is None
+
+
+def test_the_gouge_lasts_one_visit_and_touches_only_buying(house):
+    game, p = house
+    good = next(g for g in engine.goods_of(p["port"]) if g in engine.table_of(p))
+    buy, sell = game.quote(p, good, 10, "buy")[0], game.quote(p, good, 10, "sell")[0]
+    mayor_commission.strike(game, p, [], card="gouge")
+    assert game.quote(p, good, 10, "buy")[0] == buy * 4
+    assert game.quote(p, good, 10, "sell")[0] == sell
+    assert game.view(p["id"])["me"]["gouge"] == 4
+    game.s["turn"] += 1
+    mayor_commission.strike(game, p, [])
+    assert game.quote(p, good, 10, "buy")[0] == buy
+
+
+def test_the_jail_blow_locks_the_captain_up(house):
+    game, p = house
+    mayor_commission.strike(game, p, [], card="jail")
+    assert engine.jail.jailed(p) and p["jail"]["charge"] == "mayor" and not p.get("mayor_revenge")
+
+
+def test_a_licensed_cargo_is_marked_for_customs(house):
+    game, p = house
+    note = _take(game, p, "festival", "a")
+    port = note["sides"]["a"]["port"]
+    assert mayor_commission.permitted(p, port, "opium") and not mayor_commission.permitted(p, port, "tea")
+
+
+def test_an_old_save_sheds_the_routine_offers(house):
+    game, p = house
+    p["offers"], p["year_goal"] = {"year": {"id": 1}}, 1
+    p["mayor_commission"] = {"id": 1, "slot": "year", "offer": 1}
+    again = engine.Game(game.s, seed=1)
+    q = again.s["players"][p["id"]]
+    assert "offers" not in q and "year_goal" not in q and "mayor_commission" not in q
+
+
+def test_a_year_of_play_runs_through_dilemmas_and_blows(house):
+    game, p = house
+    for month in range(30):
+        if engine.jail.jailed(p) or engine.jail.pending(p):
+            break
+        note = p.get("mayor_commission")
+        if note:
+            game.act(p["id"], {"type": "mayor_commission_ack", "op": "decline" if month % 2 else "a"})
+        if p.get("mayor_revenge"):
+            game.act(p["id"], {"type": "mayor_commission_ack", "op": "ok"})
+        game.act(p["id"], {"type": "sail", "dest": engine.home_of(p)})
+        game.resolve()
+        if game.s["phase"] == "sea":
+            game._sea_force()

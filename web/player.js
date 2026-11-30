@@ -1103,7 +1103,7 @@ function breakEvenQty(g) {
   const b = bestSaleElsewhere(g);
   if (!b) return { n: 0, best: null };
   const mid = S.me.prices[g], kq = D.impact / D.goods[g].depth;
-  const r = b.net / (mid * (1 + S.me.spread));
+  const r = b.net / (mid * (1 + S.me.spread) * (S.me.gouge || 1));
   return { n: r <= 1 || !(kq > 0) ? 0 : Math.max(0, Math.floor((Math.sqrt(r) - 1) / kq)), best: b };
 }
 
@@ -1509,7 +1509,7 @@ function marketRow(g) {
   return `<tr data-good="${g}" class="${tr.side}${rowHeat(g, tr)}${held}"${hot ? ' data-hot="1"' : ""}>
     <td class="mk-ico" data-act="pulse_pin" data-good="${g}" title="${tip}">${Media.html("cargo", g, "icon", "gicon", D.graphics.goods[g])}</td>
     <td class="mk-name" data-act="pulse_pin" data-good="${g}" title="${tip}"><b>${esc(good.name)}</b>${tag}${jobTag}${hotTag}${rotTag(g, tr)}</td>
-    <td class="n mk-num"><b class="mk-price">${money(me.prices[g])}</b><span class="mk-have">${haveHtml(tr)}</span>${tr.sealed ? `<small class="mk-sealed">${te("market.sealed", { n: tr.sealed.toLocaleString() })}</small>` : ""}${paidHtml(g)}${rotHtml(g)}</td>
+    <td class="n mk-num"><b class="mk-price">${money(me.prices[g])}</b>${me.gouge > 1 ? `<small class="mk-gouge">${te("market.gouge_price", { price: money(me.prices[g] * me.gouge) })}</small>` : ""}<span class="mk-have">${haveHtml(tr)}</span>${tr.sealed ? `<small class="mk-sealed">${te("market.sealed", { n: tr.sealed.toLocaleString() })}</small>` : ""}${paidHtml(g)}${rotHtml(g)}</td>
     <td class="mk-bar"><div class="mk-barwrap"><input type="range" class="mk-range${rotting(g, tr) ? " rotting" : ""}" id="in_t_${g}" data-k="t_${g}" data-good="${g}" min="0" max="${tr.max}" step="1"
       value="${tr.at}" style="${tradeBarStyle(g, tr)}" ${tr.max && !me.ready ? "" : "disabled"} aria-label="${esc(good.name)}"${tr.sealed ? ` title="${te("market.sealed_block", { n: tr.sealed.toLocaleString(), good: good.name, port: portName(me.port) })}"` : ""}><span class="mk-flagslot">${rotFlag(g, tr)}</span></div></td>
     <td class="mk-do">${tradeButton(g, tr)}</td>
@@ -2672,7 +2672,7 @@ function portServiceCards() {
   const mo = n => n + (n === 1 ? " month" : " months");
   let out = "";
   const cm = me.commissions;
-  const live = !!cm && (cm.active.length > 0 || (home && Object.keys(cm.offers).length > 0));
+  const live = !!cm && cm.active.length > 0;
   if (live) out += commissionsCard(me, true);
   if (home || me.bank_here) {
     const br = bankRest();
@@ -2808,32 +2808,31 @@ function marketJobs() {
 }
 
 function commissionsCard(me, live) {
-  const cm = me.commissions, home = portName(myHome()), locked = me.ready;
-  const one = (k, offer) => {
+  const cm = me.commissions, home = portName(myHome());
+  const one = k => {
     const cargo = k.kind !== "standing";
     const prog = cargo ? te("contract.progress_cargo", { now: k.now.toLocaleString(), total: k.qty.toLocaleString() })
       : te("contract.progress_standing", { now: k.now, total: k.target });
     const share = cargo ? k.now / Math.max(1, k.qty) : Math.max(0, Math.min(1, k.now / Math.max(1, k.target)));
-    const acts = offer && cm.home
-      ? `<div class="pt-actions">${btn(te("contract.accept"), "contract", `data-op="accept" data-slot="${k.slot}"`, "primary", locked)}
-          ${btn(te("contract.decline"), "contract", `data-op="decline" data-slot="${k.slot}"`, "pt-go", locked)}</div>` : "";
-    return `<div class="pt-commission${offer ? " offer" : ""}">
-      <p class="pt-commission-head"><b>${te("contract.slot." + k.slot)}</b>${offer ? `<span class="tag">${te("contract.offered")}</span>` : ""}</p>
+    // A dilemma's standing is earned where it is delivered (rep_there) as well as, for some, at home (rep).
+    const gains = [[k.rep_there, k.port], [k.rep, myHome()]].filter(g => k.slot === "dilemma" && g[0])
+      .map(g => te("mcn.gain", { n: Math.round(g[0]), port: portName(g[1]) }));
+    const reward = k.slot === "dilemma" ? [te("mcn.pays") + " " + money(k.fee)].concat(gains).join(" · ")
+      : te("contract.reward", { fee: money(k.fee), rep: Math.round(k.rep), home });
+    return `<div class="pt-commission">
+      <p class="pt-commission-head"><b>${te("contract.slot." + k.slot)}</b></p>
       <p class="pt-commission-what">${esc(k.text)}</p>
-      ${offer ? "" : `<div class="pt-commission-bar"><i style="width:${Math.round(100 * share)}%"></i></div><small>${prog}</small>`}
-      <small>${te("contract.due", { date: k.due_date, months: k.months })} · ${te("contract.reward", { fee: money(k.fee), rep: Math.round(k.rep), home })}</small>
+      <div class="pt-commission-bar"><i style="width:${Math.round(100 * share)}%"></i></div><small>${prog}</small>
+      <small>${te("contract.due", { date: k.due_date, months: k.months })} · ${reward}</small>
       ${k.perk_text ? `<small class="pt-commission-perk"><b>${esc(k.perk_text)}</b></small>` : ""}
-      ${jobBuy(k)}
-      ${acts}</div>`;
+      ${jobBuy(k)}</div>`;
   };
-  const active = cm.active.map(k => one(k, false)).join("");
-  const offers = cm.home ? Object.values(cm.offers).map(k => one(k, true)).join("") : "";
-  const empty = !active && !offers ? `<p class="muted">${cm.home ? te("contract.none") : te("contract.home_only", { home })}</p>` : "";
+  const active = cm.active.map(one).join("");
   const tl = cm.tally || {};
   const tally = (tl.done || tl.missed) ? `<p class="muted">${te("contract.tally", { done: tl.done || 0, missed: tl.missed || 0, silver: money(tl.silver || 0) })}</p>` : "";
   // Live and above the bank, the card stays compact: the explanation is left for the quiet card.
   const info = live ? "" : cm.home ? te("contract.info", { home }) : te("contract.info_away", { home });
-  return serviceCard("mayor_work", te("contract.title"), info, active + offers + empty + tally);
+  return serviceCard("mayor_work", te("contract.title"), info, active + tally);
 }
 
 function estateCard(me) {
@@ -3667,7 +3666,6 @@ app.addEventListener("click", async e => {
     case "depot": return act("depot", { op: d.op });
     case "shares": return act("shares", { op: d.op, n: 1 });
     case "estate": return act("estate", d.op ? { op: d.op } : {});
-    case "contract": return act("contract", { op: d.op, slot: d.slot });
     case "sell_all": return act("sell", { good: d.good, src: "all" });
     case "gun": return act("buy_gun", { index: +d.i });
     case "cannon": return act("buy_cannon", { index: +d.i });

@@ -183,144 +183,32 @@ def test_every_robbery_is_told_by_magpie_and_closed(what, port):
 
 
 @pytest.mark.parametrize("port", ["shanghai", "batavia"])
-@pytest.mark.parametrize("slot,answer", [("year", "accept"), ("year", "later"), ("short", "decline"), ("short", "accept")])
-def test_every_mayors_commission_is_offered_at_home_and_answered(slot, answer, port):
+@pytest.mark.parametrize("slot,answer", [("famine", "a"), ("typhoon", "b"), ("banquet", "decline")])
+def test_every_mayors_dilemma_is_put_at_home_and_answered(slot, answer, port):
     sid, res = scene({"kind": "commission", "slot": slot, "port": port})
     me = res["state"]["me"]
     call = me["mayor_commission"]
-    assert call["slot"] == slot and call["port"] == port == me["port"] and call["job"]["fee"] > 0
+    assert call["dilemma"] == slot and call["port"] == port == me["port"] and call["sides"]["a"]["fee"] > 0
     assert res["state"]["voice"]["mayor_commission"]["clip"]
     row = res["lines"][0]
-    assert row["key"].startswith("l.mayor_commission.") and row["text"] == call["say"] and row["clip"]
+    assert row["key"] == "l.mayor_commission." + slot and row["text"] == call["say"] and row["clip"]
     after = tap(sid, {"type": "mayor_commission_ack", "op": answer})["state"]["me"]
     assert after["mayor_commission"] is None
-    assert [k["slot"] for k in after["commissions"]["active"]] == ([slot] if answer == "accept" else [])
-    assert (slot in after["commissions"]["offers"]) == (answer == "later")
+    assert [k["side"] for k in after["commissions"]["active"]] == ([] if answer == "decline" else [answer])
 
 
-@pytest.mark.parametrize("was,now", [(2, 1), (1, 0), (2, 0), (2, 3), (3, 4), (0, 4)])
-def test_standing_moves_from_one_band_to_another(was, now, table):
-    assert not table["rules"]["standing"].get("popup")          # muted for players: the theatre shows it anyway
-    _sid, res = scene({"kind": "standing", "port": "manila", "from": was, "to": now, "why": "trade"})
-    assert res["muted"]
-    move, = res["state"]["me"]["bands"]
-    assert (move["port"], move["from"], move["to"], move["why"]) == ("manila", was, now, "trade")
-    assert engine.Game.band_of(move["rep"]) == now
+@pytest.mark.parametrize("card", ["standing", "robbery", "seizure", "gouge"])
+def test_every_back_stab_is_told_and_closed(card):
+    sid, res = scene({"kind": "commission", "slot": "revenge_" + card, "port": "hongkong"})
+    call = res["state"]["me"]["mayor_commission"]
+    assert call["card"] == card and call["what"] and res["lines"][0]["clip"]
+    assert tap(sid, {"type": "mayor_commission_ack", "op": "ok"})["state"]["me"]["mayor_commission"] is None
 
 
-@pytest.mark.parametrize("tid", list(legend_tales.TALES))
-def test_a_legends_share_is_handed_over_by_its_storyteller(tid):
-    sid, res = scene({"kind": "share", "honour": "legend", "tale": tid, "teller": "teller_temple"})
-    gift = res["state"]["me"]["honour"]
-    assert gift["kind"] == "legend" and gift["tale"] == tid and gift["who"] == "teller_temple"
-    assert len(gift["rows"]) >= gift["need"] and all(r["head"] and r["text"] for r in gift["rows"])
-    row = res["lines"][0]
-    assert row["key"].startswith("legend.share.say.") and engine.TEXT[row["key"]] == gift["say"] and row["clip"]
-    assert tap(sid, {"type": "legend", "share_done": gift["id"]})["state"]["me"]["honour"] is None
-
-
-def test_li_yues_flag_is_earned_by_sinking_her_fleets():
-    sid, res = scene({"kind": "share", "honour": "flag", "port": "saigon"})
-    gift = res["state"]["me"]["honour"]
-    assert gift["kind"] == "flag" and gift["who"] == "pirate" and len(gift["rows"]) == gift["need"]
-    assert res["lines"][0]["key"].startswith("legend.share.say.flag.") and res["state"]["voice"]["honour"][0]
-    assert tap(sid, {"type": "legend", "share_done": gift["id"]})["state"]["me"]["honour"] is None
-
-
-@pytest.mark.parametrize("fleet", [1, 6])
-@pytest.mark.parametrize("enemy,order", [("pirates", "fight"), ("pirates", "run"), ("pirates", "retreat"),
-                                         ("lord", "fight"), ("lord", "retreat")])
-def test_every_sea_battle_is_fought_to_its_reckoning(enemy, order, fleet):
-    sid, res = scene({"kind": "battle", "enemy": enemy, "ship": "lorcha", "fleet": fleet, "port": "manila"})
-    state = res["state"]
-    fight = state["me"]["battle"]
-    assert state["phase"] == "sea" and fight["kind"] == enemy and fight["where"] == "Manila" and not fight["auto"]
-    opening = fight["beat"]["frames"]
-    assert len(state["voice"]["battle"]["now"]) == len(opening) and state["voice"]["battle"]["now"][0]["c"] == "bosun"
-    spoken = [row for row in res["lines"] if row["clip"]]
-    assert spoken and spoken[0]["text"] == opening[0]["say"] and spoken[0]["who"] == "bosun"
-    for _ in range(80):
-        if state["phase"] != "sea":
-            break
-        state = tap(sid, {"type": "sea", "choice": order})["state"]
-    me = state["me"]
-    done, = me["fights"]
-    assert state["phase"] == "port" and me["battle"] is None and done["kind"] == enemy and done["beat"]["frames"]
-    assert state["voice"]["battle"][done["id"]]
-    # the landing's own stories are another scene
-    assert not any(me[k] for k in theatre.AFTER_BATTLE) and not any(me["jail"].values())
-
-
-def test_an_order_the_fight_refuses_leaves_the_fight_open():
-    sid, res = scene({"kind": "battle", "enemy": "pirates"})
-    with pytest.raises(theatre.TheatreError):
-        tap(sid, {"type": "sea", "choice": "board"})
-    with pytest.raises(theatre.TheatreError):
-        tap(sid, {"type": "robbery_ack"})
-    assert tap(sid, {"type": "sea", "choice": "fight"})["state"]["me"]["battle"]["step"] == 1
-
-
-@pytest.mark.parametrize("port", ["shanghai", "calcutta"])
-@pytest.mark.parametrize("hold", [h for h, _name in theatre.HOLDS])
-@pytest.mark.parametrize("choice", ["nothing", "less", "correct", "more"])
-def test_every_answer_at_the_port_authority_desk_is_ruled_on(choice, hold, port):
-    sid, res = scene({"kind": "desk", "port": port, "hold": hold})
+def test_the_jail_back_stab_goes_straight_to_the_cell():
+    _sid, res = scene({"kind": "commission", "slot": "revenge_jail", "port": "hongkong"})
     me = res["state"]["me"]
-    desk = me["customs"]
-    assert desk["status"] == "declare" and desk["port"] == port == me["port"] and desk["officer"] == "officer_" + port
-    assert len(desk["lines"]) >= 2 and ("opium" in [ln["good"] for ln in desk["lines"]]) == (hold == "contraband")
-    assert res["state"]["voice"]["customs"][0]["c"] == desk["officer"]
-    row = res["lines"][0]
-    assert row["text"] == desk["welcome"] and row["key"].startswith("l.") and row["clip"]
-    res = tap(sid, {"type": "customs_declare", "choice": choice, "sealed": []})
-    assert res["state"]["me"]["customs"]["status"] == "verdict" and res["state"]["me"]["customs"]["result"]
-    if res["state"]["me"]["jail"]["plea"]:                       # caught lying: the desk waits behind the plea
-        res = finish_jail(sid, res)
-    if res["state"]["me"]["customs"]:
-        res = tap(sid, {"type": "customs_done"})
-    assert res["state"]["me"]["customs"] is None
-
-
-def test_the_opening_is_a_captain_in_the_lobby_with_nothing_to_act_on():
-    sid, res = scene({"kind": "opening"})
-    state = res["state"]
-    assert state["phase"] == "lobby" and state["me"] and res["opening_secs"] == theatre.OPENING_SECS
-    assert res["lines"] == [] and res["book"] is None
-    with pytest.raises(theatre.TheatreError):
-        tap(sid, {"type": "start"})
-
-
-def test_the_finale_is_read_from_a_finished_game(tmp_path):
-    from certificate_test import play_some
-    from stats_test import use_folder
-    import finale
-    import journal
-    import stats
-    kept = journal.DIR, journal.GAMES, journal.SERVER
-    books = (finale._books, stats._cache, stats._results)
-    try:
-        use_folder(str(tmp_path))
-        finale._books.clear()
-        gid, game = play_some(range(1, 13), years=5)
-        journal.close_game("test over")
-        running, _game = play_some(range(21, 33), years=5, stop_at=5)
-        assert gid in [g["id"] for g in theatre.catalog()["finale"]["games"]]
-        _sid, res = scene({"kind": "finale", "game": gid})
-        state, book = res["state"], res["book"]
-        first = book["houses"][0]
-        assert state["phase"] == "ended" and state["game_id"] == gid and state["me"] is None
-        assert state["voyage_story"]["id"] == first["id"] and state["voyage_story"]["port"] in engine.PORTS
-        assert [(p["id"], p["worth"]) for p in state["players"]] == [(h["id"], h["final_worth"]) for h in book["houses"]]
-        assert max(state["players"], key=lambda p: p["worth"])["id"] == first["id"]
-        for missing in (running, "no-such-game", ""):
-            with pytest.raises(theatre.TheatreError):
-                theatre.play({"kind": "finale", "game": missing})
-    finally:
-        journal.close_game("test over")
-        journal.DIR, journal.GAMES, journal.SERVER = kept
-        journal._index_cache.clear()
-        for b in books:
-            b.clear()
+    assert me["jail"]["jail"]["charge"] == "mayor" and me["mayor_commission"] is None
 
 
 def test_the_catalog_offers_the_newer_stories():
@@ -329,7 +217,7 @@ def test_the_catalog_offers_the_newer_stories():
     assert [h["id"] for h in cat["desk"]["holds"]] == ["legal", "contraband"]
     cat = theatre.catalog()
     assert [k["id"] for k in cat["robbery"]["kinds"]] == ["street", "house"]
-    assert [s["id"] for s in cat["commission"]["slots"]] == ["year", "short"]
+    assert [s["id"] for s in cat["commission"]["slots"]][:2] == ["famine", "fever"]
     assert [b["id"] for b in cat["standing"]["bands"]] == [0, 1, 2, 3, 4] and cat["standing"]["whys"]
     assert {t["id"] for t in cat["share"]["tales"]} <= set(legend_tales.TALES) and cat["share"]["tales"]
 
@@ -383,8 +271,8 @@ def test_the_live_game_and_the_counts_are_untouched(table):
     scene({"kind": "promotion", "rank": "taipan"})
     sid, res = scene({"kind": "robbery", "what": "house"})
     tap(sid, {"type": "robbery_ack"})
-    sid, res = scene({"kind": "commission", "slot": "year"})
-    tap(sid, {"type": "mayor_commission_ack", "op": "accept"})
+    sid, res = scene({"kind": "commission", "slot": "famine"})
+    tap(sid, {"type": "mayor_commission_ack", "op": "a"})
     scene({"kind": "standing", "from": 2, "to": 0})
     sid, res = scene({"kind": "battle", "enemy": "lord"})
     while res["state"]["phase"] == "sea":

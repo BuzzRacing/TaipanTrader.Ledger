@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Most-used pictures & videos · Crimson Ledger</title>
+<title>Picture & video use · Crimson Ledger</title>
 <style>
   :root { --bg:#17110d; --card:#241a14; --ink:#f1e6d3; --dim:#a8977f; --gold:#d9a441; --red:#b8322a; --line:#4a382b; }
   * { box-sizing:border-box; }
@@ -23,6 +23,10 @@
   .bar label { color:var(--dim); font-size:.95rem; display:flex; align-items:center; gap:.4rem; }
   .chip { border-color:var(--gold); color:var(--gold); }
   #shown { color:var(--dim); font-size:.95rem; }
+  #filters { padding-top:0; }
+  #filters select { max-width:15rem; }
+  #filters select.on { border-color:var(--gold); color:var(--gold); }
+  [hidden] { display:none !important; }
   #msg { padding:2rem 1.4rem; color:var(--dim); font-size:1.05rem; max-width:44rem; }
   #grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(15rem, 1fr)); gap:1rem; padding:0 1.4rem 2rem; }
   .card { background:var(--card); border:1px solid #3a2b21; border-radius:.7rem; overflow:hidden; position:relative; }
@@ -65,10 +69,13 @@ body.embed header h1 { display: none; }
 </head>
 <body>
 <header>
-  <h1>Most-used pictures &amp; videos</h1>
+  <h1>Picture &amp; video use</h1>
   <p class="sub" id="since"></p>
 </header>
 <div class="bar">
+  <div class="seg" id="order">
+    <button data-order="most">Most shown</button><button data-order="least">Least shown</button>
+  </div>
   <div class="seg" id="type">
     <button data-type="">All</button><button data-type="image">Images</button><button data-type="video">Videos</button>
   </div>
@@ -80,6 +87,16 @@ body.embed header h1 { display: none; }
   <label><input type="checkbox" id="blur"> Blur NSFW</label>
   <button id="refresh">Refresh</button>
   <span id="shown"></span>
+</div>
+<div class="bar" id="filters">
+  <label>Kind <select data-f="kind"></select></label>
+  <label>Who / where <select data-f="subject"></select></label>
+  <label>Role <select data-f="role"></select></label>
+  <label>Tag <select data-f="tag"></select></label>
+  <label>Rating <select data-f="rating"></select></label>
+  <label>Status <select data-f="status"></select></label>
+  <label id="playwrap" title="Leaves out Art Bible examples, switched-off items and files that are not in the library"><input type="checkbox" id="playable" checked> Only ones the game can show</label>
+  <button id="clear" hidden>Clear filters</button>
 </div>
 <div id="msg">Loading…</div>
 <div id="grid"></div>
@@ -104,7 +121,42 @@ const nice = s => String(s || "").replace(/_/g, " ");
 const pad = n => String(n).padStart(2, "0");
 
 let ROWS = [];
-const F = { type: "", day: "", basis: "last" };      // day is "YYYY-MM-DD", "none" (no date on file) or "" for all
+const F = { type: "", day: "", basis: "last", order: "most",   // day is "YYYY-MM-DD", "none" (no date on file) or "" for all
+  kind: "", subject: "", role: "", tag: "", rating: "", status: "" };
+
+// The drop-down filters: the values a row has for each, and the label of the "no filter" choice.
+const PICK = {
+  kind: { all: "All kinds", of: p => p.kind ? [p.kind] : [] },
+  subject: { all: "Anyone, anywhere", of: p => p.subject ? [p.subject] : [] },
+  role: { all: "All roles", of: p => p.roles || [] },
+  tag: { all: "All tags", of: p => p.tags || [] },
+  rating: { all: "Any rating", of: p => p.id ? [p.nsfw ? "nsfw" : "sfw"] : [], names: { sfw: "Family-friendly", nsfw: "NSFW" } },
+  status: { all: "Any status", names: { on: "In rotation", off: "Switched off", review: "Needs review", never: "Never shown", loose: "Not in the library" },
+    of: p => [p.id ? (p.enabled ? "on" : "off") : "loose", p.id && !p.reviewed ? "review" : "", p.n ? "" : "never"].filter(Boolean) },
+};
+// "Only ones the game can show" (least-shown order). Choosing a left-out thing by name overrides it.
+const playable = (p, f = F) => f.order !== "least" || !$("playable").checked ||
+  ((p.kind !== "reference" || f.kind === "reference") && (p.enabled || f.status === "off") && (!!p.id || f.status === "loose"));
+const picked = (p, skip) => Object.keys(PICK).every(k => k === skip || !F[k] || PICK[k].of(p).includes(F[k]));
+const dated = p => (!F.type || p.type === F.type) && (!F.day || dayOf(p) === F.day);
+
+// Each list offers only what the other filters leave, with how many of each.
+function drawPicks() {
+  document.querySelectorAll("#filters select").forEach(s => {
+    const k = s.dataset.f, def = PICK[k], c = {};
+    ROWS.forEach(p => {
+      if (dated(p) && picked(p, k)) def.of(p).forEach(v => { if (playable(p, {...F, [k]: v})) c[v] = (c[v] || 0) + 1; });
+    });
+    if (F[k] && !c[F[k]]) c[F[k]] = 0;
+    const name = v => def.names ? def.names[v] : nice(v);
+    s.innerHTML = `<option value="">${def.all}</option>` + Object.keys(c).sort((a, b) => name(a).localeCompare(name(b)))
+      .map(v => `<option value="${esc(v)}">${esc(name(v))} (${c[v].toLocaleString()})</option>`).join("");
+    s.value = F[k];
+    s.classList.toggle("on", !!F[k]);
+  });
+  $("playwrap").hidden = F.order !== "least";
+  $("clear").hidden = !Object.keys(PICK).some(k => F[k]);
+}
 
 // The day a row falls on for the chosen date: local "YYYY-MM-DD", or "none".
 function dayOf(p) {
@@ -120,7 +172,7 @@ async function load() {
   $("msg").style.display = "block"; $("msg").textContent = "Loading…"; $("grid").innerHTML = "";
   let r;
   try {
-    const res = await fetch("/api/admin/picture-use?n=0", {credentials:"same-origin"});
+    const res = await fetch("/api/admin/picture-use?n=0&unseen=1", {credentials:"same-origin"});
     if (res.status === 401) {
       $("msg").innerHTML = 'This page needs the admin sign-in. <a style="color:#d9a441" href="/admin">Open Admin</a>, sign in, then come back and press Refresh.';
       return;
@@ -142,18 +194,22 @@ async function load() {
 
 function draw() {
   document.querySelectorAll("#type button").forEach(b => b.classList.toggle("on", b.dataset.type === F.type));
+  document.querySelectorAll("#order button").forEach(b => b.classList.toggle("on", b.dataset.order === F.order));
   document.querySelectorAll("#basis button").forEach(b => b.classList.toggle("on", b.dataset.basis === F.basis));
   $("alldates").classList.toggle("on", !F.day);
   $("chip").hidden = !F.day;
   if (F.day) $("chip").textContent = dayLabel(F.day) + " (" + BASIS[F.basis] + ") ×";
   drawDays();
-  const match = ROWS.filter(p => (!F.type || p.type === F.type) && (!F.day || dayOf(p) === F.day));
+  drawPicks();
+  const match = ROWS.filter(p => dated(p) && playable(p) && picked(p));
+  // Least shown: fewest fetches first, and among equals the one that has waited in the library longest.
+  match.sort(F.order === "least" ? (a, b) => a.n - b.n || String(a.added).localeCompare(String(b.added)) : (a, b) => b.n - a.n);
   const list = match.slice(0, +$("n").value);
   $("shown").textContent = ROWS.length ? "Showing " + list.length.toLocaleString() + " of " + match.length.toLocaleString() : "";
   if (!ROWS.length) return;
   $("msg").style.display = list.length ? "none" : "block";
   if (!list.length) $("msg").textContent = "Nothing matches these filters.";
-  const top = list.length ? list[0].n || 1 : 1;
+  const top = Math.max(1, ...list.map(p => p.n));
   $("grid").innerHTML = list.map((p, i) => {
     const cls = "thumb" + (p.nsfw && $("blur").checked ? " blur" : "") + (p.id ? "" : " loose");
     const data = `data-id="${esc(p.id)}" data-full="${esc(p.url)}" data-type="${p.type}" title="${p.id ? "Open in the Media Gallery" : "Not in the Media Library: click to enlarge"}"`;
@@ -165,12 +221,12 @@ function draw() {
     const roles = (p.roles || []).map(x => `<span class="tag">${esc(nice(x))}</span>`).join("");
     return `<div class="card"><div class="rank">#${i + 1}</div>${media}
       <div class="body">
-        <div class="count">${p.n.toLocaleString()} <small>${p.n === 1 ? "time" : "times"} shown</small></div>
-        <div class="meter"><i style="width:${Math.max(3, Math.round(100 * p.n / top))}%"></i></div>
+        <div class="count">${p.n ? `${p.n.toLocaleString()} <small>${p.n === 1 ? "time" : "times"} shown</small>` : "Never shown"}</div>
+        <div class="meter"><i style="width:${p.n ? Math.max(3, Math.round(100 * p.n / top)) : 0}%"></i></div>
         <div class="title">${esc(title)}${p.nsfw ? ' <span class="nsfw">· NSFW</span>' : ""}</div>
         <div class="meta">${esc([nice(p.kind), nice(p.subject)].filter(Boolean).join(" · "))}</div>
         <div>${roles}</div>
-        <div class="meta">First ${esc(when(p.first))} · last ${esc(when(p.last))}</div>
+        <div class="meta">${p.n ? `First ${esc(when(p.first))} · last ${esc(when(p.last))}` : p.added ? "Added " + esc(p.added.slice(0, 10)) : ""}${p.id && !p.enabled ? " · switched off" : ""}</div>
       </div></div>`;
   }).join("");
 }
@@ -178,7 +234,7 @@ function draw() {
 // The fly-out list: one row per day, newest first, with its own Images and Videos buttons.
 function drawDays() {
   const days = {};
-  ROWS.forEach(p => { const k = dayOf(p); (days[k] = days[k] || {image: 0, video: 0})[p.type]++; });
+  ROWS.filter(p => playable(p) && picked(p)).forEach(p => { const k = dayOf(p); (days[k] = days[k] || {image: 0, video: 0})[p.type]++; });
   const keys = Object.keys(days).sort((a, b) => a === "none" ? 1 : b === "none" ? -1 : b.localeCompare(a));
   let month = "";
   $("days").innerHTML = keys.map(k => {
@@ -195,6 +251,10 @@ function drawDays() {
 
 const fly = open => document.body.classList.toggle("fly", open);
 $("openfly").onclick = () => fly(true); $("closefly").onclick = $("veil").onclick = () => fly(false);
+$("order").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { F.order = b.dataset.order; draw(); } });
+$("filters").addEventListener("change", e => { const k = e.target.dataset.f; if (k) F[k] = e.target.value; draw(); });
+$("playable").onchange = draw;
+$("clear").onclick = () => { Object.keys(PICK).forEach(k => F[k] = ""); draw(); };
 $("type").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { F.type = b.dataset.type; draw(); } });
 $("basis").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { F.basis = b.dataset.basis; F.day = ""; draw(); } });
 $("days").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { F.day = b.dataset.day; F.type = b.dataset.type; draw(); window.scrollTo(0, 0); } });

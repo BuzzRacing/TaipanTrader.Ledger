@@ -3,13 +3,13 @@
 /* THE TRADE SUMS AND THE TRADE BAR, shared by the Captain's screen (player.js) and the Manual's lessons
    (lesson.js) so a lesson can never show a different price from the game. Moved out of player.js unchanged,
    27 Nov 2026. They read two globals the page owns:
-     S.me    {prices: {good: price}, spread, purse: {good: [left, size]}}
+     S.me    {prices: {good: price}, spread, gouge, purse: {good: [left, size]}}
      D       {impact, goods: {good: {depth}},
               market: {purse_over, avg_amber, avg_red, sellback_depths, buy_confirm, buy_confirm_share}} */
 
 function quote(good, qty, side) {
   const mid = S.me.prices[good], k = D.impact * qty / D.goods[good].depth;
-  if (side === "buy") return Math.ceil(qty * (mid + mid * (1 + k)) / 2 * (1 + S.me.spread));
+  if (side === "buy") return Math.ceil(Math.ceil(qty * (mid + mid * (1 + k)) / 2 * (1 + S.me.spread)) * (S.me.gouge || 1));
   return purseCut(good, Math.floor(qty * (mid + mid / (1 + k)) / 2 * (1 - S.me.spread)));
 }
 

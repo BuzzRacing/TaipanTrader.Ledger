@@ -76,29 +76,3 @@ def _standing_offer(game, p, rep):
         "id": 99, "slot": "short", "kind": "standing", "port": port, "target": 60, "turn": game.s["turn"],
         "until": game.s["turn"] + 3, "due": game.s["turn"] + 3, "got": 0, "rep": 3.0, "fee": 12345}
     return port
-
-
-def test_met_standing_offer_cannot_be_taken(house):
-    game, p = house
-    _standing_offer(game, p, 60.0)
-    cash = p["cash"]
-    assert "short" not in game.view(p["id"])["me"]["commissions"]["offers"]
-    with pytest.raises(engine.GameError):
-        game.act(p["id"], {"type": "contract", "op": "accept", "slot": "short"})
-    assert p["cash"] == cash and not p.get("contracts")
-
-
-def test_met_standing_offer_is_replaced_at_month_end(house):
-    game, p = house
-    _standing_offer(game, p, 75.0)
-    game._contracts_month(p)
-    new = p["offers"]["short"]
-    assert new is None or new["id"] != 99
-    assert not game._met_already(p, new) if new else True
-
-
-def test_unmet_standing_offer_is_still_taken(house):
-    game, p = house
-    _standing_offer(game, p, 50.0)
-    game.act(p["id"], {"type": "contract", "op": "accept", "slot": "short"})
-    assert [k["id"] for k in p["contracts"]] == [99]

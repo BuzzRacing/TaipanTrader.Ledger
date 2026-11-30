@@ -472,7 +472,7 @@ class Hub:
             return None
         caught = {"slip": ("l.slip_caught",), "contraband": ("l.seized",), "desk": ("l.customs_caught",),
                   "debt": ("l.collectors",), "bankrupt": ("l.bankrupt",), "hostile": ("l.band_hostile",),
-                  "standing": ("l.band_hostile",)}
+                  "standing": ("l.band_hostile",), "mayor": ("l.revenge.jail",)}
         j = jv.get("jail") or {}
         out = {"caught": pick(caught.get(j.get("charge"), ())) if j.get("fresh") else None,
                "warden": pick(["l.jail_" + c for c in engine.jail.CHARGES]) if j else None,
@@ -1823,7 +1823,8 @@ class Handler(BaseHTTPRequestHandler):
             with HUB.cond:
                 return self._send(200, dict(theatre.catalog(), ok=True))
         if what == "picture-use":
-            return self._send(200, dict(picture_use.report(int((query.get("n") or ["30"])[0] or 30)), ok=True))
+            return self._send(200, dict(picture_use.report(int((query.get("n") or ["30"])[0] or 30),
+                                                           unseen=bool(query.get("unseen"))), ok=True))
         if what == "coverage":                        # Content Coverage (coverage.py)
             try:
                 return self._send(200, dict(coverage.build(engine.CFG), ok=True))

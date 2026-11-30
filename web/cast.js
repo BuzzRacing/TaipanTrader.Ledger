@@ -218,7 +218,7 @@
       <section class="cv-extras">
         <article class="card"><h2>New character</h2><p class="help">A short key: lower-case letters, digits and _.</p>
           <div class="row"><input type="text" id="cvnewkey" placeholder="e.g. harbourmaster" maxlength="24" aria-label="Key for a new character"><button type="button" data-cvadd="1">Add to the cast</button></div></article>
-        <article class="card"><h2>Portraits all at once</h2><p class="help">Gives every character her 3:4 picture the game has shown most (the counts on the <a href="#media/used" data-vtab="media/used">Most used pictures</a>). Save &amp; apply to keep them.</p>
+        <article class="card"><h2>Portraits all at once</h2><p class="help">Gives every character her 3:4 picture the game has shown most (the counts on the <a href="#media/used" data-vtab="media/used">Media Library usage page</a>). Save &amp; apply to keep them.</p>
           <div class="row"><button type="button" data-cvmostall="1">Set every portrait to her most-shown picture</button></div></article>
       </section>`;
   }

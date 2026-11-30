@@ -24,6 +24,7 @@ import legend
 import legend_cast
 import legend_tales
 import mayor_commission
+from mayor_dilemmas import DILEMMAS
 import robbery
 import storm
 
@@ -43,8 +44,7 @@ STORM_ORDER = ("open", "cargo", "guns", "hull", "land", "close")      # as the r
 SAMPLE_VOYAGES = 14             # a real commission counts these from the journal; the theatre has none
 ROBBERIES = (("street", "Robbed in the street"), ("house", "The warehouse broken into"))
 ROBBERY_STOCK = {"tea": 120, "silk": 60, "rice": 200}
-OFFER_TRIES = 400               # the Mayor's dice rolled while looking for an offer worth a notification
-HOUSE_SILVER = (250000, 60000, 20000, 6000)     # the houses she is tried on: what is excellent depends on its worth
+HOUSE_SILVER = 2000000          # the house a Mayor's Dilemma is staged for: rich enough for any cargo
 SHARES = (("flag", "Li Yue's Flag"), ("legend", "A Legend's share"))
 FLAG_FLEET = 6                  # war junks in each of Li Yue's fleets sunk for her flag
 SHOWS = ("opening", "finale")   # the two ceremonies (web/ceremony.js)
@@ -86,7 +86,7 @@ def catalog():
             "promotion": {"ranks": [{"id": r["id"], "name": r["title"]} for r in engine.CFG["ranks"][1:]],
                           "ports": ports},
             "robbery": {"kinds": [{"id": k, "name": n} for k, n in ROBBERIES], "ports": ports},
-            "commission": {"slots": [{"id": k, "name": engine.TEXT.get("contract.slot." + k, k)} for k in ("year", "short")],
+            "commission": {"slots": [{"id": k, "name": n} for k, n in _dilemma_scenes()],
                            "ports": ports},
             "standing": {"bands": [{"id": i, "name": engine.TEXT.get("stat.standing_" + b, b)}
                                    for i, b in enumerate(engine.Game.BANDS)],
@@ -174,6 +174,7 @@ def _caught_line(p, charge, port):
         "bankrupt": ("l.bankrupt", {"home": home, "stake": engine.money(2000), "ship": "lorcha"}),
         "hostile": ("l.band_hostile", {"port": name}),
         "standing": ("l.band_hostile", {"port": name}),
+        "mayor": ("l.revenge.jail", {}),
     }
     if charge in lines:
         key, words = lines[charge]
@@ -346,25 +347,27 @@ def _robbery(g, p, spec):
         raise TheatreError("No Robbery Story can be told: it is switched off in the rules.")
 
 
+def _dilemma_scenes():
+    """The Mayor's scenes: every dilemma in the library, then every back-stab as "revenge_<card>"."""
+    return [(d["key"], engine.TEXT["md.{}.title".format(d["key"])]) for d in DILEMMAS]         + [("revenge_" + c, "Revenge: " + c) for c in mayor_commission.CARDS]
+
+
 def _commission(g, p, spec):
-    """The home Mayor's own offers, rolled until one is worth a notification to a house that can just afford it.
-    mayor_commission.settle decides, as at the end of a real month."""
-    slot = spec.get("slot") or "year"
-    if slot not in ("year", "short"):
-        raise TheatreError("The Mayor has no commission called {}.".format(slot))
+    """A dilemma put to a rich house at home, or one of the back-stabs, by mayor_commission's own hand."""
+    slot = spec.get("slot") or DILEMMAS[0]["key"]
+    if slot not in [k for k, _ in _dilemma_scenes()]:
+        raise TheatreError("The Mayor has no dilemma called {}.".format(slot))
     if mayor_commission.rules() is None:
-        raise TheatreError("The Mayor's Commission Notification is switched off in the rules.")
+        raise TheatreError("The Mayor's Dilemma is switched off in the rules.")
     p["home"] = p["port"] = _port(spec)
-    p["contracts"], p["log"], p["bank"], p["debt"] = [], [], 0.0, 0.0
-    _fresh_deck(p, mayor_commission.BANK)
-    for n in range(OFFER_TRIES):
-        g.s["seed"] = secrets.randbits(62)
-        p["cash"] = float(HOUSE_SILVER[n % len(HOUSE_SILVER)])
-        offer = g._new_offer(p, slot)
-        p["offers"] = {"year": None, "short": None, slot: offer}
-        if offer and mayor_commission.settle(g, p):
-            return
-    raise TheatreError("The commission rules in force never produced an offer worth a notification.")
+    p["contracts"], p["log"], p["bank"], p["debt"], p["cash"] = [], [], 0.0, 0.0, float(HOUSE_SILVER)
+    for key in ("mayor_commission", "mayor_revenge", "revenge_due", "gouge"):
+        p.pop(key, None)
+    if slot.startswith("revenge_"):
+        p["cargo"] = {k: v for k, v in ROBBERY_STOCK.items() if k in engine.GOODS}
+        mayor_commission.strike(g, p, [], card=slot[len("revenge_"):])
+    elif not mayor_commission.open_dilemma(g, p, slot):
+        raise TheatreError("That dilemma can't be put to a house in this port under these rules.")
 
 
 def _standing(g, p, spec):

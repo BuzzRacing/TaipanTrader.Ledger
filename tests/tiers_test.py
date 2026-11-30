@@ -394,19 +394,6 @@ def test_hot_tips_are_only_for_cargo_the_house_trades():
     reset()
 
 
-def test_commissions_are_only_for_cargo_the_house_trades():
-    for tier in (0, 1, 2):
-        seen = set()
-        for seed in range(1, 30):
-            game, pid, p = started(tier, seed=seed)
-            for slot in ("short", "year"):
-                offer = game._new_offer(p, slot)
-                if offer and offer.get("good"):
-                    seen.add(offer["good"])
-        assert seen <= set(TABLE[tier]), (tier, seen)
-    reset()
-
-
 def test_plunder_is_only_cargo_the_house_trades():
     for tier in (0, 1, 2):
         seen = set()
@@ -627,17 +614,13 @@ def test_contracts_offers_lots_and_tips_for_a_retired_cargo_are_dropped_without_
                        "due": turn + 9, "fee": 5000, "rep": 5.0, "until": turn + 9},
                       {"slot": "short", "kind": "delivery", "good": "opium", "qty": 10, "got": 0, "port": "manila",
                        "due": turn + 3, "fee": 900, "rep": 2.0, "until": turn + 3}]
-    p["year_goal"] = turn // 12
-    p["offers"] = {"year": None, "short": {"slot": "short", "kind": "supply", "good": "rice", "qty": 50, "got": 0,
-                                           "port": "manila", "due": turn + 2, "fee": 500, "rep": 1.0, "until": turn + 2}}
     p["lot"] = {"port": engine.home_of(p), "good": "rice", "qty": 5, "unit": 100.0, "price": 90.0}
     p["tips"] = {"manila": {"tea": {"turn": turn, "price": 70}, "silk": {"turn": turn, "price": 700}}}
     p["hot_tips"] = [{"good": "tea", "port": "manila", "ends": turn + 5}, {"good": "gold", "port": "manila", "ends": turn + 5}]
     cash0, rep0 = p["cash"], dict(p["rep"])
     game._check_tier(p)
     assert [k["good"] for k in p["contracts"]] == ["opium"], "the opium commission stays"
-    assert "year_goal" not in p, "the year's commission counts as not taken"
-    assert p["offers"]["short"] is None and "lot" not in p
+    assert "lot" not in p
     assert set(p["tips"]["manila"]) == {"silk"} and [t["good"] for t in p["hot_tips"]] == ["gold"]
     assert len(p["tier_steps"][0]["cancelled"]) == 1
     assert p["rep"] == rep0 and p["cash"] == cash0, "no penalty, no fee"

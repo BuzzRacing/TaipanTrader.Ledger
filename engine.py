@@ -571,7 +571,7 @@ BATTLE_DEFAULTS.update({
 
 # Which heading of the captain's report each player action belongs under.
 ACTION_CAT = {"counter": "trade", "plea": "finance", "buy": "trade", "sell": "trade", "buy_lot": "trade", "warehouse": "trade", "depot": "trade",
-              "shares": "finance", "estate": "finance", "contract": "orders",
+              "shares": "finance", "estate": "finance", "mayor_commission_ack": "orders",
               "bank": "finance", "loan": "finance", "protection": "finance",
               "buy_ship": "fleet", "sell_ship": "fleet", "lay_up": "fleet", "recall": "fleet", "trade_down": "fleet", "buy_gun": "fleet", "repair": "fleet",
               "sell_gun": "fleet", "buy_cannon": "fleet", "fill_cannons": "fleet", "sell_cannon": "fleet",
@@ -1023,6 +1023,10 @@ class Game:
             p["gift_rep"] = {k: min(float(v or 0), p["rep"][k]) for k, v in gr.items() if k in PORTS and float(v or 0) > 0}
             self._books(p)
             p.pop("declare", None)
+            p.pop("offers", None)                        # the routine commissions ended with the Mayor's Dilemma
+            p.pop("year_goal", None)
+            if "sides" not in (p.get("mayor_commission") or {"sides": None}):
+                p.pop("mayor_commission")
             bond = p.get("bond")
             if not isinstance(bond, dict) or bond.get("port") != p["port"]:
                 p["bond"] = None
@@ -1270,7 +1274,8 @@ class Game:
         k = R["market"]["impact"] * qty / GOODS[good]["depth"]
         if side == "buy":
             end = mid * (1 + k)
-            return int(math.ceil(qty * (mid + end) / 2 * (1 + self.spread(p, port)))), end
+            cost = int(math.ceil(qty * (mid + end) / 2 * (1 + self.spread(p, port))))
+            return int(math.ceil(cost * mayor_commission.gouge(p, port))), end
         end = mid / (1 + k)
         total = int(math.floor(qty * (mid + end) / 2 * (1 - self.spread(p, port))))
         return self._purse_pay(port, good, total), end
@@ -1737,12 +1742,8 @@ class Game:
             if k.get("good") in gone:
                 cancelled.append(self._contract_text(k))
                 p["contracts"].remove(k)
-                if k.get("slot") == "year" and int(p.get("year_goal", -1)) == s["turn"] // 12:
-                    p.pop("year_goal", None)             # the year's commission is not counted as taken
-        offers = p.get("offers") or {}
-        for slot, o in list(offers.items()):
-            if o and o.get("good") in gone:
-                offers[slot] = None
+        if (p.get("mayor_commission") or {}).get("good") in gone:
+            p.pop("mayor_commission")
         if (p.get("lot") or {}).get("good") in gone:
             p.pop("lot", None)
         if isinstance(p.get("tips"), dict):
@@ -4014,9 +4015,9 @@ class Game:
         if kind == "plea":
             return jail.act_plea(self, p, a)
         if kind == "mayor_commission_ack":
-            if a.get("op") != "later":
+            if a.get("op") != "ok":
                 jail.check_act(self, p, "contract")
-            return mayor_commission.act_ack(self, p, a)       # the Notification answered (no game time)
+            return mayor_commission.act_ack(self, p, a)       # the Dilemma or her revenge answered (no game time)
         if kind == "counter":
             jail.check_act(self, p, kind)
             if self._customs_pending(p):
@@ -4047,7 +4048,6 @@ class Game:
         n = len(s["players"])
         for q in s["players"].values():
             self._mayor_greeting(q)             # the first port's Parlour greeting
-            self._contracts_month(q)            # the home Mayor's first offers
         self._ev("turn", "game_started", "The game has started: {} player{}, {} years".format(
             n, "" if n == 1 else "s", s["years"]), players=[q["name"] for q in s["players"].values()], years=s["years"])
         s["news"].insert(0, "{}: {}".format(date_label(0), tx("n.start_one" if n == 1 else "n.start_many", n=n)))
@@ -4825,45 +4825,12 @@ class Game:
                 "next": nxt}
 
     # --------------------------------------------- the Mayor's commissions (late game) --
-    # p["offers"] = {"year": offer|None, "short": offer|None}; p["contracts"] = [taken, ...] with at most
-    # one of each slot. An offer or contract: {"id", "slot", "kind" (delivery/supply/standing), "port",
-    # "good", "qty", "got", "target", "due" (the month it must be done by), "fee", "rep", "until"}.
-    # Offers come at the end of each month (and at the start), from the game's dice, so a replay of the
-    # month makes the same ones. Deliveries count cargo sold off the ships in that port after taking it.
+    # p["contracts"] = [taken, ...], each from a Mayor's Dilemma (mayor_commission.py). A job: {"id", "slot", "kind"
+    # "delivery", "port", "good", "qty", "got", "due" (the month it must be done by), "fee", "rep" (at home),
+    # "rep_there", "perk", "perk_months", "permit"}. Deliveries count cargo sold off the ships in that port.
     def _contract_rules(self):
         c = R.get("contracts") or {}
         return c if c.get("enabled", True) else None
-
-    def job_grow(self, p, base_share, cap_share):
-        """Game 6 review (22 Nov 2026): how much bigger the Mayor's cargo jobs are for a rich house. The square
-        root of (net worth / job_ref), at least 1 and at most job_max, so a $200M house is not offered the
-        same few units as a young one. job_ref is set for a game of tier_years years and scales with the game's
-        length. The job never grows past cap_share of the hold (and never shrinks below its usual size)."""
-        c = R["contracts"]
-        if not c.get("job_scale", True) or base_share <= 0:
-            return 1.0
-        years = self.s.get("years") or int(R["bank"].get("tier_years", 20) or 20)
-        ref = max(1.0, float(c.get("job_ref", 5_000_000)) * float(years) / max(1, int(R["bank"].get("tier_years", 20) or 20)))
-        grow = max(1.0, min(float(c.get("job_max", 10.0)), (max(0.0, self.worth(p)) / ref) ** float(c.get("job_exp", 0.5))))
-        return max(1.0, min(grow, max(base_share, float(cap_share)) / base_share))
-
-    def _offer_perk(self, p, rng, year=True):
-        """The extra reward a job carries besides silver and standing. A yearly goal: a tax holiday, the pirate
-        lord's protection, or a free port share (only while the house can still hold one). A short contract: a
-        few months of tax holiday or protection (rules.contracts.perk_short_months)."""
-        c = R["contracts"]
-        if not c.get("perks", True):
-            return None
-        if not year:
-            return rng.choice(["tax_holiday", "protection"]) if int(c.get("perk_short_months", 0)) > 0 else None
-        pool = []
-        if int(c.get("perk_tax_months", 0)) > 0:
-            pool.append("tax_holiday")
-        if int(c.get("perk_protect_months", 0)) > 0:
-            pool.append("protection")
-        if c.get("perk_share", True) and R["estates"].get("shares_enabled", True) and self.shares_earned(p) < self.share_cap():
-            pool.append("share")
-        return rng.choice(pool) if pool else None
 
     def _grant_perk(self, p, perk, own_months=None):
         c = R["contracts"]
@@ -4879,93 +4846,13 @@ class Game:
             p["tax_holiday"] = max(self.tax_holiday(p), months)
             p["log"].append(tx("l.goal_tax_holiday", months=p["tax_holiday"]))
 
-    def _new_offer(self, p, slot):
-        c, turn = R["contracts"], self.s["turn"]
-        # Her own dice, drawn from the month's seed: the same offers on a replay, and the month's other
-        # dice (storms, pirates, prices) unchanged by them.
-        rng = random.Random("{}:{}:{}:{}".format(self.s.get("seed"), p["id"], turn, slot))
-        home = home_of(p)
-        year = slot == "year"
-        # "due" is the last month the work can be done in: a December for a yearly goal.
-        due = (turn // 12) * 12 + 11 if year else turn + rng.randint(int(c["short_min"]), max(int(c["short_min"]), int(c["short_max"])))
-        if year and due - turn < 3:
-            due += 12                                   # late in the year: the goal runs to the next one's end
-        hold = max(1, self.capacity(p))
-        mine = table_of(p)                              # Cargo Tiers: a commission is only ever for cargo the house trades
-        legal = [g for g in mine if not GOODS[g].get("contraband")] or list(mine)
-        others = [k for k in PORTS if k != home]
-        if not others:
-            return None
-        kinds = ["delivery", "supply", "standing"]
-        kind = rng.choice(kinds)
-        offer = {"id": int(self.s.setdefault("contract_seq", 0)) + 1, "slot": slot, "kind": kind,
-                 "turn": turn, "until": turn + int(c["offer_months"]), "got": 0}
-        self.s["contract_seq"] = offer["id"]
-        if kind == "supply":
-            short = [(k, g) for k in others for g in legal
-                     if self.s["prices"][k].get(g, 0) >= float(c["shortage_at"]) * normal_price(g)]
-            if short:
-                port, good = rng.choice(sorted(short))
-                base = float(c["hold_share_short"]) * 0.7
-                grow = self.job_grow(p, base, float(c.get("job_cap_year" if year else "job_cap_short", 1.0)))
-                qty = max(int(c["min_qty"]), int(round(hold * base * grow / 10.0)) * 10)
-                if not year:
-                    due = turn + int(c["supply_months"]) - 1
-                fee = float(c["fee_share_year" if year else "fee_share"]) * float(c["supply_mult"]) * qty * normal_price(good)
-                offer.update(port=port, good=good, qty=qty, due=due, fee=int(round(fee, -2)))
-            else:
-                kind = offer["kind"] = "delivery"
-        if kind == "delivery":
-            port = rng.choice(others)
-            good = rng.choice([g for g in legal if sold_here(port, g)] or [g for g in mine if sold_here(port, g)]
-                              or [g for g in GOODS if sold_here(port, g)])
-            share = float(c["hold_share_year" if year else "hold_share_short"])
-            share *= self.job_grow(p, share, float(c.get("job_cap_year" if year else "job_cap_short", 1.0)))
-            qty = max(int(c["min_qty"]), int(round(hold * share / 10.0)) * 10)
-            fee = float(c["fee_share_year" if year else "fee_share"]) * qty * normal_price(good)
-            offer.update(port=port, good=good, qty=qty, due=due, fee=int(round(fee, -2)))
-        elif kind == "standing":
-            room = [k for k in others if p["rep"].get(k, 50.0) < 85]
-            if not room:
-                return None
-            port = rng.choice(room)
-            pts = int(c["standing_year" if year else "standing_short"])
-            target = int(min(100, round(p["rep"].get(port, 50.0)) + pts))
-            fee = float(c["standing_fee"]) * max(50000.0, self.worth(p)) * pts * (1.5 if year else 1.0)
-            offer.update(port=port, target=target, due=due, fee=int(round(fee, -2)))
-        offer["rep"] = float(c["rep_year" if year else "rep_short"])
-        if c.get("fee_wealth", True) and kind != "standing":    # standing goals already pay by net worth
-            offer["fee"] = int(round(float(offer.get("fee", 0)) * self.wealth_mult(p), -2))
-        if kind != "standing" and offer.get("qty"):
-            # Game 7 review (23 Nov 2026): a job the fleet can carry in one go, for a fee that is a fair
-            # share of what that cargo is usually worth (it had reached $619M for 3 holds of porcelain).
-            if c.get("job_one_hold", True) and offer["qty"] > hold >= int(c["min_qty"]):
-                was = offer["qty"]
-                offer["qty"] = max(int(c["min_qty"]), int(hold // 10) * 10)
-                offer["fee"] = int(round(offer["fee"] * offer["qty"] / float(was), -2))
-            cap = float(c.get("fee_cap_share", 0.5) or 0)
-            if cap > 0:
-                offer["fee"] = min(offer["fee"], int(round(cap * offer["qty"] * normal_price(offer["good"]), -2)))
-        offer["fee"] = max(100, int(offer.get("fee", 0)))
-        last = self._last_month()
-        if last is not None and offer["due"] > last:
-            offer["due"] = last                          # nothing is due after the game has ended
-            if last <= turn:
-                return None                              # and no month left to sail there: no offer
-        perk = self._offer_perk(p, rng, year)
-        if perk:
-            offer["perk"] = perk
-            if not year:
-                offer["perk_months"] = int(R["contracts"]["perk_short_months"])
-        return offer
-
     def _last_month(self):
         """The last month anything can be done in, or None while the game has no end (free play)."""
         years = int(self.s.get("years") or 0)
         return None if self.s.get("free_play") or not years else years * 12 - 1
 
     def _contracts_month(self, p):
-        """Month end: missed contracts lapse, met ones pay, and the Mayor makes her offers."""
+        """Month end: met contracts pay and missed ones lapse."""
         c = self._contract_rules()
         if c is None:
             return
@@ -4984,27 +4871,6 @@ class Game:
             else:
                 keep.append(k)
         p["contracts"] = keep
-        offers = p.setdefault("offers", {})
-        taken = {k["slot"] for k in keep}
-        for slot in ("year", "short"):
-            o = offers.get(slot)
-            if o and (turn >= int(o.get("until", 0)) or turn >= int(o.get("due", 0)) or self._met_already(p, o)):
-                o = offers[slot] = None
-            done_year = slot == "year" and int(p.get("year_goal", -1)) == turn // 12
-            if slot not in taken and not o and not done_year:
-                offers[slot] = o = self._new_offer(p, slot)
-                if o:
-                    self._ev("players", "contract_offered", "The Mayor of {} offered {} a {} ({}), fee {}".format(
-                        PORTS[home_of(p)]["name"], p["name"], slot, self._contract_text(o), money(o["fee"])), p, contract=o)
-        # Game 4 review: her offers were made in silence on a card under Services, and never seen. At home she
-        # now says so in the Captain's Log, once for each offer.
-        if p["port"] == home_of(p):
-            new = [o for o in offers.values() if o and not o.get("told")]
-            for o in new:
-                o["told"] = True
-            if new:
-                p["log"].append(tx("l.contract_offer", n=len(new), s="" if len(new) == 1 else "s",
-                                   home=PORTS[home_of(p)]["name"]))
 
     def _contract_text(self, k):
         port = PORTS[k["port"]]["name"] if k.get("port") in PORTS else ""
@@ -5028,11 +4894,6 @@ class Game:
                     k["local"] = int(k["local"]) - local
                 k["got"] = min(int(k["qty"]), int(k.get("got", 0)) + int(qty) - local)
 
-    def _met_already(self, p, offer):
-        """A standing offer whose target the house has reached before taking it: there is nothing left to
-        do, so it is withdrawn (it used to pay out the moment it was accepted)."""
-        return offer["kind"] == "standing" and float(p["rep"].get(offer["port"], 0.0)) >= float(offer["target"])
-
     def _check_contracts(self, p):
         """Pay out every contract the house has met (wherever it is)."""
         left = []
@@ -5046,10 +4907,15 @@ class Game:
             p["cash"] += int(k["fee"])
             self._book(p, "contracts", int(k["fee"]))
             self._gain_rep(p, home, float(k.get("rep", 0.0)))
+            if k.get("rep_there"):
+                self._gain_rep(p, k["port"], float(k["rep_there"]))
             if k.get("perk"):
                 self._grant_perk(p, k["perk"], k.get("perk_months"))
-            p["log"].append(tx("l.contract_done", what=self._contract_text(k), fee=money(k["fee"]),
-                               rep=int(round(float(k.get("rep", 0.0)))), home=PORTS[home]["name"]))
+            if k["slot"] == "dilemma":
+                p["log"].append(tx("l.dilemma_done", what=self._contract_text(k), fee=money(k["fee"])))
+            else:                                        # a job taken before the dilemmas
+                p["log"].append(tx("l.contract_done", what=self._contract_text(k), fee=money(k["fee"]),
+                                   rep=int(round(float(k.get("rep", 0.0)))), home=PORTS[home]["name"]))
             p.setdefault("contract_tally", {}).setdefault("done", 0)
             p["contract_tally"]["done"] += 1
             p["contract_tally"]["silver"] = int(p["contract_tally"].get("silver", 0)) + int(k["fee"])
@@ -5057,31 +4923,6 @@ class Game:
                 p["name"], k["slot"], self._contract_text(k), money(k["fee"])), p, contract=k)
         if p.get("contracts") is not None:
             p["contracts"] = left
-
-    def _act_contract(self, p, a):
-        """Take (op "accept") or turn down (op "decline") the home Mayor's offer for a slot."""
-        if self._contract_rules() is None:
-            raise GameError(tx("e.contracts_off"))
-        self._home_only(p, tx("contract.what"))
-        slot = a.get("slot")
-        offers = p.setdefault("offers", {})
-        o = offers.get(slot) if slot in ("year", "short") else None
-        if not o or (a.get("op") != "decline" and self._met_already(p, o)):
-            raise GameError(tx("e.contract_none"))
-        offers[slot] = None
-        if a.get("op") == "decline":
-            self._ev("players", "contract_declined", "{} turned down the Mayor's {} ({})".format(
-                p["name"], slot, self._contract_text(o)), p, contract=o)
-            return tx("m.contract_declined")
-        if any(k["slot"] == slot for k in p.get("contracts") or []):
-            raise GameError(tx("e.contract_busy"))
-        o["taken"] = self.s["turn"]
-        p.setdefault("contracts", []).append(o)
-        if slot == "year":
-            p["year_goal"] = self.s["turn"] // 12
-        self._ev("players", "contract_taken", "{} took the Mayor's {} ({}), due {}".format(
-            p["name"], slot, self._contract_text(o), date_label(o["due"])), p, contract=o)
-        return tx(self._trade_say(p, "m.contract_taken"), what=self._contract_text(o), due=date_label(o["due"]), fee=money(o["fee"]))
 
     def contracts_view(self, p):
         if self._contract_rules() is None:
@@ -5097,9 +4938,7 @@ class Game:
                         months=max(0, int(k["due"]) - self.s["turn"] + 1),
                         now=int(round(p["rep"].get(k["port"], 0))) if k["kind"] == "standing" else int(k.get("got", 0)),
                         buy=self._job_buy(p, k))
-        offers = p.get("offers") or {}
         return {"active": [one(k) for k in p.get("contracts") or []],
-                "offers": {slot: one(o) for slot, o in offers.items() if o and not self._met_already(p, o)},
                 "home": p["port"] == home_of(p), "tally": p.get("contract_tally") or {}}
 
     def _job_buy(self, p, k):
@@ -5986,9 +5825,10 @@ class Game:
             self._note_prices(p)
             self._promote(p)
             self._check_tier(p)
+            mayor_commission.strike(self, p, news)   # a declined Mayor's revenge, and last month's price gouge ends
             robbery.settle(self, p)         # the Robbery Story, only if nothing else has this month's story (robbery.py)
             self._contracts_month(p)
-            mayor_commission.settle(self, p)      # the Mayor's Commission Notification: an excellent offer, its own screen, in a month with no other story
+            mayor_commission.settle(self, p)      # the Mayor's Dilemma: rare, its own screen, in a month with no other story
         for n in news:
             self._ev("news", "news", "News: " + n, turn=s["turn"] - 1)
         s["news"] = ["{}: {}".format(label, n) for n in news] + s["news"]
@@ -6317,7 +6157,7 @@ class Game:
                     p, port=dest, origin=origin, cargo=dict(p["cargo"]), cash=int(p["cash"]),
                     ships=copy.deepcopy(p["ships"]),
                     welcome=tx(p["mayor_greet"]["key"], port=PORTS[dest]["name"]))
-                risky = self.at_risk(dest)
+                risky = [g for g in self.at_risk(dest) if not mayor_commission.permitted(p, dest, g)]
                 jail_seized, search = False, None      # search: what the release card reports
                 held =sum(p["cargo"].get(g, 0) for g in risky)
                 if held:
@@ -7858,6 +7698,7 @@ class Game:
                 "basis": {g: round(v, 2) for g, v in (p.get("basis") or {}).items()},   # average paid per unit
                 "rot": rot.view(g=self, p=p),   # perishables aboard: months aged and the grace period (rot.py)
                 "spread": round(sp, 4),
+                "gouge": mayor_commission.gouge(p, port),   # the Mayor's revenge: buying costs this many times the price
                 "purse": self._tier_purse(p),               # the dealers' purse here: {good: [left, size]}
                 "dues": self.dues(p), "slip": bool(p.get("slip")), "slip_quote": self.slip_quote(p),
                 "customs": self.customs_view(p), "bond": self.sealed(p),

@@ -456,21 +456,14 @@ DEFAULTS = {
                     # paid for it, and each port where the house is Patron costs patron_upkeep of its shares.
                     "wealth_scale": True, "wealth_ref": 1000000, "wealth_max": 10.0,
                     "house_upkeep": 0.06, "patron_upkeep": 0.05},
-        # The Mayor's commissions (late game, 19 Nov 2026): the home Mayor offers one yearly goal and one
-        # short contract at a time. Kinds: deliveries, supply runs to a port short of a cargo, and
-        # standing goals. Paid in silver and home standing; a missed one is only a missed chance.
-        "contracts": {"enabled": True, "short_min": 3, "short_max": 5, "supply_months": 3, "offer_months": 3,
-                      "hold_share_short": 0.35, "hold_share_year": 0.6, "min_qty": 10,
-                      "fee_share": 0.25, "fee_share_year": 0.35, "supply_mult": 1.5, "shortage_at": 1.35,
-                      "standing_short": 10, "standing_year": 25, "standing_fee": 0.0015,
-                      "rep_short": 3, "rep_year": 8, "fee_wealth": True,
-                      # Game 6 review (22 Nov 2026): jobs grow with net worth, and a yearly goal also carries a perk.
-                      "job_scale": True, "job_ref": 5_000_000, "job_exp": 0.5, "job_max": 10.0,
-                      "job_cap_short": 0.35, "job_cap_year": 0.6, "job_one_hold": True, "fee_cap_share": 1.0,
-                      "perks": True, "perk_tax_months": 6, "perk_protect_months": 6, "perk_share": True,
-                      "perk_short_months": 3,
-                      # Mayor's Commission Notification (27 Nov 2026, mayor_commission.py): an excellent offer gets one screen.
-                      "notify": True, "notify_worth": 0.08, "notify_gap": 6},
+        # The Mayor's Dilemma (29 Nov 2026, mayor_commission.py): rare, at home, one cargo and two buyers. Prizes
+        # are shares of net worth. Declining it brings one blow from the back-stab deck (the w_ weights).
+        "contracts": {"enabled": True, "gap": 12, "first_turn": 12, "months": 4, "hold_share": 0.3, "min_qty": 10,
+                      "cost_cap": 0.25, "kind_prize": 0.10, "silver_prize": 0.40, "high_prize": 0.50, "snub_rep": 15,
+                      "perk_tax_months": 6, "perk_protect_months": 6, "perk_share": True,
+                      "revenge": True, "revenge_min": 1, "revenge_max": 2, "revenge_standing": 15,
+                      "rob_min": 0.10, "rob_max": 0.25, "seize_share": 0.25, "gouge_mult": 4.0, "jail_months": 1,
+                      "w_standing": 25, "w_robbery": 25, "w_seizure": 20, "w_gouge": 25, "w_jail": 5},
         # Under the Counter (counter.py, 20 Nov 2026): the port's tax lady sells a tip. Her price is a share
         # of the tip's worth, from fee_min at the lowest rank to fee_max at the top.
         # Hidden for now (20 Nov 2026): Anthony isn't ready for it, so the tab is off until the next phase.
@@ -537,7 +530,7 @@ DEFAULTS = {
                      # Losses (decision 7), each times the band's penalty roll.
                      "seized": 20, "dues_short": 3, "collect_home": 3, "collect_away": 1,
                      "bankrupt_home": 30, "bankrupt_away": 10, "beaten": 3, "dump": 2, "dump_below": 0.6,
-                     "contract_missed": 0,
+                     "contract_missed": 10,
                      # Gains (decision 8), each times the band's reward roll. Pay More is declaring
                      # pay_more_at or more of the true worth; each honest desk in a row after the first adds
                      # honest_run, up to honest_run_max.
@@ -1286,46 +1279,38 @@ SECTIONS = [
                "At 1,000,000: a house worth 4 million pays double, 25 million five times.", min=1, max=10**12),
              F("rules.estates.wealth_max", "Prices grow at most this many times", "num", min=1, max=1000, step=0.5),
              _pct("rules.estates.house_upkeep", "Each December: the great house costs this share of what was paid", "", 0, 1),
-             _pct("rules.estates.patron_upkeep", "Each December: each patronage costs this share of the shares held there", "", 0, 1),
-             F("rules.contracts.fee_wealth", "The Mayor's delivery and supply fees grow with net worth too", "bool")]},
+             _pct("rules.estates.patron_upkeep", "Each December: each patronage costs this share of the shares held there", "", 0, 1)]},
          {"title": "The Mayor's commissions (late game)", "fields": [
-             F("rules.contracts.enabled", "The home Mayor offers yearly goals and contracts", "bool",
-               "One yearly goal and one short contract at a time, taken at home on the Port tab's Services. "
-               "Deliveries, supply runs to a port short of a cargo, and standing goals. A missed one costs nothing."),
-             F("rules.contracts.short_min", "Short contract: fewest months to finish", "int", min=1, max=24),
-             F("rules.contracts.short_max", "Short contract: most months to finish", "int", min=1, max=24),
-             F("rules.contracts.supply_months", "Supply run: months to finish", "int", min=1, max=24),
-             F("rules.contracts.offer_months", "An offer not taken is replaced after (months)", "int", min=1, max=24),
-             _pct("rules.contracts.hold_share_short", "Short delivery: cargo asked for, as a share of the fleet's hold", hi=5.0),
-             _pct("rules.contracts.hold_share_year", "Yearly delivery: cargo asked for, as a share of the fleet's hold", hi=10.0),
+             F("rules.contracts.enabled", "The home Mayor puts dilemmas to the houses", "bool",
+               "One screen: one cargo, two buyers in two other ports, one deadline. The Captain takes a side or declines."),
+             F("rules.contracts.gap", "Months between dilemmas, at least", "int", min=1, max=120),
+             F("rules.contracts.first_turn", "No dilemma before this month of the game", "int", min=0, max=600),
+             F("rules.contracts.months", "Months to deliver", "int", min=2, max=24),
+             _pct("rules.contracts.hold_share", "Cargo asked for, as a share of the fleet's hold", hi=1.0),
              F("rules.contracts.min_qty", "Smallest delivery (units)", "int", min=1, max=10**6),
-             _pct("rules.contracts.fee_share", "Short delivery fee, as a share of the cargo's normal value", hi=5.0),
-             _pct("rules.contracts.fee_share_year", "Yearly delivery fee, as a share of the cargo's normal value", hi=5.0),
-             F("rules.contracts.supply_mult", "Supply run: fee x", "num", min=1, max=10, step=0.1),
-             F("rules.contracts.shortage_at", "A port is short of a cargo at (x its normal price)", "num", min=1, max=10, step=0.05),
-             F("rules.contracts.standing_short", "Short standing goal: points to gain", "int", min=1, max=100),
-             F("rules.contracts.standing_year", "Yearly standing goal: points to gain", "int", min=1, max=100),
-             _pct("rules.contracts.standing_fee", "Standing goal fee per point, as a share of the house's net worth", hi=0.1),
-             F("rules.contracts.rep_short", "Short contract done: home standing gained", "num", min=0, max=100, step=1),
-             F("rules.contracts.rep_year", "Yearly goal done: home standing gained", "num", min=0, max=100, step=1),
-             F("rules.contracts.job_scale", "Cargo jobs grow with the house's net worth", "bool",
-               "On: a delivery or supply run asks for more cargo (and so pays more) as the house gets richer."),
-             F("rules.contracts.job_ref", "Jobs start to grow at a net worth of (silver)", "int", "Set for a 20-year game; scales with the game's length.", min=1, max=10**13),
-             F("rules.contracts.job_exp", "How fast jobs grow", "num", "1 is in step with net worth, 0.5 is the square root.", min=0, max=2, step=0.05),
-             F("rules.contracts.job_max", "Jobs grow at most this many times", "num", min=1, max=100, step=0.5),
-             F("rules.contracts.job_cap_short", "A short job never asks more than this many holds of cargo", "num", min=0.1, max=10, step=0.1),
-             F("rules.contracts.job_cap_year", "A yearly job never asks more than this many holds of cargo", "num", min=0.1, max=20, step=0.1),
-             F("rules.contracts.perks", "A yearly goal also grants a perk", "bool",
-               "One of: a tax holiday, the pirate lord's protection, or a free port share (while the house can hold one)."),
+             _pct("rules.contracts.cost_cap", "Buying the cargo costs at most this share of net worth", hi=5.0),
+             _pct("rules.contracts.kind_prize", "Prize for the kind side, as a share of net worth", hi=5.0),
+             _pct("rules.contracts.silver_prize", "Prize for the silver side, as a share of net worth", hi=5.0),
+             _pct("rules.contracts.high_prize", "Prize for the richest side (Festival Night's back room)", hi=5.0),
+             F("rules.contracts.snub_rep", "Standing the passed-over side takes away", "num", min=0, max=100, step=1),
              F("rules.contracts.perk_tax_months", "Tax holiday: months with no Port Authority tax", "int", "0 leaves it out of the draw.", min=0, max=60),
              F("rules.contracts.perk_protect_months", "Pirate protection: months", "int", "0 leaves it out of the draw.", min=0, max=60),
-             F("rules.contracts.perk_share", "A free port share can be the perk", "bool"),
-             F("rules.contracts.fee_cap_share", "A cargo job never pays more than (x the cargo's normal value)", "num", "0 = no limit.", min=0, max=10, step=0.05),
-             F("rules.contracts.perk_short_months", "A short contract's perk: months of tax holiday or protection", "int", "0: short contracts carry no perk.", min=0, max=60),
-             F("rules.contracts.notify", "Mayor's Commission Notification: show it for an excellent offer", "bool",
-               "One screen of its own, when the house is at home and the month has no other story."),
-             _pct("rules.contracts.notify_worth", "Notification: an offer is excellent when the fee is at least this share of net worth (a free port share always counts)", hi=5.0),
-             F("rules.contracts.notify_gap", "Months between Mayor's Commission Notifications, at least", "int", min=1, max=120)]},
+             F("rules.contracts.perk_share", "A free port share can be the perk", "bool")]},
+         {"title": "The Mayor's revenge (declining a dilemma)", "fields": [
+             F("rules.contracts.revenge", "Declining brings one blow from the back-stab deck", "bool"),
+             F("rules.contracts.revenge_min", "It strikes no sooner than (months)", "int", min=1, max=24),
+             F("rules.contracts.revenge_max", "It strikes no later than (months)", "int", min=1, max=24),
+             F("rules.contracts.w_standing", "Chance weight: home standing lost", "num", "0 takes a card out of the deck.", min=0, max=1000, step=1),
+             F("rules.contracts.w_robbery", "Chance weight: robbed", "num", min=0, max=1000, step=1),
+             F("rules.contracts.w_seizure", "Chance weight: cargo seized", "num", min=0, max=1000, step=1),
+             F("rules.contracts.w_gouge", "Chance weight: the market overcharges you", "num", min=0, max=1000, step=1),
+             F("rules.contracts.w_jail", "Chance weight: jailed", "num", min=0, max=1000, step=1),
+             F("rules.contracts.revenge_standing", "Home standing lost", "num", min=0, max=100, step=1),
+             _pct("rules.contracts.rob_min", "Robbed: smallest share of silver and bank", hi=1.0),
+             _pct("rules.contracts.rob_max", "Robbed: largest share of silver and bank", hi=1.0),
+             _pct("rules.contracts.seize_share", "Cargo seized: share of the hold", hi=1.0),
+             F("rules.contracts.gouge_mult", "Overcharged: buying costs this many times the price", "num", min=1, max=100, step=0.5),
+             F("rules.contracts.jail_months", "Jailed: months", "int", min=1, max=12)]},
          {"title": "The Mayor's Parlour (a gift for standing)", "fields": [
              F("rules.gift.enabled", "Players can call on the Mayor with a gift", "bool",
                "Off: the Call on the Mayor row is hidden on the Port tab."),

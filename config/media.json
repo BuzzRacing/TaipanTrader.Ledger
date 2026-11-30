@@ -364,7 +364,9 @@
    "roles": [
     "main"
    ],
-   "tags": [],
+   "tags": [
+    "graphics"
+   ],
    "nsfw": false,
    "reviewed": true,
    "enabled": true,
@@ -11089,11 +11091,11 @@
    ]
   },
   "brand:chart_bg": {
-   "url": "/uploads/artbible-surf-chart-275d3e83.webp",
-   "item": "m308c9392d9",
-   "since": "2026-11-21 08:14",
-   "bytes": 244232,
-   "mtime": 1795113545,
+   "url": "/uploads/historical-chart-v3.svg",
+   "item": "me617545842",
+   "since": "2026-11-29 16:33",
+   "bytes": 137348,
+   "mtime": 1794874416,
    "history": [
     {
      "at": "2026-11-16 19:57",
@@ -11108,6 +11110,13 @@
      "to": "/uploads/artbible-surf-chart-275d3e83.webp",
      "item": "m308c9392d9",
      "how": "file"
+    },
+    {
+     "at": "2026-11-29 16:33",
+     "from": "/uploads/artbible-surf-chart-275d3e83.webp",
+     "to": "/uploads/historical-chart-v3.svg",
+     "item": "me617545842",
+     "how": "library"
     }
    ]
   },
@@ -11464,11 +11473,11 @@
    ]
   },
   "port:foochow": {
-   "url": "/media/port/foochow/port-foochow-0abef988.webp",
-   "item": "m8bef0daf10",
-   "since": "2026-11-21 08:14",
-   "bytes": 176052,
-   "mtime": 1795113502,
+   "url": "",
+   "item": "",
+   "since": "2026-11-29 16:33",
+   "bytes": 0,
+   "mtime": 0,
    "history": [
     {
      "at": "2026-11-17 06:13",
@@ -11483,15 +11492,22 @@
      "to": "/media/port/foochow/port-foochow-0abef988.webp",
      "item": "m8bef0daf10",
      "how": "file"
+    },
+    {
+     "at": "2026-11-29 16:33",
+     "from": "/media/port/foochow/port-foochow-0abef988.webp",
+     "to": "",
+     "item": "",
+     "how": "removed"
     }
    ]
   },
   "cargo:gold": {
-   "url": "/media/cargo/gold/cargo-gold-c8820b67.webp",
-   "item": "m6b7569dccf",
-   "since": "2026-11-21 08:14",
-   "bytes": 209268,
-   "mtime": 1795113478,
+   "url": "",
+   "item": "",
+   "since": "2026-11-29 16:33",
+   "bytes": 0,
+   "mtime": 0,
    "history": [
     {
      "at": "2026-11-16 23:01",
@@ -11513,6 +11529,13 @@
      "to": "/media/cargo/gold/cargo-gold-c8820b67.webp",
      "item": "m6b7569dccf",
      "how": "file"
+    },
+    {
+     "at": "2026-11-29 16:33",
+     "from": "/media/cargo/gold/cargo-gold-c8820b67.webp",
+     "to": "",
+     "item": "",
+     "how": "removed"
     }
    ]
   },

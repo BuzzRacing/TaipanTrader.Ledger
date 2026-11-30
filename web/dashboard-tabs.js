@@ -82,7 +82,7 @@ const DashTabs = (() => {
     "cc.at.sharecut": "Your shares take {pct} off.", "cc.at.holiday": "Tax holiday: {n} months left.",
     "cc.at.homestore": "Home warehouse", "cc.at.rent": "Rent {rent} a month", "cc.at.store": "{used} of {cap}",
     "cc.at.nostore": "A warehouse can be had here; you have none.", "cc.at.nowarehouse": "No warehouse in this port.",
-    "cc.at.offer": "On offer", "cc.at.due": "due {date}", "cc.at.here": "Fleet here", "cc.at.home": "Home port",
+    "cc.at.due": "due {date}", "cc.at.here": "Fleet here", "cc.at.home": "Home port",
     "cc.at.svc.bank": "Bank", "cc.at.svc.lender": "Moneylender", "cc.at.svc.warehouse": "Warehouse", "cc.at.svc.shipyard": "Shipyard",
     "cc.at.fx.tax": "tax cut {pct}", "cc.at.fx.audit": "desk checks ×{n}", "cc.at.fx.margin": "dealers take {pct} more", "cc.at.fx.yard": "the yard charges {pct} more",
     "cc.weather.sub.now": "Now", "cc.weather.sub.routes": "Routes", "cc.weather.sub.history": "History",
@@ -396,7 +396,7 @@ const DashTabs = (() => {
   const BANDS = ["hostile", "cool", "neutral", "warm", "favoured"];
   const bandName = b => (typeof T !== "undefined" && T["stat.standing_" + BANDS[b]]) || t("cc.band." + b);
   const PUBLIC_LAYERS = new Set(["shares", "bans"]);
-  const offersOf = () => { const c = (F.career || {}).commissions || {}; return { active: c.active || [], offers: Object.values(c.offers || {}).filter(Boolean) }; };
+  const jobsOf = () => ((F.career || {}).commissions || {}).active || [];
   /* One port on one layer: { text, cls, sort, sub } or null when the layer has nothing to say about it. */
   function atlasCell(layer, k) {
     const a = F.atlas ? F.atlas.ports[k] : null;
@@ -422,9 +422,8 @@ const DashTabs = (() => {
     if (layer === "stores") return a.warehouse ? { text: kfmt(a.warehouse.used) + "/" + kfmt(a.warehouse.cap), cls: a.warehouse.used ? "mine" : "", sort: a.warehouse.used,
       sub: a.warehouse.home ? t("cc.at.homestore") : t("cc.at.rent", { rent: money(a.warehouse.rent) }) } : null;
     if (layer === "jobs") {
-      const o = offersOf(), act = o.active.filter(c => c.port === k), off = o.offers.filter(c => c.port === k);
-      return act.length || off.length ? { text: act.length ? String(act.length) : "?", cls: act.length ? "mine" : "", sort: act.length * 10 + off.length,
-        sub: [...act.map(c => c.text), ...off.map(c => t("cc.at.offer") + ": " + c.text)].join(" · ") } : null;
+      const act = jobsOf().filter(c => c.port === k);
+      return act.length ? { text: String(act.length), cls: "mine", sort: act.length, sub: act.map(c => c.text).join(" · ") } : null;
     }
     return null;
   }
@@ -466,9 +465,8 @@ const DashTabs = (() => {
     const tax = a.tax, cut = tax.mine < tax.base - 1e-9;
     const why = tax.home_free ? te("cc.at.homefree") : [cut ? te("cc.at.taxwas", { pct: pc(tax.base) }) : te("cc.at.taxfull"), tax.share_cut > 0 ? te("cc.at.sharecut", { pct: pc(tax.share_cut) }) : "",
       (F.atlas.tax_holiday || 0) > 0 ? te("cc.at.holiday", { n: F.atlas.tax_holiday }) : ""].filter(Boolean).join(" ");
-    const sh = a.shares, wh = a.warehouse, o = offersOf();
-    const jobs = [...o.active.filter(c => c.port === k).map(c => `${esc(c.text)} <small>${te("cc.at.due", { date: c.due_date || "" })}</small>`),
-                  ...o.offers.filter(c => c.port === k).map(c => `${esc(c.text)} <small>${te("cc.at.offer")}</small>`)];
+    const sh = a.shares, wh = a.warehouse;
+    const jobs = jobsOf().filter(c => c.port === k).map(c => `${esc(c.text)} <small>${te("cc.at.due", { date: c.due_date || "" })}</small>`);
     const goods = wh ? Object.entries(wh.goods).filter(([, q]) => q > 0).sort((x, y) => y[1] - x[1]).map(([g, q]) => `${esc(gn(g))} ${q.toLocaleString()}`).join(", ") : "";
     return back + `<p class="cc-tags">${tags.map(x => `<span>${esc(x)}</span>`).join("")}</p><ul class="instrument-list cc-dossier">
       ${line(t("cc.lanes.sub.standing"), a.rep + " &middot; " + esc(bandName(a.band)), fx.join(" &middot; "), "b" + a.band)}

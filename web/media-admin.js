@@ -1272,12 +1272,12 @@
       if (!M.loading) setTimeout(() => load(), 0);
       return head("Media Library", "Loading the library…");
     }
-    const folders = [["media", "Library"], ["media/used", "Most used"]].map(([to, label]) =>
+    const folders = [["media", "Library"], ["media/used", "Usage"]].map(([to, label]) =>
       `<a href="#${to}" data-vtab="${to}" class="ftab${(to === "media/used") === (subtab === "used") ? " on" : ""}">${label}</a>`).join("");
     if (subtab === "used") {
       document.body.classList.remove("ml-active", "ml-navmin");
       return head("Media Library", "How often the game has shown each picture and clip. Click one to open it in the library.", "", { tabs: folders }) +
-        `<iframe class="ml-used" src="/pictures?embed=1" title="Most-used pictures and videos"></iframe>`;
+        `<iframe class="ml-used" src="/pictures?embed=1" title="Picture and video use"></iframe>`;
     }
     document.body.classList.add("ml-active");
     document.body.classList.toggle("ml-navmin", M.navMin);

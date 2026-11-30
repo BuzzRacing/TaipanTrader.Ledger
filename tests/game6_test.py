@@ -358,57 +358,6 @@ def _offers(g, p, slot, kind, n=60):
     return out
 
 
-def test_a_rich_house_is_offered_bigger_jobs():
-    g, p = _mayor(worth=100_000)
-    small = _offers(g, p, "short", "delivery")
-    g2, p2 = _mayor(worth=200_000_000)
-    big = _offers(g2, p2, "short", "delivery")
-    assert small and big
-    # 27 Nov 2026: a short job is a fixed slice of the hold, so a rich house is paid more rather than asked for more.
-    assert max(o["qty"] for o in big) == max(o["qty"] for o in small)
-    assert max(o["fee"] for o in big) > max(o["fee"] for o in small)
-
-
-def test_job_growth_is_capped_by_the_hold_and_the_setting():
-    g, p = _mayor(worth=10 ** 12)
-    hold = g.capacity(p)
-    assert g.job_grow(p, 0.35, 1.0) <= 1.0 / 0.35 + 1e-9                     # never past one hold for a short job
-    assert g.job_grow(p, 1.0, 3.0) <= 3.0 + 1e-9
-    g, p = _mayor(worth=10 ** 12, contracts__job_max=2.0)
-    assert g.job_grow(p, 0.1, 5.0) == 2.0
-
-
-def test_a_young_house_sees_no_change_and_the_switch_turns_it_off():
-    g, p = _mayor(worth=100_000)
-    assert g.job_grow(p, 0.35, 1.0) == 1.0
-    g, p = _mayor(worth=10 ** 9, contracts__job_scale=False)
-    assert g.job_grow(p, 0.35, 1.0) == 1.0
-
-
-def test_job_scale_follows_the_game_length():
-    g, p = _mayor(worth=40_000_000)
-    g.s["years"] = 20
-    long_game = g.job_grow(p, 0.05, 10.0)
-    g.s["years"] = 10
-    assert g.job_grow(p, 0.05, 10.0) > long_game                              # a short game's ref is halved
-
-
-def test_short_jobs_carry_a_smaller_perk():
-    g, p = _mayor(worth=1_000_000)
-    year = _offers(g, p, "year", "delivery")
-    short = _offers(g, p, "short", "delivery")
-    assert year and all(o.get("perk") in ("tax_holiday", "protection", "share") for o in year)
-    assert {o["perk"] for o in year} == {"tax_holiday", "protection", "share"}
-    assert short and all(o.get("perk") in ("tax_holiday", "protection") and o["perk_months"] == 3 for o in short)
-
-
-def test_perks_can_be_switched_off_or_narrowed():
-    g, p = _mayor(contracts__perks=False)
-    assert all("perk" not in o for o in _offers(g, p, "year", "delivery"))
-    g, p = _mayor(contracts__perk_share=False, contracts__perk_protect_months=0)
-    assert {o["perk"] for o in _offers(g, p, "year", "delivery")} == {"tax_holiday"}
-
-
 def _done(g, p, perk):
     p["port"] = engine.home_of(p)
     k = {"id": 9, "slot": "year", "kind": "delivery", "port": [x for x in PORTS if x != p["port"]][0], "good": "rice",
@@ -448,11 +397,3 @@ def test_share_perk_gives_one_free_share_and_falls_back_when_full():
     p["share_earned"] = g.share_cap()
     _done(g, p, "share")
     assert g.shares_earned(p) == g.share_cap() and g.tax_holiday(p) == 6      # no room: a tax holiday instead
-
-
-def test_offer_view_says_what_the_perk_is():
-    g, p = _mayor()
-    p["offers"] = {"year": {"id": 1, "slot": "year", "kind": "delivery", "port": [x for x in PORTS if x != engine.home_of(p)][0],
-                            "good": "rice", "qty": 10, "got": 0, "due": 40, "fee": 100, "rep": 8.0, "until": 50, "perk": "protection"}}
-    v = g.contracts_view(p)
-    assert "protection" in v["offers"]["year"]["perk_text"].lower() and "6" in v["offers"]["year"]["perk_text"]

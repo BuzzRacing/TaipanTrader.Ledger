@@ -1,11 +1,11 @@
 "use strict";
 
-/* Mayor's Commission Notification (owner's request, 27 Nov 2026: "if the offer is excellent, I would like an event").
+/* The Mayor's Dilemma (29 Nov 2026; it grew out of the Commission Notification of 27 Nov).
 
    ONE screen: the home Mayor big on the left over her port, in a picture that changes every few seconds, saying her
-   line; on the right the offer on torn paper, and three answers: Accept, Decline, Think it over (which leaves it on
-   her card on the Port screen). No game time. Its layout began as a copy of the Robbery Story's; it has its own
-   styles (mayor-commission.css, classes mcn-), so change either one freely.
+   line; on the right one cargo and two buyers side by side on torn paper, with Decline under them. When a declined
+   Captain is back-stabbed, the same screen says what she did. No game time. It has its own styles
+   (mayor-commission.css, classes mcn-).
 
    THE SERVER DECIDES WHETHER IT SHOWS (mayor_commission.py): this file only shows S.me.mayor_commission and plays
    S.voice.mayor_commission. Called from player.js render() as MayorCommission.sync(inGame, canShow). */
@@ -58,23 +58,41 @@ const MayorCommission = (() => {
   const SAY_ICON = `<svg viewBox="0 0 40 40" aria-hidden="true"><circle class="mcn-say-ring" cx="20" cy="20" r="17"/><path class="mcn-say-horn" d="M10 17h5l7-6v18l-7-6h-5z"/><path class="mcn-say-wave" d="M26 15q5 5 0 10M30 11q9 9 0 18"/></svg>`;
   const lineOf = () => (typeof S !== "undefined" && S && S.voice && S.voice.mayor_commission) || null;
 
+  /* One buyer: where, how much, what else it wins and costs, and the button that takes that side. */
+  function sideHtml(c, key) {
+    const s = c.sides[key], md = "md." + c.dilemma + ".", where = nameOf(s.port);
+    const gains = [s.rep_there ? te("mcn.gain", { n: s.rep_there, port: where }) : "",
+      s.rep ? te("mcn.gain", { n: s.rep, port: nameOf(c.port) }) : "", s.perk_text ? esc(s.perk_text) : "",
+      s.permit ? te("mcn.permit") : ""].filter(Boolean);
+    const losses = s.snubs.map(x => te("mcn.loss", { n: "\u2212" + x.points, port: nameOf(x.port) }));
+    return `<article class="mcn-evidence mcn-side">
+        <h3>${te("mcn.in", { port: where })}</h3>
+        <p class="mcn-net"><span>${te("mcn.pays")}</span><b>${money(s.fee)}</b>${s.times > 1 ? `<small>${te("mcn.times", { n: s.times.toLocaleString() })}</small>` : ""}</p>
+        <ul>${gains.map(x => `<li class="up">${x}</li>`).join("")}${losses.map(x => `<li class="dn">${x}</li>`).join("")}</ul>
+        <p class="mcn-tip">${te("mcn.due", { date: s.due_date, months: s.months })}</p>
+        ${s.buy ? `<p class="mcn-tip">${jobBuy({ buy: s.buy })}</p>` : ""}
+        <button type="button" class="mcn-go" data-op="${key}" disabled>${te(md + key)} <span aria-hidden="true">&rarr;</span></button>
+      </article>`;
+  }
   function cardHtml(c) {
-    const k = c.job, home = nameOf(c.port);
+    const home = nameOf(c.port);
+    if (c.card) {
+      return `<section class="mcn-report mcn-card mcn-blow" role="dialog" aria-modal="true" aria-labelledby="mcn-title">
+        <header><p class="eyebrow">${te("mcn.revenge_eyebrow", { port: home })}</p>
+          <div class="mcn-heading"><h2 id="mcn-title">${te("mcn.revenge_title")}</h2></div></header>
+        <div class="mcn-evidence"><p class="mcn-what">${esc(c.what)}</p></div>
+        <footer class="mcn-acts"><button type="button" class="mcn-go" data-op="ok" disabled>${te("mcn.back")} <span aria-hidden="true">&rarr;</span></button></footer>
+      </section>`;
+    }
+    const md = "md." + c.dilemma + ".", good = (D.goods[c.good] || {}).name || c.good;
     return `<section class="mcn-report mcn-card" role="dialog" aria-modal="true" aria-labelledby="mcn-title">
         <header><p class="eyebrow">${te("mcn.eyebrow", { port: home })}</p>
-          <div class="mcn-heading"><h2 id="mcn-title">${te("mcn.title")}</h2></div></header>
-        <p class="mcn-net mcn-net"><span>${te("mcn.fee")}</span><b>${money(k.fee)}</b></p>
-        <div class="mcn-evidence"><div class="mcn-taken"><h3>${te("mcn.job")} · ${te("contract.slot." + k.slot)}</h3>
-          <ul class="mcn-cargo">
-            <li class="none mcn-what">${esc(k.text)}</li>
-            <li class="none">${te("contract.due", { date: k.due_date, months: k.months })} · ${te("contract.reward", { fee: money(k.fee), rep: Math.round(k.rep), home })}</li>
-            ${k.perk_text ? `<li class="none"><b>${esc(k.perk_text)}</b></li>` : ""}
-            ${k.buy ? `<li class="none">${jobBuy(k)}</li>` : ""}
-          </ul><p class="mcn-tip">${te("mcn.note")}</p></div></div>
-        <footer class="mcn-acts">
+          <div class="mcn-heading"><h2 id="mcn-title">${te(md + "title")}</h2></div>
+          <p class="mcn-reason">${te(md + "story")}</p>
+          <p class="mcn-ask">${te("mcn.ask", { qty: c.qty.toLocaleString(), good })}</p></header>
+        <div class="mcn-sides">${sideHtml(c, "a")}${sideHtml(c, "b")}</div>
+        <footer class="mcn-acts">${c.revenge ? `<p class="mcn-warning">${te("mcn.warning")}</p>` : ""}
           <button type="button" class="mcn-go mcn-quiet" data-op="decline" disabled>${te("mcn.decline")}</button>
-          <button type="button" class="mcn-go mcn-quiet" data-op="later" disabled>${te("mcn.later")}</button>
-          <button type="button" class="mcn-go" data-op="accept" disabled>${te("mcn.accept")} <span aria-hidden="true">&rarr;</span></button>
         </footer>
       </section>`;
   }
@@ -139,7 +157,7 @@ const MayorCommission = (() => {
     const c = inGame && S && S.me && S.phase !== "lobby" && S.me.mayor_commission;
     if (!c) { if (screen) teardown(); return; }
     if (!screen && !canShow) return;
-    const key = ["M", S.game_id || "", c.id, c.turn].join("|");
+    const key = [c.card ? "R" : "M", S.game_id || "", c.id, c.turn].join("|");
     if (call && call.key === key) return;
     if (screen) teardown();
     call = { key, openedAt: Date.now() };
