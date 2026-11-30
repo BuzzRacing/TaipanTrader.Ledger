@@ -274,11 +274,12 @@ def _lines_by_owner(cfg, banks_list):
 def _sound(cfg):
     """The live answers of the three pages this audit borrows from."""
     import banks
+    import cast
     import config
     import engine
     import voiceclips
     import voicelib
-    return (voicelib.check_cast(cfg.get("characters")), voiceclips.view(cfg, engine.TEXT)["personas"],
+    return (voicelib.check_cast(cast.everyone(cfg)), voiceclips.view(cfg, engine.TEXT)["personas"],
             banks.view(cfg, config.load_lang("en"))["banks"])
 
 

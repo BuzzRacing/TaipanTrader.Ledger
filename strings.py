@@ -2604,6 +2604,11 @@ import single_text as _single_text  # noqa: E402
 EN.update(_single_text.EN)
 FAMILY.update(_single_text.FAMILY)
 
+# Mandarin for the Chinese cast (mandarin_text.py, 29 Nov 2026).
+import mandarin_text as _mandarin_text  # noqa: E402
+EN.update(_mandarin_text.EN)
+FAMILY.update(_mandarin_text.FAMILY)
+
 # The house voice (19 Nov 2026): every spoken line in Madam Shek Yu-lan's style (house_voice.py). The
 # wording it replaces becomes the family-friendly wording. Keep this after every other EN/FAMILY update.
 import house_voice as _house_voice  # noqa: E402

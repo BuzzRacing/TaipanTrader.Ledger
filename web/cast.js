@@ -132,7 +132,8 @@
   }
 
   /* ---- The cast list: everyone with a face, in groups, with a filter. The port faces (each port's Market keeper,
-     Ship master, Mayor and Tax lady) are pictures only: CFG.port_faces, written in port_faces.py. */
+     Ship master, Mayor and Tax lady) live in CFG.port_faces, written in port_faces.py. The Mayor and the Ship
+     master also speak: their cards hold a name, a voice and a delivery note. */
   const F = () => CFG.port_faces || {};
   const FACE_COLOR = "#75664f";
   function groupOf(cid) { return S().card_group_of[cid] || "other"; }
@@ -179,11 +180,19 @@
       ? `<img src="${e(pic.url)}" alt="${e(faceName(port, role))}" loading="lazy">`
       : `<span>${e(faceRole(role).charAt(0))}</span><small>${st.lib ? "No picture yet" : "Looking for her pictures…"}</small>`}</div>`;
   }
+  const speaks = role => (S().face_speaks || []).includes(role);
+  const standIn = role => shown(role === "mayor" ? "mayor" : "shipwright");
+  /* The cast entry a speaking face card makes, for auditions. */
+  function faceChar(key) {
+    const [port, role] = key.split("|"), f = (F()[port] || {})[role] || {};
+    return { name: f.name || faceName(port, role), voice_id: f.voice_id || "", delivery: f.delivery || "",
+             speaking_rate: role === "mayor" ? 0.94 : 1 };
+  }
   function faceCard(port, role) {
     return `<article class="cv-card" data-cvface="${e(port)}|${e(role)}" style="--cv:${FACE_COLOR}" tabindex="0">
       ${facePortrait(port, role)}
-      <div class="cv-plate"><b>${e(faceName(port, role))}</b><span>Picture only</span></div>
-      <div class="cv-body"><q>${e(F()[port][role].who)}</q></div></article>`;
+      <div class="cv-plate"><b>${e(speaks(role) && F()[port][role].name || faceName(port, role))}</b><span>${e(speaks(role) ? faceName(port, role) : "Picture only")}</span></div>
+      <div class="cv-body"><q>${e(F()[port][role].who)}</q>${speaks(role) ? `<div class="cv-voice"><span>${e(voiceLabel(F()[port][role].voice_id))}</span>${voiceWarn(F()[port][role].voice_id)}</div>` : ""}</div></article>`;
   }
   async function loadLib() {
     st.libLoading = true;
@@ -200,7 +209,7 @@
       .filter(cid => groupOf(cid) === g && matches([cid, shown(cid), C()[cid].title, C()[cid].origin].join(" "))).map(castCard)]);
     const faces = [];
     Object.keys(F()).forEach(port => S().face_roles.forEach(([role]) => {
-      if (matches(faceName(port, role) + " " + F()[port][role].who)) faces.push(faceCard(port, role));
+      if (matches([faceName(port, role), F()[port][role].name || "", F()[port][role].who].join(" "))) faces.push(faceCard(port, role));
     }));
     groups.push(["faces", "Port faces", faces]);
     return groups.filter(([g, , cards]) => cards.length && (!st.filter.group || st.filter.group === g)).map(([, label, cards]) =>
@@ -223,17 +232,35 @@
       </section>`;
   }
 
+  function faceVoice(key, port, role, f, was) {
+    const known = (st.voices || []).map(v => [v.id, v.name]);
+    if (f.voice_id && !known.some(v => v[0] === f.voice_id)) known.unshift([f.voice_id, f.voice_id]);
+    const on = st.playing === key + "|face";
+    return `<section class="card"><h2>Her name and voice</h2>
+      <p class="help">While the house is in ${e(portName(port))} she reads ${e(standIn(role))}'s lines under this name, over her own pictures. With no voice, ${e(standIn(role))} speaks there instead.</p>
+      <div class="fields">
+        <div class="f"><label><span>Name</span></label><input type="text" data-pf="name" value="${e(f.name || "")}" maxlength="60">${was && was.name !== f.name ? `<small>Shipped as ${e(was.name || "")}. <button type="button" class="link" data-cvfaceorig="name">put back</button></small>` : ""}</div>
+        <div class="f"><label><span>Inworld voice</span>${voiceWarn(f.voice_id)}</label><select data-pf="voice_id"><option value="">No voice: ${e(standIn(role))} speaks</option>${known.map(([id, name]) =>
+          `<option value="${e(id)}" ${f.voice_id === id ? "selected" : ""}>${e(name)}</option>`).join("")}</select></div>
+        <div class="f wide"><label><span>Delivery note</span></label><input type="text" data-pf="delivery" value="${e(f.delivery || "")}" maxlength="200"></div>
+        <div class="f wide cv-audition"><label><span>Audition</span></label><textarea id="cvfacetry" rows="2">My harbour, Captain. Come in and let me look at you.</textarea>
+          <div class="row"><button type="button" class="cv-play primary" data-cvfacetry="${e(key)}" ${f.voice_id ? "" : "disabled"}>${on ? "■ Stop" : "▶ Play this"}</button></div></div>
+      </div></section>`;
+  }
+
   function faceDetail(key) {
     const [port, role] = key.split("|"), f = (F()[port] || {})[role];
     if (!f) { st.face = null; return overview(); }
     if (!st.lib && !st.libLoading) loadLib();
     const n = facePics(port, role).length, was = ((S().face_defaults || {})[port] || {})[role] || null;
-    return head(faceName(port, role), "Picture only. She has no voice or lines of her own: the cast speaks over her picture while the house is in " + portName(port) +
-        ". Changes apply with Save & apply.", `<button type="button" data-cvback="1">← All characters</button>`) + `
+    const about = speaks(role) ? faceName(port, role) + ". Her name, voice and look. Changes apply with Save & apply."
+      : "Picture only. She has no voice or lines of her own: the cast speaks over her picture while the house is in " + portName(port) +
+        ". Changes apply with Save & apply.";
+    return head(speaks(role) && f.name || faceName(port, role), about, `<button type="button" data-cvback="1">← All characters</button>`) + `
       <div class="cv-detail" style="--cv:${FACE_COLOR}">
         <aside>${facePortrait(port, role, true)}
           <p class="help">${st.lib ? (n === 1 ? "1 picture" : n + " pictures") + " in the Media Gallery." : ""} Her pictures are filed under Ports, ${e(portName(port))}, with the use "${e(faceRole(role))}". Paint or pick them there.</p></aside>
-        <div class="cv-main"><section class="card"><h2>Her look</h2>
+        <div class="cv-main">${speaks(role) ? faceVoice(key, port, role, f, was) : ""}<section class="card"><h2>Her look</h2>
           <p class="help">This is the one place her look is written. The Media Gallery puts her prompt together from these three pieces and adds the props and setting of her role.</p>
           ${was ? `<p class="help"><b>Left:</b> her wording now. <b>Right:</b> the original she shipped with. Copy from it, or use "put back".</p>` : ""}
           <div class="fields">${S().face_fields.map(([k, label, help]) => `<div class="f wide"><label><span>${e(label)}</span></label>
@@ -609,7 +636,7 @@
     if (!text.trim()) return toast("Write something for them to say.", true);
     st.playing = id;
     redraw();
-    const res = await post("voice/preview", { character: C()[cid], text, model_id: V().model_id, temperature: V().temperature });
+    const res = await post("voice/preview", { character: C()[cid] || faceChar(cid), text, model_id: V().model_id, temperature: V().temperature });
     if (st.playing !== id) return;
     if (!res.ok) { st.playing = ""; redraw(); return toast(res.error, true); }
     const a = new Audio(URL.createObjectURL(res.audio));
@@ -635,7 +662,12 @@
       dig(path)[last] = d.cvpct ? Math.round(n) / 100 : Math.round(n);
       return changed();
     }
-    if (d.pf && st.face) { const [port, role] = st.face.split("|"); F()[port][role][d.pf] = el.value; return changed(); }
+    if (d.pf && st.face) {
+      const [port, role] = st.face.split("|");
+      F()[port][role][d.pf] = el.value;
+      if (d.pf === "voice_id" && ev.type === "change") redraw();
+      return changed();
+    }
     if (d.cf && st.open) {
       const c = C()[st.open];
       let v = el.value;
@@ -716,6 +748,7 @@
     if (d.cvgroup !== undefined) { st.filter.group = d.cvgroup; return redraw(); }
     if (d.cvface && !ev.target.closest("button, input")) { st.face = d.cvface; stop(); redraw(); return window.scrollTo(0, 0); }
     if (d.cvback) { st.open = null; st.face = null; stop(); redraw(); return window.scrollTo(0, 0); }
+    if (d.cvfacetry) return play(d.cvfacetry, document.getElementById("cvfacetry").value, d.cvfacetry + "|face");
     if (d.cvtry) return play(d.cvtry, document.getElementById("cvtry").value, d.cvtry + "|try");
     if (d.cvtryline) return play(d.cvtryline, document.getElementById("cvline").value, d.cvtryline + "|line");
     if (d.cvgallery) return openGallery(d.cvgallery);

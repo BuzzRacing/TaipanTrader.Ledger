@@ -2582,7 +2582,8 @@ class Handler(BaseHTTPRequestHandler):
                     look_fields=persona_sheet.FIELDS, looks=persona_sheet.LOOKS, moods=sorted(persona_sheet.MOODS),
                     portrait_look=cast.PORTRAIT_TIER, look_needed=persona_sheet.NEEDED,
                     card_groups=cast.GROUPS, card_group_of=cast.GROUP_OF,
-                    face_roles=port_faces.ROLES, face_fields=port_faces.FIELDS, face_defaults=port_faces.FACES)
+                    face_roles=port_faces.ROLES, face_fields=port_faces.FIELDS, face_defaults=port_faces.FACES,
+                    face_speaks=port_faces.SPEAKS)
 
     def _voice_admin(self, what, body):
         if what == "key":

@@ -666,7 +666,8 @@ DEFAULTS = {
     # Who reads the game aloud, and how (Admin > Cast & Voices). See cast.py.
     "characters": copy.deepcopy(cast.CHARACTERS),
     "voice": copy.deepcopy(cast.VOICE_DEFAULTS),
-    # Each port's Market keeper, Ship master, Mayor and Tax lady: pictures only (Admin > Cast & Voices). See port_faces.py.
+    # Each port's Market keeper, Ship master, Mayor and Tax lady (Admin > Cast & Voices). The Mayor and Ship master
+    # have a name and voice. See port_faces.py.
     "port_faces": copy.deepcopy(port_faces.FACES),
 }
 
@@ -2481,7 +2482,7 @@ def validate(raw):
         src = gr.get(group) if isinstance(gr.get(group), dict) else {}
         gr[group] = {k: v for k, v in src.items() if k in table and isinstance(v, str) and URL_RE.match(v)}
     # Cast members added in a later version join a saved cast once (deleting one afterwards sticks).
-    for cid in getattr(cast, "RETIRED", ()):          # the extra Market keepers (23 Nov 2026)
+    for cid in getattr(cast, "RETIRED", ()):          # the thirty extra port women (23 Nov 2026)
         cfg["characters"].pop(cid, None)
     for cid, ch in cfg["characters"].items():         # nobody is left without a voice
         if isinstance(ch, dict) and not str(ch.get("voice_id") or "").strip() and cid in cast.CHARACTERS:
@@ -2491,11 +2492,6 @@ def validate(raw):
         if cid not in seeded and cid not in cfg["characters"]:
             cfg["characters"][cid] = copy.deepcopy(cast.CHARACTERS[cid])
         seeded.add(cid)
-    mark, women = cast.SEEDED_PORT_WOMEN
-    if mark not in seeded:
-        for cid in women:
-            cfg["characters"].setdefault(cid, copy.deepcopy(cast.CHARACTERS[cid]))
-        seeded.add(mark)
     cfg["rules"]["customs"]["seeded"] = sorted(seeded)
     for key, p in ports.items():
         if p.get("officer") not in cfg["characters"]:
@@ -2503,7 +2499,7 @@ def validate(raw):
     lang = str(cfg["language"].get("active") or "en")
     cfg["language"] = {"active": lang if re.match(r"^[a-z]{2,3}(-[a-z0-9]{2,8})?$", lang) else "en"}
     cast.clean(cfg, URL_RE, errors)
-    port_faces.clean(cfg)
+    port_faces.clean(cfg, errors)
     cast.apply_casting(cfg)
     return cfg, errors
 

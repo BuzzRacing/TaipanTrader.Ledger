@@ -36,6 +36,14 @@ def check_aggregate(records):
     assert "settings" not in a["unused_actions"] and "start" not in a["unused_actions"]
 
 
+def check_replay():
+    """"Saved" against "proposed" only means something if the same seed on the same settings replays
+    the same game."""
+    for seed in range(1, 4):
+        first, second = (balance_lab.play(CFG, seed, years=10, n_players=4) for _ in range(2))
+        assert first == second, "seed {} did not replay identically".format(seed)
+
+
 def check_runner():
     """The runner must isolate each sweep in child processes (play() mutates engine's globals) and
     support a mid-run cancel without leaving a run "stuck" for the next one to start."""
@@ -70,6 +78,9 @@ if __name__ == "__main__":
 
     check_aggregate([balance_lab.play(CFG, seed, years=5, n_players=4) for seed in range(1, 6)])
     print("OK: aggregate() covers the report's fields")
+
+    check_replay()
+    print("OK: the same seed replays the same game")
 
     check_runner()
     print("OK: Runner runs, cancels mid-flight, and is free to start again")
