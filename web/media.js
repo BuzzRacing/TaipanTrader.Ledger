@@ -243,6 +243,16 @@ const Media = (() => {
     return null;
   }
 
+  /* A port's own Mayor or Ship master (cast "mayor_<port>", "shipmaster_<port>"): her pictures are filed under
+     the port, in her role. The mood and moment pictures (mayor_congrats, mayor_<rank>...) are left to the scenes
+     that ask for them by name. Empty for anyone else. */
+  function portWoman(cid, video) {
+    const m = /^(mayor|shipmaster)_(.+)$/.exec(cid || "");
+    if (!m) return [];
+    return ((L.items.port || {})[m[2]] || []).filter(i => sceneOk(i, "") && i.r.includes(m[1]) &&
+      !i.r.some(r => r.startsWith(m[1] + "_")) && ((video && !imagesOnly) || i.t === "image"));
+  }
+
   return {
     /* The library from /api/info. Anything on screen that is no longer allowed is swapped at once. */
     setup(m) {
@@ -255,7 +265,7 @@ const Media = (() => {
         if (item) swap(el, item); else el.remove();
       });
     },
-    html, has, choose, fallback, inRole,
+    html, has, choose, fallback, inRole, portWoman,
     /* Only this subject's pictures and clips carrying a tag set in the Media Library, and nothing else: the
        Voyage Chronicle's persona slots (chronicle-*). Tagged pictures still show everywhere else too. */
     tagged(kind, subject, tag) {
@@ -275,6 +285,8 @@ const Media = (() => {
        angry, idle...). Weights and the video chance still apply, and the same item is never picked
        twice in a row. A line read in a mood the library has pictures for keeps to those. */
     speaker(cid, cls, mood) {
+      const own = portWoman(cid, true);
+      if (own.length) return element(weighted(split(own)), cls || "", "");
       if (mood && has("persona", cid, mood, { video: true, strict: true })) {
         return html("persona", cid, mood, cls || "", "", { video: true, fresh: true, strict: true, slot: "speak" });
       }

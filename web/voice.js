@@ -68,11 +68,12 @@ const Voice = (() => {
     muteBtn.setAttribute("aria-label", off ? (mixed ? "Sound off" : "Voices off") : (mixed ? "Sound on" : "Voices on"));
   }
   function show(item) {
-    const c = cast[item.c];
+    const who = item.v || item.c;          // item.v: the port's own woman whose voice reads the line
+    const c = cast[who];
     if (!c) { speaking.hidden = true; return; }
     speaking.style.setProperty("--who", c.color || "#b08a2e");
     // A picture (or clip) from the Media Library, picked fresh for every line; else the profile picture.
-    const lib = typeof Media !== "undefined" ? Media.speaker(item.c, "sp-art", item.m) : "";
+    const lib = typeof Media !== "undefined" ? Media.speaker(who, "sp-art", item.m) : "";
     const prof = typeof Media !== "undefined" ? Media.fallback(c, "sp-art") : (c.portrait ? `<img class="sp-art" src="${esc(c.portrait)}" alt="">` : "");
     const art = lib || prof || `<i>${esc(monogram(c.name))}</i>`;
     const card = typeof Media !== "undefined" && Media.options().speaker_card !== "badge" && (lib || prof);

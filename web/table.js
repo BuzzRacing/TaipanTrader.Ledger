@@ -399,13 +399,17 @@ function chooseArt(who, mood, key, port, story) {
   if (story?.kind === 'battle' && story.peer !== story.who && pair?.[story.who] && pair?.[story.peer]) {
     return { u: '/assets/table/' + pair[who], t: 'image', battlePortrait: true };
   }
-  if (port && who === 'mayor') {
-    const portraits = Media.items('port', port);
-    const role = ['promotion','milestone'].includes(story?.kind) ? 'mayor_congrats' : 'mayor';
-    const dedicated = portraits.find(i => (i.g || []).includes('table-arrival'));
-    const matching = portraits.filter(i => i.t === 'image' && (i.r || []).includes(role));
+  const named = /^(mayor|shipmaster)_(.+)$/.exec(who || '');
+  if (named || (port && who === 'mayor')) {
+    const portraits = Media.items('port', named ? named[2] : port);
+    const base = named ? named[1] : 'mayor';
+    const role = base === 'mayor' && ['promotion','milestone'].includes(story?.kind) ? 'mayor_congrats' : base;
+    const dedicated = base === 'mayor' && portraits.find(i => (i.g || []).includes('table-arrival'));
+    const stills = r => portraits.filter(i => i.t === 'image' && (i.r || []).includes(r));
+    const matching = stills(role).length || !named ? stills(role) : stills(base);
     const image = story?.kind === 'arrival' && dedicated ? dedicated : matching.find(i => i.p) || matching[0];
     if (image) return image;
+    if (named) return null;                  // never another woman over her voice: her cast portrait, if any
   }
   // The persona spot is a figure standing in the scene. Wallpaper master shots (Accounting Ledger backdrops) and the
   // Dashboard's masthead pictures and banners are wide scenes used elsewhere, so they never appear here.
@@ -613,14 +617,18 @@ function stageData() {
     clips = [];
   }
   if (s) s.detailHold = s.kind==='milestone'?s.duration:s.kind==='battle-aftermath'?7500:s.kind==='battle-homeward'?5000:s.kind==='robbery'?7000:0;
-  const art = chooseArt(who, mood, s?.key || 'host:' + S.turn, s?.port, s);
+  // The figure is whoever is heard: a port's own Mayor or Ship master (clip.v) when she reads the line, and the
+  // shared Mayor's own pictures when she does.
+  const heard = clips[0];
+  const face = (heard && heard.c === who && heard.v) || who;
+  const art = chooseArt(face, mood, s?.key || 'host:' + S.turn, heard && face === 'mayor' ? null : s?.port, s);
   const peerArt = s?.peer ? chooseArt(s.peer, 'speaking', s.sequence + ':peer', s.port, s) : null;
   const exchangingFire = s?.kind === 'battle' && s.orders !== 'run' &&
     ['broadside','enemy_hit','we_are_hit','ship_lost'].includes(s.frame?.moment);
   const sceneBackdrop = exchangingFire ? tableArt.battleBackdrops?.duel :
     art?.reckoningPortrait && ['won','broke_off'].includes(r.outcome) ? tableArt.battleBackdrops?.victory : null;
   if (sceneBackdrop) backdrop = {u:'/assets/table/' + sceneBackdrop, battleComposition:true};
-  return { who, title, text, facts, cargo, passage, receipt, location, mood, clips, backdrop, full, art, peerArt, portLedger, focus:p, state:s?.state || S };
+  return { who: face, title, text, facts, cargo, passage, receipt, location, mood, clips, backdrop, full, art, peerArt, portLedger, focus:p, state:s?.state || S };
 }
 
 function camera(port, from) {

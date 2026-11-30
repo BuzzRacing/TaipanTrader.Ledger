@@ -68,7 +68,7 @@ const Jail = (() => {
      portrait) and dealt round-robin across the moods the screen asks for, so two faces in a row are never the same
      mood or the same picture. The first mood is the screen's (the Mayor catches you angry, the warden shuts the
      irons sly, the door opens happy); `shift` turns the order so each month starts on a different mood.
-     The Mayor of a port also deals that port's own Mayor pictures (Ports > Mayor), as on the Parlour. Clips and
+     A port's own Mayor (cast "mayor_<port>") deals that port's Mayor pictures and nobody else's. Clips and
      stills are dealt together; "Images only" (Options) leaves the clips out (Media.items does that). */
   const SWAP_MS = 3500;                       // a held screen changes its speaker's face this often
   const MOODS = {
@@ -83,13 +83,18 @@ const Jail = (() => {
   const shuffle = a => { const r = a.slice(); for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; };
   const hasRole = (i, r) => Media.inRole(i, r);       // a mood counts as a role or a tag ("hungry" is only a tag)
   function faceDeck(cid, port, kind, shift, avoidId) {
+    if (/^mayor_/.test(cid)) {
+      const all = shuffle(Media.portWoman(cid, true)), bold = all.filter(i => !clean(i));
+      const out = bold.length >= 3 ? bold : all;
+      if (out.length > 1 && avoidId && out[0].id === avoidId) out.push(out.shift());
+      return out;
+    }
     // no jailer is ever happy (owner's decision, 27 Nov 2026): a warden looks hungry in that place
     const moods = MOODS[kind] || MOODS.month;
     const roles = cid.startsWith("warden_") ? moods.map(m => m === "happy" ? "hungry" : m) : moods, n = roles.length;
     const order = roles.map((_, k) => roles[(k + (shift || 0)) % n]);
     const all = Media.items("persona", cid, "", true);
     const lists = order.map(m => shuffle(all.filter(i => hasRole(i, m))));
-    if (cid === "mayor" && port) lists.unshift(shuffle(Media.items("port", port, "mayor", true).filter(i => hasRole(i, "mayor"))));
     const seen = new Set(), deck = [];
     const add = i => { if (i && !seen.has(i.id)) { seen.add(i.id); deck.push(i); } };
     for (let k = 0, more = true; more; k++) {
@@ -301,7 +306,10 @@ const Jail = (() => {
       // 1. who caught you
       if (hasBank("jail.caught." + j.charge)) {
         const said = sayOf("caught");
-        const by = (said && said.clip && said.clip.c) || j.by || "mayor";
+        // whoever is heard is shown: the port's own Mayor when she reads it, or when nothing is read at all
+        const clip = said && said.clip;
+        let by = (clip && (clip.v || clip.c)) || j.by || "mayor";
+        if (!clip && by === "mayor" && castOf("mayor_" + port).name) by = "mayor_" + port;
         beats.push(Object.assign({}, base, {
           kind: "caught", who: by, bg: sceneUrl(port), eyebrow: te("jail.caught.eyebrow", { port: name }), title: "",
           cap: bankLine("jail.caught." + j.charge, key, { port: name }), say: said, ticks: null }));

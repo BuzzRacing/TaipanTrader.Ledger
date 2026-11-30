@@ -108,8 +108,9 @@ const Promotion = (() => {
   }
 
   /* ---- the speaker: the Mayor, tall on the left with her name plate, as the Sea Battle's ------------- */
+  const mayorOf = port => (castOf("mayor_" + port).name ? castOf("mayor_" + port) : castOf("mayor"));
   function figureHtml(port, rank) {
-    const who = castOf("mayor");
+    const who = mayorOf(port);
     const item = mayorItem(port, rank);
     const face = item ? Media.faceMarkup(item, "sf-face on")
       : who.portrait ? `<img class="sf-face on" src="${esc(who.portrait)}" alt="">` : "";
@@ -238,10 +239,10 @@ const Promotion = (() => {
   function tierCardHtml(b) {
     const p = b.promo, record = p.record || {}, port = portName(p.port), captain = b.captain;
     const mayor = te("fleet.promotion_mayor", { port });
-    const mayorName = castOf("mayor").name || "";
+    const mayorName = mayorOf(p.port).name || "";
     const mayorItm = mayorItem(p.port, p.rank_id);
     const mayorPic = mayorItm ? Media.faceMarkup(mayorItm, "", `alt="${mayor}"`)
-      : castOf("mayor").portrait ? `<img src="${esc(castOf("mayor").portrait)}" alt="${mayor}">` : "";
+      : mayorOf(p.port).portrait ? `<img src="${esc(mayorOf(p.port).portrait)}" alt="${mayor}">` : "";
     const date = record.date || S.date || "";
     const house = captain.firm || captain.name;
     return `<figure class="sf-rwho pm-rwho${mayorPic ? "" : " nopic"}">${mayorPic}
@@ -268,10 +269,10 @@ const Promotion = (() => {
     const ach = p.achievements, captain = b.captain;
     const next = Object.hasOwn(record, "next") ? record.next : me.next_rank;
     const mayor = te("fleet.promotion_mayor", { port });
-    const mayorName = castOf("mayor").name || "";
+    const mayorName = mayorOf(p.port).name || "";
     const mayorItm = mayorItem(p.port, p.rank_id);
     const mayorPic = mayorItm ? Media.faceMarkup(mayorItm, "", `alt="${mayor}"`)
-      : castOf("mayor").portrait ? `<img src="${esc(castOf("mayor").portrait)}" alt="${mayor}">` : "";
+      : mayorOf(p.port).portrait ? `<img src="${esc(mayorOf(p.port).portrait)}" alt="${mayor}">` : "";
     const fig = (label, value) => `<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`;
     const figs = [fig(t("fleet.captain_worth"), money(record.worth ?? me.worth)),
       fig(t("fleet.promotion_ships"), String(record.ships ?? me.ships.length))];

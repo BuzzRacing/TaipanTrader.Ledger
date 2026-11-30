@@ -588,12 +588,6 @@ var T_FALLBACK = Object.assign(typeof T_FALLBACK !== "undefined" ? T_FALLBACK : 
     "voy.left": "{n} months left", "voy.left_1": "Final month", "voy.closed": "The books are closed",
     "voy.close": "Books close {date}", "voy.seal": "終", "voy.aria": "Voyage: {date}. {left}. Books close {end}." });
 const womanPick = {};
-/* Cast members who are port women: while the Mayor or the shipwright speaks, the stage shows that port's
-   Mayor or Ship master picture (deck.js Stage asks for it), not one portrait for every port.
-   The Registrar (cast "taxlady") and the Port Authority officers (officer_<port>) are NOT here (23 Nov 2026):
-   a port's "Tax lady" pictures are its Ledger tax collector, a different woman, so the stage used to show
-   her face over the officer's or Mrs. Marlowe's voice. They show their own persona pictures (Media.speaker). */
-const PORT_SPEAKERS = { mayor: "mayor", shipwright: "shipmaster" };
 /* While the Port Authority's desk is open the stage already shows the officer (a different picture
    from the popup's): when she speaks, the stage keeps that picture and only her words go on the plate
    (deck.js Stage.talk). */
@@ -602,12 +596,11 @@ function stageKeepsPort(cid) {
 }
 function stageFace(cid) {
   if (!S || !S.me) return "";
-  if (PORT_SPEAKERS[cid]) return stageWomanHtml(S.me.port, PORT_SPEAKERS[cid]);
-  // A port's own Mayor, Market keeper or Ship master (cast keys mayor_<port>, keeper_<port>, shipmaster_<port>):
-  // her pictures are that port's, filed under Ports. A Mayor's line can come from another port (a fine, word of
-  // your standing there); the keeper and the ship master are always the ones of the port the house is in.
-  const own = /^(mayor|keeper|shipmaster)_(.+)$/.exec(cid || "");
-  if (own) return stageWomanHtml(own[1] === "mayor" && D.ports[own[2]] ? own[2] : S.me.port, own[1]);
+  // A port's own Mayor or Ship master (cast keys mayor_<port>, shipmaster_<port>): her pictures are that port's,
+  // filed under Ports. A Mayor's line can come from another port (a fine, word of your standing there). The shared
+  // Mayor and Tang Wai-lin show their own persona pictures, like anyone else.
+  const own = /^(mayor|shipmaster)_(.+)$/.exec(cid || "");
+  if (own) return stageWomanHtml(D.ports[own[2]] ? own[2] : S.me.port, own[1]);
   // An officer with no picture of her own at all (no persona media, no profile portrait) borrows her own
   // port's Tax lady pictures, as her desk does (customs.js herPictures); anyone else shows her own.
   if (/^officer_/.test(cid || "") && (D.ports[S.me.port] || {}).officer === cid
@@ -641,7 +634,7 @@ function tabFaceUrl(k) {
     // agree on one pick; a clip shows on the tab as its poster picture.
     const tagged = subs => womanList(subs, f.woman);
     let list = tagged(me.port);
-    if (!list.length && f.woman !== "mayor") list = tagged(Object.keys(D.ports));   // never a stranger for the Mayor (see stageWomanHtml)
+    if (!list.length && !NAMED_WOMEN.includes(f.woman)) list = tagged(Object.keys(D.ports));   // see stageWomanHtml
     if (list.length) {
       const key = f.woman + ":" + me.port + ":" + S.turn;   // same pick as the stage, so tab and stage match
       let it = list.find(i => i.id === womanPick[key]);
@@ -678,12 +671,14 @@ function plainWomen(subs, role, video) {
 function womanList(subs, role) {
   return plainWomen(subs, role, true);
 }
+/* Women with a name and a voice of their own in each port: never shown from another port. */
+var NAMED_WOMEN = ["mayor", "shipmaster"];
 function stageWomanHtml(port, role) {
   const tagged = subs => womanList(subs, role);
   let list = tagged(port);
-  // The Mayor is never borrowed from another port: a stranger in her chair looks nothing like the Mayor the
-  // Port tab and the news show. With no Mayor of her own the stage falls back to the port's own banner.
-  if (!list.length && role !== "mayor") list = tagged(Object.keys(D.ports));
+  // The Mayor and the Ship master are never borrowed from another port: a stranger would be shown over her name
+  // and voice. With none of her own the stage falls back to the port's own banner.
+  if (!list.length && !NAMED_WOMEN.includes(role)) list = tagged(Object.keys(D.ports));
   if (!list.length) return "";
   const key = role + ":" + port + ":" + S.turn;
   let it = list.find(i => i.id === womanPick[key]);

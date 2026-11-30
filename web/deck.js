@@ -171,7 +171,7 @@ const Stage = (() => {
       }
       // A speaker can have a picture of her own in this port (stageFace in player.js: the Mayor, the Tax collector).
       const own = typeof stageFace === "function" ? stageFace(item.v || item.c) : "";
-      const lib = own || (typeof Media !== "undefined" ? Media.speaker(item.c, "stg-img", item.m) : "");
+      const lib = own || (typeof Media !== "undefined" ? Media.speaker(item.v || item.c, "stg-img", item.m) : "");
       talkLayer.innerHTML = lib || (c.portrait ? `<img class="stg-img" src="${esc(c.portrait)}" alt="">`
                                                : `<i class="stg-mono">${esc(monogram(c.name))}</i>`);
       el.style.setProperty("--who", c.color || "var(--deck-brass)");

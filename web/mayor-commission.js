@@ -97,7 +97,7 @@ const MayorCommission = (() => {
       </section>`;
   }
   function whoHtml(c) {
-    const who = castOf(WHO), first = face.deck[0] ? faceMarkup(face.deck[0]).replace('class="mcn-face', 'class="mcn-face mcn-in')
+    const who = castOf(WHO + "_" + c.port).name ? castOf(WHO + "_" + c.port) : castOf(WHO), first = face.deck[0] ? faceMarkup(face.deck[0]).replace('class="mcn-face', 'class="mcn-face mcn-in')
       : who.portrait ? `<img class="mcn-face" src="${esc(who.portrait)}" alt="">` : "";
     return `<figure class="mcn-persona mcn-who${first ? "" : " nopic"}" style="--who:${esc(who.color || "var(--deck-brass)")}">${first}
         <figcaption class="mcn-quote mcn-line"><p>“${esc(c.say)}”</p>

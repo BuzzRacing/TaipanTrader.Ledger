@@ -665,7 +665,7 @@ def lines(me, said, match, beat_keys=(), honour_key=""):
 
     def add(key, text, who="", clip=None):
         url = (clip or {}).get("u") or ""
-        out.append({"key": key or "", "text": text or "", "who": who or (clip or {}).get("c") or "",
+        out.append({"key": key or "", "text": text or "", "who": who or (clip or {}).get("v") or (clip or {}).get("c") or "",
                     "clip": url[len("/voice/"):-len(".mp3")] if url.startswith("/voice/") else ""})
 
     def nth(name, i):

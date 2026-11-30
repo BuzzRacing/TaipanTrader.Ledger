@@ -16,6 +16,7 @@ import re
 import house_voice
 import jail_cast
 import jail_text
+import port_cast
 import legend_cast
 import legend_text
 import persona_sheet as _ps
@@ -531,12 +532,12 @@ _OFFICERS = {
 _OFFICERS.update(jail_cast.WARDENS)
 # The Legends (legend.py, 20 Nov 2026): the three storytellers and each Legend's own characters (legend_cast.py).
 _OFFICERS.update(legend_cast.TELLERS)
-# RETIRED (23 Nov 2026): the thirty extra port women (mayor_<port>, keeper_<port>, shipmaster_<port>) were a
-# second Mayor, Market keeper and Ship master on top of the shared Mayor, Lau Siu-wah and Tang Wai-lin, who
-# already speak for every port. They are no longer in the cast; config.validate drops them from a saved cast.
-_PORT_KEYS = ("hongkong", "shanghai", "nagasaki", "manila", "foochow", "saigon", "bangkok", "singapore",
-              "batavia", "calcutta")
-RETIRED = tuple(_p + "_" + _k for _p in ("mayor", "keeper", "shipmaster") for _k in _PORT_KEYS)
+# Each port's own Mayor and Ship master (port_cast.py, back since 29 Nov 2026): the woman in that port's
+# pictures is the one who speaks there.
+_OFFICERS.update(port_cast.WOMEN)
+# RETIRED (23 Nov 2026): the ten extra Market keepers (keeper_<port>). Lau Siu-wah reads every trade;
+# config.validate drops them from a saved cast.
+RETIRED = tuple("keeper_" + _p for _p in port_cast._PORTS)
 for _cid, _o in _OFFICERS.items():
     _o["brand_link"], _o["portrait"], _o["portrait_video"] = "", "", ""
     _o["portrait_prompt"] = _o.pop("prompt")
@@ -549,7 +550,10 @@ for _cid, _v in {"officer_singapore": "Wendy", "officer_manila": "Marta", "offic
     if _cid in CHARACTERS:
         CHARACTERS[_cid]["voice_id"] = _v
 # Added after games were already saved: config.validate adds these to a saved cast once.
-SEEDED = list(_OFFICERS) + ["bookkeeper", "gamemaster", "thieves"]
+SEEDED = [_c for _c in _OFFICERS if _c not in port_cast.WOMEN] + ["bookkeeper", "gamemaster", "thieves"]
+# The port women have a mark of their own: a saved cast may list them as already added from before they were
+# retired, and they must still come back once.
+SEEDED_PORT_WOMEN = ("port_women_2", tuple(port_cast.WOMEN))
 for _c in CHARACTERS.values():
     _c["portrait_prompt"] = _c["portrait_prompt"].format(adult=_ADULT, style=_STYLE)
 
@@ -577,10 +581,11 @@ _OLD_IDENTITY = re.compile(r"^" + _ADULT + r" (.+?) \(age \d+\), (.+)$")
 
 # The groups the Admin cast list is shown in. A character added in Admin, in none of these, is listed under "other".
 GROUPS = (("crew", "Crew and company"), ("house", "The House"), ("officers", "Port Authority"),
-          ("wardens", "Wardens"), ("legends", "Storytellers and Legends"), ("other", "Added by you"))
+          ("wardens", "Wardens"), ("ports", "Mayors and ship masters"), ("legends", "Storytellers and Legends"), ("other", "Added by you"))
 _HOUSE = ("bookkeeper", "gamemaster", "thieves")
 GROUP_OF = {cid: ("house" if cid in _HOUSE else "officers" if cid.startswith("officer_") else
                   "wardens" if cid.startswith("warden_") else
+                  "ports" if cid in port_cast.WOMEN else
                   "legends" if cid.startswith(("teller_", "legend_")) else "crew") for cid in CHARACTERS}
 
 
@@ -763,7 +768,7 @@ WARDEN_KEYS =frozenset(jail_text.WARDEN_KEYS)
 MAYOR_KEYS = frozenset(_k for _k, _w in LINE_DEFAULTS.items() if _w == "mayor")
 # Cast members who are a different woman in every port: while a line is still theirs by default, it is read in
 # the voice of that port's own woman (cast key <prefix><port>) once she has one (voice.Planner.port_voice).
-PORT_VOICES = {}      # emptied 23 Nov 2026: the thirty port women are retired (see RETIRED); one Mayor, comprador, shipwright
+PORT_VOICES = {"mayor": "mayor_", "shipwright": "shipmaster_"}
 OFFICER_KEYS = frozenset(LINE_DEFAULTS_KEYS for LINE_DEFAULTS_KEYS, _w in LINE_DEFAULTS.items() if _w == "taxlady")
 # The Registrar's own lines (Mrs. Marlowe, at each captain's home port). Set after OFFICER_KEYS so they
 # are always hers, never handed to the officer of the port she is standing in.
