@@ -16,7 +16,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import config  # noqa: E402
 import engine  # noqa: E402
 import jail  # noqa: E402
-import legend_tales  # noqa: E402
+import legend_tales
+import mayor_commission  # noqa: E402
 import server  # noqa: E402
 import strings  # noqa: E402
 import theatre  # noqa: E402
@@ -197,7 +198,7 @@ def test_every_mayors_dilemma_is_put_at_home_and_answered(slot, answer, port):
     assert [k["side"] for k in after["commissions"]["active"]] == ([] if answer == "decline" else [answer])
 
 
-@pytest.mark.parametrize("card", ["standing", "robbery", "seizure", "gouge"])
+@pytest.mark.parametrize("card", [c for c in mayor_commission.CARDS if c != "jail"])
 def test_every_back_stab_is_told_and_closed(card):
     sid, res = scene({"kind": "commission", "slot": "revenge_" + card, "port": "hongkong"})
     call = res["state"]["me"]["mayor_commission"]

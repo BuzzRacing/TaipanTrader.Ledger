@@ -1795,11 +1795,12 @@ function clearanceLedger() {
     standing: ln => te(ln.amount < 0 ? "dues.standing_off_sub" : "dues.standing_on_sub", { n: ln.basis, rate: share(ln.rate) }),
     debt: ln => te("dues.debt_sub", { n: money(ln.basis), rate: share(ln.rate) }),
     house: ln => te("dues.house_sub", { rate: share(ln.rate) }),
+    shakedown: ln => te("dues.shakedown_sub", { mult: ln.rate, least: money(ln.least || 0) }),
     profit: ln => te("dues.profit_sub", { n: money(ln.basis), rate: share(ln.rate), month: share(ln.month || 0), free: money(ln.free || 0) }),
   };
   const label = ln => ln.key === "standing" ? te(ln.amount < 0 ? "dues.standing_off" : "dues.standing_on") : te("dues." + ln.key);
   const amt = ln => ln.amount < 0 ? "−" + money(-ln.amount) : money(ln.amount);
-  const cls = ln => ln.key === "standing" ? (ln.amount < 0 ? " credit" : " surcharge") : ln.key === "debt" || ln.key === "house" ? " credit" : "";
+  const cls = ln => ln.key === "standing" ? (ln.amount < 0 ? " credit" : " surcharge") : ln.key === "debt" || ln.key === "house" ? " credit" : ln.key === "shakedown" ? " surcharge" : "";
   const rows = bill.lines.map(ln => `<div class="cl-row${cls(ln)}"><span><b>${label(ln)}</b><small>${subs[ln.key] ? subs[ln.key](ln) : ""}</small></span><strong>${amt(ln)}</strong></div>`).join("");
   const level = bill.level == null ? 1 : bill.level;
   const levelKey = level < 0.95 ? "dues.level_lo" : level > 1.05 ? "dues.level_hi" : "dues.level";

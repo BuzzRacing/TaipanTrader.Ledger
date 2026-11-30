@@ -220,3 +220,94 @@ def test_a_year_of_play_runs_through_dilemmas_and_blows(house):
         game.resolve()
         if game.s["phase"] == "sea":
             game._sea_force()
+
+
+def _ready_for_every_card(game, p):
+    p["cargo"], p["wh"] = {"tea": 100}, {"tea": 90}
+    p["debt"], p["protect"], p["bank"] = 400_000.0, 6, 100_000.0
+    p["ships"][0].update(hull=1, guns=8)
+
+
+def test_a_card_is_only_drawn_when_it_can_hurt(house):
+    game, p = house
+    p["cargo"], p["wh"], p["depots"] = {}, {}, {}
+    p["debt"], p["protect"] = 0.0, 0
+    for sh in p["ships"]:
+        sh.update(hull=engine.SHIPS[sh["type"]]["hull"], guns=0, cannons=0)
+    for card in ("seizure", "fire", "loan", "protection", "shipyard", "guns"):
+        assert not mayor_commission._can(game, p, card), card
+    _ready_for_every_card(game, p)
+    for card in mayor_commission.CARDS:
+        assert mayor_commission._can(game, p, card), card
+
+
+@pytest.mark.parametrize("card", [c for c in mayor_commission.CARDS if c != "jail"])
+def test_every_card_has_its_words_and_weight(house, card):
+    game, p = house
+    _ready_for_every_card(game, p)
+    assert mayor_commission.strike(game, p, [], card=card)
+    view = game.view(p["id"])["me"]["mayor_commission"]
+    assert "{" not in view["what"] + view["say"] + p["log"][-1] and not view["what"].startswith("md.")
+    assert "l.mayor_commission.revenge_" + card in strings.FAMILY
+    assert engine.R["contracts"]["w_" + card] > 0
+
+
+def test_the_fire_and_the_loan(house):
+    game, p = house
+    _ready_for_every_card(game, p)
+    mayor_commission.strike(game, p, [], card="fire")
+    assert p["wh"]["tea"] == 60 and p["cargo"]["tea"] == 100
+    silver = p["cash"] + p["bank"]
+    mayor_commission.strike(game, p, [], card="loan")
+    assert p["debt"] == 300_000 and p["cash"] + p["bank"] == silver - 100_000
+
+
+def test_the_shakedown_multiplies_one_sailing_bill(house):
+    game, p = house
+    usual = game.dues(p)["total"]
+    mayor_commission.strike(game, p, [], card="shakedown")
+    bill = game.dues(p)
+    least = p["shakedown"]["least"]
+    assert least == pytest.approx(0.05 * game.worth(p), abs=1) and least > usual * 4
+    assert bill["total"] == usual + least and bill["lines"][-1]["key"] == "shakedown"
+    p["cash"] = 0.0
+    assert game.dues(p)["lines"][-1]["amount"] == least             # fixed when it strikes
+    game.s["turn"] += 1
+    mayor_commission.strike(game, p, [])
+    assert not any(ln["key"] == "shakedown" for ln in game.dues(p)["lines"]) and "shakedown" not in p
+
+
+def test_the_shipyard_gouge_lasts_its_months(house):
+    game, p = house
+    sh = p["ships"][0]
+    sh["hull"] = 1
+    usual = game.repair_rate(p, sh, 1.0)
+    mayor_commission.strike(game, p, [], card="shipyard")
+    for _ in range(3):
+        assert game.repair_rate(p, sh, 1.0) == pytest.approx(usual * 3)
+        game.s["turn"] += 1
+        mayor_commission.strike(game, p, [])
+    assert game.repair_rate(p, sh, 1.0) == pytest.approx(usual) and "yard_gouge" not in p
+
+
+def test_protection_and_guns_are_taken(house):
+    game, p = house
+    _ready_for_every_card(game, p)
+    mayor_commission.strike(game, p, [], card="protection")
+    assert p["protect"] == 0
+    before = sum(s["guns"] for s in p["ships"])
+    mayor_commission.strike(game, p, [], card="guns")
+    assert sum(s["guns"] for s in p["ships"]) == before - (before + 3) // 4
+    assert all(s["guns"] >= 0 for s in p["ships"])
+
+
+def test_tipped_pirates_meet_the_next_voyage(house):
+    game, p = house
+    p["protect"], p["cash"] = 0, 50_000
+    mayor_commission.strike(game, p, [], card="pirates")
+    dest = next(k for k in engine.PORTS if k != p["port"])
+    events = []
+    game.on_event = events.append
+    game.act(p["id"], {"type": "sail", "dest": dest})
+    game.resolve()
+    assert {"pirates", "battle"} <= {e["type"] for e in events} and "tipped" not in p

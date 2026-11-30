@@ -2078,7 +2078,7 @@ class Game:
         cut = self.house_perk(p, "repair") if p.get("port") == home_of(p) else 0.0
         if cut > 0:                                # the great house's own dock (Game 7 review, 23 Nov 2026)
             rate = max(0.01, rate * (1 - min(0.95, cut)))
-        return rate
+        return rate * mayor_commission.yard_gouge(p, self.s["turn"])     # the Mayor's revenge
 
     def repair_ceiling(self, p, sh):
         """Hull a ship can be mended to here: full at a shipyard; in a port without one only up to
@@ -2371,6 +2371,14 @@ class Game:
             if off:
                 lines.append({"key": "house", "basis": self.house_stage(p), "rate": round(hcut, 4), "amount": off})
                 total += off
+        shake = p.get("shakedown")                  # the Mayor's revenge: the next sailing bill is multiplied
+        if shake:
+            least = int(shake.get("least", 0))
+            extra = max(least, int(math.ceil(max(0, total) * (float(shake["mult"]) - 1))))
+            if extra > 0:
+                lines.append({"key": "shakedown", "basis": int(max(0, total)), "rate": shake["mult"], "least": least,
+                              "amount": extra})
+                total = max(0, total) + extra
         return {"lines": lines, "total": max(0, total), "level": level, "rep": int(round(rep)),
                 "profit_rate": cut["month"]}
 
@@ -6098,10 +6106,11 @@ class Game:
             elif v["stage"] == 1:
                 v["stage"] = 2
                 risk = v["risk"]
+                tipped = p.pop("tipped", False)          # the Mayor's revenge: they know this voyage
                 allure = self._allure(p) if R["battle"].get("match") else 1.0
                 deter = self.flag_deter(p)
                 battered = self._storm_calm(v)
-                if p["ships"] and self._chance(pi["chance"] * risk * MULT["pirates"] * allure * deter * battered, "pirates",
+                if p["ships"] and self._chance(1.0 if tipped else pi["chance"] * risk * MULT["pirates"] * allure * deter * battered, "pirates",
                                                "{}: pirate attack{}{}{}".format(who, " (their appetite x{:.2f})".format(allure)
                                                                                 if allure != 1.0 else "",
                                                                                 " (the flagship deters x{:.2f})".format(deter)
@@ -6119,7 +6128,7 @@ class Game:
                     if p["protect"] > 0 and self._chance(ly["protect_save"], "protection",
                                                          "{}: {}'s fleet drives off {} pirate junks".format(who, TOKENS["pirate"], n), p):
                         log.append(tx("l.driven_off", n=n))
-                    elif self._warned_off(p, origin):
+                    elif not tipped and self._warned_off(p, origin):
                         log.append(tx("l.band_warned", port=PORTS[origin]["name"]))
                     else:
                         self._battle_open(p, n, "pirates", muster)

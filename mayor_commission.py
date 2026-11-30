@@ -16,6 +16,9 @@ State on the house:
   p["revenge_due"]           = the month a declined Captain is back-stabbed
   p["mayor_revenge"]         = the blow on screen until acknowledged
   p["gouge"]                 = {port, mult, turn}: this visit the market there charges this house many times the price
+  p["shakedown"]             = {mult, least, turn}: the next sailing bill is multiplied, adding at least `least`
+  p["tipped"]                = True: the pirates know the next voyage
+  p["yard_gouge"]            = {mult, until}: repairs cost many times the price up to that month
 Action: {"type": "mayor_commission_ack", "op": "a" | "b" | "decline" | "ok"}.
 """
 
@@ -26,7 +29,8 @@ import jail
 import robbery
 from mayor_dilemmas import BY_KEY, DILEMMAS
 
-CARDS = ("standing", "robbery", "seizure", "gouge", "jail")
+CARDS = ("standing", "robbery", "seizure", "gouge", "jail", "fire", "loan", "shakedown", "pirates", "protection",
+         "shipyard", "guns")
 
 
 def E():
@@ -214,7 +218,31 @@ def _can(g, p, card):
         return sum(p["cargo"].values()) > 0
     if card == "jail":
         return jail.on()
+    if card == "fire":
+        return bool(_stores(p))
+    if card == "loan":
+        return min(p["debt"] * float(rules()["loan_share"]), p["cash"] + p["bank"]) >= 100
+    if card == "protection":
+        return p["protect"] > 0
+    if card == "shipyard":
+        return any(sh["hull"] < E().SHIPS[sh["type"]]["hull"] for sh in p["ships"])
+    if card == "guns":
+        return any(sh["guns"] or sh.get("cannons", 0) for sh in p["ships"])
     return True
+
+
+def _stores(p):
+    """The warehouses with cargo in them: [(port, goods), ...], the home one and every depot."""
+    e = E()
+    stores = [(e.home_of(p), p["wh"])] + [(k, d.get("goods", {})) for k, d in sorted(e.depots_of(p).items())]
+    return [(port, goods) for port, goods in stores if port in e.PORTS and sum(goods.values()) > 0]
+
+
+def _pay(p, amount):
+    """Take silver from the purse, then the bank."""
+    from_cash = min(int(p["cash"]), amount)
+    p["cash"] -= from_cash
+    p["bank"] = max(0.0, p["bank"] - (amount - from_cash))
 
 
 def _blow(g, p, card, rng, news):
@@ -230,9 +258,7 @@ def _blow(g, p, card, rng, news):
     if card == "robbery":
         share = rng.uniform(*sorted((float(c["rob_min"]), float(c["rob_max"]))))
         lost = int((p["cash"] + p["bank"]) * share)
-        from_cash = min(int(p["cash"]), lost)
-        p["cash"] -= from_cash
-        p["bank"] = max(0.0, p["bank"] - (lost - from_cash))
+        _pay(p, lost)
         g._book(p, "robbed", -lost)
         return {"lost": e.money(lost)}
     if card == "seizure":
@@ -249,6 +275,45 @@ def _blow(g, p, card, rng, news):
         p["gouge"] = {"port": p["port"], "mult": mult, "turn": int(g.s["turn"])}
         p.pop("lot", None)
         return {"mult": "{:g}".format(mult), "port": e.PORTS[p["port"]]["name"]}
+    if card == "fire":
+        port, goods = max(_stores(p), key=lambda s: g._cost_of(p, s[1]))       # the dearest stock burns
+        burnt = {k: min(q, int(math.ceil(q * float(c["fire_share"])))) for k, q in sorted(goods.items()) if q > 0}
+        burnt = {k: q for k, q in burnt.items() if q > 0}
+        g._book(p, "wh_robbed", -g._cost_of(p, burnt))
+        for k, q in burnt.items():
+            goods[k] -= q
+            if not goods[k]:
+                del goods[k]
+        return {"goods": g._goods_text(burnt), "port": e.PORTS[port]["name"]}
+    if card == "loan":
+        paid = int(min(p["debt"] * float(c["loan_share"]), p["cash"] + p["bank"]))
+        _pay(p, paid)
+        p["debt"] = max(0.0, p["debt"] - paid)
+        return {"paid": e.money(paid)}
+    if card == "shakedown":
+        # The least it adds is fixed now, so spending the silver before sailing doesn't shrink it.
+        least = int(math.ceil(max(0.0, float(g.worth(p))) * float(c["dues_worth"])))
+        p["shakedown"] = {"mult": float(c["dues_mult"]), "least": least, "turn": int(g.s["turn"])}
+        return {"mult": "{:g}".format(float(c["dues_mult"])), "least": e.money(least)}
+    if card == "pirates":
+        p["tipped"] = True
+        return {}
+    if card == "protection":
+        p["protect"] = 0
+        return {}
+    if card == "shipyard":
+        months = max(1, int(c["yard_months"]))
+        p["yard_gouge"] = {"mult": float(c["yard_mult"]), "until": int(g.s["turn"]) + months - 1}
+        return {"mult": "{:g}".format(float(c["yard_mult"])), "months": months, "s": "" if months == 1 else "s"}
+    if card == "guns":
+        took = {}
+        for kind in ("guns", "cannons"):
+            total = sum(sh.get(kind, 0) for sh in p["ships"])
+            took[kind] = int(math.ceil(total * float(c["guns_share"])))
+            for _ in range(took[kind]):                          # from the best armed ship, one at a time
+                sh = max(p["ships"], key=lambda s: s.get(kind, 0))
+                sh[kind] -= 1
+        return {"guns": took["guns"], "cannons": took["cannons"]}
     months = max(1, int(c["jail_months"]))
     jail.lock_up(g, p, months, "mayor", news, p["port"])
     g._settle_customs(p)
@@ -256,11 +321,14 @@ def _blow(g, p, card, rng, news):
 
 
 def strike(g, p, news, card=None):
-    """The month is done: end last month's price gouge, and if a declined Captain's time has come, deal one card.
+    """The month is done: end last month's gouging, and if a declined Captain's time has come, deal one card.
     card: force that one (the Scene Theatre). Returns the notice or None."""
     e, turn = E(), int(g.s["turn"])
-    if p.get("gouge") and turn > int(p["gouge"]["turn"]):
-        p.pop("gouge")
+    for key in ("gouge", "shakedown"):                     # one visit's price, one sailing bill
+        if p.get(key) and turn > int(p[key]["turn"]):
+            p.pop(key)
+    if p.get("yard_gouge") and turn > int(p["yard_gouge"]["until"]):
+        p.pop("yard_gouge")
     c = rules()
     due = p.get("revenge_due")
     if c is None or (card is None and (due is None or turn < int(due) or jail.jailed(p) or jail.pending(p))):
@@ -290,6 +358,12 @@ def gouge(p, port):
     """How many times the market's price this house pays here this visit (1 when nobody is leaning on it)."""
     got = p.get("gouge")
     return float(got["mult"]) if got and got["port"] == port else 1.0
+
+
+def yard_gouge(p, turn):
+    """How many times the shipyards' price this house pays for repairs this month."""
+    got = p.get("yard_gouge")
+    return float(got["mult"]) if got and turn <= int(got["until"]) else 1.0
 
 
 def permitted(p, port, good):

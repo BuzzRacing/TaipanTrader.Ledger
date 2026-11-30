@@ -361,10 +361,14 @@ def _commission(g, p, spec):
         raise TheatreError("The Mayor's Dilemma is switched off in the rules.")
     p["home"] = p["port"] = _port(spec)
     p["contracts"], p["log"], p["bank"], p["debt"], p["cash"] = [], [], 0.0, 0.0, float(HOUSE_SILVER)
-    for key in ("mayor_commission", "mayor_revenge", "revenge_due", "gouge"):
+    for key in ("mayor_commission", "mayor_revenge", "revenge_due", "gouge", "shakedown", "tipped", "yard_gouge"):
         p.pop(key, None)
     if slot.startswith("revenge_"):
         p["cargo"] = {k: v for k, v in ROBBERY_STOCK.items() if k in engine.GOODS}
+        p["wh"] = dict(p["cargo"])
+        p["debt"], p["protect"] = float(HOUSE_SILVER) / 4, 6
+        for sh in p["ships"]:
+            sh["hull"], sh["guns"] = max(1, sh["hull"] // 2), engine.SHIPS[sh["type"]]["slots"]
         mayor_commission.strike(g, p, [], card=slot[len("revenge_"):])
     elif not mayor_commission.open_dilemma(g, p, slot):
         raise TheatreError("That dilemma can't be put to a house in this port under these rules.")

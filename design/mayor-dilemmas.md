@@ -42,5 +42,15 @@ One card, 1 to 2 months later. The screen warns: "I do remember who disappoints 
 | Price gouge | 25 | On arrival, buying costs 4x until you sail |
 | Seizure | 20 | A quarter of the cargo aboard |
 | Jail | 5 | 1 month |
+| Warehouse fire | 15 | A third of the stock in the dearest warehouse |
+| Loan called in | 15 | A quarter of the debt, from silver then bank |
+| Harbour shakedown | 15 | The next sailing bill, 5 times over, adding at least 5% of net worth |
+| Pirates tipped off | 15 | The next voyage meets pirates; paid protection may drive them off |
+| Protection voided | 10 | Paid protection ends |
+| Shipyard gouge | 10 | Repairs cost 3 times as much for 3 months |
+| Guns confiscated | 10 | A quarter of the guns and cannons |
+
+Weights are shares of the cards that can hurt at that moment, not percentages: a card with nothing to take is left
+out of the draw.
 
 New cards: add to `CARDS` and `_blow` in `mayor_commission.py`, a weight in `config.py`, and their words.
