@@ -1117,6 +1117,8 @@ def public(cfg):
         roles = [] if is_family_pic(it) else it["roles"]
         entry = {"id": it["id"], "u": it["url"], "t": it["type"], "r": roles, "w": it["weight"],
                  "p": it["primary"], "g": it["tags"]}
+        if it["nsfw"]:
+            entry["nsfw"] = True
         if it["type"] == "video" and it.get("from_item"):
             entry["from"] = it["from_item"]
         if it.get("cast"):                       # who is in a group shot, for the Chronicle's billing line

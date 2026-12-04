@@ -17,7 +17,13 @@ assert.equal(JSON.stringify(scene),before);
 const singapore = Harbour.plan({...scene,port:'singapore'},layouts);
 assert.equal(singapore.layout,layouts.ports.singapore);
 assert.equal(singapore.actions.length,7);
-assert.match(Harbour.markup(singapore,{u:'/singapore.webp'},String,'Singapore'), /aria-label="Singapore harbour"/);
+const summaryMarkup = Harbour.markup(singapore,{u:'/singapore.webp'},String,'Singapore');
+assert.match(summaryMarkup, /aria-label="Singapore harbour"/);
+assert.match(summaryMarkup, /preserveAspectRatio="xMidYMid slice"/);
+assert.doesNotMatch(summaryMarkup, /<image /, 'the settlement uses the same harbour painting once, as its full-stage backdrop');
+const arrivalMarkup = Harbour.markup(Harbour.plan({...scene,port:'singapore',kind:'arrival'},layouts),
+  {u:'/singapore.webp'},String,'Singapore');
+assert.match(arrivalMarkup, /<image href="\/singapore.webp"/);
 assert.deepEqual(Object.keys(layouts.ports).sort(),
   ['bangkok','batavia','calcutta','foochow','hongkong','manila','nagasaki','saigon','shanghai','singapore']);
 assert.equal(new Set(Object.values(layouts.ports).map(layout => layout.mediaId)).size,10);
@@ -52,9 +58,51 @@ for (const type of ['buy','sell']) {
 assert.equal(Harbour.plan({kind:'customs',port:'hongkong',report:{status:'declare'}},layouts).actions[0].from,'customs');
 assert.equal(Harbour.plan({...scene,kind:'arrival'},layouts).arriving,true);
 assert.equal(Harbour.plan({...scene,focus:{}},layouts).ships,0);
+const fleet = {transform:'',setAttribute:(name,value)=>{if(name==='transform')fleet.transform=value;}};
+const harbourStage = {querySelector:selector=>selector==='.harbour-fleet'?fleet:null,querySelectorAll:()=>[]};
+Harbour.animate(harbourStage,plan,2500,false);
+assert.equal(fleet.transform,`translate(${plan.layout.anchors.dock[0]} ${plan.layout.anchors.dock[1]})`,
+  'a fleet staying in port remains at its berth throughout the month');
+const arrivalPlan = Harbour.plan({...scene,kind:'arrival'},layouts);
+Harbour.animate(harbourStage,arrivalPlan,0,false);
+assert.equal(fleet.transform,`translate(${arrivalPlan.layout.anchors.anchorage[0]} ${arrivalPlan.layout.anchors.anchorage[1]})`,
+  'a genuine arrival still begins at the anchorage');
 
 const fs = require('node:fs'), vm = require('node:vm');
 const source = fs.readFileSync(require.resolve('../web/table.js'),'utf8');
+const detailCtx = vm.createContext({
+  D:{ports:{hongkong:{name:'Hong Kong',region:'china',bank:true,warehouse:true,shipyard:true}},
+    goods:{tea:{name:'Tea'},silk:{name:'Silk'}},weather:['Calm','Fair','Squalls','Typhoon']},
+  S:{weather:{china:2},players:[{id:'p1',firm:'Silver Fern',port:'hongkong',ships:3}],crackdown:[],bans:{}},
+  TV:{ports:{hongkong:{prices:{tea:120,silk:80},base:{tea:100,silk:100},shares:{p1:4},total:10}},
+    houses:{p1:{home:'hongkong',captain:'Anthony'}}},
+  esc:String,money:n=>'$'+Number(n).toLocaleString('en-US'),portName:key=>key==='hongkong'?'Hong Kong':key,
+  fact:(label,value)=>label+': '+value
+});
+vm.runInContext(source.slice(source.indexOf('function portVisitRows('),source.indexOf('function stageData(')),detailCtx);
+const details = detailCtx.portDetails('hongkong',{id:'p1',ships:[{},{},{}]},report);
+assert.match(details,/Cargo bought: 20 Tea/);
+assert.match(details,/Cargo sold: 10 Silk/);
+assert.match(details,/1 repair · 1 ship purchase/);
+assert.match(details,/Bank deposits: \$25/);
+assert.match(details,/Bank withdrawals: \$5/);
+assert.match(details,/Port Details/);
+assert.match(details,/Market activity/);
+assert.match(details,/Tea/);
+assert.match(details,/Fleet at quay/);
+assert.match(details,/Shipyard/);
+assert.match(details,/Silver Fern/);
+assert.match(details,/Harbour shares/);
+const directorSource = fs.readFileSync(require.resolve('../web/table-director.js'),'utf8');
+assert.match(directorSource,/kind: 'arrival'[\s\S]{0,160}duration: 7500/,
+  'arrival business remains on screen long enough to read');
+const Director = require('../web/table-director.js');
+let now = 1000, shownScene = null;
+const director = new Director(next => { shownScene = next; }, () => now);
+director.enqueue('arrival-test',[{kind:'arrival',duration:7500}],7);
+director.tick();
+assert.equal(shownScene.kind,'arrival');
+assert.equal(director.until-now,7500,'an explicit arrival hold is not shortened to the generic quick-scene hold');
 const warnings = [];
 const stage = {hidden:false};
 const classes = {};

@@ -90,6 +90,9 @@ assert.equal(received.length,1,'unhiding preserves a manual pause');
 live.pause();
 now+=1; live.tick();
 assert.equal(live.current.kind,'departure');
+live.skip();
+assert.equal(live.current.kind,'voyage');
+assert.equal(live.current.duration,6500,'the voyage keeps its configured travel hold');
 assert.equal(live.checkpoint(),0,'a reload recovers the incomplete journal group');
 
 for (const months of [20,120,240]) {

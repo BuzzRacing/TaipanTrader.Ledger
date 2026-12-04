@@ -43,6 +43,12 @@ const tag = Motion.fleetTag(fleet,tagSize,chart,[],[],null,1);
 assert.ok(tag.box.bottom < fleet.top);
 assert.equal(tag.b.y,fleet.top,'the leader attaches to the edge of the fleet');
 const moved = {...fleet,left:fleet.left+40,right:fleet.right+40};
+const port = {left:1239,right:1262,top:118,bottom:141};
+const arrivingFleet = {left:1026,right:1300,top:68,bottom:186};
+const destination = Motion.fleetTag(port,{width:96,height:36},{width:1385,height:831},[arrivingFleet],[],null,1,true);
+assert.ok(destination.box.bottom < arrivingFleet.top || destination.box.top > arrivingFleet.bottom ||
+  destination.box.left > arrivingFleet.right || destination.box.right < arrivingFleet.left,
+  'the destination name can move beyond an arriving formation while its leader keeps the port anchor');
 const eased = Motion.fleetTag(moved,tagSize,chart,[],[],tag.box,.25);
 assert.equal(eased.box.left-tag.box.left,10,'the tag trails the movement of its fleet');
 assert.ok(eased.b.x>tag.b.x,'the leader follows the fleet even while the tag trails');
@@ -61,15 +67,24 @@ vm.runInContext(choose,context);
 assert.equal(context.chooseArt('gamemaster','host','one'),dedicated,'explicit Table host art survives its shared wallpaper role');
 assert.equal(context.chooseArt('gamemaster','unknown','one'),portrait,'unrelated wide paintings stay out of the figure slot');
 context.Media.items=()=>[wide,portrait];
-assert.equal(context.chooseArt('gamemaster','host','one').u,'/assets/table/bundled.webp','completed Table art remains available when the gallery lacks its tags');
+assert.equal(context.chooseArt('gamemaster','host','two').u,'/assets/table/bundled.webp','completed Table art remains available when the gallery lacks its tags');
 context.Media.items=(_kind,_who,_role,_video,slot)=>slot==='wallpaper'?[dedicated,wide]:[portrait];
 assert.equal(context.chooseArt('gamemaster','host','one'),dedicated,'explicit Table art is requested from the library wallpaper slot');
 const mayor={t:'image',u:'mayor.webp',r:['mayor'],p:true},otherMayor={t:'image',u:'other-mayor.webp',r:['mayor']};
 context.Media.items=()=>[otherMayor,mayor];
 assert.equal(context.chooseArt('mayor','happy','arrival','singapore',{kind:'arrival'}),mayor,'arrival respects the port primary Mayor portrait');
+const adultOne={t:'image',u:'adult-one.webp',r:['portrait'],nsfw:true};
+const adultTwo={t:'image',u:'adult-two.webp',r:['happy'],nsfw:true};
+context.Media.family=()=>false;
+context.Media.items=()=>[portrait,adultOne,adultTwo,wide];
+assert.equal(context.chooseArt('gamemaster','host','adult:first'),adultOne,'local clean host art does not override eligible NSFW portraits');
+assert.equal(context.chooseArt('gamemaster','host','adult:first'),adultOne,'portrait remains stable throughout the scene');
+assert.equal(context.chooseArt('gamemaster','host','adult:second'),adultTwo,'subsequent scenes rotate through eligible portraits');
+context.Media.family=()=>true;
+assert.equal(context.chooseArt('gamemaster','host','adult:second').u,'/assets/table/bundled.webp','family change invalidates the adult selection immediately');
 const presentation=vm.createContext({scene:{kind:'arrival',port:'singapore',key:'arrival'},TV:{focus:{}},S:{turn:1},VS:{},T:{},D:{},tableArt:{personas:{}},
   TableDetails:require('../web/table-details.js'),
-  characterOf:()=> 'mayor',portName:key=>key,whoOf:()=>({name:'Mayor'}),chooseArt:()=>mayor,
+  characterOf:()=> 'mayor',portName:key=>key,whoOf:()=>({name:'Mayor'}),chooseArt:()=>mayor,portDetails:()=>'<p>Port Details</p>',
   Media:{choose:(_kind,_subjects,role,options)=>{assert.equal(options.strict,true,'arrival artwork never takes a broad role fallback');return role==='banner'?{u:'singapore-harbour.webp'}:null;}}});
 vm.runInContext(source.slice(source.indexOf('function stageData('),source.indexOf('function camera(')),presentation);
 assert.equal(presentation.stageData().backdrop.u,'singapore-harbour.webp','an absent arrival painting uses the actual port panorama');

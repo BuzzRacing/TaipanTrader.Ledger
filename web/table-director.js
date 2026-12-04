@@ -22,7 +22,8 @@ class TableDirector {
     const created = this.clock();
     const scenes = beats.map((b, i) => ({ ...b, key: key + ':' + i, sequence: key, beatIndex: i, beatCount: beats.length,
       priority, created, quick: QUICK_SCENES.has(b.kind),
-      duration: QUICK_SCENES.has(b.kind) ? TABLE_HOLD : b.duration || Math.min(TABLE_HOLD, Math.max(3400, 1600 + (b.text || '').length * 40)) }));
+      duration: b.duration || (QUICK_SCENES.has(b.kind) ? TABLE_HOLD :
+        Math.min(TABLE_HOLD, Math.max(3400, 1600 + (b.text || '').length * 40))) }));
     if (category.startsWith('round:')) this.queue = this.queue.filter(g => g.category !== category);
     if (this.current?.kind === 'chapter' && priority >= 6) this.until = 0;
     if (priority >= 8 && this.group && this.group.priority < 6 && this.group.n == null) {
@@ -198,7 +199,7 @@ class TableDirector {
         const origin = this.travel?.pid === e.pid && this.travel?.dest === shot.port ? this.travel.origin : null;
         this.enqueue('arrival:' + e.n, [
           { ...this.host('gm.arrival', shot, e.bridge), kind: 'landfall', from: origin },
-          { ...shot, kind: 'arrival', who: 'mayor', mood: 'happy', text: e.welcome || '', clips: e.clips || [], duration: 6500 }
+          { ...shot, kind: 'arrival', who: 'mayor', mood: 'happy', text: e.welcome || '', clips: e.clips || [], duration: 7500 }
         ], 7);
       } else if (type === 'customs_open' && report) this.customs(report, shot, e.clips || []);
       else if (type === 'customs_declare' && report) this.customs(report, shot, e.clips || [], e.text, e.bridge);
@@ -286,7 +287,9 @@ class TableDirector {
     }
     this.current = this.group.scenes.shift();
     this.current.fast = this.catchUp === 2;
-    if (this.current.fast) this.current.duration = Math.min(2800, this.current.duration);
+    if (this.current.fast && !['arrival', 'port-visit', 'legend'].includes(this.current.kind)) {
+      this.current.duration = Math.min(2800, this.current.duration);
+    }
     this.current.startedAt = this.clock();
     this.until = this.clock() + this.current.duration;
     this.show(this.current);

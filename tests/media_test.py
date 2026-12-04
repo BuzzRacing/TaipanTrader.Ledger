@@ -31,7 +31,9 @@ try:
     clip = media.add_bytes(b"\x00" * 64, ".mp4", "persona", "bosun", ["speaking"], (), False, "upload")
     assert clip["type"] == "video" and safe["url"].startswith("/media/persona/bosun/")
     cfg["content"]["rating"] = "historical"
-    assert len(media.public(cfg)["items"]["persona"]["bosun"]) == 3
+    pub = media.public(cfg)["items"]["persona"]["bosun"]
+    assert len(pub) == 3
+    assert {i["id"] for i in pub if i.get("nsfw")} == {first["id"]}
     cfg["content"]["rating"] = "family"
     pub = media.public(cfg)["items"]["persona"]["bosun"]
     assert {i["id"] for i in pub} == {safe["id"], clip["id"]}, pub

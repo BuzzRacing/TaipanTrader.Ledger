@@ -38,6 +38,7 @@ class HarborViewTests(unittest.TestCase):
             self.game.s["phase"] = phase
             feed = harbor_view.view(self.game, ["p1"], seat)
             self.assertNotIn("focus", feed)
+            self.assertNotIn("current_visit", feed)
             self.assertNotIn("voice", feed)
             self.assertIsNone(feed["state"]["me"])
         self.game.s["phase"] = "port"
@@ -100,6 +101,27 @@ class HarborViewTests(unittest.TestCase):
         visit = harbor_view.port_visit(self.game,departure,rows)
         self.assertEqual(visit["bank"],[100,350])
         self.assertEqual(visit["bank_moves"],{"deposit":100,"withdraw":40})
+
+    def test_live_port_ledger_only_counts_actions_since_arrival(self):
+        seat = self.game.view("p1", ["p1"])
+        port = seat["me"]["port"]
+        rows = [
+            dict(n=1, type="buy", pid="p1", port=port, good="tea", qty=99),
+            dict(n=2, type="arrived", pid="p1", port=port),
+            dict(n=3, type="buy", pid="p1", port=port, good="tea", qty=5),
+            dict(n=4, type="sell", pid="p1", port=port, good="silk", qty=3),
+            dict(n=5, type="repair", pid="p1", port=port),
+            dict(n=6, type="bank", pid="p1", port=port, bank=[100, 150]),
+            dict(n=7, type="bank", pid="p1", port=port, bank=[150, 130]),
+        ]
+        with patch.object(journal, "_cur", {"gid": self.game.s["game_id"], "n": 7}), \
+             patch.object(journal, "_recent", rows):
+            visit = harbor_view.view(self.game, ["p1"], seat)["current_visit"]
+        self.assertEqual((visit["port"], visit["start"]), (port, 2))
+        self.assertEqual(visit["buy"], {"tea": 5})
+        self.assertEqual(visit["sell"], {"silk": 3})
+        self.assertEqual(visit["counts"]["repair"], 1)
+        self.assertEqual(visit["bank_moves"], {"deposit": 50, "withdraw": 20})
 
     def test_table_endpoint_resumes_after_a_disconnect(self):
         game = self.game

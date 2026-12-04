@@ -85,7 +85,9 @@ const TableHarbour = {
       return route + tokens;
     }).join('');
     const fleet = plan.ships ? `<g class="harbour-fleet" aria-label="Recorded fleet, ${plan.ships} ships">${boat}<text y="48">${plan.ships} ${plan.ships === 1 ? 'ship' : 'ships'}</text></g>` : '';
-    return `<svg viewBox="0 0 ${layout.width} ${layout.height}" role="img" aria-label="${escape(portName)} harbour"><image href="${escape(art.u)}" width="${layout.width}" height="${layout.height}"/><g class="harbour-work">${markers}${moves}${fleet}</g></svg>`;
+    const painting = plan.summary ? '' : `<image href="${escape(art.u)}" width="${layout.width}" height="${layout.height}"/>`;
+    const fit = plan.summary ? 'xMidYMid slice' : 'xMidYMid meet';
+    return `<svg viewBox="0 0 ${layout.width} ${layout.height}" preserveAspectRatio="${fit}" role="img" aria-label="${escape(portName)} harbour">${painting}<g class="harbour-work">${markers}${moves}${fleet}</g></svg>`;
   },
   fit(stage, plan) {
     const bounds = stage.getBoundingClientRect();
@@ -97,8 +99,9 @@ const TableHarbour = {
   animate(stage, plan, elapsed, reduced) {
     const fleet = stage.querySelector('.harbour-fleet');
     if (fleet) {
-      const action = {from: plan.arriving ? 'anchorage' : 'dock', to: 'dock'};
-      const point = this.position(action, plan.layout, elapsed, plan.duration, 0, reduced);
+      const point = plan.arriving ?
+        this.position({from: 'anchorage', to: 'dock'}, plan.layout, elapsed, plan.duration, 0, reduced) :
+        {x: plan.layout.anchors.dock[0], y: plan.layout.anchors.dock[1]};
       fleet.setAttribute('transform', `translate(${point.x} ${point.y})`);
     }
     stage.querySelectorAll('.harbour-prop').forEach(prop => {

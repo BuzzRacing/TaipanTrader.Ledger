@@ -22,7 +22,10 @@
     // Videos (Anthony, 20 Nov 2026): the Make video panel and the side-by-side Compare of a clean + NSFW pair.
     vid: { open: false, src: "", partner: "", pair: true, motion: "", clean: "", preset: "idle", count: 2, tags: "" },
     cmp: "",
+    // The grid draws PAGE tiles at a time. A change of filter or sort (pageKey) starts again; reveal is an item that must be drawn.
+    limit: 0, pageKey: "", reveal: "",
   };
+  const PAGE = 100;
   const $ = id => document.getElementById(id);
   const e = s => esc(s);
   const KIND_ORDER = ["persona", "captain", "rank", "house", "port", "ship", "cargo", "service", "scene", "brand", "reference", "other"];
@@ -400,7 +403,7 @@
     const want = byId(new URLSearchParams(location.search).get("item"));
     if (want) {
       M.kind = want.kind; M.subject = ""; M.role = ""; M.port = ""; M.job = ""; M.type = ""; M.nsfw = ""; M.review = false; M.tag = ""; M.motion = ""; M.q = ""; M.cov = false;
-      M.sel = new Set([want.id]); M.last = want.id;
+      M.sel = new Set([want.id]); M.last = M.reveal = want.id;
       history.replaceState(null, "", location.pathname + location.hash);
     }
     if (!M.rulesDraft) M.rulesDraft = { rules: clone(res.rules), options: clone(res.options) };
@@ -1267,6 +1270,19 @@
       <button type="button" class="link" data-mlbulk="none">clear selection</button></div>`;
   }
 
+  function grid(list) {
+    const key = JSON.stringify([M.kind, M.subject, M.role, M.port, M.job, M.type, M.nsfw, M.review, M.tag, M.motion, M.q, M.sort]);
+    if (key !== M.pageKey) { M.pageKey = key; M.limit = PAGE; }
+    if (M.reveal) {
+      const at = list.findIndex(i => i.id === M.reveal);
+      if (at >= M.limit) M.limit = Math.ceil((at + 1) / PAGE) * PAGE;
+      M.reveal = "";
+    }
+    const left = list.length - M.limit;
+    const tiles = list.slice(0, M.limit).map(tile).join("") || `<p class="muted ml-empty">Nothing matches. Clear a filter, upload, or press + New to generate.</p>`;
+    return tiles + (left > 0 ? `<div class="ml-more"><button type="button" data-mlshowmore="1">Show ${Math.min(PAGE, left)} more</button><span class="muted">${M.limit} of ${list.length} shown</span></div>` : "");
+  }
+
   function render() {
     if (!M.lib) {
       if (!M.loading) setTimeout(() => load(), 0);
@@ -1292,7 +1308,7 @@
           ${toolbar()}${chips()}${uploadBar()}${comparePanel()}${abPanel()}${rulesPanel()}${bulk()}
           ${recipesPanel()}${M.cov ? coverage() : ""}
           <div class="ml-body${M.sel.size === 1 ? " with-detail" : ""}${CFG.content.rating === "family" ? " ml-family" : ""}"${M.cov ? " hidden" : ""}>
-            <div class="ml-grid d-${M.density}">${list.map(tile).join("") || `<p class="muted ml-empty">Nothing matches. Clear a filter, upload, or press + New to generate.</p>`}</div>
+            <div class="ml-grid d-${M.density}">${grid(list)}</div>
             ${detail()}</div>
         </div>
         ${drawer()}
@@ -1376,6 +1392,7 @@
     const el = t.closest("[data-mlquickdel],[data-mlquickok],[data-mlquickredo],[data-mlvidfrom],[data-mlkind],[data-mlsubject],[data-mlitem],button");
     if (!el) return;
     const d = el.dataset;
+    if (d.mlshowmore) { M.limit += PAGE; return redraw(); }
     if (d.mlnav) { M.navMin = !M.navMin; try { localStorage.setItem("ml.navmin", M.navMin ? "1" : "0"); } catch (_) {} return redraw(); }
     if (d.mlrailtoggle) { M.railOpen = !M.railOpen; try { localStorage.setItem("ml.rail", M.railOpen ? "1" : "0"); } catch (_) {} return redraw(); }
     if (d.mldens) { M.density = d.mldens; try { localStorage.setItem("ml.density", M.density); } catch (_) {} return redraw(); }
@@ -1943,7 +1960,7 @@
       if (r) { M.kind = r.kind; M.rec = { open: true, draft: clone(r), busy: false, prog: "" }; }
     }
     const it = want.item && byId(want.item);
-    if (it) { M.kind = it.kind; M.sel.add(it.id); M.last = it.id; }
+    if (it) { M.kind = it.kind; M.sel.add(it.id); M.last = M.reveal = it.id; }
   }
 
   window.SeaTraderMedia = {

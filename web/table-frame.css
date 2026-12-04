@@ -90,6 +90,8 @@
 .hv-fleet-label{position:absolute;top:0;left:0;visibility:hidden;display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 10px;max-width:min(340px,46%);padding:5px 12px;color:#382412;border:1px solid #7c5227;border-radius:3px;background:linear-gradient(#f5daa1,#c99c56);box-shadow:inset 0 0 0 1px #f9e1ab,0 3px 9px #091917a8;font:19px var(--serif,Georgia,serif)}
 .hv-fleet-label strong{overflow-wrap:anywhere}
 .hv-fleet-label span{font:16px var(--sans,Georgia,serif);white-space:nowrap}
+.hv-destination-label{position:absolute;top:0;left:0;visibility:hidden;max-width:46%;padding:4px 10px;color:#382412;background:#f8e4af;border:1px solid #ac7a37;border-radius:4px;font:19px var(--serif,Georgia,serif)}
+.hv-chart.has-destination-callout .destination-port :is(.label-bg,.label-leader,.port-name){visibility:hidden}
 .hv-pirate-label{border-color:#844538;background:linear-gradient(#f1c990,#c19257)}
 .encounter-wake{fill:none;stroke:#dff6ec;stroke-width:1.9;opacity:.65;stroke-linecap:round}
 #hv-encounter .pirate-course{fill:none;stroke:#ed8469;stroke-width:2;stroke-dasharray:4 5;opacity:.86}
@@ -104,6 +106,7 @@
 .hv-battle-pin path{fill:none;stroke:#ffe6a9;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 #app.travel-chart #hv-route .fleet-wake{stroke-width:1.8;opacity:.62}
 .chart-weather image{opacity:.92}
+.chart-weather.is-obstructing{visibility:hidden}
 .chart-weather-label rect{fill:#e7c787;stroke:#734a22;stroke-width:2;filter:drop-shadow(0 3px 4px #122228)}
 #hv-sky .chart-weather-label text{fill:#342312;stroke:none;text-anchor:middle;font:700 17px Georgia,serif;letter-spacing:.08em;text-transform:uppercase}
 #hv-sky .chart-weather-label .chart-weather-region{font:12px Georgia,serif;letter-spacing:0;text-transform:none}
@@ -113,12 +116,157 @@
   #app.travel-chart #hv-persona{left:0;right:auto;width:24%}
   #app.travel-chart #hv-persona .figure{mask-image:linear-gradient(270deg,transparent,#000 37%)}
   #app.travel-chart .hv-story{left:36px;right:auto;width:calc(var(--w)*.225)}
+  #app:not(.travel-chart,.battle-stage,.is-harbour,.is-duet) .hv-board{left:auto;right:32px;width:74%}
+  #app:not(.travel-chart,.battle-stage,.is-harbour,.is-duet) #hv-persona{left:0;right:auto;width:24%}
+  #app:not(.travel-chart,.battle-stage,.is-harbour,.is-duet) #hv-persona .figure{mask-image:linear-gradient(270deg,transparent,#000 37%)}
+  #app:not(.travel-chart,.battle-stage,.is-harbour,.is-duet) .hv-story{left:36px;right:auto;width:calc(var(--w)*.225)}
+  #app:not(.travel-chart,.battle-stage,.is-harbour,.is-duet) #hv-harbor{left:0;right:auto;width:24%;mask-image:linear-gradient(270deg,transparent,#000b 55%)}
+  #app:not(.travel-chart,.battle-stage,.is-harbour,.is-duet) .hv-milestone{left:auto;right:36px;width:calc(var(--w)*.225)}
+  #app[data-scene=chapter] .hv-story{transform:none}
 }
 @media(max-aspect-ratio:3/2){
-  #app:is(.travel-chart,.battle-stage) .hv-board{--chart-rail:12px;top:98px;width:min(calc(var(--w) - 64px),calc((var(--h) - 210px)*.8))}
+  #app{--stacked-chart-bottom:calc(98px + min((var(--w) - 64px)*.6,(var(--h) - 244px)*.48))}
+  #app:is(.travel-chart,.battle-stage){--travel-chart-width:min(calc(var(--w) - 64px),calc((var(--h) - 210px)*.8))}
+  #app.travel-chart{--stacked-chart-bottom:calc(112px + var(--travel-chart-width)*.6)}
+  #app:is(.travel-chart,.battle-stage) .hv-board{--chart-rail:12px;top:98px;width:var(--travel-chart-width)}
+  #app:not(.battle-stage,.is-harbour) .hv-board{z-index:6}
+  #app:not(.battle-stage,.is-harbour) .hv-persona{top:calc(var(--stacked-chart-bottom) + 8px);height:auto}
+  #app:not(.battle-stage,.is-harbour) .hv-persona .figure{mask-image:linear-gradient(180deg,transparent,#000 18%)}
+  #app:not(.battle-stage,.is-harbour) .hv-story{max-height:calc(var(--h) - var(--stacked-chart-bottom) - 165px);overflow:auto}
+  #app[data-scene=chapter] .hv-story{top:calc(var(--stacked-chart-bottom) + 24px);left:50%;right:auto}
+  #app:not(.battle-stage,.is-harbour) .hv-milestone{top:calc(var(--stacked-chart-bottom) + 20px);max-height:32%}
   #app:is(.travel-chart,.battle-stage) .hv-chart-fittings i{width:70px}
   #app.battle-stage .hv-board{transform:scale(.48)}
   #app.battle-stage .hv-chart-fittings i{width:104px}
   .hv-fleet-label{font-size:18px;padding:5px 8px}
   .hv-fleet-label span{font-size:15px}
 }
+
+.hv-table{
+  --show-gold:#e1b760;
+  --show-gold-bright:#ffe0a0;
+  background:
+    radial-gradient(ellipse at 22% 18%,#a04c2526,transparent 38%),
+    linear-gradient(90deg,#160b08 0 25%,#24130d 38%,#120907 100%);
+}
+.hv-table .hv-light{
+  background:
+    radial-gradient(ellipse at 16% 26%,#ffc36922,transparent 36%),
+    linear-gradient(90deg,transparent 0 21%,#05030270 29%,transparent 48%),
+    linear-gradient(0deg,#050302ed,transparent 31%);
+}
+.hv-table .hv-frame{
+  border-color:var(--show-gold);
+  outline-color:#6d411f;
+  box-shadow:inset 0 0 0 3px #120705,inset 0 0 0 5px #a36e3266,0 0 18px #000;
+}
+.hv-frame i{filter:drop-shadow(0 2px 2px #000)}
+
+.hv-table .hv-context{
+  top:18px;left:38px;right:38px;height:58px;
+  border:1px solid #9b6b35;border-inline:0;
+  background:
+    linear-gradient(90deg,transparent,#35180ff0 8%,#1c0c09f8 50%,#35180ff0 92%,transparent),
+    repeating-linear-gradient(90deg,transparent 0 58px,#e6b96b12 59px 60px);
+  box-shadow:inset 0 1px #f4cc7e44,inset 0 -1px #0d0504,0 6px 16px #0007;
+  font-family:var(--serif,Georgia,serif);
+  font-weight:700;
+  letter-spacing:.14em;
+}
+.hv-table .hv-context::before,.hv-table .hv-context::after{
+  content:'✦';position:absolute;top:15px;color:var(--show-gold);font-size:22px;text-shadow:0 2px 3px #000;
+}
+.hv-table .hv-context::before{left:8px}.hv-table .hv-context::after{right:8px}
+#hv-location{color:#ffe5ad;font-size:25px;text-shadow:0 2px 5px #000}
+#hv-date,#hv-phase{padding-inline:24px;font-size:18px}
+
+#app:is(.travel-chart,.battle-stage) .hv-board,
+#app:not(.travel-chart,.battle-stage,.is-harbour,.is-duet) .hv-board{top:92px}
+#app:is(.travel-chart,.battle-stage) .hv-board-edge,
+#app:not(.travel-chart,.battle-stage,.is-harbour,.is-duet) .hv-board-edge{
+  border-color:#f1c878;
+  background:linear-gradient(145deg,#f1ca7c,#73451f 18%,#3d2212 48%,#d79b4c 78%,#6e401c);
+  box-shadow:0 0 0 2px #2b160b,0 0 0 5px #b8803f,0 18px 44px #000c,
+    inset 0 0 0 2px #ffe2a3,inset 0 0 0 7px #4b2914;
+}
+.hv-table .hv-chart{
+  background:#0b3e42;
+  box-shadow:inset 0 0 70px #001b1fc7,inset 0 0 0 2px #1c0d07;
+}
+.hv-table .hv-chart::before{
+  content:'';position:absolute;inset:0;z-index:7;pointer-events:none;
+  box-shadow:inset 0 0 54px #06120fa8,inset 0 0 0 1px #f5cb7855;
+  background:linear-gradient(118deg,#ffe8a00a,transparent 24% 76%,#07120f25);
+}
+.hv-chart-fittings i{filter:sepia(.15) saturate(1.15) drop-shadow(0 3px 3px #160a05)}
+
+.hv-chart .painted-chart .port .label-bg{
+  fill:#f5d99a;stroke:#7b4b20;stroke-width:1.5;filter:drop-shadow(0 3px 3px #061b1ca8);
+}
+.hv-chart .painted-chart .port .port-name{fill:#2c1a0d;font-weight:700}
+.hv-table:not(:is([data-scene=host],[data-scene=chapter])) #hv-chart-base .port{opacity:.1}
+.hv-table:not(:is([data-scene=host],[data-scene=chapter])) #hv-chart-base .port.shot-port{opacity:1}
+#hv-sky .plaque{fill:#e8cc8ed9;stroke:#7a4b22;stroke-width:1.4;filter:drop-shadow(0 3px 4px #06191b99)}
+#hv-sky .sea-wx{font:700 12px var(--serif,Georgia,serif);fill:#342414;letter-spacing:.05em;text-transform:uppercase}
+#hv-sky .sea-name{font:italic 10px var(--serif,Georgia,serif);fill:#49351f}
+#app.travel-chart #hv-route .course{stroke:var(--show-gold-bright);stroke-width:2.35;stroke-dasharray:10 8;filter:drop-shadow(0 2px 2px #0d2624)}
+#app.travel-chart #hv-route .traveller{filter:drop-shadow(0 0 4px #ffe29a) drop-shadow(0 3px 3px #071513)}
+
+@media(min-aspect-ratio:151/100){
+  #app.travel-chart #hv-persona,
+  #app:not(.travel-chart,.battle-stage,.is-harbour,.is-duet) #hv-persona{
+    top:92px;width:26%;height:calc(var(--h) - 220px);overflow:hidden;
+  }
+  #app.travel-chart #hv-persona .figure,
+  #app:not(.travel-chart,.battle-stage,.is-harbour,.is-duet) #hv-persona .figure{
+    width:112%;margin-left:-6%;object-fit:cover;object-position:center top;
+    mask-image:linear-gradient(270deg,transparent 0,#000 15%,#000 86%,transparent 100%),linear-gradient(0deg,transparent 0,#000 14%);
+    mask-composite:intersect;
+    filter:drop-shadow(12px 16px 22px #000b) saturate(1.04) contrast(1.03);
+  }
+  #app.travel-chart .hv-story,
+  #app:not(.travel-chart,.battle-stage,.is-harbour,.is-duet) .hv-story{
+    left:34px;right:auto;bottom:125px;width:calc(var(--w)*.235);box-sizing:border-box;
+  }
+}
+.hv-table .hv-story{
+  padding:30px 22px 20px;
+  border:0;border-bottom:1px solid #d5aa5e;
+  background:linear-gradient(0deg,#100705f5 0,#1e0d09e8 56%,#1b0b08a8 82%,transparent);
+  box-shadow:0 13px 26px #0008;
+  text-shadow:0 2px 6px #000;
+}
+.hv-table .hv-story::before{
+  display:block;content:'';left:18px;right:18px;top:auto;bottom:0;height:2px;
+  background:linear-gradient(90deg,transparent,var(--show-gold),#ffe7aa,var(--show-gold),transparent);
+}
+.hv-speaker{
+  display:table;max-width:92%;margin:-18px auto 14px;padding:5px 20px 6px;
+  color:#ffe5ad;border:1px solid #d2a456;border-radius:2px;
+  background:linear-gradient(#542416,#28100b);box-shadow:inset 0 0 0 2px #160806,0 4px 9px #0008;
+  font:700 20px/1.1 var(--serif,Georgia,serif);letter-spacing:.04em;text-align:center;
+}
+.hv-table .hv-story blockquote{font-family:var(--serif,Georgia,serif);font-style:italic;line-height:1.27}
+.hv-story .facts{justify-content:center;border-top-color:#d5aa5e70}
+.hv-story .facts>span{padding-inline:10px}
+.hv-story .facts>span+span{border-inline-start:1px solid #d5aa5e55}
+
+.hv-table .hv-ledger{
+  left:34px;right:34px;bottom:22px;height:70px;padding-inline:25px;
+  border:1px solid #9d6a34;border-inline:0;
+  background:linear-gradient(180deg,#36180ff5,#190a07fa 55%,#2b120df7);
+  box-shadow:inset 0 1px #f4c97844,inset 0 -1px #0a0302,0 -8px 24px #0008;
+  font-family:var(--serif,Georgia,serif);letter-spacing:.035em;
+}
+.hv-ledger .house{font-variant:small-caps;letter-spacing:.08em;font-weight:700}
+.hv-ledger .worth{font-weight:700;color:#ffe0a0;text-shadow:0 0 12px #d3993840}
+
+.hv-table .hv-controls{right:48px;bottom:100px;gap:7px;opacity:.18}
+.hv-table .hv-controls:hover,.hv-table .hv-controls:focus-within{opacity:1}
+.hv-table .hv-controls button{
+  width:39px;height:39px;min-width:39px;padding:0;border-radius:50%;font-size:0;
+  border:1px solid #c89b50;background:#190b08e8;box-shadow:inset 0 0 0 2px #3c2113,0 3px 8px #0008;
+}
+.hv-table .hv-controls button::before{font:700 17px/1 var(--serif,Georgia,serif);color:#f4d48f}
+#hv-pause::before{content:'Ⅱ'}#hv-skip::before{content:'»'}#hv-board::before{content:'◇'}
+#hv-linger::before{content:'●';font-size:12px}.hv-table #hv-sound::before{content:'♫'}#hv-quit::before{content:'×';font-size:22px}

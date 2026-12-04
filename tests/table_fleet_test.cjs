@@ -21,4 +21,6 @@ for (const [count, shown] of [[0,0],[1,1],[4,1],[5,2],[8,2],[9,3],[12,3],[13,4],
 assert.deepEqual(motion.fleetRepresentatives(mixed,classes).map(ship=>ship.type),['custom','clipper','countryship','gunboat']);
 assert.equal(mixed[0].type,'clipper','selection leaves the recorded fleet order intact');
 assert.equal(motion.fleetRepresentatives(mixed.slice(-4),classes)[0].type,'custom','the flagship leads even when there is only one slot');
+assert.equal(motion.fleetRepresentatives(mixed.slice(0,3),classes,4).length,3,'under sail, a three-ship fleet shows three ships');
+assert.equal(motion.fleetRepresentatives(mixed,classes,4).length,4,'a large fleet still uses representative ships');
 console.log('Fleet formation: stable aftermath slots, one marker per four ships and flagship priority passed');

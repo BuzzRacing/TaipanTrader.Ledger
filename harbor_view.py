@@ -56,6 +56,8 @@ def view(game, present=(), seat_view=None, resume=None):
         out["focus"] = {k: me.get(k) for k in fields}
         out["voice"] = snapshot.get("voice") or {}
         out["campaign"] = campaign(game, me["id"])
+        if s["phase"] == "port":
+            out["current_visit"] = current_visit(game, out["focus"])
     if resume is None:
         out["events"] = story_events(game, lvl)
     else:
@@ -147,6 +149,16 @@ def story_rows(game, recent):
 
 VISIT_KINDS = {"buy_lot": "buy", "buy_ship": "ship", "buy_gun": "guns", "buy_cannon": "guns", "fill_cannons": "guns"}
 VISIT_ACTIONS = {"buy", "sell", "bank", "loan", "shares", "repair", "ship", "guns", "dues", "gift"} | VISIT_KINDS.keys()
+
+
+def current_visit(game, focus):
+    port = focus["port"]
+    with journal._lock:
+        if port not in engine.PORTS or not journal._cur or journal._cur.get("gid") != game.s.get("game_id"):
+            return None
+        end = journal._cur["n"] + 1
+        recent = list(journal._recent)
+    return port_visit(game, {"pid": focus["id"], "origin": port, "n": end, "focus": focus}, recent)
 
 
 def port_visit(game, departure, recent):
