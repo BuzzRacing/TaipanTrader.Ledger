@@ -675,7 +675,8 @@ function womanList(subs, role) {
 var NAMED_WOMEN = ["mayor", "shipmaster"];
 function stageWomanHtml(port, role) {
   const tagged = subs => womanList(subs, role);
-  let list = tagged(port);
+  // A Mayor is a cast member: pictures filed under her own persona are hers too.
+  let list = role === "mayor" ? Media.portWoman("mayor_" + port, true) : tagged(port);
   // The Mayor and the Ship master are never borrowed from another port: a stranger would be shown over her name
   // and voice. With none of her own the stage falls back to the port's own banner.
   if (!list.length && !NAMED_WOMEN.includes(role)) list = tagged(Object.keys(D.ports));

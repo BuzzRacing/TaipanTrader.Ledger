@@ -95,6 +95,9 @@
 #hv-encounter .pirate-course{fill:none;stroke:#ed8469;stroke-width:2;stroke-dasharray:4 5;opacity:.86}
 .profile-vessel image{filter:drop-shadow(0 2px 2px #142321c9)}
 .profile-vessel.hurt image{filter:saturate(.45) drop-shadow(0 2px 2px #142321c9)}
+.profile-vessel.flagship image{filter:drop-shadow(0 0 3px #efbd58) drop-shadow(0 2px 2px #142321)}
+.profile-vessel.flagship.hurt image{filter:saturate(.45) drop-shadow(0 0 3px #efbd58) drop-shadow(0 2px 2px #142321)}
+.profile-flagship-pennant{fill:#efbd58;stroke:#4c3318;stroke-width:1}
 .profile-outline{fill:#d8b776;stroke:#563524}
 .profile-wake{fill:none;stroke:#eaf6e5;stroke-width:1.55;opacity:.67;stroke-linecap:round}
 .hv-battle-pin circle{fill:#8b3424;stroke:#f0c877;stroke-width:2}

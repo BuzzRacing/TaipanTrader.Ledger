@@ -13,7 +13,7 @@ body.harbor-view{margin:0;height:100vh;overflow:hidden;background:#090705;color:
 .hv-board-edge::before,.hv-board-edge::after{content:'✥';position:absolute;z-index:4;color:#ead098;font-size:29px;text-shadow:1px 2px 2px #000;top:-12px}.hv-board-edge::before{left:-10px}.hv-board-edge::after{right:-10px}
 .hv-chart{position:relative;width:100%;aspect-ratio:5/3;overflow:hidden;background:#173f3a;box-shadow:0 0 0 2px #291b11,inset 0 0 40px #0009}
 #hv-world{position:absolute;inset:0;transform-origin:0 0;transition:transform 2.4s cubic-bezier(.4,0,.2,1)}
-#hv-chart-base{position:absolute;inset:0}.hv-chart .chart{display:block;width:100%;height:100%;border:0;border-radius:0;background:#1d4b46}
+#hv-chart-base{position:absolute;inset:0}.hv-chart .chart{display:block;width:100%;height:100%;border:0;border-radius:0;background:#1d4b46;overflow:visible}
 .hv-chart .chart .sea{fill:#214d48}.hv-chart .chart .land{fill:#b4a16c;stroke:#665735;stroke-width:1.5}.hv-chart .chart .grat{stroke:#b5be8e;opacity:.16}
 .hv-chart .chart .port .label-bg{fill:#f1e3c5e6;stroke:#9a8247}.hv-chart .chart .port .port-name{fill:#302315;font:400 20px var(--serif,Georgia,serif)}
 .hv-chart .chart .port .dot{fill:#f3d98d;stroke:#62451e;stroke-width:2}.hv-chart .chart .port .ring{stroke:#e5c272}.hv-chart .chart .port .pulse{display:none}
@@ -212,6 +212,11 @@ button:focus-visible{outline:3px solid #e9cb85;outline-offset:4px}
 .campaign-visit circle{fill:none;stroke:#b0d5b3;stroke-width:2;opacity:.65}
 .campaign-visit text,.campaign-estate text{text-anchor:middle;fill:#fff;font:10px Georgia,serif;paint-order:stroke;stroke:#12332d;stroke-width:3}
 .campaign-estate path{fill:#c9a34e;stroke:#f4e3b2;stroke-width:1}
+.campaign-contract circle{fill:#b68125;stroke:#ffe7aa;stroke-width:1.5}
+.campaign-contract path{fill:none;stroke:#fff2c4;stroke-width:2;stroke-linecap:round}
+.campaign-favoured path{fill:#17634c;stroke:#b7e2b1;stroke-width:1.5;stroke-linejoin:round}
+.hv-table[data-scene=chapter] .hv-story{left:50%;right:auto;top:40%;bottom:auto;width:max-content;max-width:86%;transform:translateX(-50%);text-align:center;padding:22px 48px;border:1px solid #e4c47f;background:#21170fee;box-shadow:0 12px 30px #0008}
+.hv-table[data-scene=chapter] .hv-story h1{font-size:clamp(36px,calc(var(--w)*.045),78px);margin:0}
 .hv-campaign-caption{position:absolute;left:55px;right:55px;bottom:125px;z-index:7;color:#f0dfb5;font:17px Georgia,serif;text-shadow:0 2px 5px #000;pointer-events:none}
 .aftermath-vessel .aftermath-art{filter:drop-shadow(0 5px 4px #000b)}
 .aftermath-vessel.damaged .aftermath-art{filter:saturate(.4) drop-shadow(0 5px 4px #000b)}
@@ -255,13 +260,11 @@ button:focus-visible{outline:3px solid #e9cb85;outline-offset:4px}
 .hv-table .hv-board-edge{height:100%;padding:0;border:1px solid #c9a34e66;background:#173f3a;box-shadow:0 16px 40px #0009;box-sizing:border-box}
 .hv-table.is-story .hv-board-edge,.hv-table.is-duet .hv-board-edge{padding:0}
 .hv-table .hv-chart{height:100%;aspect-ratio:auto}
-.hv-table .hv-chart{background-size:cover;background-position:center}
-.hv-table:not([data-scene=host]) #hv-chart-base .port{opacity:.2}
-.hv-table:not([data-scene=host]) #hv-chart-base .port.shot-port{opacity:1}
+.hv-table:not(:is([data-scene=host],[data-scene=chapter])) #hv-chart-base .port{opacity:.2}
+.hv-table:not(:is([data-scene=host],[data-scene=chapter])) #hv-chart-base .port.shot-port{opacity:1}
 .hv-table:not([data-scene=host]) #hv-sky .plaque,
 .hv-table:not([data-scene=host]) #hv-sky .sea-wx,
 .hv-table:not([data-scene=host]) #hv-sky .sea-name{opacity:0}
-.hv-table .hv-chart::before{content:'';position:absolute;inset:0;background:inherit;filter:blur(12px);transform:scale(1.04);pointer-events:none}
 .hv-table .hv-persona,.hv-table.is-story .hv-persona{left:auto;right:0;top:98px;width:calc(var(--w,1920px)*.36);height:calc(var(--h,1080px) - 240px);pointer-events:none}
 .hv-table .hv-persona .figure{-webkit-mask-image:linear-gradient(90deg,transparent,#000 28%);mask-image:linear-gradient(90deg,transparent,#000 28%)}
 .hv-table .hv-story,.hv-table.is-story .hv-story{left:auto;right:44px;width:calc(var(--w,1920px)*.34);bottom:150px}

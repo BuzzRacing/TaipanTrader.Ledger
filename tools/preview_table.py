@@ -131,12 +131,23 @@ def main():
         feed["events"] = []
         f["customs"] = None
         f["jail"] = None
-        if kind == "campaign":
-            feed["campaign"]={"year":18,"home":"hongkong","estate":{"stage":3,"title":"Palace"},"history_available":True,"visits":{"hongkong":28,"singapore":21,"manila":13,"calcutta":8,"batavia":5},"routes":[{"origin":"hongkong","dest":"singapore","count":18},{"origin":"singapore","dest":"calcutta","count":8},{"origin":"hongkong","dest":"manila","count":12},{"origin":"singapore","dest":"batavia","count":5}]}
+        if kind in ("campaign", "campaign-chapter"):
+            year = 19 if kind == "campaign-chapter" and elapsed >= 5 else 18
+            s["turn"] = feed["turn"] = (year - 1) * 12
+            feed["campaign"] = {
+                "year": year, "home": "hongkong", "estate": {"stage": 3, "title": "Palace"},
+                "history_available": True, "visits": {"hongkong": 28, "singapore": 21, "manila": 13, "calcutta": 8, "batavia": 5},
+                "routes": [{"origin": a, "dest": b, "count": 6} for a in engine.PORTS for b in engine.PORTS if a != b],
+                "contracts": {"calcutta": 2, "manila": 1, "singapore": 3},
+                "favoured": ["hongkong", "manila", "singapore"],
+            }
         if kind in ("route", "rough-voyage", "fleet", "protected", "unprotected"):
             if kind == "fleet":
-                f["ships"] = [{"type":key,"name":"Preview " + key,"hull":spec["hull"]*(.35 if i==2 else 1),"guns":0,"cannons":0}
-                              for i,(key,spec) in enumerate(engine.SHIPS.items())][:8]
+                fleet_types = ["clipper", "countryship", "gunboat"] * 5 + ["flagship"]
+                fleet_types = [key if key in engine.SHIPS else f["ships"][0]["type"] for key in fleet_types]
+                f["ships"] = [{"type": key, "name": f"Preview {key} {i + 1}",
+                               "hull": engine.SHIPS[key]["hull"], "guns": 0, "cannons": 0}
+                              for i, key in enumerate(fleet_types)]
             origin = origin if origin in engine.PORTS else "hongkong"
             destination = destination if destination in engine.PORTS else "singapore"
             f["port"] = origin
@@ -157,15 +168,17 @@ def main():
             if elapsed >= 2:
                 feed["events"] = [copy.deepcopy(next(e for e in journey_events if e["type"] == "arrived"))]
                 feed["events"][0]["n"] = 1
-                f["port"] = "singapore"
-                s["players"][0]["port"] = "singapore"
-                if kind == "hongkong-arrival":
-                    f["port"] = s["players"][0]["port"] = "hongkong"
-                    feed["events"][0].update(port="hongkong",focus=copy.deepcopy(f))
-                    feed["events"][0]["welcome"] = "Welcome to Hong Kong, Captain."
-        elif kind in ("hongkong-visit", "singapore-visit"):
+                port = "hongkong" if kind == "hongkong-arrival" else destination
+                port = port if port in engine.PORTS else "singapore"
+                f["port"] = s["players"][0]["port"] = port
+                feed["events"][0].update(port=port, focus=copy.deepcopy(f),
+                                         welcome=f"Welcome to {engine.PORTS[port]['name']}, Captain.")
+        elif kind in ("hongkong-visit", "singapore-visit", "harbour-visit"):
             if elapsed >= 2:
-                origin, destination = ("hongkong", "singapore") if kind == "hongkong-visit" else ("singapore", "hongkong")
+                if kind != "harbour-visit":
+                    origin = "hongkong" if kind == "hongkong-visit" else "singapore"
+                origin = origin if origin in engine.PORTS else "hongkong"
+                destination = "singapore" if origin == "hongkong" else "hongkong"
                 f["port"] = s["players"][0]["port"] = origin
                 f["ships"].append({"type":"clipper","name":"New Dawn","hull":engine.SHIPS["clipper"]["hull"],"guns":0})
                 passage = copy.deepcopy(journey_events[0]["passage"])

@@ -2492,6 +2492,14 @@ def validate(raw):
         if cid not in seeded and cid not in cfg["characters"]:
             cfg["characters"][cid] = copy.deepcopy(cast.CHARACTERS[cid])
         seeded.add(cid)
+    mark, mayors = cast.SEEDED_MAYORS
+    if mark not in seeded:
+        faces = raw.get("port_faces") if isinstance(raw, dict) and isinstance(raw.get("port_faces"), dict) else {}
+        for cid in mayors:
+            if cid not in cfg["characters"]:
+                card = cfg["characters"][cid] = copy.deepcopy(cast.CHARACTERS[cid])
+                port_faces.carry_over(card, (faces.get(card["home_port"]) or {}).get("mayor"), card["home_port"])
+        seeded.add(mark)
     cfg["rules"]["customs"]["seeded"] = sorted(seeded)
     for key, p in ports.items():
         if p.get("officer") not in cfg["characters"]:

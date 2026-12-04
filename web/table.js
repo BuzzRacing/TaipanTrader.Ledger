@@ -314,10 +314,16 @@ function drawPorts(S) {
   update("hv-ports", out.join(""));
 }
 
+let campaignView = null;
 function drawCampaign() {
   const history=TV?.campaign, caption=document.getElementById('hv-campaign-caption');
-  caption.hidden=Boolean(scene || !history);
+  caption.hidden=Boolean((scene && scene.kind !== 'chapter') || !history);
   if (caption.hidden) return update('hv-campaign','');
+  const key = JSON.stringify(history);
+  if (campaignView?.key === key && campaignView.data === D && campaignView.routes === seaRoutes) {
+    update('hv-campaign', campaignView.map);
+    return update('hv-campaign-caption', campaignView.caption);
+  }
   const out=[];
   for(const leg of (history.routes || []).slice(0,12)) {
     if (!Number.isFinite(leg.count) || leg.count<=0) continue;
@@ -329,15 +335,39 @@ function drawCampaign() {
     if (!p || !Number.isFinite(count) || count<=0) continue;
     out.push(`<g class="campaign-visit" transform="translate(${p.x} ${p.y})"><title>${esc(portName(key))}: ${count} visits</title><circle r="${Math.min(31,18+Math.log2(count+1)*3)}"/><text y="-37">${count} ${count===1?'visit':'visits'}</text></g>`);
   }
+  const favoured = new Set(history.favoured || []);
+  for (const [port, point] of Object.entries(D.ports)) {
+    const count = history.contracts?.[port];
+    const seal = Number.isInteger(count) && count > 0;
+    const pennant = favoured.has(port);
+    if (!seal && !pennant) continue;
+    const side = point.x > 890 ? -1 : 1;
+    const x = point.x + side * 32;
+    const y = point.y > 535 ? point.y - 23 : point.y + 29;
+    if (seal) {
+      out.push(`<g class="campaign-contract" transform="translate(${x} ${y})"><title>${esc(portName(port))}: ${count} completed ${count === 1 ? 'contract' : 'contracts'}</title><circle r="9"/><path d="M-4 0l3 3 5-6"/></g>`);
+    }
+    if (pennant) {
+      const flagX = x + (seal ? side * 24 : 0);
+      out.push(`<g class="campaign-favoured" transform="translate(${flagX} ${y})"><title>${esc(portName(port))}: Favoured standing</title><path d="M-6 9V-9H8L4-4 8 1H-6Z"/></g>`);
+    }
+  }
   const home=D.ports[history.home], stage=history.estate?.stage;
   if(home && Number.isInteger(stage) && stage>0 && stage<=3) {
     const wings=stage>=2?'<path d="M-28 8V-7h12v15M16 8V-7h12v15"/>':'';
     const crown=stage===3?'<path d="M-10 -22l-4 -9 9 4 5 -8 5 8 9 -4 -4 9Z"/>':'';
     out.push(`<g class="campaign-estate" transform="translate(${home.x} ${Math.min(565,home.y+67)})"><title>${esc(history.estate.title || 'Estate')}</title><path d="M-16 8v-23L0 -25 16 -15V8ZM-4 8V-4h8V8"/>${wings}${crown}<text y="24">${esc(history.estate.title || '')}</text></g>`);
   }
-  update('hv-campaign',out.join(''));
   const visits=Object.values(history.visits || {}).filter(n=>Number.isFinite(n)&&n>0).length;
-  update('hv-campaign-caption',`Year ${esc(history.year)}${history.history_available?` · ${visits} ports visited · Rings show visits; trails show recorded passages`:''}${stage>0?' · '+esc(history.estate.title || ''):''}`);
+  const markers = [
+    history.history_available ? `${visits} ports visited · Rings show visits · Trails show passages` : '',
+    out.some(mark => mark.startsWith('<g class="campaign-contract"')) ? 'Gold seals mark completed contracts' : '',
+    favoured.size ? 'Green pennants mark Favoured ports' : '',
+    stage>0 ? esc(history.estate.title || '') : ''
+  ].filter(Boolean);
+  campaignView = {key, data:D, routes:seaRoutes, map:out.join(''), caption:[`Year ${esc(history.year)}`, ...markers].join(' · ')};
+  update('hv-campaign',campaignView.map);
+  update('hv-campaign-caption',campaignView.caption);
 }
 
 
@@ -466,6 +496,8 @@ function cargoPanel(entries, label, movement = null) {
 
 function stageData() {
   const s = scene, p = s?.focus || TV.focus, who = characterOf(s), r = s?.report || {};
+  if (s?.kind === 'chapter') return {who, title:`Year ${s.year}`, text:'', facts:'', cargo:'', clips:[],
+    state:s.state, focus:p, location:portName(p?.port)};
   let title = '', text = s?.text || '', facts = '', location = portName(s?.port || p?.port), mood = s?.mood || 'speaking', portLedger = null;
   let clips = (s?.clips || []).filter(Boolean), backdrop = null, full = false, cargo = '';
   const passage = TableDetails.passage(s), receipt = TableDetails.receipt(s);
@@ -606,10 +638,10 @@ function stageData() {
       .filter(([key]) => Number.isInteger(r.counts?.[key]) && r.counts[key] > 0)
       .map(([key, singular, plural]) => r.counts[key] + ' ' + (r.counts[key] === 1 ? singular : plural));
     const workRow = work.length ? fact('Ashore',work.join(' · ')) : '';
-    facts = cargoRows + balances + workRow;
     const bankRows = [['deposit','Bank deposit'],['withdraw','Bank withdrawal']]
       .filter(([key]) => Number.isFinite(r.bank_moves?.[key]) && r.bank_moves[key] > 0)
       .map(([key,label]) => fact(label,money(r.bank_moves[key]))).join('');
+    facts = cargoRows + balances + workRow + bankRows;
     portLedger = `<h1>${esc('Trading · ' + portName(s.port))}</h1>` +
       `<div class="hv-port-ledger-rows">${cargoRows}${workRow}${bankRows}</div>` +
       (balances ? `<div class="hv-port-ledger-balances">${balances}</div>` : '');
@@ -677,10 +709,31 @@ function encounterOrders() {
   return r.beat?.frames?.some(f=>['broadside','enemy_hit','we_are_hit','ship_lost'].includes(f.moment)) ? 'fight' : scene.orders;
 }
 
-function profileShip(art, title = '', hurt = false) {
-  return `<g class="profile-vessel${hurt?' hurt':''}">${title ? `<title>${esc(title)}</title>` : ''}` +
+const SHIP_PROFILES = {
+  junk:[.72,.70], lorcha:[.86,.84], barque:[1,1], clipper:[1.12,.88],
+  indiaman:[1.18,1.12], gunboat:[.95,.60], countryship:[1.26,1.04], flagship:[1.32,1.26]
+};
+
+function profileShip(art, title = '', hurt = false, size = [1,1], flag = false) {
+  const [width, height] = size;
+  const pennant = flag ? '<path class="profile-flagship-pennant" d="M0-16V-36H18L11-31L18-26H0"/>' +
+    '<path class="profile-flagship-pennant" d="M0 5L5 10L0 15L-5 10Z"/>' : '';
+  return `<g class="profile-vessel${hurt?' hurt':''}${flag?' flagship':''}">${title ? `<title>${esc(title)}</title>` : ''}` +
     `<path class="profile-wake" d="M-14-3Q-23-5-31-1M-14 2Q-23 5-34 3M-18 0L-28 1"/>` +
-    `<g class="profile-facing">${art ? `<image href="${esc(art)}" x="-28" y="-36" width="56" height="39"/>` : '<path class="profile-outline" d="M-22-4L22-4 12 2H-13ZM-5-30V-6H14Z"/>'}</g></g>`;
+    `<g class="profile-facing"><g transform="scale(${width} ${height})">${art ? `<image href="${esc(art)}" x="-28" y="-36" width="56" height="39"/>` : '<path class="profile-outline" d="M-22-4L22-4 12 2H-13ZM-5-30V-6H14Z"/>'}${pennant}</g></g></g>`;
+}
+
+function merchantProfiles(ships) {
+  return TableMotion.fleetRepresentatives(ships, D.ships).map(ship => {
+    const spec = D.ships[ship.type];
+    const flagship = TableMotion.isFlagship(ship, D.ships);
+    const title = [ship.name, spec?.name, flagship && spec?.name !== 'Flagship' ? 'Flagship' : ''].filter(Boolean).join(' · ');
+    const roleProfile = spec?.role === 'escort' ? 'gunboat' : spec?.role === 'cargo' ? 'countryship' : 'barque';
+    const size = flagship ? SHIP_PROFILES.flagship :
+      SHIP_PROFILES[Object.hasOwn(SHIP_PROFILES, ship.type) ? ship.type : roleProfile];
+    return profileShip(tableArt.fleetProfiles?.merchant, title,
+      Number.isFinite(ship.hull) && ship.hull < spec?.hull * .5, size, flagship);
+  }).join('');
 }
 
 function moveProfileFleet(group, course, distance) {
@@ -730,12 +783,10 @@ function route() {
   if (!a || !b || !currentCourse) return update('hv-route', '');
   const path = currentCourse.path;
   const ships=Array.isArray(scene.fleetSnapshot) ? scene.fleetSnapshot : [];
-  const art=tableArt.fleetProfiles?.merchant;
   const passage=TableDetails.passage(scene);
   const protection=passage?.protect;
   const pennant = protection > 0 ? `<g class="protection-pennant" role="img" aria-label="Li Yue's protection, ${protection} months recorded at departure"><title>Li Yue's protection · ${protection} months recorded at departure</title><path class="protection-mast" d="M18 -12V-48"/><path class="protection-cloth" d="M18 -48H51L42 -40L51 -32H18Z"/><path class="protection-seal" d="M25 -44L29 -40L25 -36L21 -40Z"/></g>` : '';
-  const fleet=(ships.length ? ships.slice(0,3) : [{}]).map(v=>profileShip(art,v.name || D.ships[v.type]?.name,
-    Number.isFinite(v.hull) && v.hull < D.ships[v.type]?.hull*.5)).join('');
+  const fleet = ships.length ? merchantProfiles(ships) : profileShip(tableArt.fleetProfiles?.merchant);
   const swells=passage?.sea>=2 ? '<g class="sea-swells"><path d="M-65 -18Q-48 -30 -31 -18M31 -18Q48 -30 65 -18M-75 12Q-58 0 -41 12M41 12Q58 0 75 12M-60 42Q-43 30 -26 42M26 42Q43 30 60 42"/></g>' : '';
   update('hv-route', `<path class="course" d="${path}"/><path class="course-travelled" pathLength="1" d="${path}"/><g class="route-destination" transform="translate(${b.x} ${b.y})"><circle r="13"/><circle r="5"/></g><g class="profile-lead">${swells}${pennant}</g><g class="traveller profile-fleet">${fleet}</g>`);
   animateRoute();
@@ -827,7 +878,7 @@ function pirateScene() {
   if (!encounter) return update('hv-encounter','');
   const art=tableArt.fleetProfiles;
   const ships=Array.isArray(scene.focus?.ships)?scene.focus.ships:[];
-  const ours=ships.slice(0,3).map(v=>profileShip(art?.merchant,v.name)).join('');
+  const ours=merchantProfiles(ships);
   const count=Math.min(3,encounter.count ?? 1);
   const pirates=pirateLane ? profileShip(art?.pirate).repeat(count) : '';
   const approach=pirates ? `<path class="pirate-course" d="${pirateLane.path}"/>` : '';
@@ -1016,6 +1067,7 @@ function renderHarbour(view) {
     }
   }
   stage.hidden = !harbourPlan;
+  if (unavailableHarbourArt.has(view.backdrop?.u)) view.backdrop = null;
   app.classList.toggle('is-harbour', Boolean(harbourPlan));
   if (harbourPlan) app.classList.remove('focus-right');
   if (wasHarbour !== Boolean(harbourPlan)) {
@@ -1139,10 +1191,7 @@ function render(force = false) {
   update('hv-date', esc(shown.date)); update('hv-location', esc(view.location));
   const phaseLabel=({voyage:'Under sail',departure:'Departure',landfall:'Making port',arrival:'Arrival','port-visit':'Port business',storm:'Storm at sea',legend:'Legend story',battle:'Sea battle','pirate-approach':'Pirate encounter','battle-aftermath':'Battle aftermath','battle-homeward':'Making port',robbery:'Robbery ashore',promotion:'Promotion',milestone:scene?.phase?.startsWith('estate')?'Estate upgrade':'Promotion',customs:'Port Authority',jail:'Detained',reckoning:'The reckoning'})[scene?.kind];
   update('hv-phase', esc(scene?.kind === 'storm-aftermath' ? 'Storm aftermath' : phaseLabel || (shown.phase === 'ended' ? 'Voyage complete' : shown.phase === 'sea' ? 'At sea' : shown.phase === 'lobby' ? 'The table is gathering' : 'In port')));
-  const paint = travelChart || battle || result || portBusiness ? tableArt.chartPaint : null;
-  const changed = update('hv-chart-base', Chart.svg({data:D, players:[], crackdown:shown.crackdown, hideWeather:true, hideRose:false, paint}));
-  const chartBackdrop = paint?.water || D.graphics?.chart_bg;
-  document.querySelector('.hv-chart').style.backgroundImage = chartBackdrop ? `linear-gradient(#10292299,#10292299),url("${chartBackdrop}")` : '';
+  const changed = update('hv-chart-base', Chart.svg({data:D, players:[], crackdown:shown.crackdown, hideWeather:true, hideRose:false, paint:tableArt.chartPaint, overscan:true}));
   drawPieces(shown.sea || [], shown); drawPorts(shown); route();
   drawSky(shown, travelChart, view.passage);
   if (!harbourPlan || portBusiness) camera(scene?.port, scene?.from);

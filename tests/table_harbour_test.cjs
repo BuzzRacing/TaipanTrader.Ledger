@@ -18,7 +18,18 @@ const singapore = Harbour.plan({...scene,port:'singapore'},layouts);
 assert.equal(singapore.layout,layouts.ports.singapore);
 assert.equal(singapore.actions.length,7);
 assert.match(Harbour.markup(singapore,{u:'/singapore.webp'},String,'Singapore'), /aria-label="Singapore harbour"/);
-assert.equal(Harbour.plan({...scene,port:'manila'},layouts),null,'ports without a harbour layout keep their existing scene');
+assert.deepEqual(Object.keys(layouts.ports).sort(),
+  ['bangkok','batavia','calcutta','foochow','hongkong','manila','nagasaki','saigon','shanghai','singapore']);
+assert.equal(new Set(Object.values(layouts.ports).map(layout => layout.mediaId)).size,10);
+for (const [port, layout] of Object.entries(layouts.ports)) {
+  const visit = Harbour.plan({...scene,port},layouts);
+  const arrival = Harbour.plan({...scene,port,kind:'arrival'},layouts);
+  assert.equal(visit.layout,layout);
+  assert.equal(visit.actions.length,7);
+  assert.equal(arrival.arriving,true);
+  assert.equal(arrival.layout,layout);
+}
+assert.equal(Harbour.plan({...scene,port:'unknown'},layouts),null,'ports without a harbour layout keep their existing scene');
 assert.equal(Harbour.plan({...scene,kind:'storm'},layouts),null);
 assert.equal(Harbour.plan({...scene,report:{bank:[100,200],counts:{bank:1}}},layouts).actions.length,0,
   'bank balance changes alone cannot imply a deposit');
@@ -41,7 +52,6 @@ for (const type of ['buy','sell']) {
 assert.equal(Harbour.plan({kind:'customs',port:'hongkong',report:{status:'declare'}},layouts).actions[0].from,'customs');
 assert.equal(Harbour.plan({...scene,kind:'arrival'},layouts).arriving,true);
 assert.equal(Harbour.plan({...scene,focus:{}},layouts).ships,0);
-console.log('Harbours: Hong Kong and Singapore anchors, recorded actions, directional transfers, finite motion and port isolation passed');
 
 const fs = require('node:fs'), vm = require('node:vm');
 const source = fs.readFileSync(require.resolve('../web/table.js'),'utf8');
@@ -61,3 +71,10 @@ assert.equal(stage.hidden,true,'a painting filtered out by the media library kee
 assert.equal(classes['is-harbour'],false);
 ctx.renderHarbour({});
 assert.equal(warnings.length,1,'missing-art diagnostics do not repeat every poll');
+ctx.unavailableHarbourArt.add('/broken.webp');
+ctx.Media.items = () => [{id:layouts.ports.hongkong.mediaId,t:'image',u:'/broken.webp'}];
+const broken = {backdrop:{u:'/broken.webp'}};
+ctx.renderHarbour(broken);
+assert.equal(stage.hidden,true,'a broken image restores the sea chart');
+assert.equal(broken.backdrop,null,'the fallback does not reuse the broken image as its background');
+console.log('Harbours: all ten layouts, recorded actions, directional transfers and missing-art fallback passed');

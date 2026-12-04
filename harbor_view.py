@@ -68,12 +68,19 @@ def campaign(game, pid):
     history = stats.voyage(game.s.get("game_id"), pid, running=game.s["phase"] != "ended")
     me = (history or {}).get("me") or {}
     estate = game.estate_view(p) or {}
+    routes = [{k: row[k] for k in ("origin", "dest", "count")} for row in me.get("routes", [])
+              if row.get("origin") in engine.PORTS and row.get("dest") in engine.PORTS and row.get("count", 0) > 0]
+    routes.sort(key=lambda row: (-row["count"], row["origin"], row["dest"]))
+    visits = {row["port"]: int(row["visits"]) for row in me.get("ports", [])
+              if row.get("port") in engine.PORTS and row.get("visits", 0) > 0}
+    completed = me.get("completed_contracts") or {}
     return {"year": game.s["turn"] // 12 + 1, "home": engine.home_of(p),
             "estate": {k: estate.get(k) for k in ("stage", "title")},
             "history_available": bool(history),
-            "visits": {r["port"]: int(r["visits"]) for r in me.get("ports", []) if r.get("port") in engine.PORTS and r.get("visits", 0) > 0},
-            "routes": [{k: r[k] for k in ("origin", "dest", "count")} for r in me.get("routes", [])
-                       if r.get("origin") in engine.PORTS and r.get("dest") in engine.PORTS and r.get("count", 0) > 0]}
+            "visits": {port: visits[port] for port in sorted(visits)},
+            "routes": routes[:12],
+            "contracts": {port: completed[port] for port in sorted(engine.PORTS) if completed.get(port, 0) > 0},
+            "favoured": [port for port in sorted(engine.PORTS) if game.band_here(p, port) == 4]}
 
 
 STORY_TYPES = {"buy", "sell", "bank", "loan", "shares", "estate", "repair", "ship", "guns", "protect",

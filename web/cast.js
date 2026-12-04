@@ -66,12 +66,17 @@
   function changed() { refreshDirty(); }
 
   /* ------------------------------------------------------------ render -- */
+  /* A Mayor with no profile picture chosen shows one of her port's Mayor pictures. */
+  function stillOf(cid) {
+    const m = /^mayor_(.+)$/.exec(cid), pic = !C()[cid].portrait && m ? facePics(m[1], "mayor")[0] : null;
+    return C()[cid].portrait || (pic ? pic.url : "");
+  }
   function portrait(cid, big) {
-    const c = C()[cid];
+    const c = C()[cid], still = stillOf(cid);
     return `<div class="cv-portrait${big ? " big" : ""}${st.generating === cid ? " generating" : ""}" style="--cv:${e(c.color)}">${c.portrait_video
       ? `<video src="${e(c.portrait_video)}"${c.portrait ? ` poster="${e(c.portrait)}"` : ""} muted autoplay loop playsinline preload="metadata" disablepictureinpicture></video>`
-      : c.portrait
-      ? `<img src="${e(c.portrait)}" alt="${e(shown(cid))}">`
+      : still
+      ? `<img src="${e(still)}" alt="${e(shown(cid))}">`
       : `<span>${e(monogram(cid))}</span><small>No portrait yet</small>`}
       ${st.generating === cid ? '<span class="cv-portrait-wait"><i></i>Painting on the AI farm…</span>' : ""}</div>`;
   }
@@ -132,8 +137,8 @@
   }
 
   /* ---- The cast list: everyone with a face, in groups, with a filter. The port faces (each port's Market keeper,
-     Ship master, Mayor and Tax lady) live in CFG.port_faces, written in port_faces.py. The Mayor and the Ship
-     master also speak: their cards hold a name, a voice and a delivery note. */
+     Ship master and Tax lady) live in CFG.port_faces, written in port_faces.py. The Ship master also speaks: her
+     card holds a name, a voice and a delivery note. A port's Mayor is a cast card of her own (mayor_<port>). */
   const F = () => CFG.port_faces || {};
   const FACE_COLOR = "#75664f";
   function groupOf(cid) { return S().card_group_of[cid] || "other"; }
@@ -209,6 +214,7 @@
       .filter(cid => groupOf(cid) === g && matches([cid, shown(cid), C()[cid].title, C()[cid].origin].join(" "))).map(castCard)]);
     const faces = [];
     Object.keys(F()).forEach(port => S().face_roles.forEach(([role]) => {
+      if (role === "mayor" && C()["mayor_" + port]) return;      // she is in the cast
       if (matches([faceName(port, role), F()[port][role].name || "", F()[port][role].who].join(" "))) faces.push(faceCard(port, role));
     }));
     groups.push(["faces", "Port faces", faces]);

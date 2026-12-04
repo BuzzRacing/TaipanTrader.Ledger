@@ -13,6 +13,7 @@ class TableDirector {
     this.paused = false; this.linger = false; this.serial = 0; this.travel = null;
     this.hidden = false; this.deliveryMode = false; this.deliveryLevel = null;
     this.eventNumber = null; this.catchUp = 0; this.gap = false; this.recovering = false;
+    this.campaignYear = null; this.pendingChapter = null;
   }
   enqueue(key, beats, priority = 2, category = '') {
     if (!beats.length || this.seen.has(key)) return;
@@ -23,6 +24,7 @@ class TableDirector {
       priority, created, quick: QUICK_SCENES.has(b.kind),
       duration: QUICK_SCENES.has(b.kind) ? TABLE_HOLD : b.duration || Math.min(TABLE_HOLD, Math.max(3400, 1600 + (b.text || '').length * 40)) }));
     if (category.startsWith('round:')) this.queue = this.queue.filter(g => g.category !== category);
+    if (this.current?.kind === 'chapter' && priority >= 6) this.until = 0;
     if (priority >= 8 && this.group && this.group.priority < 6 && this.group.n == null) {
       this.group.scenes = []; this.until = 0; this.linger = false;
       this.queue = this.queue.filter(g => g.n != null || g.priority >= 6);
@@ -160,6 +162,16 @@ class TableDirector {
       this.gap ||= delivery.gap;
     }
     const base = { pid: p?.id, port: p?.port, turn: s.turn, focus: p, state: s, host: feed.host || {}, voice: feed.voice || {} };
+    const year = feed.campaign?.year;
+    if (Number.isInteger(year) && s.phase === 'port') {
+      if (this.campaignYear !== null && year > this.campaignYear) {
+        this.pendingChapter = {...base, kind:'chapter', year, port:null, duration:3400};
+      }
+      this.campaignYear = year;
+    } else if (!feed.campaign || s.phase === 'ended') {
+      this.pendingChapter = null;
+      this.campaignYear = null;
+    }
     const top = events.reduce((n, e) => Math.max(n, e.n), 0);
     if (initial && !delivery) {
       for (const f of p?.fights || []) this.seen.add('fight:' + f.id);
@@ -240,7 +252,7 @@ class TableDirector {
       }
       this.news.add(text);
     });
-    if (this.last && this.last.turn !== s.turn) this.enqueue('month:' + s.turn,
+    if (this.last && this.last.turn !== s.turn && this.pendingChapter?.turn !== s.turn) this.enqueue('month:' + s.turn,
       [this.host('gm.month_open', base, feed.host?.['gm.month_open'])], 3);   // the server draws the line from the whole bank
     this.last = { turn:s.turn, port:p?.port, phase:s.phase };
     this.tick();
@@ -255,6 +267,16 @@ class TableDirector {
       this.group = this.queue.shift() || null;
     }
     if (!this.group) {
+      if (this.pendingChapter) {
+        const chapter = this.pendingChapter;
+        this.pendingChapter = null;
+        if (this.last?.phase === 'port' && this.last.turn - chapter.turn < 12) {
+          this.current = {...chapter, key:'chapter:' + chapter.year, quick:true, startedAt:this.clock()};
+          this.until = this.current.startedAt + this.current.duration;
+          this.show(this.current);
+          return;
+        }
+      }
       if (this.current) { this.current = null; this.until = 0; this.show(null); }
       return;
     }
@@ -270,7 +292,7 @@ class TableDirector {
     this.show(this.current);
   }
   skip() { this.linger = false; this.until = 0; this.tick(); }
-  board() { this.queue = []; this.group = null; this.current = null; this.until = 0; this.linger = false; this.show(null); }
+  board() { this.queue = []; this.group = null; this.current = null; this.pendingChapter = null; this.until = 0; this.linger = false; this.show(null); }
   hold(field, value) {
     const held = this.paused || this.hidden;
     this[field] = value;

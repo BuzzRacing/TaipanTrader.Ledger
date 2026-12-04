@@ -32,6 +32,33 @@ class CampaignTests(unittest.TestCase):
         self.assertFalse(campaign['history_available'])
         self.assertEqual(campaign['routes'],[])
 
+    def test_completed_contracts_and_favoured_ports(self):
+        events = [
+            {'cat':'finance','pid':pid,'type':kind,'contract':{'port':port,'fee':10}}
+            for pid,kind,port in [
+                ('p1','contract_done','manila'), ('p1','contract_done','manila'),
+                ('p1','contract_taken','calcutta'), ('p2','contract_done','singapore'),
+                ('p1','contract_done','unknown'),
+            ]
+        ]
+        houses, _, _ = harbor_view.stats._walk(events,[{'id':'p1'},{'id':'p2'}])
+        self.assertEqual(houses['p1'].completed_contracts,{'manila':2})
+        player = self.game.s['players']['p1']
+        player['rep'].update(manila=80, shanghai=79)
+        routes = [
+            {'origin':a,'dest':b,'count':3}
+            for a in engine.PORTS for b in engine.PORTS if a != b
+        ]
+        history = {'me':{'routes':routes,'completed_contracts':{'manila':2,'unknown':1}}}
+        with patch.object(harbor_view.stats,'voyage',return_value=history):
+            campaign = harbor_view.campaign(self.game,'p1')
+            routes.reverse()
+            self.assertEqual(campaign,harbor_view.campaign(self.game,'p1'))
+        self.assertEqual(campaign['contracts'],{'manila':2})
+        self.assertIn('manila',campaign['favoured'])
+        self.assertNotIn('shanghai',campaign['favoured'])
+        self.assertEqual(len(campaign['routes']),12)
+
     def test_multiplayer_has_no_campaign(self):
         self.game.s['phase']='lobby'
         self.game.join('Victoria','')

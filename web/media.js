@@ -245,12 +245,14 @@ const Media = (() => {
 
   /* A port's own Mayor or Ship master (cast "mayor_<port>", "shipmaster_<port>"): her pictures are filed under
      the port, in her role. The mood and moment pictures (mayor_congrats, mayor_<rank>...) are left to the scenes
-     that ask for them by name. Empty for anyone else. */
+     that ask for them by name. A Mayor is a cast member too, so pictures filed under her own persona count as
+     well. Empty for anyone else. */
   function portWoman(cid, video) {
     const m = /^(mayor|shipmaster)_(.+)$/.exec(cid || "");
     if (!m) return [];
-    return ((L.items.port || {})[m[2]] || []).filter(i => sceneOk(i, "") && i.r.includes(m[1]) &&
-      !i.r.some(r => r.startsWith(m[1] + "_")) && ((video && !imagesOnly) || i.t === "image"));
+    const filed = ((L.items.port || {})[m[2]] || []).filter(i => i.r.includes(m[1]) && !i.r.some(r => r.startsWith(m[1] + "_")));
+    return filed.concat((L.items.persona || {})[cid] || [])
+      .filter(i => sceneOk(i, "") && ((video && !imagesOnly) || i.t === "image"));
   }
 
   return {

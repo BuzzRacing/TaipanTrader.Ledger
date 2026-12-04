@@ -1,9 +1,10 @@
 """The port faces: each port's Market keeper, Ship master, Mayor and Tax lady (17 Nov 2026).
 
-The Mayor and the Ship master speak (29 Nov 2026): each has a name and an Inworld voice here, and in her port
-she reads the Mayor's or the shipwright's lines over her own pictures, so whoever is shown is whoever is heard.
-Clear her voice and the shared Mayor or Tang Wai-lin speaks there instead, with that woman's own pictures. The
-Market keeper and the Tax lady are pictures only: the cast speaks for them. Their pictures are filed under Ports
+The Ship master speaks (29 Nov 2026): she has a name and an Inworld voice here, and in her port she reads the
+shipwright's lines over her own pictures, so whoever is shown is whoever is heard. Clear her voice and Tang
+Wai-lin speaks there instead, with Tang's own pictures. The Mayor is a full member of the cast (mayor_cast.py):
+her entry here is made from her cast card, for the picture prompts, and what is written below for her is only the
+shipped wording. The Market keeper and the Tax lady are pictures only: the cast speaks for them. Their pictures are filed under Ports
 in the Media Gallery, with the role as the picture's use. A real mix of heritage, age, build and hair, so no two
 ports paint the same face. These cards are the one list of these women: none of them is a card in the cast.
 
@@ -22,7 +23,7 @@ FIELDS = (
 )
 MAX = 400
 # The roles that speak, and what their cards hold besides the look.
-SPEAKS = ("mayor", "shipmaster")
+SPEAKS = ("shipmaster",)
 VOICE_FIELDS = ("name", "voice_id", "delivery")
 VOICE_RE = re.compile(r"^[\w.:\-/]{0,120}$")
 _TITLES = {"mayor": "Mayor of {} & Keeper of the Harbour Watch", "shipmaster": "Ship Master of {} & Queen of the Slips"}
@@ -305,6 +306,37 @@ FACES = {
 }
 
 
+def carry_over(card, face, port):
+    """A Mayor's new cast card takes whatever was written on her old Port faces card in place of the shipped words."""
+    face = face if isinstance(face, dict) else {}
+    shipped = FACES.get(port, {}).get("mayor", BLANK)
+    for key, field in (("name", "name"), ("voice_id", "voice_id"), ("delivery", "delivery")):
+        if face.get(key) and face[key] != shipped.get(key):
+            card[field] = face[key]
+    for key, field in (("who", "face"), ("dress", "sultry_plain"), ("dress_clean", "clean")):
+        if face.get(key) and face[key] != shipped.get(key, ""):
+            card["look"][field] = face[key]
+    if face.get("hair") and face["hair"] != shipped.get("hair"):
+        card["look"]["face"] = "{}, {}".format(card["look"]["face"], face["hair"])
+
+
+def _from_card(card, default):
+    """The Mayor's face as the picture prompts read it, from her cast card. A part of the card still worded as
+    shipped keeps the shipped face wording."""
+    import mayor_cast                       # it reads FACES, so not at the top
+    look, port = card.get("look") or {}, card.get("home_port") or ""
+    was = mayor_cast.sheet("mayor_" + port) if mayor_cast.port_of("mayor_" + port) else {}
+    out = {k: default.get(k, "") for k, _l, _h in FIELDS}
+    if (look.get("heritage"), look.get("face"), card.get("age")) != (was.get("heritage"), was.get("face"), was.get("age")):
+        out["who"] = "{} of {}".format(look.get("heritage") or "woman", card.get("age"))
+        out["hair"] = look.get("face") or ""
+    if look.get("sultry_plain") and look["sultry_plain"] != was.get("sultry_plain"):
+        out["dress"] = look["sultry_plain"]
+    if look.get("clean") and look["clean"] != was.get("clean"):
+        out["dress_clean"] = look["clean"]
+    return out
+
+
 def clean(cfg, errors=None):
     """Tidies cfg["port_faces"] in place: every port in the game has all four faces, each with every field."""
     saved = cfg.get("port_faces") if isinstance(cfg.get("port_faces"), dict) else {}
@@ -315,6 +347,10 @@ def clean(cfg, errors=None):
         for role, label in ROLES:
             face = mine.get(role) if isinstance(mine.get(role), dict) else {}
             default = FACES.get(port, {}).get(role, BLANK)
+            card = (cfg.get("characters") or {}).get("mayor_" + port) if role == "mayor" else None
+            if card:
+                out[port][role] = {k: " ".join(str(v).split())[:MAX] for k, v in _from_card(card, default).items()}
+                continue
             keys = [k for k, _l, _h in FIELDS] + (list(VOICE_FIELDS) if role in SPEAKS else [])
             out[port][role] = {k: " ".join(str(face[k] if k in face else default.get(k, "")).split())[:MAX]
                                for k in keys}

@@ -25,6 +25,110 @@
         "shipyard": [673, 367],
         "anchorage": [389, 447]
       }
+    },
+    "bangkok": {
+      "mediaId": "mb13aad4c7a",
+      "width": 1914,
+      "height": 822,
+      "anchors": {
+        "dock": [1290, 439],
+        "warehouse": [1570, 318],
+        "bank": [1170, 298],
+        "customs": [1433, 344],
+        "shipyard": [1018, 345],
+        "anchorage": [902, 520]
+      }
+    },
+    "batavia": {
+      "mediaId": "m2fa6f440d1",
+      "width": 1915,
+      "height": 821,
+      "anchors": {
+        "dock": [923, 563],
+        "warehouse": [758, 421],
+        "bank": [480, 338],
+        "customs": [864, 398],
+        "shipyard": [1055, 453],
+        "anchorage": [1308, 593]
+      }
+    },
+    "calcutta": {
+      "mediaId": "md925729a40",
+      "width": 1915,
+      "height": 821,
+      "anchors": {
+        "dock": [835, 553],
+        "warehouse": [1107, 444],
+        "bank": [880, 300],
+        "customs": [1270, 406],
+        "shipyard": [1050, 393],
+        "anchorage": [584, 472]
+      }
+    },
+    "foochow": {
+      "mediaId": "m4946f2fc30",
+      "width": 1360,
+      "height": 768,
+      "anchors": {
+        "dock": [978, 645],
+        "warehouse": [1190, 439],
+        "bank": [1100, 363],
+        "customs": [1035, 489],
+        "shipyard": [843, 488],
+        "anchorage": [1129, 710]
+      }
+    },
+    "manila": {
+      "mediaId": "mfb326284ef",
+      "width": 1897,
+      "height": 829,
+      "anchors": {
+        "dock": [1072, 434],
+        "warehouse": [1338, 502],
+        "bank": [1190, 316],
+        "customs": [1494, 348],
+        "shipyard": [943, 401],
+        "anchorage": [880, 425]
+      }
+    },
+    "nagasaki": {
+      "mediaId": "m9fc955230b",
+      "width": 1913,
+      "height": 822,
+      "anchors": {
+        "dock": [1112, 544],
+        "warehouse": [876, 374],
+        "bank": [1265, 367],
+        "customs": [1081, 388],
+        "shipyard": [677, 411],
+        "anchorage": [761, 493]
+      }
+    },
+    "saigon": {
+      "mediaId": "m09cbc35db3",
+      "width": 1896,
+      "height": 830,
+      "anchors": {
+        "dock": [971, 533],
+        "warehouse": [1125, 412],
+        "bank": [1178, 324],
+        "customs": [1312, 388],
+        "shipyard": [863, 449],
+        "anchorage": [676, 552]
+      }
+    },
+    "shanghai": {
+      "mediaId": "m9b94560cfd",
+      "width": 1915,
+      "height": 821,
+      "anchors": {
+        "dock": [1127, 535],
+        "warehouse": [545, 488],
+        "bank": [716, 281],
+        "customs": [856, 312],
+        "shipyard": [1001, 411],
+        "anchorage": [1410, 526]
+      }
     }
   }
 }

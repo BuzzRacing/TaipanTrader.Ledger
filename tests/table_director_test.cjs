@@ -122,6 +122,24 @@ assert.equal(story.queue.length,0,'the live Legend snapshot does not duplicate i
 story.skip();
 assert.equal(story.checkpoint(),1);
 
+{
+  const shown = [];
+  const screen = new Director(scene => { if (scene) shown.push(scene.kind); }, () => now);
+  const year = (n, events = []) => ({game_id:'campaign',level:'open',campaign:{year:n},
+    state:{phase:'port',turn:(n-1)*12},events});
+  screen.ingest(year(19));
+  assert.equal(screen.current,null,'opening a late campaign does not play a chapter');
+  screen.ingest(year(20,[{n:1,type:'buy',pid:'p1'}]));
+  assert.equal(screen.current.kind,'trade','the recorded event plays before the chapter');
+  screen.skip();
+  while (screen.current?.kind === 'host') screen.skip();
+  assert.equal(screen.current.kind,'chapter');
+  assert.equal(screen.current.year,20);
+  screen.skip();
+  screen.ingest(year(20));
+  assert.equal(shown.filter(kind=>kind==='chapter').length,1);
+}
+
 for (const cadence of [30000,45000,70000,100000]) {
   let visits = 0, storms = 0;
   const screen = new Director(s => {

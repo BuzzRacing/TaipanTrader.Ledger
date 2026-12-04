@@ -132,9 +132,26 @@ const TableMotion = {
       return {x:(index%columns-(inRow-1)/2)*spacing,y:(row-(rows-1)/2)*42};
     });
   },
+  fleetRepresentatives(ships, classes) {
+    const ordered = [...ships].sort((a,b) => Number(this.isFlagship(b, classes)) - Number(this.isFlagship(a, classes)));
+    const byRole = new Set(), byClass = new Set();
+    const distinctRoles = [], distinctClasses = [], repeats = [];
+    for (const ship of ordered) {
+      const role = this.isFlagship(ship, classes) ? 'flagship' : classes[ship.type]?.role || 'trader';
+      if (!byRole.has(role)) distinctRoles.push(ship);
+      else if (!byClass.has(ship.type)) distinctClasses.push(ship);
+      else repeats.push(ship);
+      byRole.add(role);
+      byClass.add(ship.type);
+    }
+    return [...distinctRoles, ...distinctClasses, ...repeats].slice(0, Math.ceil(ships.length / 4));
+  },
+  isFlagship(ship, classes) {
+    return ship.type === 'flagship' || classes[ship.type]?.role === 'flagship';
+  },
   singleFile(course, distance, count) {
-    const gap = Math.min(38,course.length*.19);
-    return Array.from({length:Math.min(count,3)},(_,index)=>{
+    const gap = Math.min(50, course.length * .19, course.length * .8 / Math.max(1, count - 1));
+    return Array.from({length:count},(_,index)=>{
       const back = distance-index*gap;
       return back < 0 ? null : this.sample(course,back/course.length);
     });

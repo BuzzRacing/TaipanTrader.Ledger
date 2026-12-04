@@ -291,6 +291,8 @@ body.ml-active.ml-navmin .ml-navtab { top: calc(var(--top-height) + .6rem); }
 .ml-d-wide .ml-dbody .ml-vid-pic img, .ml-d-full .ml-dbody .ml-vid-pic img { max-height: 24rem; }
 .ml-dback { position: fixed; inset: 0; z-index: 59; width: auto; padding: 0; border: 0; border-radius: 0; background: rgba(8, 5, 3, .72); cursor: default; }
 .ml-d-full { position: fixed; inset: 2.5vh 0; margin: 0 auto; width: min(84rem, 96vw); max-height: none; z-index: 60; box-shadow: 0 18px 60px rgba(0, 0, 0, .8); }
+/* #shell is its own stacking layer below the masthead, so it has to rise as a whole while the popup is open */
+body.ml-active #shell:has(.ml-d-full) { z-index: 30; }
 .ml-d-full .ml-dbody { padding: 1rem 1.2rem; }
 .ml-d-full .ml-dgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .ml-d-full .ml-prompt-box { min-height: 55vh; font-size: .95rem; }
