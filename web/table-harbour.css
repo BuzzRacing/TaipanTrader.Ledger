@@ -54,14 +54,14 @@
 #app.is-harbour.port-arrival-business .hv-port-theatre svg{width:100%;height:100%;filter:none}
 #app.is-harbour.port-arrival-business .harbour-marker{opacity:.28}
 #app.is-harbour.port-arrival-business .harbour-work>text{opacity:.55}
-#app.is-harbour.port-arrival-business #hv-persona{display:block;left:-42px;right:auto;top:102px;bottom:91px;width:690px;height:auto;z-index:7}
-#app.is-harbour.port-arrival-business #hv-persona .figure{object-fit:contain;object-position:left bottom;filter:drop-shadow(12px 10px 18px #050201c9);-webkit-mask-image:linear-gradient(0deg,transparent 0,#000 9%,#000 100%),linear-gradient(270deg,transparent 0,#000 20%,#000 100%);mask-image:linear-gradient(0deg,transparent 0,#000 9%,#000 100%),linear-gradient(270deg,transparent 0,#000 20%,#000 100%);-webkit-mask-composite:source-in;mask-composite:intersect}
-#app.is-harbour.port-arrival-business .hv-story{display:block;left:44px;right:auto;bottom:118px;width:540px;padding:28px 22px 18px;z-index:9;background:linear-gradient(0deg,#080705e8,#0807058f 75%,transparent);border:0}
-#app.is-harbour.port-arrival-business .hv-story h1{display:none}
-#app.is-harbour.port-arrival-business .hv-story blockquote{font-size:23px}
+#app.is-harbour:is(.port-arrival-business,.port-docked-business) #hv-persona{display:block;left:auto;right:-42px;top:102px;bottom:91px;width:690px;height:auto;z-index:7}
+#app.is-harbour:is(.port-arrival-business,.port-docked-business) #hv-persona .figure{object-fit:contain;object-position:right bottom;filter:drop-shadow(-12px 10px 18px #050201c9);-webkit-mask-image:linear-gradient(0deg,transparent 0,#000 9%,#000 100%),linear-gradient(90deg,transparent 0,#000 20%,#000 100%);mask-image:linear-gradient(0deg,transparent 0,#000 9%,#000 100%),linear-gradient(90deg,transparent 0,#000 20%,#000 100%);-webkit-mask-composite:source-in;mask-composite:intersect}
+#app.is-harbour:is(.port-arrival-business,.port-docked-business) .hv-story{display:block;left:auto;right:44px;bottom:174px;width:540px;padding:28px 22px 18px;z-index:9;background:linear-gradient(0deg,#080705e8,#0807058f 75%,transparent);border:0}
+#app.is-harbour:is(.port-arrival-business,.port-docked-business) .hv-story h1{display:none}
+#app.is-harbour:is(.port-arrival-business,.port-docked-business) .hv-story blockquote{font-size:23px}
 #app.is-harbour.port-arrival-business .hv-controls{right:45px;bottom:101px;opacity:.52}
 #app:is(.port-arrival-business,.port-docked-business) .hv-port-ledger{
-  left:48.5%;right:44px;top:103px;bottom:auto;max-height:calc(var(--h,1080px) - 250px);
+  left:44px;right:48.5%;top:103px;bottom:auto;max-height:calc(var(--h,1080px) - 250px);
   padding:0;overflow:auto;background:linear-gradient(145deg,color-mix(in srgb,var(--deck-lacquer) 91%,var(--deck-jade)),var(--deck-night));
   border:1px solid var(--deck-brass);box-shadow:inset 0 0 0 2px var(--deck-night),0 18px 45px #000c;
 }
@@ -105,9 +105,9 @@
   .hv-port-ledger{left:36px;right:36px;max-height:31%;padding:13px 17px}
   .hv-port-ledger h1{font-size:32px}
   .hv-port-ledger-rows>span{padding-inline:8px}
-  #app.is-harbour.port-arrival-business #hv-persona{left:-8%;top:32%;bottom:23%;width:58%}
-  #app.is-harbour.port-arrival-business .hv-story{left:34px;right:auto;bottom:112px;width:43%;padding-inline:16px}
-  #app:is(.port-arrival-business,.port-docked-business) .hv-port-ledger{left:43%;right:32px}
+  #app.is-harbour:is(.port-arrival-business,.port-docked-business) #hv-persona{left:auto;right:-8%;top:32%;bottom:23%;width:58%}
+  #app.is-harbour:is(.port-arrival-business,.port-docked-business) .hv-story{left:auto;right:34px;bottom:168px;width:43%;padding-inline:16px}
+  #app:is(.port-arrival-business,.port-docked-business) .hv-port-ledger{left:32px;right:43%}
   .hv-port-business-head{padding:16px 18px 13px}.hv-port-business-head h1{font-size:31px!important}.hv-port-business-head span{font-size:15px}
   .hv-port-vitals{grid-template-columns:repeat(2,1fr)}.hv-port-vitals>span{padding:9px 12px}.hv-port-vitals>span:nth-child(2){border-right:0}.hv-port-vitals>span:nth-child(-n+2){border-bottom:1px solid var(--ledger-rule)}
   .hv-port-business-grid{grid-template-columns:1fr}.hv-port-business-grid>section{padding:13px 16px}.hv-port-business-grid>section+section{border-left:0;border-top:1px solid var(--ledger-rule)}

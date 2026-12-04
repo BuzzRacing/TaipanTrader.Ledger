@@ -94,6 +94,11 @@ assert.match(details,/Shipyard/);
 assert.match(details,/Silver Fern/);
 assert.match(details,/Harbour shares/);
 const directorSource = fs.readFileSync(require.resolve('../web/table-director.js'),'utf8');
+const harbourCss = fs.readFileSync(require.resolve('../web/table-harbour.css'),'utf8');
+assert.match(harbourCss,/#app:is\(\.port-arrival-business,\.port-docked-business\) \.hv-port-ledger\{\s*left:44px;right:48\.5%/,
+  'port business keeps the ledger on the left to reserve the right rail for its persona');
+assert.match(harbourCss,/#app\.is-harbour:is\(\.port-arrival-business,\.port-docked-business\) #hv-persona\{[^}]*right:-42px/,
+  'arrival and docked business share the right-side persona rail');
 assert.match(directorSource,/kind: 'arrival'[\s\S]{0,160}duration: 7500/,
   'arrival business remains on screen long enough to read');
 const Director = require('../web/table-director.js');
