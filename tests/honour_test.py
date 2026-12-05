@@ -14,6 +14,7 @@ import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import config  # noqa: E402
+import banks  # noqa: E402
 import engine  # noqa: E402
 import honour  # noqa: E402
 import legend  # noqa: E402
@@ -153,7 +154,7 @@ def test_the_flag_tells_its_own_story():
         meet_the_queen(g, p)
     h = g.view("p1", ["p1"])["me"]["honour"]
     assert h["kind"] == "flag" and h["who"] == "pirate" and h["title"] == "Li Yue's Flag"
-    assert h["say"] and h["say"] in [strings.EN["legend.share.say.flag.{}".format(i)] for i in range(4)]
+    assert h["say"] in [engine.TEXT[k] for k in banks.live_keys("legend.share.say.flag", engine.TEXT)]
     assert len(h["rows"]) == 3 and all("war junks sunk" in r["text"] and r["head"] for r in h["rows"])
     assert h["earned"] == 1 and h["cap"] == 10 and h["free"] == 1 and h["safe"]
     with pytest.raises(GameError):
@@ -246,7 +247,7 @@ def test_two_right_of_three_earn_the_share_as_the_second_chapter_closes():
     assert [r["text"] for r in h["rows"]] == ["Cut her free", "Ask to be taken home"]
     assert h["rows"][0]["head"] == "Chapter 1 · The Turtle in the Net"
     assert h["chapter_id"] == "turtle" and h["port"] == "nagasaki"          # the picture that jogs the memory
-    assert h["say"] in (strings.EN["legend.share.say.teller_drowned.0"], strings.EN["legend.share.say.teller_drowned.1"])
+    assert h["say"] in [engine.TEXT[k] for k in banks.live_keys("legend.share.say.teller_drowned", engine.TEXT)]
     # the third chapter still comes, and pays no second share
     g.act("p1", {"type": "legend", "share_done": h["id"]}, present=["p1"])
     next_chapter(g, p)

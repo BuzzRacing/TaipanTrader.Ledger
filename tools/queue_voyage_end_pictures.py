@@ -24,6 +24,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 sys.path.append(HERE)
 import persona_prompts_v2 as pp  # noqa: E402
+import persona_sheet  # noqa: E402
 import queue_chronicle_pictures as base  # noqa: E402
 
 TAG = "voyage-end"
@@ -76,12 +77,9 @@ def gaze(side):
 
 def prompt_for(place, tier):
     who = base.PLACES[place][0]
-    look = pp.LOOKS[who]
-    costume = look["sultry_v1"] if tier == "sultry" else look[tier]
-    parts = [("Vintage glamour photograph of an " if tier == "sultry" else "An ") + inward(pp._who(look, tier)),
-             gaze(SIDES[place]), SCENES[place], inward(costume), VIBE,
-             "tall composition, her face in the upper third, the background soft and shadowed towards both side edges"]
-    return (", ".join(parts) + inward(pp.TAIL[tier]))[:6000]
+    scene = gaze(SIDES[place]) + ", " + SCENES[place]
+    direction = VIBE + ", tall composition, her face in the upper third, the background soft and shadowed towards both side edges"
+    return inward(persona_sheet.compose(who, tier, place=scene, direction=direction))[:6000]
 
 
 def tags_for(place):

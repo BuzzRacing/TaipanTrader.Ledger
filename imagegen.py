@@ -62,7 +62,15 @@ def _json(url, method="GET", body=None, timeout=30):
             return json.loads(res.read().decode("utf-8"))
     except HTTPError as exc:
         detail = exc.read(400).decode("utf-8", "replace")
-        raise ImageGenError("The image farm refused the portrait: HTTP {} {}".format(exc.code, detail)) from exc
+        error = ImageGenError("The image farm refused the portrait: HTTP {} {}".format(exc.code, detail))
+        if method == "POST" and exc.code == 503:
+            try:
+                reply = json.loads(detail)
+            except ValueError:
+                reply = None
+            error.retryable = (isinstance(reply, dict) and reply.get("retryable") is True
+                               and reply.get("ai_farm_status") == "no_worker_available")
+        raise error from exc
     except (URLError, TimeoutError, OSError) as exc:
         raise ImageGenError("The image farm on .213 cannot be reached.") from exc
     except ValueError as exc:

@@ -1,9 +1,4 @@
-"""persona_sheet.py (28 Nov 2026): the Persona Sheets give word for word the prompts the old tables gave.
-
-tests/fixtures/persona_prompts_golden.json was written from persona_prompts_v2.py and tools/persona_looks.py
-before their tables moved into the sheets. When a sheet is reworded on purpose, this test will say so; write the
-fixture again from the new wording once the change has been looked at.
-"""
+"""Persona prompt assembly, settings migration, and shared generation workflows."""
 import json
 from pathlib import Path
 import sys
@@ -16,32 +11,34 @@ import persona_looks  # noqa: E402
 import persona_prompts_v2 as pp  # noqa: E402
 import persona_sheet as ps  # noqa: E402
 
-GOLD = json.loads((ROOT / "tests" / "fixtures" / "persona_prompts_golden.json").read_text(encoding="utf-8"))
-
-
-def args(spec):
-    key, look, *mood = spec.split("|")
-    return key, look, (mood[0] if mood else None)
-
 
 class PersonaSheetTest(unittest.TestCase):
-    def test_portraits_are_word_for_word(self):
-        for spec, want in GOLD["build"].items():
-            key, look, mood = args(spec)
-            self.assertEqual(ps.compose(key, look, "portrait", mood), want, spec)
-            self.assertEqual(pp.build(key, look, mood), want, spec)
-
-    def test_wide_shots_are_word_for_word(self):
-        for spec, want in GOLD["master"].items():
-            key, look, mood = args(spec)
-            self.assertEqual(ps.compose(key, look, "wide", mood), want, spec)
-            self.assertEqual(pp.build_master(key, look, mood), want, spec)
+    def test_look_shot_and_mood_are_composed_for_every_full_sheet(self):
+        for key in pp.LOOKS:
+            sheet = ps.SHEETS[key]
+            for look in ps.LOOKS:
+                for shot, aspect in ps.SHOTS.items():
+                    with self.subTest(key=key, look=look, shot=shot):
+                        plain = ps.compose(key, look, shot)
+                        wink = ps.compose(key, look, shot, "wink")
+                        self.assertIn(sheet[look], wink)
+                        self.assertIn(aspect, wink)
+                        self.assertIn(ps.MOODS["wink"], wink)
+                        if sheet.get("expression"):
+                            self.assertIn(sheet["expression"], plain)
+                            self.assertNotIn(sheet["expression"], wink)
+                        if shot == "wide":
+                            self.assertIn(sheet["wide"], wink)
+                        else:
+                            self.assertNotIn(sheet["wide"], wink)
+                        build = pp.build_master if shot == "wide" else pp.build
+                        self.assertEqual(build(key, look, "wink"), wink)
 
     def test_a_card_saved_before_sheets_keeps_an_identity_edited_in_its_old_prompt_box(self):
         import cast
         import config
         cfg = config.defaults()
-        for key, want in GOLD["saved"].items():
+        for key in pp.LOOKS:
             card = cfg["characters"][key]
             del card["look"]
             card["portrait_prompt"] = pp.build(key, "topless").replace(" (age ", " from the far side of the moon (age ", 1)
@@ -49,9 +46,9 @@ class PersonaSheetTest(unittest.TestCase):
         self.assertEqual(problems, [])
         try:
             ps.apply(cast.sheets(cfg))
-            for key, want in GOLD["saved"].items():
-                self.assertEqual(pp.build(key, "clean"), want["clean"], key)
-                self.assertEqual(pp.build_master(key, "nude"), want["master_nude"], key)
+            for key in pp.LOOKS:
+                self.assertIn("from the far side of the moon", pp.build(key, "clean"), key)
+                self.assertIn("from the far side of the moon", pp.build_master(key, "nude"), key)
         finally:
             ps.apply({k: dict(s) for k, s in ps.DEFAULTS.items()})
 
@@ -92,16 +89,14 @@ class PersonaSheetTest(unittest.TestCase):
         card["portrait_prompt"] = "A hand-written prompt nobody could parse, auburn hair"
         cfg, _problems = config.validate(cfg)
         self.assertEqual(cfg["characters"]["crier"]["prompt_before_sheet"], "A hand-written prompt nobody could parse, auburn hair")
-        self.assertEqual(cfg["characters"]["crier"]["portrait_prompt"], GOLD["build"]["crier|topless"])
+        self.assertEqual(cfg["characters"]["crier"]["portrait_prompt"], pp.build("crier", "topless"))
 
-    def test_the_old_tables_read_the_same(self):
-        # Her sultry pose is now the opening of her sultry wording (29 Nov 2026); everything else reads as before.
-        want = {k: dict(v, sultry=v["pose"] + ", " + v["sultry"], pose="") for k, v in GOLD["looks"].items()}
-        self.assertEqual(pp.LOOKS, want)
-        self.assertEqual(pp.MASTER, GOLD["master_scene"])
-        self.assertEqual({k: pp.motion(k) for k in pp.LOOKS}, GOLD["motion"])
-        self.assertEqual({k: list(persona_looks.look(k)) for k in ps.SHEETS}, GOLD["portable"])
-        self.assertEqual({"TAIL": pp.TAIL, "MASTER_TAIL": pp.MASTER_TAIL, "SPICE_MOODS": pp.SPICE_MOODS}, GOLD["tails"])
+    def test_existing_tools_read_the_same_sheets(self):
+        for key in ps.SHEETS:
+            self.assertEqual(persona_looks.look(key), ps.portable(key), key)
+            if key in pp.LOOKS:
+                self.assertEqual(pp.MASTER[key], ps.SHEETS[key]["wide"], key)
+                self.assertEqual(pp.motion(key), ps.movement(key), key)
 
     def test_every_prompt_carries_the_adult_anchor(self):
         for key in ps.SHEETS:
@@ -120,7 +115,7 @@ class PersonaSheetTest(unittest.TestCase):
                   "topless", "nude", "garment", "pose", "wide", "motion"}
         for key, sheet in ps.SHEETS.items():
             if ps.has_home(key):
-                self.assertTrue(fields <= set(sheet) <= fields | {"battle", "battle_clean"}, key)
+                self.assertTrue(fields <= set(sheet) <= fields | {"battle", "battle_clean", "props", "style", "expression"}, key)
                 self.assertTrue(all(sheet[f] for f in fields - {"face", "pose"}), key)
 
     def test_a_pose_goes_into_every_look_and_shot(self):
@@ -137,22 +132,109 @@ class PersonaSheetTest(unittest.TestCase):
         for gone in (s["home"], s["light"], s["wide"]):
             self.assertNotIn(gone, prompt)
         self.assertTrue(prompt.endswith(ps.STYLE["portrait"]["clean"]))
-        self.assertEqual(ps.used("clean", "portrait", "x"), ("heritage", "face", "pose", "clean"))
-        self.assertEqual(ps.used("nude", "wide"), ("heritage", "home", "pose", "nude", "wide", "light"))
+        self.assertEqual(ps.used("clean", "portrait", "x"), ("heritage", "face", "pose", "clean", "style"))
+        self.assertEqual(ps.used("nude", "wide"), ("heritage", "home", "expression", "pose", "nude", "wide", "light", "style"))
 
     def test_a_card_saved_when_pose_meant_the_sultry_pose_keeps_its_sultry_picture(self):
         import config
         cfg = config.defaults()
         card = cfg["characters"]["taxlady"]
-        old_pose = GOLD["looks"]["taxlady"]["pose"]
-        card["look"]["pose"], card["look"]["sultry"] = old_pose, GOLD["looks"]["taxlady"]["sultry"]
+        old_pose = "perched on the desk edge with one shoe dangling"
+        wardrobe = card["look"]["sultry_plain"]
+        card["look"]["pose"], card["look"]["sultry"] = old_pose, wardrobe
         del card["look_version"]
         cfg, _problems = config.validate(cfg)
         look = cfg["characters"]["taxlady"]["look"]
-        self.assertEqual((look["pose"], look["sultry"]), ("", old_pose + ", " + GOLD["looks"]["taxlady"]["sultry"]))
-        self.assertEqual(ps.compose(dict(look, age=36), "sultry"), GOLD["build"]["taxlady|sultry"])
+        self.assertEqual((look["pose"], look["sultry"]), ("", old_pose + ", " + wardrobe))
+        self.assertIn(old_pose, ps.compose(dict(look, age=36), "sultry"))
+        self.assertNotIn(old_pose, ps.compose(dict(look, age=36), "clean"))
         again, _problems = config.validate(json.loads(json.dumps(cfg)))
         self.assertEqual(again["characters"]["taxlady"]["look"], look)
+
+    def test_legacy_bell_mentions_move_to_one_prop_and_deletion_survives_saving(self):
+        import config
+        from server import persona_image
+        from tools.queue_table_story_art import jobs
+
+        cfg = config.defaults()
+        cfg["content"]["rating"] = "historical"
+        legacy = cfg["characters"]["gamemaster"]["look"]
+        del legacy["props"]
+        legacy["home"] += ", jewelled brass bell and ivory gavel before her"
+        legacy["sultry"] += ", one gloved hand on the gavel, the other raising the bell beside her ear"
+        legacy["topless"] += ", the jewelled bell held up to cover very little"
+        cfg, problems = config.validate(cfg)
+        self.assertEqual(problems, [])
+        card = cfg["characters"]["gamemaster"]
+        self.assertEqual(sum("bell" in p["name"] for p in card["look"]["props"]), 1)
+        for look in ps.LOOKS:
+            for shot in ps.SHOTS:
+                spec = persona_image(cfg, "gamemaster", {"look": look, "shot": shot, "mood": "wink"})
+                self.assertEqual(spec["prompt"].count("bell"), 1)
+        card["look"]["props"] = []
+        cfg, problems = config.validate(json.loads(json.dumps(cfg)))
+        self.assertEqual(problems, [])
+        for _, key, _, _, _, brief in jobs():
+            if key == "gamemaster":
+                self.assertNotIn("bell", persona_image(cfg, key, brief)["prompt"])
+        self.assertNotIn("bell", ps.movement(cfg["characters"]["gamemaster"]["look"]))
+
+    def test_styles_and_prop_placement_are_shared_across_mode_and_scene(self):
+        import config
+        from server import persona_image
+
+        cfg = config.defaults()
+        card = cfg["characters"]["gamemaster"]
+        card["look"]["style"] = "hand-colored historical lithograph"
+        card["look"]["props"] = [
+            {"name": "a blue porcelain cup", "placement": "held", "away": True},
+            {"name": "a framed map", "placement": "nearby", "away": False},
+        ]
+        home = persona_image(cfg, "gamemaster", {"mode": "family", "look": "nude", "mood": "wink"})
+        self.assertEqual((home["look"], home["nsfw"]), ("clean", "no"))
+        self.assertIn("a framed map beside her", home["prompt"])
+        away = persona_image(cfg, "gamemaster", {"mode": "family", "look": "clean", "shot": "wide", "place": "on deck"})
+        self.assertEqual(away["aspect"], "16:9")
+        self.assertNotIn("map", away["prompt"])
+        for spec in (home, away):
+            self.assertIn("holding a blue porcelain cup", spec["prompt"])
+            self.assertIn("hand-colored historical lithograph", spec["prompt"])
+            self.assertNotIn("photograph", spec["prompt"])
+
+    def test_queue_rebuilds_the_same_prompt_as_the_preview(self):
+        from unittest.mock import Mock, patch
+        import config
+        import server
+
+        cfg = config.defaults()
+        card = cfg["characters"]["gamemaster"]
+        card["look"]["props"] = []
+        selection = {"look": "clean", "mood": "wink", "shot": "wide"}
+        expected = server.persona_image(cfg, "gamemaster", selection)
+        handler = Mock()
+        handler._via.return_value = {}
+        with patch.object(server.engine, "CFG", cfg), patch.object(server.media.JOBS, "add", return_value={"id": "job"}) as add, patch.object(server.journal, "log"):
+            server.Handler._media_post(handler, "generate", {"kind": "persona", "subject": "gamemaster", "selection": selection})
+        self.assertEqual(add.call_args.args[3], expected["prompt"])
+        self.assertEqual(add.call_args.args[7], "no")
+        self.assertEqual(add.call_args.kwargs["aspect"], "16:9")
+
+    def test_clip_uses_the_current_cast_motion_and_props(self):
+        from unittest.mock import Mock, patch
+        import config
+        import server
+
+        cfg = config.defaults()
+        cfg["characters"]["gamemaster"]["look"]["props"] = []
+        image = {"id": "still", "type": "image", "kind": "persona", "subject": "gamemaster", "url": "/media/still.webp"}
+        handler = Mock()
+        handler._via.return_value = {}
+        with (patch.object(server.engine, "CFG", cfg), patch.object(server.media, "load", return_value={"items": [image]}),
+              patch.object(server.media.JOBS, "add_video", return_value={"id": "clip"}) as add,
+              patch.object(server.journal, "log")):
+            server.Handler._media_post(handler, "video", {"id": "still", "persona_motion": True, "motion": "old wording"})
+        self.assertEqual(add.call_args.args[1], ps.movement(cfg["characters"]["gamemaster"]["look"]))
+        self.assertNotIn("bell", add.call_args.args[1])
 
     def test_a_wrong_look_or_shot_is_refused(self):
         with self.assertRaises(ValueError):

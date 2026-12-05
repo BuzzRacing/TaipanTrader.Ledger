@@ -57,6 +57,8 @@ def main():
                 print("\n== {} {}\n{}".format(cid, tier.upper(), prompt))
                 ok += 1
                 continue
+            del job["prompt"]
+            job["selection"] = {"look": tier, "mood": a.mood, "shot": "wide", "aspect": a.aspect}
             req = urllib.request.Request(server + "/api/admin/media/generate", data=json.dumps(job).encode("utf-8"),
                                          headers={"Content-Type": "application/json", "X-SeaTrader": "admin"})
             try:

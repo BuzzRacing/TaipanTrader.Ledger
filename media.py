@@ -38,6 +38,7 @@ import shutil
 import threading
 import time
 
+import cast
 import config
 import group_shot
 import persona_sheet
@@ -1227,10 +1228,10 @@ def admin_view(cfg):
             scene_prompts.setdefault(subject, {}).update(entries)
     except Exception as exc:
         scene_notes = ["The tax and weather recipes could not be prepared: {}".format(exc)]
-    # Her looks, composed from her Persona Sheet: [up to where a mood goes, the style line]. The page only joins them.
-    look_prompts = {k: {look: persona_sheet.parts(k, look) for look in persona_sheet.LOOKS}
-                    for k in persona_sheet.SHEETS if persona_sheet.has_home(k)}
-    return {"look_prompts": look_prompts, "role_moods": persona_sheet.ROLE_MOODS,
+    persona_looks = {key: [look for look in persona_sheet.LOOKS if sheet.get(look)]
+                     for key, sheet in cast.sheets(cfg).items() if sheet.get("home")}
+    return {"persona_looks": persona_looks, "role_moods": persona_sheet.ROLE_MOODS,
+            "portrait_look": cast.PORTRAIT_TIER,
             "group_max": group_shot.MAX, "scene_prompts": scene_prompts, "virtual_roles": virtual_roles, "scene_notes": scene_notes, "items": items, "rules": lib["rules"], "options": lib["options"], "kinds": KINDS, "modes": MODES,
             "prompts": prompts, "promotion_styles": config.promotion_styles(),
             "subjects": subjects(cfg), "in_use": sorted(in_use), "counts": counts, "family": family(cfg),
@@ -1681,8 +1682,27 @@ class Jobs:
                             urls = group_shot.reference_urls(config.load(), load()["items"], job["cast"])
                             fixed["refs"] = [path_for(u) for u in urls]
                         t0 = job["item_started"] = time.time()
-                        data, seed = self.render(job["prompt"], "seatrader/{}-{}".format(job["kind"], job["subject"] or "item"),
-                                                 job["width"], job["height"], job["negative"], **fixed)
+                        for attempt in range(3):
+                            try:
+                                data, seed = self.render(job["prompt"], "seatrader/{}-{}".format(job["kind"], job["subject"] or "item"),
+                                                         job["width"], job["height"], job["negative"], **fixed)
+                                break
+                            except Exception as e:
+                                if not getattr(e, "retryable", False) or attempt == 2:
+                                    raise
+                                delay = 5 * (attempt + 1)
+                                job["error"] = "No image worker available. Retrying in {} seconds.".format(delay)
+                                self._save()
+                                if self.log:
+                                    self.log("WARN", "Media library: {}".format(job["error"]))
+                                for _ in range(delay):
+                                    if job["status"] == "cancelling":
+                                        break
+                                    time.sleep(1)
+                                if job["status"] == "cancelling":
+                                    break
+                        if job["status"] == "cancelling":
+                            break
                         self._note("picture", time.time() - t0)
                         nsfw = nsfw_from_prompt(job["prompt"], {"new_nsfw": job["nsfw"]})
                         data, ext = compact_picture(data)
@@ -1692,12 +1712,16 @@ class Jobs:
                                        extra={"cast": job["cast"]} if job.get("cast") else None)
                         job["items"].append(it["id"])
                         job["done"] += 1
+                        if not job["failed"]:
+                            job.pop("error", None)
                         if self.log:
                             self.log("INFO", "Media library: generated {} for {}/{} (seed {}{})".format(
                                 it["url"], job["kind"], job["subject"], seed, ", NSFW" if nsfw else ""))
                     except Exception as e:      # the farm being down must not stop the queue
                         job["failed"] += 1
                         job["error"] = str(e)[:300]
+                        if getattr(e, "retryable", False):
+                            job["error"] = "No image worker available after three attempts. Existing artwork remains in use."
                         if self.log:
                             self.log("ERROR", "Media library: generation failed for {}/{}: {}".format(
                                 job["kind"], job["subject"], e))

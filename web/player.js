@@ -35,10 +35,23 @@ async function post(path, body) {
   }
 }
 
+const freshStateActions = new Set(["customs_declare", "customs_buyback", "repair",
+  "recall", "lay_up", "sell_ship", "buy_ship", "buy_gun", "buy_cannon", "fill_cannons",
+  "sell_gun", "sell_cannon", "sail", "sea"]);
+let awaitActionVersion = null;
+
 async function act(type, extra) {
   if (ui.busy) return;
+  const version = freshStateActions.has(type) ? S?.action_version : undefined;
+  if (version && awaitActionVersion?.[0] === version[0] && version[1] < awaitActionVersion[1]) return;
+  if (deskPending() && (type === "sail" || type === "sea")) {
+    ui.tab = "port";
+    render();
+    return false;
+  }
   ui.busy = true;
-  const res = await post("/api/act", Object.assign({ token, type }, extra || {}));
+  const res = await post("/api/act", Object.assign({ token, type, action_version: version }, extra || {}));
+  if (res.ok && version) awaitActionVersion = res.action_version;
   ui.busy = false;
   // Her ruling is on the desk card itself; a toast over it covered the Continue button (and printed the declared sum).
   if (!(res.ok && type === "customs_declare")) toast(res.ok ? res.msg : res.error, !res.ok);
@@ -1835,12 +1848,12 @@ function bankInterestOn(bank) {
   let left = Math.max(0, bank), low = 0, total = 0;
   for (const tier of S.bank_tiers || D.bank_tiers || [{ to: null, rate: D.bank_rate || 0 }]) {
     const part = tier.to == null ? left : Math.min(left, Math.max(0, tier.to - low));
-    total += part * Math.max(0, tier.rate + extra);
+    total += part * Math.max(0, tier.rate);
     left -= part;
     if (tier.to != null) low = tier.to;
     if (left <= 0) break;
   }
-  return total;
+  return total + extra * Math.min(Math.max(0, bank), es.bank_bonus_cap || 0);
 }
 const signed = n => (n > 0 ? "+" : "") + money(n);
 const tone = n => n > 0.5 ? "up" : n < -0.5 ? "down" : "";
@@ -2256,8 +2269,7 @@ function bankRestHtml(cls) {
 
 /* The Port Authority's desk is open for this house (customs.js): its declaration, or her ruling not yet closed. */
 function deskPending() {
-  const c = S.me && S.me.customs;
-  return !!c && (c.status === "declare" || c.status === "verdict");
+  return !!S?.me?.customs;
 }
 
 /* What is worth doing in this port, most useful first. Each item can jump to the tab that does it. */
@@ -2267,6 +2279,15 @@ function portTodo() {
   const go = (tab, label) => btn(label + arrow, "tab", `data-tab="${tab}"`, "pt-go");
   const goView = (v) => btn(te("port.view." + v) + arrow, "port_view", `data-v="${v}"`, "pt-go");
   const goLedger = spread => btn(te("tab.acct") + arrow, "acct_open", `data-v="${spread}"`, "pt-go");
+  if (!deskPending() && !me.ready) {
+    for (const [port, goods] of Object.entries(me.tips || {})) {
+      for (const [good, tip] of Object.entries(goods)) {
+        if (!tip.route || tip.turn !== S.turn || tip.origin !== me.port || !D.goods[good] || !D.ports[port]) continue;
+        items.push(["ok", te("registrar.route." + tip.route, { goods: esc(D.goods[good].name), where: esc(portName(port)) }),
+          btn(te("tab.chart") + arrow, "route_tip", `data-port="${esc(port)}"`, "pt-go")]);
+      }
+    }
+  }
   if (me.ready) items.push(["ok", te(me.dest ? "port.todo.sailing" : "port.todo.staying", { port: esc(portName(me.dest || me.port)) }), go("chart", te("tab.chart"))]);
   // Cargo that sells here for more than it cost.
   const sells = deskPending() ? [] : Object.keys(me.cargo || {}).map(g => {      // no sale hints before the declaration
@@ -2836,13 +2857,13 @@ function estateCard(me) {
   const es = me.estate, home = portName(myHome()), locked = me.ready;
   const nxt = es.next ? es.stages[es.next - 1] : null;
   const perk = es.stage && (es.bank_bonus || es.dues_cut)
-    ? te("estate.perk_have", { bank: pct(es.bank_bonus, 2), home, dues: pct(es.dues_cut, 0), where: es.bank_anywhere ? "" : te("estate.perk_where_home") })
+    ? te("estate.perk_have", { bank: pct(es.bank_bonus, 2), cap: money(es.bank_bonus_cap || 0), home, dues: pct(es.dues_cut, 0), where: es.bank_anywhere ? "" : te("estate.perk_where_home") })
       + (es.repair_cut || es.protect_cut ? te("estate.perk_dock", { repair: pct(es.repair_cut, 0), protect: pct(es.protect_cut, 0), home }) : "") : "";
   const info = es.stage ? te("estate.have", { stage: es.title, home, rob: pct(es.rob_cut, 0) }) + perk : te("estate.none", { home });
   const plan = `<ol class="pt-estate-path">${es.stages.map(st =>
     `<li class="${st.stage <= es.stage ? "built" : ""}${st.stage === es.next ? " next" : ""}"><b>${esc(st.title)}</b> <span>${money(st.cost)}</span></li>`).join("")}</ol>`;
   const body = nxt
-    ? `<div class="pt-estate-sell"><p>${te("estate.next", { stage: nxt.title, cost: money(nxt.cost), rep: Math.round(nxt.rep), home, rob: pct(nxt.rob, 0) })}${nxt.bank || nxt.dues ? te("estate.perk_next", { bank: pct(nxt.bank, 2), dues: pct(nxt.dues, 0), home }) : ""}${nxt.repair || nxt.protect ? te("estate.perk_dock", { repair: pct(nxt.repair, 0), protect: pct(nxt.protect, 0), home }) : ""}</p>
+    ? `<div class="pt-estate-sell"><p>${te("estate.next", { stage: nxt.title, cost: money(nxt.cost), rep: Math.round(nxt.rep), home, rob: pct(nxt.rob, 0) })}${nxt.bank || nxt.dues ? te("estate.perk_next", { bank: pct(nxt.bank, 2), cap: money(es.bank_bonus_cap || 0), dues: pct(nxt.dues, 0), home }) : ""}${nxt.repair || nxt.protect ? te("estate.perk_dock", { repair: pct(nxt.repair, 0), protect: pct(nxt.protect, 0), home }) : ""}</p>
        <div class="pt-actions">${btn(te("estate.build", { stage: nxt.title, cost: money(nxt.cost) }), "estate", "", "primary", locked || nxt.cost > me.cash)}</div></div>`
     : `<p>${te("estate.done", { home })}</p>`;
   const sell = es.sell
@@ -2912,7 +2933,7 @@ function shipCard(s, i, yard) {
   const me = S.me, spec = D.ships[s.type], p = Math.round(100 * s.hull / spec.hull), role = roleOf(s.type);
   const free = s.free != null ? s.free : spec.slots - s.guns - cannonSlots() * (s.cannons || 0);
   const fix = s.repair
-    ? btn(te("fleet.repair", { cost: money(s.repair) }), "repair", `data-i="${i}"`, "fl-btn")
+    ? btn(te("fleet.repair", { cost: money(s.repair) }), "repair", `data-i="${i}"`, "fl-btn", me.ready || s.can_repair === false)
     : s.needs_yard ? `<span class="fl-ok" title="${esc(te("port.shipyard_need"))}">${te("port.shipyard_need")}</span>`
     : `<span class="fl-ok">${te("fleet.seaworthy")}</span>`;
   const traders = me.ships.filter(x => roleOf(x.type) === "trader").length;
@@ -2958,7 +2979,7 @@ function yardRow(k) {
   const me = S.me, s = D.ships[k], c = classInfo(roleOf(k));
   // A Hostile or Cool yard charges more (reputation swings): me.band.yard_mult, 1 elsewhere.
   const ym = (me.band && me.band.yard_mult) || 1, price = Math.round(s.price * ym);
-  const cant = me.cash < price || c.n >= c.max || !c.open;
+  const cant = me.ready || me.cash < price || c.n >= c.max || !c.open;
   // The flagship is named by her house as she is bought (blank: one from the name list).
   const flagName = roleOf(k) === "flagship" && !cant
     ? `<input type="text" class="yd-flagname" data-k="flagname" maxlength="28" value="${esc(ui.vals.flagname || "")}" placeholder="${te("yard.flag_name")}" aria-label="${te("yard.flag_name")}">` : "";
@@ -3068,7 +3089,7 @@ function fleetTab() {
       <header class="mk-head"><h2>${te("fleet.title")}</h2>
         <span class="muted" title="${esc(t("fleet.info"))}">${te("fleet.info_short")}</span>
         <span class="mk-hold">${te("fleet.count", { n: me.ships.length, max: maxAll })}</span>${screen}${bill}
-        ${totalRepair ? btn(te("fleet.repair_all", { cost: money(totalRepair) }), "repair", 'data-i="all"', "fl-btn primary") : ""}
+        ${totalRepair ? btn(te("fleet.repair_all", { cost: money(totalRepair) }), "repair", 'data-i="all"', "fl-btn primary", me.ready || !me.ships.some(s => s.repair && s.can_repair !== false)) : ""}
         ${(fp => fp.n ? btn(te("fleet.fill_all"), "fill", `data-i="all" title="${esc(t("fleet.fill_all_tip", { n: fp.n, cost: money(fp.cost) }))}"`, "fl-btn primary") : "")(fillPlan("all"))}</header>
       ${groups}${laidUpCard()}</section>
     <section class="card fl yd">
@@ -3550,6 +3571,9 @@ app.addEventListener("click", async e => {
     case "counter_pay": await act("counter", { tip: d.tip }); render(); counterHello(); return;
     case "counter_market": ui.tab = "market"; ui.tally = false; Pulse.pin(d.good); return render();
     case "counter_sail": ui.tab = "chart"; ui.tally = false; if (!S.me.ready && D.ports[d.port]) ui.dest = d.port; return render();
+    case "route_tip":
+      if (deskPending() || S.me.ready || !D.ports[d.port]) return;
+      ui.tab = "chart"; ui.tally = false; ui.dest = d.port; return render();
     case "pulse_pin": Pulse.pin(d.good); return render();
     case "pulse_free": Pulse.free(); return render();
     case "tally": ui.tally = !ui.tally; ui.ledger = false; ui.meOpen = false; return render();

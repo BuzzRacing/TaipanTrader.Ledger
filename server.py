@@ -257,6 +257,34 @@ def settings_now():
     return cfg, config.load_lang(cfg["language"]["active"])
 
 
+def persona_image(cfg, character, selection):
+    card = cfg["characters"].get(character, {})
+    draft = selection.get("draft")
+    if isinstance(draft, dict):
+        sheet = persona_sheet.tidy(draft.get("look"))
+        sheet["age"] = draft.get("age")
+    elif card:
+        sheet = dict(card["look"], age=card["age"])
+    else:
+        raise ValueError("Choose a persona from Cast first.")
+    mode = str(selection.get("mode") or "")
+    if mode not in ("", "family", "historical"):
+        raise ValueError("Choose Family-friendly or Historical mode.")
+    look = "clean" if media.family(cfg) or mode == "family" else str(selection.get("look") or cast.PORTRAIT_TIER)
+    shot = str(selection.get("shot") or "portrait")
+    aspect = str(selection.get("aspect") or persona_sheet.SHOTS.get(shot, ""))
+    if aspect not in imagegen.ASPECTS:
+        raise ValueError("That picture shape is not supported.")
+    mood = str(selection.get("mood") or "").strip()[:400]
+    place = str(selection.get("place") or "").strip()[:600]
+    direction = str(selection.get("direction") or "").strip()[:400]
+    prompt = persona_sheet.compose(sheet, look, shot, mood, place, aspect, direction)
+    if look == "clean" and media.nsfw_from_prompt(prompt):
+        raise ValueError("This prompt still reads as NSFW. Check the clean wardrobe, style, and other pieces used in the preview.")
+    return {"prompt": prompt, "words": len(prompt.split()), "look": look, "aspect": aspect,
+            "nsfw": "no" if look == "clean" else "yes", "used": persona_sheet.used(look, shot, place, mood)}
+
+
 def git_commit():
     """The code version, read straight from the .git folder (no git needed)."""
     try:
@@ -688,6 +716,7 @@ class Hub:
         voice.set_address(self._address_for(pid))   # every line planned below is spoken to this player
         v = self.game.view(pid, self.present())
         v["game_id"] = self.game.s["game_id"]
+        v["action_version"] = [journal.SESSION, self.version]
         v["server_time"] = time.time()
         if v["phase"] == "lobby":
             v["start_at"] = self.game.s.get("start_at")
@@ -1389,6 +1418,9 @@ class Handler(BaseHTTPRequestHandler):
                         return self._send(200, {"ok": False, "error": engine.tx("e.not_in_game"),
                                                 "rejoin": True})
                     present = HUB.present() | {pid}
+                    expected = body.pop("action_version", None)
+                    if expected is not None and expected != [journal.SESSION, HUB.version]:
+                        return self._send(200, {"ok": False, "error": engine.tx("ui.action_stale")})
                     # Noted before the action (it may clear the desk): the port, and the officer at the desk there.
                     seat = HUB.game.s["players"].get(pid) or {}
                     voice.set_address(HUB._address_for(pid))   # the reply is spoken to whoever acted
@@ -1415,7 +1447,8 @@ class Handler(BaseHTTPRequestHandler):
                     now_at = HUB.game.s["players"].get(pid, {}).get("port") or at_port
                     said = voice.PLAN.msg(msg, port=now_at, officer=at_desk,
                                           visit=(HUB.game.s.get("game_id"), pid, HUB.game.s.get("turn", 0), now_at))
-                return self._send(200, {"ok": True, "msg": msg, "voice": said})
+                    action_version = [journal.SESSION, HUB.version]
+                return self._send(200, {"ok": True, "msg": msg, "voice": said, "action_version": action_version})
             if path == "/api/shutdown":
                 if not self._local():
                     return self._send(403, {"ok": False, "error": "Only from the host computer."})
@@ -1978,24 +2011,32 @@ class Handler(BaseHTTPRequestHandler):
             return self._captains_post(what[len("captains/"):], body)
         if what.startswith("media/"):
             return self._media_post(what[len("media/"):], body)
-        if what == "cast/prompt":        # the Cast card's live preview: her sheet as typed, not yet saved
-            sheet = persona_sheet.tidy(body.get("look"))
-            sheet["age"] = body.get("age") if isinstance(body.get("age"), int) else 0
+        if what == "cast/prompt":
             try:
-                look, shot = str(body.get("pick") or ""), str(body.get("shot") or "portrait")
-                place = " ".join(str(body.get("place") or "").split())[:400]
-                prompt = persona_sheet.compose(sheet, look, shot, str(body.get("mood") or "")[:200] or None, place)
+                selection = body.get("selection")
+                if not isinstance(selection, dict):
+                    raise ValueError("Choose what to preview first.")
+                if selection.get("motion") is True:
+                    sheet = engine.CFG["characters"].get(str(body.get("character") or ""), {}).get("look")
+                    if not sheet:
+                        raise ValueError("Choose a persona from Cast first.")
+                    return self._send(200, {"ok": True, "prompt": persona_sheet.movement(sheet)})
+                spec = persona_image(engine.CFG, str(body.get("character") or ""), selection)
             except ValueError as e:
                 return self._send(200, {"ok": False, "error": str(e)})
-            return self._send(200, {"ok": True, "prompt": prompt, "words": len(prompt.split()),
-                                    "used": persona_sheet.used(look, shot, place)})
+            return self._send(200, {"ok": True, **spec})
         if what == "imagegen/portrait":
             character = str(body.get("character") or "").strip().lower()
             if not re.match(r"^[a-z][a-z0-9_]{0,23}$", character):
                 return self._send(200, {"ok": False, "error": "That character key is not valid."})
+            prompt = str(body.get("prompt") or "")
+            selection = body.get("selection")
             try:
-                data = imagegen.generate_portrait(body.get("prompt"), character)
-            except imagegen.ImageGenError as e:
+                spec = persona_image(engine.CFG, character, selection) if isinstance(selection, dict) else None
+                if spec:
+                    prompt = spec["prompt"]
+                data = imagegen.generate_portrait(prompt, character)
+            except (imagegen.ImageGenError, ValueError) as e:
                 journal.log("ERROR", "admin", "Portrait generation failed for {}: {}".format(character, e),
                             **self._via())
                 return self._send(200, {"ok": False, "error": str(e)})
@@ -2006,9 +2047,8 @@ class Handler(BaseHTTPRequestHandler):
                 f.write(data)
             journal.log("INFO", "admin", "Generated a new portrait for {} ({:,} bytes)".format(
                 character, len(data)), **self._via())
-            prompt = str(body.get("prompt") or "")
             media.register_url("/uploads/" + fname, "persona", character, ["portrait"],
-                               nsfw=media.nsfw_from_prompt(prompt, media.load(engine.CFG)["options"]),
+                               nsfw=spec["nsfw"] == "yes" if spec else media.nsfw_from_prompt(prompt, media.load(engine.CFG)["options"]),
                                source="generated", prompt=prompt)
             return self._send(200, {"ok": True, "url": "/uploads/" + fname,
                                     "msg": "New portrait generated. Save & apply to keep it."})
@@ -2317,6 +2357,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"ok": False, "error": "That shape is not supported."})
             prompt = str(body.get("prompt") or "").strip()
             nsfw = body.get("nsfw") if body.get("nsfw") in ("auto", "yes", "no") else "auto"
+            selection = body.get("selection")
+            if kind == "persona" and isinstance(selection, dict):
+                try:
+                    spec = persona_image(cfg, subject, selection)
+                except ValueError as e:
+                    return self._send(200, {"ok": False, "error": str(e)})
+                if nsfw == "yes" and spec["nsfw"] == "no":
+                    return self._send(200, {"ok": False, "error": "Choose Historical mode for an NSFW persona job."})
+                prompt, aspect, nsfw = spec["prompt"], spec["aspect"], spec["nsfw"]
             cast = body.get("cast") if isinstance(body.get("cast"), list) else []
             if cast:                # a group shot: the game writes the prompt, from the cast (any wording sent is extra)
                 if kind != "scene" or subject not in group_shot.SHAPES:
@@ -2426,8 +2475,6 @@ class Handler(BaseHTTPRequestHandler):
             # rating (the NSFW clip is NSFW, the clean clip is not); both share the motion and the seeds.
             items = {i["id"]: i for i in media.load(cfg)["items"]}
             motion = " ".join(str(body.get("motion") or "").split())[:1000]
-            if len(motion) < 10:
-                return self._send(200, {"ok": False, "error": "Describe the movement (at least 10 characters) first."})
             try:
                 count = max(1, min(4, int(body.get("count") or 1)))
             except (TypeError, ValueError):
@@ -2449,6 +2496,17 @@ class Handler(BaseHTTPRequestHandler):
             for it, _n, _t in sources:
                 if it["type"] != "image" or not it.get("subject"):
                     return self._send(200, {"ok": False, "error": "Clips are made from a filed picture (with a subject)."})
+            if body.get("persona_motion") is True:
+                it = sources[0][0]
+                sheet = cfg["characters"].get(it["subject"], {}).get("look") if it["kind"] == "persona" else None
+                if not sheet or any(i["kind"] != it["kind"] or i["subject"] != it["subject"] for i, _, _ in sources):
+                    return self._send(200, {"ok": False, "error": "Choose pictures of the same persona to use Cast movement."})
+                motion = persona_sheet.movement(sheet)
+                clean_source = any(n == "no" or (n == "auto" and media.is_family_pic(i)) for i, n, _ in sources)
+                if clean_source and media.nsfw_from_prompt(motion):
+                    return self._send(200, {"ok": False, "error": "The movement in Cast still reads as NSFW. Choose clean movement for this clip."})
+            if len(motion) < 10:
+                return self._send(200, {"ok": False, "error": "Describe the movement (at least 10 characters) first."})
             jobs = [media.JOBS.add_video(it, motion, seeds, nsfw, tg, pair=pair, seconds=10, loop=True,
                                          width=it.get("width") or 0, height=it.get("height") or 0)
                     for it, nsfw, tg in sources]
@@ -2579,7 +2637,10 @@ class Handler(BaseHTTPRequestHandler):
                     groups=cast.SPOKEN_GROUPS, line_defaults=cast.LINE_DEFAULTS, prefix_defaults=cast.PREFIX_DEFAULTS,
                     say_defaults={k: cast.say_default(text, k) for k in cast.spoken_keys(text) if cast.say_default(text, k)},
                     lines=[[k, text[k]] for k in cast.spoken_keys(text)], defaults=cast.CHARACTERS,
-                    look_fields=persona_sheet.FIELDS, looks=persona_sheet.LOOKS, moods=sorted(persona_sheet.MOODS),
+                    look_fields=persona_sheet.FIELDS, looks=persona_sheet.LOOKS,
+                    moods=sorted(persona_sheet.MOODS.keys() | persona_sheet.ROLE_MOODS.keys()),
+                    prop_placements={key: value[0] for key, value in persona_sheet.PLACEMENTS.items()},
+                    max_props=persona_sheet.MAX_PROPS,
                     portrait_look=cast.PORTRAIT_TIER, look_needed=persona_sheet.NEEDED,
                     card_groups=cast.GROUPS, card_group_of=cast.GROUP_OF,
                     face_roles=port_faces.ROLES, face_fields=port_faces.FIELDS, face_defaults=port_faces.FACES,
@@ -2753,7 +2814,8 @@ def main():
     voicefloor.FLOOR.add_own(lan_address())
     journal.log("INFO", "server", "Server starting on port {} ({}, Python {}, code {})".format(
         args.port, platform.system(), platform.python_version(), git_commit() or "unversioned"),
-        port=args.port, folder=ROOT, join_url=join_url, commit=git_commit(), new=bool(args.new))
+        port=args.port, folder=ROOT, join_url=join_url, commit=git_commit(),
+        code_revision=journal.code_revision(), new=bool(args.new))
     game, reason, kind = None, "", "checkpoint"
     if os.path.isfile(SAVE_FILE):
         try:

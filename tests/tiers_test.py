@@ -492,8 +492,12 @@ def test_bot_games_with_the_tiers_on_break_no_rule():
 
 # ---- phase 4 (25 Nov 2026): the step, the buyout and the bankruptcy reset ----------------------------------------
 
-def home_house(tier=0, cash=60000, seed=7):
-    """A started house at its home port, in port, tiers on, with the given silver (60,000 makes a Merchant)."""
+MERCHANT_CASH = 3_000_000
+PRINCE_CASH = 40_000_000
+
+
+def home_house(tier=0, cash=MERCHANT_CASH, seed=7):
+    """A started house at its home port, in port, tiers on, with the given silver."""
     game, pid, p = started(tier, seed=seed)
     p["port"] = engine.home_of(p)
     p["cash"] = cash
@@ -504,7 +508,7 @@ def test_the_step_comes_with_the_rank_and_only_at_home():
     game, pid, p = home_house(0, cash=1000)
     game._check_tier(p)
     assert p["tier"] == 0, "a Clerk stays at the start"
-    p["cash"] = 60000
+    p["cash"] = MERCHANT_CASH
     away = next(k for k in engine.PORTS if k != engine.home_of(p))
     p["port"] = away
     game._check_tier(p)
@@ -518,7 +522,7 @@ def test_the_step_comes_with_the_rank_and_only_at_home():
     assert p["tier"] == 1 and len(p["tier_steps"]) == 1
     game._check_tier(p)
     assert p["tier"] == 1 and len(p["tier_steps"]) == 1, "once"
-    p["cash"] = 600000
+    p["cash"] = PRINCE_CASH
     game._check_tier(p)
     assert p["tier"] == 2 and len(p["tier_steps"]) == 2
     p["cash"] = 100
@@ -528,7 +532,7 @@ def test_the_step_comes_with_the_rank_and_only_at_home():
 
 
 def test_both_steps_at_once_make_one_record():
-    game, pid, p = home_house(0, cash=600000)
+    game, pid, p = home_house(0, cash=PRINCE_CASH)
     game._check_tier(p)
     assert p["tier"] == 2 and len(p["tier_steps"]) == 1
     rec = p["tier_steps"][0]
@@ -544,21 +548,21 @@ def test_no_step_with_the_tiers_off():
     pid = game.pid_for_token(game.join("Ann", ""))
     game.act(pid, {"type": "start"})
     p = game.s["players"][pid]
-    p["cash"] = 600000
+    p["cash"] = PRINCE_CASH
     game._check_tier(p)
     assert p["tier"] == 0 and not p.get("tier_steps")
 
 
 def test_the_step_happens_when_a_house_makes_its_next_move():
     """A house at home worth a Merchant moves up through an ordinary action, not only through a direct call."""
-    game, pid, p = home_house(0, cash=60000)
+    game, pid, p = home_house(0, cash=MERCHANT_CASH)
     game.act(pid, {"type": "bank", "op": "deposit", "amount": 1})
     assert p["tier"] == 1
     reset()
 
 
 def test_the_buyout_is_worth_neutral_and_pays_each_lot_at_its_own_port():
-    game, pid, p = home_house(0, cash=60000)
+    game, pid, p = home_house(0, cash=MERCHANT_CASH)
     home = engine.home_of(p)
     other = next(k for k in engine.PORTS if k != home and engine.sold_here(k, "tea") and engine.sold_here(k, "rice"))
     p["cargo"] = {"tea": 300, "opium": 40, "rice": 100}
@@ -588,7 +592,7 @@ def test_the_buyout_is_worth_neutral_and_pays_each_lot_at_its_own_port():
 
 
 def test_the_second_step_buys_out_what_the_first_left():
-    game, pid, p = home_house(1, cash=600000)
+    game, pid, p = home_house(1, cash=PRINCE_CASH)
     p["cargo"] = {"spices": 100, "arms": 20, "porcelain": 10, "silk": 5, "camphor": 3}
     p["wh"] = {"arms": 50}
     worth0 = game.worth(p)
@@ -600,7 +604,7 @@ def test_the_second_step_buys_out_what_the_first_left():
 
 
 def test_a_house_cannot_hold_cargo_outside_its_table_after_a_step():
-    game, pid, p = home_house(0, cash=600000)
+    game, pid, p = home_house(0, cash=PRINCE_CASH)
     p["cargo"] = {g: 1 for g in NINE}
     game._check_tier(p)
     assert set(p["cargo"]) <= set(TABLE[2]), p["cargo"]
@@ -608,7 +612,7 @@ def test_a_house_cannot_hold_cargo_outside_its_table_after_a_step():
 
 
 def test_contracts_offers_lots_and_tips_for_a_retired_cargo_are_dropped_without_penalty():
-    game, pid, p = home_house(0, cash=60000)
+    game, pid, p = home_house(0, cash=MERCHANT_CASH)
     turn = game.s["turn"]
     p["contracts"] = [{"slot": "year", "kind": "delivery", "good": "tea", "qty": 100, "got": 20, "port": "manila",
                        "due": turn + 9, "fee": 5000, "rep": 5.0, "until": turn + 9},
@@ -628,7 +632,7 @@ def test_contracts_offers_lots_and_tips_for_a_retired_cargo_are_dropped_without_
 
 
 def test_bankruptcy_takes_the_tier_back_and_the_climb_starts_again():
-    game, pid, p = home_house(0, cash=600000)
+    game, pid, p = home_house(0, cash=PRINCE_CASH)
     game._check_tier(p)
     assert p["tier"] == 2
     rank0 = p["rank_id"] = "merchant_prince"
@@ -640,7 +644,7 @@ def test_bankruptcy_takes_the_tier_back_and_the_climb_starts_again():
     assert set(p["cargo"]) <= set(NINE), "the luxuries were seized, not hidden"
     game._check_tier(p)
     assert p["tier"] == 0, "a house with a new stake is a Clerk"
-    p["cash"] = 60000
+    p["cash"] = MERCHANT_CASH
     p["rank_id"] = "merchant_prince"
     game._check_tier(p)
     assert p["tier"] == 1 and len(p["tier_steps"]) == 2, "the step is made again, with a record of its own"
@@ -648,7 +652,7 @@ def test_bankruptcy_takes_the_tier_back_and_the_climb_starts_again():
 
 
 def test_the_stuck_rescue_resets_the_tier_too():
-    game, pid, p = home_house(0, cash=600000)
+    game, pid, p = home_house(0, cash=PRINCE_CASH)
     game._check_tier(p)
     assert p["tier"] == 2
     game._bankrupt(p, [], stuck=True)
@@ -657,7 +661,7 @@ def test_the_stuck_rescue_resets_the_tier_too():
 
 
 def test_a_step_survives_a_save_and_load():
-    game, pid, p = home_house(0, cash=600000)
+    game, pid, p = home_house(0, cash=PRINCE_CASH)
     p["cargo"] = {"tea": 50}
     game._check_tier(p)
     state = json.loads(json.dumps(game.s))
@@ -676,7 +680,7 @@ def test_switching_the_tiers_on_in_a_running_game_gives_everyone_their_steps():
     a, b = game.pid_for_token(game.join("Ann", "")), game.pid_for_token(game.join("Bo", ""))
     game.act(game.s["order"][0], {"type": "start"}, present=game.s["order"])
     pa, pb = game.s["players"][a], game.s["players"][b]
-    pa["cash"], pb["cash"] = 60000, 1000
+    pa["cash"], pb["cash"] = MERCHANT_CASH, 1000
     for q in (pa, pb):
         q["port"] = engine.home_of(q)
         q["customs"] = None
@@ -750,7 +754,7 @@ def test_bot_games_climb_the_tiers_without_breaking_a_rule():
 # ---- phase 5 (25 Nov 2026): telling the captain ---------------------------------------------------------------
 
 def test_a_step_with_no_promotion_makes_its_own_card_and_the_ack_clears_it():
-    game, pid, p = home_house(0, cash=60000)
+    game, pid, p = home_house(0, cash=MERCHANT_CASH)
     p["rank_id"] = "merchant"                         # the commission was made earlier: no promotion this pass
     p["cargo"] = {"tea": 40}
     serial0 = p.get("promotion_serial", 0)
@@ -769,7 +773,7 @@ def test_a_step_with_no_promotion_makes_its_own_card_and_the_ack_clears_it():
 
 
 def test_a_step_made_with_a_promotion_rides_on_that_card():
-    game, pid, p = home_house(0, cash=60000)
+    game, pid, p = home_house(0, cash=MERCHANT_CASH)
     p["rank_id"] = "clerk"
     game._check_promotions()
     assert p["rank_id"] == "merchant" and p["tier"] == 1
@@ -780,7 +784,7 @@ def test_a_step_made_with_a_promotion_rides_on_that_card():
 
 
 def test_both_steps_at_once_make_one_card():
-    game, pid, p = home_house(0, cash=600000)
+    game, pid, p = home_house(0, cash=PRINCE_CASH)
     p["rank_id"] = "clerk"
     game._check_promotions()
     assert p["tier"] == 2 and len(p["promotions"]) == 1 and len(p["tier_steps"]) == 1
@@ -791,14 +795,14 @@ def test_both_steps_at_once_make_one_card():
 
 
 def test_the_log_line_names_the_cargo_and_the_money():
-    game, pid, p = home_house(0, cash=60000)
+    game, pid, p = home_house(0, cash=MERCHANT_CASH)
     p["cargo"] = {"tea": 40}
     p["log"] = []
     game._check_tier(p)
     line = [x for x in p["log"] if "closed out" in x]
     assert len(line) == 1 and "Tea" in line[0] and "$" in line[0], p["log"]
     assert all(engine.GOODS[g]["name"] in line[0] for g in LUX1)
-    game, pid, p = home_house(0, cash=60000, seed=11)
+    game, pid, p = home_house(0, cash=MERCHANT_CASH, seed=11)
     p["log"] = []
     game._check_tier(p)                                # nothing held: the second wording
     assert any("Nothing of yours was left" in x for x in p["log"]), p["log"]
@@ -872,7 +876,7 @@ def test_the_manual_page_and_wording_carry_the_table():
 
 def test_luxuries_are_bought_out_when_the_switch_goes_off_in_a_running_game():
     tiers_on()
-    game, pid, p = home_house(0, cash=600000)
+    game, pid, p = home_house(0, cash=PRINCE_CASH)
     game._check_tier(p)
     assert p["tier"] == 2
     home = engine.home_of(p)

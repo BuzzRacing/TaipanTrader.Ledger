@@ -11,6 +11,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import config  # noqa: E402
 import engine  # noqa: E402
 import jail  # noqa: E402
+import jail_text  # noqa: E402
 from engine import Game, GOODS, PORTS  # noqa: E402
 
 
@@ -42,6 +43,13 @@ def new_game(seed=1, cash=5000, cargo=None):
     p["basis"] = {k: GOODS[k]["base"] for k in p["cargo"]}
     p["cash"] = cash
     return g, p
+
+
+def test_jail_month_bank_has_twenty_new_spicy_clean_pairs():
+    keys = ["jail.month.{}".format(i) for i in range(8, 28)]
+    assert all(jail_text.EN.get(key) for key in keys)
+    assert all(jail_text.FAMILY.get(key) for key in keys)
+    assert all(jail_text.EN[key] != jail_text.FAMILY[key] for key in keys)
 
 
 def teardown_function(_fn):

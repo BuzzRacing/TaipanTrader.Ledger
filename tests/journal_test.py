@@ -89,6 +89,15 @@ def main():
             assert res["ok"] and res["checked"] >= 24 and not bad, (gid, bad[:2])
         one = replay.replay(gids[0], turn=7)
         assert one["ok"] and one["checked"] == 1, one
+        assert not replay._diff(0.1 + 0.2, 0.3)
+        assert replay._diff(10.0, 10.01)
+        revision = journal.code_revision
+        journal.code_revision = lambda: "different-build"
+        try:
+            mismatch = replay.replay(gids[0], turn=7)
+        finally:
+            journal.code_revision = revision
+        assert mismatch["version_mismatch"] == 1 and mismatch["different"] == 0, mismatch
 
         # A change to the rules shows up as a difference.
         real_rate = engine.loan_rate
@@ -115,6 +124,7 @@ def main():
         assert trade["qty"] > 0 and len(trade["price"]) == 2 and "cash" in trade and trade["do"] == "act"
         snaps = [e for e in lines if e["type"] == "turn_begin"]
         assert len(snaps) == 24 and all(len(e["firms"]) == 4 and e["state"]["seed"] == e["seed"] for e in snaps)
+        assert all(e["code_revision"] == journal.code_revision() for e in snaps)
 
         # Reading it back.
         idx = journal.index(gid)

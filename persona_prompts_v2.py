@@ -45,7 +45,7 @@ class _Sheets(Mapping):
 
 # who is her identity with the adult anchor still to fill in; sultry_v1 is her sultry costume without a pose.
 LOOKS = _Sheets(lambda s: dict(
-    who="{adult} " + "{} (age {}), {}".format(s["heritage"], s["age"], s["home"]),
+    who="{adult} " + "{} (age {}), {}".format(s["heritage"], s["age"], ", ".join(filter(None, (s["home"], s.get("expression"))))),
     sultry=s["sultry"], sultry_v1=s["sultry_plain"] or s["sultry"], boudoir=s["boudoir"], topless=s["topless"],
     nude=s["nude"], clean=s["clean"], light=s["light"], pose=s.get("pose", ""), motion=s["motion"]))
 MASTER = _Sheets(lambda s: s["wide"])
@@ -68,7 +68,7 @@ def build_master(key, tier="boudoir", mood=None):
 
 def motion(key):
     """The Wan 2.2 movement line for her picture (movement only; the look comes from the picture)."""
-    return ps.SHEETS[key]["motion"]
+    return ps.movement(key)
 
 
 def main():

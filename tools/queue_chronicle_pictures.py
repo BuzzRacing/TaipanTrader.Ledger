@@ -31,6 +31,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 import persona_prompts_v2 as pp  # noqa: E402
+import persona_sheet  # noqa: E402
 import picture_batch  # noqa: E402
 import theme_guard  # noqa: E402
 from queue_persona_pairs import cast_prompts  # noqa: E402
@@ -82,11 +83,7 @@ FRAMING = ("tall composition with her in the middle of the frame, her face in th
 
 def prompt_for(place, tier):
     who, _tag, scene = PLACES[place]
-    look = pp.LOOKS[who]
-    # sultry_v1 is her costume alone; the newer "sultry" brings a pose of its own, which would fight the scene
-    parts = [("Vintage glamour photograph of an " if tier == "sultry" else "An ") + pp._who(look, tier),
-             scene, look["sultry_v1"] if tier == "sultry" else look[tier], look["light"], FRAMING]
-    return (", ".join(parts) + pp.TAIL[tier])[:6000]
+    return persona_sheet.compose(who, tier, place=scene, direction=pp.LOOKS[who]["light"] + ", " + FRAMING)[:6000]
 
 
 def job_for(place, tier, count):

@@ -31,10 +31,11 @@ Wording: legend_text.py, keys legend.share.* (and l.honour_*, n.honour_flag).
 """
 import random
 
+import banks
+
 KINDS = ("flag", "legend")
 FLAG_YEARS = (5, 10, 20, 50)            # the game lengths with a setting of their own
 FLAG_SPEAKER = "pirate"                 # Admiral Li Yue hands over her own flag
-SAY_LINES = 4                           # at most this many lines in each speaker's bank
 
 
 def E():
@@ -148,9 +149,9 @@ def _grant(g, p, kind, data, news=False):
 def _say_key(g, p, kind, who):
     """One line from the speaker's own bank (legend.share.say.<bank>.N), drawn with the honours' own dice."""
     e = E()
-    banks = ["flag"] if kind == "flag" else [who, "any"]
-    for bank in banks:
-        keys = [k for k in ("legend.share.say.{}.{}".format(bank, i) for i in range(SAY_LINES)) if k in e.TEXT]
+    pools = ["flag"] if kind == "flag" else [who, "any"]
+    for pool in pools:
+        keys = banks.live_keys("legend.share.say." + pool, e.TEXT)
         if keys:
             return keys[_dice(g, p, "say:" + kind).randrange(len(keys))]
     return ""

@@ -133,8 +133,10 @@ def main():
                 continue
             total += 1
             prompt = nsfw_prompt(base, mood) if kind == "nsfw" else clean_prompt(base, mood)
-            if pp and cid in pp.LOOKS:      # v2 (21 Nov 2026): her own nude and clean looks, no regex swapping
-                prompt = pp.build(cid, "nude" if kind == "nsfw" else "clean", mood)
+            look = "nude" if kind == "nsfw" else "clean"
+            from_sheet = bool(pp and cid in pp.LOOKS)
+            if from_sheet:
+                prompt = pp.build(cid, look, mood)
             job = {"kind": "persona", "subject": cid, "roles": roles, "prompt": prompt[:6000], "aspect": "3:4",
                    "count": max(1, min(8, a.count)), "nsfw": "yes" if kind == "nsfw" else "no",
                    "tags": tag if kind == "nsfw" else tag + ", clean"}
@@ -142,6 +144,9 @@ def main():
                 print("\n== {} ({}) {}\n{}".format(cid, names.get(cid, ""), kind.upper(), prompt))
                 ok += 1
                 continue
+            if from_sheet:
+                del job["prompt"]
+                job["selection"] = {"look": look, "mood": mood}
             req = urllib.request.Request(server + "/api/admin/media/generate", data=json.dumps(job).encode("utf-8"),
                                          headers={"Content-Type": "application/json", "X-SeaTrader": "admin"})
             try:

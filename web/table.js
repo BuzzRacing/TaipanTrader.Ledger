@@ -446,9 +446,10 @@ function chooseArt(who, mood, key, port, story) {
   const matchingMood = figures.filter(i => Media.inRole(i,mood));
   let portArt = [];
   let arrivalArt = null;
-  if (named || (port && who === 'mayor')) {
+  const portRole = named?.[1] || ({comprador:'keeper', shipwright:'shipmaster', mayor:'mayor'})[who];
+  if (portRole && (named || port)) {
     const images = Media.items('port', named ? named[2] : port);
-    const base = named ? named[1] : 'mayor';
+    const base = portRole;
     const role = base === 'mayor' && ['promotion','milestone'].includes(story?.kind) ? 'mayor_congrats' : base;
     const stills = r => images.filter(i => i.t === 'image' && (i.r || []).includes(r));
     portArt = [...stills(role), ...stills(base)];
@@ -457,7 +458,11 @@ function chooseArt(who, mood, key, port, story) {
     }
   }
   const family = Media.family?.() !== false;
-  const subject = named || who !== 'mayor' ? who : 'mayor:' + port;
+  const subject = !named && portRole ? who + ':' + port : who;
+  const local = portArt.filter(i => !family || !i.nsfw);
+  if (local.length && (portRole === 'keeper' || portRole === 'shipmaster' && !named)) {
+    return rotateTablePortrait(subject, key, local);
+  }
   const pool = [arrivalArt, ...portArt, ...dedicated, ...matchingMood, ...portraits, ...figures].filter(Boolean);
   if (!family) {
     const adult = pool.filter(i => i.nsfw);
@@ -1334,16 +1339,18 @@ function render(force = false) {
   const docked = !explicitChart && !scene && shown.phase === 'port' && view.focus?.port;
   if (docked) {
     view.backdrop = Media.choose('port', docked, 'banner', {strict:true, mode:'fixed'});
-    if (TV.current_visit?.port === docked) view.portLedger = portDetails(docked, view.focus, TV.current_visit);
+    view.portLedger = portDetails(docked, view.focus, TV.current_visit?.port === docked ? TV.current_visit : null);
   }
   const portBusiness = Boolean(view.portLedger);
+  const portInteraction = scene?.kind === 'trade' && D.ports[scene.port] && view.who !== 'gamemaster';
+  const portCompany = Boolean(docked || scene?.kind === 'arrival' || portInteraction);
   if (portBusiness && scene && !view.backdrop) {
     view.backdrop = Media.choose('port', scene.port, 'banner', {strict:true, mode:'fixed'});
   }
-  app.classList.toggle('at-harbour', Boolean(docked && view.backdrop?.u));
+  app.classList.toggle('at-harbour', Boolean((docked || portInteraction) && view.backdrop?.u));
   app.classList.toggle('port-ledger-stage', portBusiness && scene?.kind === 'port-visit');
   app.classList.toggle('port-arrival-business', Boolean(portBusiness && scene?.kind === 'arrival'));
-  app.classList.toggle('port-docked-business', Boolean(portBusiness && docked));
+  app.classList.toggle('port-company', portCompany);
   renderLegend(view);
   const portLedger = document.getElementById('hv-port-ledger');
   portLedger.hidden = !portBusiness;
@@ -1371,7 +1378,7 @@ function render(force = false) {
   if (scene?.kind === 'voyage' && view.passage?.weather) shown.weather = view.passage.weather;
   const focus = view.focus;
   shown.players = (shown.players || []).map(p => p.id === focus?.id ? { ...p, port: focus.port, ships: focus.ships?.length ?? p.ships, worth: focus.worth } : p);
-  app.classList.toggle('is-duet', Boolean(scene?.peer && view.peerArt));
+  app.classList.toggle('is-duet', Boolean(!portCompany && scene?.peer && view.peerArt));
   app.classList.toggle('speaker-right', scene?.side === 'right');
   app.dataset.scene = scene?.kind || 'host'; app.classList.toggle('is-story', view.full);
   app.dataset.sea = view.passage?.sea ?? '';
@@ -1397,9 +1404,18 @@ function render(force = false) {
   const underSail = scene?.kind === 'voyage';
   const hostArt = tableArt.personas.gamemaster?.host;
   const voyageHost = underSail && hostArt ? {u:'/assets/table/' + hostArt} : null;
-  setFigure('hv-persona', voyageHost || (right && view.peerArt ? view.peerArt : view.art),
-    underSail ? 'gamemaster' : right && view.peerArt ? scene.peer : view.who, underSail);
-  setFigure('hv-counterpart', scene?.peer && view.peerArt ? right ? view.art : view.peerArt : null, scene?.peer && view.peerArt ? right ? view.who : scene.peer : '');
+  if (portCompany) {
+    const host = view.who === 'gamemaster' ? view.art :
+      chooseArt('gamemaster', 'host', 'port-host:' + view.location + ':' + shown.turn);
+    const guest = docked ? 'mayor' : view.who;
+    const guestArt = docked ? chooseArt(guest, 'speaking', 'port-mayor:' + docked + ':' + shown.turn, docked) : view.art;
+    setFigure('hv-persona', host, 'gamemaster');
+    setFigure('hv-counterpart', guestArt, guest === 'gamemaster' ? '' : guest, true);
+  } else {
+    setFigure('hv-persona', voyageHost || (right && view.peerArt ? view.peerArt : view.art),
+      underSail ? 'gamemaster' : right && view.peerArt ? scene.peer : view.who, underSail);
+    setFigure('hv-counterpart', scene?.peer && view.peerArt ? right ? view.art : view.peerArt : null, scene?.peer && view.peerArt ? right ? view.who : scene.peer : '');
+  }
   const background = view.backdrop?.u || Media.items('scene', 'loading').find(x => (x.g || []).includes('table-cabin'))?.u || (tableArt.cabin ? '/assets/table/' + tableArt.cabin : '');
   setBackdrop(background);
   const harbor = document.getElementById('hv-harbor');

@@ -219,8 +219,8 @@ def test_slices_at_twenty_years():
     setup()
     g, p = new_game()
     g.s["years"] = 20
-    p["bank"] = 125_000_000                                  # 25M at 1%, 75M at 0.5%, 25M at 0.25%
-    want = 25e6 * 0.01 + 75e6 * 0.005 + 25e6 * 0.0025
+    p["bank"] = 125_000_000
+    want = 25e6 * 0.01 + 75e6 * 0.005 + 25e6 * 0.0015
     assert abs(g.bank_interest(p) - want) < 1e-3, g.bank_interest(p)
 
 
@@ -242,12 +242,12 @@ def test_tiers_off_is_one_flat_rate():
     assert abs(g.bank_interest(p) - 2_000_000) < 1e-3
 
 
-def test_extra_rate_lifts_every_slice():
+def test_extra_rate_lifts_only_the_first_slice():
     setup()
     g, p = new_game()
     g.s["years"] = 20
     p["bank"] = 30_000_000
-    want = 25e6 * 0.012 + 5e6 * 0.007
+    want = 25e6 * 0.012 + 5e6 * 0.005
     assert abs(g.bank_interest(p, extra=0.002) - want) < 1e-3
 
 

@@ -121,27 +121,22 @@ DEFAULTS = {
     "ranks": [
         {"id": "debtor", "worth": -1000000000, "title": "Debtor"},
         {"id": "clerk", "worth": 0, "title": "Clerk"},
-        {"id": "trader", "worth": 10000, "title": "Trader"},
-        {"id": "merchant", "worth": 50000, "title": "Merchant"},
-        {"id": "senior_merchant", "worth": 200000, "title": "Senior Merchant"},
-        {"id": "merchant_prince", "worth": 500000, "title": "Merchant Prince"},
-        {"id": "taipan", "worth": 1000000, "title": "Taipan"},
-        # Ranks above Taipan (19 Nov 2026). "scales": the worth is for a game of rules.game.rank_years
-        # years and grows or shrinks with the game's length (a 5-year game halves it).
-        # Game 7 review (23 Nov 2026): the top rank sits at $250M for a 10-year game (was $100M).
-        # 28 Nov 2026: Tai-Pan dropped to $20M (most games weren't reaching it) and Hong Master raised to
-        # $700M, set to sit at the ceiling a well-played 10-year game actually reaches (real finished
-        # games were landing $600-734M), not below it. Merchant Lord nudged to $120M so each of the two
-        # steps above Tai-Pan is an even 6x (was a lopsided 5x then 7x) -- a spacing call, not a measured
-        # one: no real game data points fall in the $100-150M range to confirm it.
-        {"id": "tai_pan_china_seas", "worth": 20000000, "title": "Tai-Pan of the China Seas", "scales": True},
-        {"id": "merchant_lord", "worth": 120000000, "title": "Merchant Lord", "scales": True},
-        {"id": "hong_master", "worth": 700000000, "title": "Hong Master", "scales": True},
+        # Promotion curve (4 Dec 2026): every commission scales from this 10-year ladder. The effective
+        # 20-year marks are $1M, $5M, $20M, $75M, $250M, $750M, $2B and $7B, fitted to the completed
+        # Silver Fern run so each rank has its own window instead of five arriving in the first 28 months.
+        {"id": "trader", "worth": 500000, "title": "Trader", "scales": True},
+        {"id": "merchant", "worth": 2500000, "title": "Merchant", "scales": True},
+        {"id": "senior_merchant", "worth": 10000000, "title": "Senior Merchant", "scales": True},
+        {"id": "merchant_prince", "worth": 37500000, "title": "Merchant Prince", "scales": True},
+        {"id": "taipan", "worth": 125000000, "title": "Taipan", "scales": True},
+        {"id": "tai_pan_china_seas", "worth": 375000000, "title": "Tai-Pan of the China Seas", "scales": True},
+        {"id": "merchant_lord", "worth": 1000000000, "title": "Merchant Lord", "scales": True},
+        {"id": "hong_master", "worth": 3500000000, "title": "Hong Master", "scales": True},
     ],
     "rules": {
         "game": {"start_year": 1860, "home": "hongkong", "max_players": 8,
                  "lengths": [5, 10, 20, 50], "default_years": 10, "grace_seconds": 25,
-                 "rank_years": 10, "late_ranks_v1": False},
+                 "rank_years": 10, "late_ranks_v1": False, "promotion_curve_v1": False},
         "start": {"cash": 3500, "debt": 5000, "ship": "junk", "guns": 2, "rep": 50, "home_rep": 60,
                   "where": "random"},
         "captains": {"typed": False},
@@ -178,7 +173,7 @@ DEFAULTS = {
                    "wild_calm": True, "wild_calm_vol": 0.12, "runs_pause_reversion": True,
                    "game7_v1": False},
         "bank": {"bank_rate": 0.01, "tiered": True, "tier_years": 20, "tier1_to": 25_000_000, "tier2_rate": 0.005,
-                 "tier2_to": 100_000_000, "tier3_rate": 0.0025, "bills_from_bank": True, "loan_rate": 0.03, "loan_base": 5000, "loan_per_rep": 100,
+                 "tier2_to": 100_000_000, "tier3_rate": 0.0015, "bills_from_bank": True, "loan_rate": 0.03, "loan_base": 5000, "loan_per_rep": 100,
                  "loan_asset_share": 0.5, "debt_warn_mult": 2.5, "debt_worth_share": 0.08, "debt_rep_penalty": 1,
                  "debt_grace_months": 3, "debt_call_every": 3,
                  "debt_cap_mult": 3.0, "bankrupt_enabled": True, "bankrupt_months": 12, "bankrupt_warn": 3,
@@ -439,8 +434,7 @@ DEFAULTS = {
                     "house_cost_1": 500000, "house_cost_2": 2000000, "house_cost_3": 6000000,
                     "house_rep_1": 5, "house_rep_2": 8, "house_rep_3": 12,
                     "house_rob_1": 0.3, "house_rob_2": 0.6, "house_rob_3": 0.9,
-                    # Game 6 review (22 Nov 2026): the top two stages pay. Extra bank interest a month on every slice
-                    # of the deposit, and a share off harbour dues at home. (Townhouse gets neither.)
+                    # Mansion and Palace add interest on the first slice and cut harbour dues at home.
                     "house_bank_1": 0.0, "house_bank_2": 0.001, "house_bank_3": 0.0025, "house_bank_anywhere": True,
                     "house_dues_1": 0.0, "house_dues_2": 0.2, "house_dues_3": 0.4,
                     # Game 7 review (23 Nov 2026): a private dock (share off repairs at home) and good terms with
@@ -458,8 +452,8 @@ DEFAULTS = {
                     "house_upkeep": 0.06, "patron_upkeep": 0.05},
         # The Mayor's Dilemma (29 Nov 2026, mayor_commission.py): rare, at home, one cargo and two buyers. Prizes
         # are shares of net worth. Declining it brings one blow from the back-stab deck (the w_ weights).
-        "contracts": {"enabled": True, "gap": 12, "first_turn": 12, "months": 4, "hold_share": 0.3, "min_qty": 10,
-                      "cost_cap": 0.25, "kind_prize": 0.10, "silver_prize": 0.40, "high_prize": 0.50, "snub_rep": 15,
+        "contracts": {"enabled": True, "gap": 12, "first_turn": 12, "months": 4, "hold_share": 0.2, "min_qty": 10,
+                      "cost_cap": 0.25, "kind_prize": 1 / 15, "silver_prize": 4 / 15, "high_prize": 1 / 3, "snub_rep": 15,
                       "perk_tax_months": 6, "perk_protect_months": 6, "perk_share": True,
                       "revenge": True, "revenge_min": 1, "revenge_max": 2, "revenge_standing": 15,
                       "rob_min": 0.10, "rob_max": 0.25, "seize_share": 0.25, "gouge_mult": 4.0, "jail_months": 1,
@@ -626,8 +620,8 @@ DEFAULTS = {
         # sails in the rear behind the escorts. Every hit on her sends cargo to the bottom.
         "countryship": {"name": "Country Ship", "hold": 750, "hull": 200, "slots": 0, "price": 120000, "fast": False,
                         "cannons": False, "role": "cargo"},
-        # The flagship (late game, 19 Nov 2026): one per house, outside the class limits. A big hold
-        # and heavy guns; pirates think twice (rules.fleet.flagship_deter); she always sinks last.
+        # The flagship (late game, 19 Nov 2026): one per house, then two from Tai-Pan of the China Seas,
+        # outside the class limits. A big hold and heavy guns; pirates think twice; she always sinks last.
         "flagship": {"name": "Flagship", "hold": 1500, "hull": 900, "slots": 48, "price": 2500000, "fast": False,
                      "cannons": True, "role": "flagship"},
     },
@@ -710,6 +704,14 @@ GAME7_MARKET = {"wild_calm": True, "wild_calm_vol": 0.12, "runs_pause_reversion"
 GAME7_RANKS = {"merchant_prince": (5_000_000, 6_000_000), "taipan": (10_000_000, 15_000_000),
                "tai_pan_china_seas": (25_000_000, 40_000_000), "merchant_lord": (50_000_000, 100_000_000),
                "hong_master": (100_000_000, 250_000_000)}
+# The rank table on the Pi for the completed 20-year Silver Fern run. Only this exact untouched ladder is
+# migrated to the new curve; a Captain's hand-tuned marks stay put.
+PROMOTION_CURVE_OLD = {
+    "trader": (1_000_000, False), "merchant": (10_000_000, False),
+    "senior_merchant": (20_000_000, False), "merchant_prince": (50_000_000, False),
+    "taipan": (100_000_000, False), "tai_pan_china_seas": (500_000_000, True),
+    "merchant_lord": (1_000_000_000, True), "hong_master": (5_000_000_000, True),
+}
 STORM_R5 = {"savage_hull_min": (0.45, 0.25), "savage_hull_max": (0.75, 0.45), "savage_cargo_min": (0.25, 0.15),
             "savage_cargo_max": (0.55, 0.35), "savage_guns": (0.67, 0.33)}
 
@@ -1097,8 +1099,9 @@ SECTIONS = [
                "Counted when buying. Escorts already bought stay if merchantmen are lost.", min=0, max=20),
              F("rules.fleet.cargo_unlock", "Merchantmen needed before a shipyard sells cargo ships", "int", min=0, max=20),
              F("rules.fleet.flagship_unlock", "Merchantmen needed before a shipyard sells the flagship", "int",
-               "The flagship is any ship type of class Flagship (Ships). A house may own one, outside the limits above; "
-               "if she is sunk, a new one can be bought at full price.", min=0, max=20),
+               "The flagship is any ship type of class Flagship (Ships). A house may own one, or two from Tai-Pan "
+               "of the China Seas onward, outside the limits above; if one is sunk, another can be bought at full price.",
+               min=0, max=20),
              _pct("rules.fleet.flagship_deter", "Flagship: fewer pirate attacks while she sails",
                   "40% means pirates (and the pirate queen's war junks) find the fleet 40% less often."),
              F("rules.fleet.keep_trader", "The last merchantman cannot be sold", "bool",
@@ -1267,8 +1270,8 @@ SECTIONS = [
              _pct("rules.estates.house_rob_1", "Townhouse: cut in the chance of being robbed ashore at home"),
              _pct("rules.estates.house_rob_2", "Mansion: cut in the chance of being robbed ashore at home"),
              _pct("rules.estates.house_rob_3", "Palace: cut in the chance of being robbed ashore at home"),
-             _pct("rules.estates.house_bank_2", "Mansion: extra bank interest per month", "Added to the rate on every slice of the deposit.", 0, 0.1),
-             _pct("rules.estates.house_bank_3", "Palace: extra bank interest per month", "Added to the rate on every slice of the deposit.", 0, 0.1),
+             _pct("rules.estates.house_bank_2", "Mansion: extra bank interest per month", "Paid up to the first tier limit, even with tiered rates off.", 0, 0.1),
+             _pct("rules.estates.house_bank_3", "Palace: extra bank interest per month", "Paid up to the first tier limit, even with tiered rates off.", 0, 0.1),
              F("rules.estates.house_bank_anywhere", "The extra interest is paid wherever the house ends the month", "bool",
                "On: always. Off: only when the month ends at home."),
              _pct("rules.estates.house_dues_2", "Mansion: share off harbour dues at home", "", 0, 1),
@@ -1419,11 +1422,10 @@ SECTIONS = [
          {"title": "The Registrar (Mrs. Marlowe, at each captain's home port)", "fields": [
              F("rules.registrar.enabled", "The Registrar meets each house in its home port with a price tip", "bool",
                "On: a house coming home is met by the Registrar (cast key taxlady) instead of the port's officer, "
-               "and told this month's price of one cargo in one other port, written into its Price Book and read "
-               "aloud. Off: the home port's own officer waves it in, with no tip."),
-             F("rules.registrar.stale_months", "She tips a port not seen for at least (months)", "int",
-               "She picks a port whose price the house hasn't seen for this long, or never. If every price is "
-               "fresher than that, she gives the oldest one.", min=0, max=60),
+               "and given a promising trade route when one is available. Its destination price goes in the Price Book. "
+               "Off: the home port's own officer waves it in, with no tip."),
+             F("rules.registrar.stale_months", "Prefer prices this many months old or older", "int",
+               "Among promising routes, she favours prices the house hasn't seen for this long, or never.", min=0, max=60),
              F("rules.registrar.held_first", "She favours a cargo the house is carrying", "bool",
                "Off: any cargo. (Her ordinary price tip only.)"),
              F("rules.registrar.hot_enabled", "Hot tips: she foretells a boom", "bool",
@@ -1640,7 +1642,7 @@ SECTIONS = [
                         "Escort: guns only, sails in the van and takes the fire. Cargo ship: hold only, sails in "
                         "the rear. The limits for each class are under Rules > Fleet.", default="trader",
                         options=[["trader", "Merchantman"], ["escort", "Escort"], ["cargo", "Cargo ship"],
-                                 ["flagship", "Flagship (one per house, outside the limits)"]])]},
+                                 ["flagship", "Flagship (one per house; two from Tai-Pan of the China Seas)"]])]},
      ],
      "groups": [
          {"title": "Ship names", "fields": [
@@ -2278,6 +2280,12 @@ def validate(raw):
             bk["bank_rate"] = DEFAULTS["rules"]["bank"]["bank_rate"]
         mk["review4_v1"] = True
 
+    bk = cfg["rules"]["bank"]
+    if not bk.get("high_balance_v1"):
+        if float(bk.get("tier3_rate", 0)) == 0.0025:
+            bk["tier3_rate"] = DEFAULTS["rules"]["bank"]["tier3_rate"]
+        bk["high_balance_v1"] = True
+
     # Game 7 review (23 Nov 2026), once: saved settings take the calm wild-cargo market (rare, strong runs
     # on a quiet everyday swing) and the respaced top ranks. Rank marks move only from the values they had
     # (shipped or the ones in play for Game 7); anything set by hand to something else stays.
@@ -2324,6 +2332,19 @@ def validate(raw):
                 cfg["ranks"].append(copy.deepcopy(rank))
         cfg["ranks"].sort(key=lambda r: r["worth"])
         gm["late_ranks_v1"] = True
+
+    # Captain promotions (4 Dec 2026), once: the live ladder from the completed Silver Fern game moves
+    # to its measured curve. The whole old signature must match, so an Admin-edited ladder is untouched.
+    if not gm.get("promotion_curve_v1"):
+        current = {r["id"]: (int(r.get("worth", 0)), bool(r.get("scales", False))) for r in cfg["ranks"]}
+        if all(current.get(key) == value for key, value in PROMOTION_CURVE_OLD.items()):
+            fresh = {r["id"]: r for r in DEFAULTS["ranks"]}
+            for rank in cfg["ranks"]:
+                if rank["id"] in PROMOTION_CURVE_OLD:
+                    rank["worth"] = fresh[rank["id"]]["worth"]
+                    rank["scales"] = True
+            cfg["ranks"].sort(key=lambda r: r["worth"])
+        gm["promotion_curve_v1"] = True
 
     # Ship types added in a later version (the escort and the cargo ship) join a saved Ships table
     # once; deleting one afterwards sticks.

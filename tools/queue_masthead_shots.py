@@ -20,6 +20,7 @@ import urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 import persona_prompts_v2 as pp  # noqa: E402
+import persona_sheet  # noqa: E402
 import live_sheets  # noqa: E402
 
 DEFAULT_WHO = "gamemaster,bookkeeper"
@@ -51,14 +52,12 @@ def main():
     for cid in who:
         for tier in tiers:
             total += 1
-            base = pp.build_master(cid, tier, a.mood or None)
-            tail = pp.MASTER_TAIL[tier]
-            body = base[:-len(tail)] if base.endswith(tail) else base
-            prompt = body + ", " + RECLINE + tail
-            job = {"kind": "persona", "subject": cid, "roles": ["wallpaper"], "prompt": prompt[:6000], "aspect": a.aspect,
+            selection = dict(look=tier, shot="wide", mood=a.mood or None, aspect=a.aspect, direction=RECLINE)
+            job = {"kind": "persona", "subject": cid, "roles": ["wallpaper"], "selection": selection, "aspect": a.aspect,
                    "count": max(1, min(8, a.count)), "nsfw": "no" if tier == "clean" else "yes",
                    "tags": "masthead, reclining, wallpaper, " + tier + (", clean" if tier == "clean" else "")}
             if a.dry:
+                prompt = persona_sheet.compose(cid, **selection)
                 print("\n== {} {}\n{}".format(cid, tier.upper(), prompt))
                 ok += 1
                 continue

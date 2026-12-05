@@ -353,6 +353,14 @@ def distance(a, b):
     return math.hypot(pa["x"] - pb["x"], pa["y"] - pb["y"])
 
 
+def bank_tier_limits(years=None):
+    b = R["bank"]
+    base = max(1, int(b.get("tier_years", 20) or 20))
+    scale = float(years) / base if years else 1.0
+    first = max(0.0, float(b.get("tier1_to", 0))) * scale
+    return first, max(first, float(b.get("tier2_to", 0)) * scale)
+
+
 def bank_tier_list(years=None):
     """Game 6 review (22 Nov 2026): the bank pays its full rate on the first slice of a deposit, then less.
     Returns [(upper limit or None, monthly rate), ...]. The limits are set for a game of rules.bank.tier_years
@@ -360,18 +368,15 @@ def bank_tier_list(years=None):
     b = R["bank"]
     if not b.get("tiered", True):
         return [(None, float(b["bank_rate"]))]
-    base = max(1, int(b.get("tier_years", 20) or 20))
-    k = float(years) / base if years else 1.0
-    t1 = max(0.0, float(b.get("tier1_to", 0))) * k
-    t2 = max(t1, float(b.get("tier2_to", 0)) * k)
+    t1, t2 = bank_tier_limits(years)
     return [(t1, float(b["bank_rate"])), (t2, float(b.get("tier2_rate", b["bank_rate"]))),
             (None, float(b.get("tier3_rate", b["bank_rate"])))]
 
 
 def rank_thresholds(years=None):
-    """The net worth each rank needs, in rank order. Ranks marked "scales" (the ones above Taipan,
-    19 Nov 2026) are set for a game of rules.game.rank_years years and scale with the game's length:
-    a 5-year game halves them. A scaled rank never falls to or below the rank beneath it."""
+    """The net worth each rank needs, in rank order. Ranks marked "scales" are set for a game of
+    rules.game.rank_years years and scale with the game's length: a 5-year game halves a 10-year
+    mark. A scaled rank never falls to or below the rank beneath it."""
     base = max(1, int(R["game"].get("rank_years", 10) or 10))
     out, floor = [], None
     for rank in CFG["ranks"]:
@@ -525,8 +530,9 @@ def ship_hold(sh, guns=0, cannons=0):
 ROLES = ("escort", "trader", "cargo")
 
 
-# The flagship (late game, 19 Nov 2026) is a class of her own: one per house, outside the limits of the
-# three classes above. In a fight she keeps to the line and always goes down last (_flag_floor).
+# The flagship (late game, 19 Nov 2026) is a class of her own, outside the limits of the three classes
+# above. A house may command one, then two from Tai-Pan of the China Seas onward. In a fight she keeps
+# to the line and always goes down last (_flag_floor).
 FLAG = "flagship"
 
 
@@ -536,10 +542,13 @@ def role_of(kind):
     return r if r in ROLES or r == FLAG else "trader"
 
 
-def role_limit(role):
+def role_limit(role, p=None):
     f = R["fleet"]
     if role == FLAG:
-        return 1
+        ids = [rank["id"] for rank in CFG["ranks"]]
+        threshold = "tai_pan_china_seas"
+        mine = p.get("rank_id") if p else None
+        return 2 if threshold in ids and mine in ids and ids.index(mine) >= ids.index(threshold) else 1
     return int(f["max_fleet"] if role == "trader" else f.get("max_escorts" if role == "escort" else "max_cargo", 5))
 
 
@@ -1244,7 +1253,7 @@ class Game:
         """Each class of the fleet for the screens: how many, the limit, and whether a shipyard sells it yet."""
         traders = self.class_count(p, "trader")
         roles = ROLES + ((FLAG,) if any(role_of(k) == FLAG for k in SHIPS) else ())
-        return {r: {"n": self.class_count(p, r), "max": role_limit(r), "unlock": role_unlock(r),
+        return {r: {"n": self.class_count(p, r), "max": role_limit(r, p), "unlock": role_unlock(r),
                     "open": traders >= role_unlock(r)} for r in roles}
 
     def cannons(self, p):
@@ -2448,13 +2457,21 @@ class Game:
         """See bank_tier_list: this game's slices."""
         return bank_tier_list(years if years is not None else self.s.get("years"))
 
+    def bank_interest_tiers(self, extra=0.0):
+        tiers = self.bank_tiers()
+        if not extra:
+            return tiers
+        cap, _ = bank_tier_limits(self.s.get("years"))
+        top, rate = tiers[0]
+        if top is None:
+            return [(cap, rate + extra), (None, rate)]
+        return [(top, rate + extra), *tiers[1:]]
+
     def bank_interest(self, p, extra=0.0):
-        """A month's interest on this house's deposit, by slices. `extra` is added to every slice's rate (the
-        great house's home-bank bonus)."""
         left, low, total = max(0.0, float(p["bank"])), 0.0, 0.0
-        for top, rate in self.bank_tiers():
+        for top, rate in self.bank_interest_tiers(extra):
             part = left if top is None else min(left, max(0.0, top - low))
-            total += part * max(0.0, rate + extra)
+            total += part * max(0.0, rate)
             left -= part
             if top is not None:
                 low = top
@@ -2738,9 +2755,7 @@ class Game:
             "taxlady" in (CFG.get("characters") or {})
 
     def _registrar_tip(self, p):
-        """Pick, record and log this arrival's price tip, or None. She favours a cargo the house holds
-        and a port it has not seen for a while. Drawn from its own seed, never the game's dice, so
-        replays of old journals come out the same."""
+        """Recommend a currently promising trade from home, without rolling the game's dice."""
         r = R.get("registrar") or {}
         here = p["port"]
         if not self.registrar_here(p, here) or len(PORTS) < 2:
@@ -2759,34 +2774,39 @@ class Game:
                 seen.append(int(t.get("turn", -10 ** 6)))
             return turn - max(seen) if seen else None
 
-        ports = [k for k in PORTS if k != here]
-        mine = table_of(p)                        # Cargo Tiers: she only tips on cargo the house trades
-        held = [g for g in mine if p["cargo"].get(g, 0) > 0] if r.get("held_first", True) else []
-        pool = []
-        for goods in ([held] if held else []) + [list(mine)]:
-            pool = [(port, g) for port in ports for g in goods
-                    if sold_to(p, here, g) and sold_to(p, port, g) and (age(port, g) is None or age(port, g) >= stale)]
-            if pool:
-                break
-        if not pool:                              # every price is fresh: the oldest one she has
-            every = [(port, g) for port in ports for g in (held or list(mine)) if sold_to(p, here, g) and sold_to(p, port, g)] \
-                or [(port, g) for port in ports for g in mine if sold_to(p, here, g) and sold_to(p, port, g)]
-            oldest = max((age(port, g) or 0) for port, g in every)
-            pool = [(port, g) for port, g in every if (age(port, g) or 0) == oldest]
-        pool.sort()
-        rng = random.Random("registrar:{}:{}:{}:{}".format(self.s.get("game_id", ""), p.get("name", ""), seed_firm(p), turn))
-        port, g = rng.choice(pool)
+        room = self.capacity(p) > self.used(p)
+        routes = []
+        for g in sorted(table_of(p)):
+            if not sold_to(p, here, g):
+                continue
+            held = p["cargo"].get(g, 0) > 0
+            cost = self.quote(p, g, 1, "buy")[0]
+            mode = "carry" if held and (r.get("held_first", True) or not room or cost > p["cash"]) else "buy"
+            if mode == "buy" and (not room or cost > p["cash"]):
+                continue
+            for port in sorted(PORTS):
+                if port == here or not sold_to(p, port, g) or g in self.banned(port):
+                    continue
+                mid = self.s["prices"][port][g]
+                bid = mid * (1 - self.spread(p, port))
+                if bid > cost:
+                    seen = age(port, g)
+                    routes.append((held and r.get("held_first", True), seen is None or seen >= stale,
+                                   bid / cost, port, g, mode))
+        if not routes:
+            return None
+        _, _, _, port, g, mode = max(routes)
         was = age(port, g)
         price = int(round(self.s["prices"][port][g]))
-        tips.setdefault(port, {})[g] = {"turn": turn, "price": price}
+        tips.setdefault(port, {})[g] = {"turn": turn, "price": price, "route": mode, "origin": here}
         key = self._draw(p, "l.registrar_tip") or "l.registrar_tip"
         words = {"goods": GOODS[g]["name"], "where": PORTS[port]["name"], "price": money(price), "port": PORTS[here]["name"]}
-        p["log"].append(tx("l.registrar_logged", **words))
+        p["log"].append(tx("registrar.route." + mode, goods=words["goods"], where=words["where"]))
         self._ev("market", "registrar_tip", "{}: the Registrar, home in {}, tipped {} at {} in {} (the house's last price for it: {})".format(
             p["name"], PORTS[here]["name"], GOODS[g]["name"], money(price), PORTS[port]["name"],
             "none" if was is None else "{} months old".format(was)),
-            p, port=here, where=port, good=g, price=price, was=was)
-        return {"good": g, "port": port, "price": price, "turn": turn, "key": key,
+            p, port=here, where=port, good=g, price=price, was=was, route=mode)
+        return {"good": g, "port": port, "price": price, "turn": turn, "key": key, "route": mode,
                 "text": tx(key, **words)}
 
     def _hot_live(self, p):
@@ -4677,8 +4697,7 @@ class Game:
         return max(0, min(self.HOUSE_STAGES, int(p.get("estate", 0) or 0)))
 
     def house_bank_bonus(self, p):
-        """Game 6 review (22 Nov 2026): a Mansion or Palace earns extra bank interest each month (added to every
-        slice's rate). With rules.estates.house_bank_anywhere off it is only paid when the month ends at home."""
+        """The Mansion or Palace bonus on the first bank slice, subject to the home-port rule."""
         e, st = R["estates"], self.house_stage(p)
         if not st or not e.get("house_enabled", True):
             return 0.0
@@ -4813,6 +4832,7 @@ class Game:
         return {"stage": st, "title": tx("estate.stage.{}".format(st)) if st else "",
                 "paid": int(p.get("estate_paid", 0) or 0), "rob_cut": self.house_rob_cut(p),
                 "bank_bonus": float(e.get("house_bank_{}".format(st), 0.0) or 0.0) if st else 0.0,
+                "bank_bonus_cap": bank_tier_limits(self.s.get("years"))[0],
                 "dues_cut": float(e.get("house_dues_{}".format(st), 0.0) or 0.0) if st else 0.0,
                 "repair_cut": self.house_perk(p, "repair"), "protect_cut": self.house_perk(p, "protect"),
                 "bank_anywhere": bool(e.get("house_bank_anywhere", True)),
@@ -5185,7 +5205,7 @@ class Game:
         if not port_has(p, p["port"], "shipyard"):
             raise GameError(tx("e.no_shipyard", port=PORTS[p["port"]]["name"]))
         role = role_of(kind)
-        limit, have = role_limit(role), self.class_count(p, role)
+        limit, have = role_limit(role, p), self.class_count(p, role)
         if have >= limit:
             raise GameError(tx("e.fleet_limit", n=limit) if role == "trader"
                             else tx("e.flagship_have") if role == FLAG
@@ -5193,8 +5213,6 @@ class Game:
         need = role_unlock(role)
         if role != "trader" and self.class_count(p, "trader") < need:
             raise GameError(tx("e.class_locked." + role, n=need, have=self.class_count(p, "trader")))
-        if role == FLAG and any(role_of(sh["type"]) == FLAG for sh in p["ships"]):
-            raise GameError(tx("e.flagship_have"))
         price = int(round(SHIPS[kind]["price"] * self.yard_mult(p)))   # a Hostile or Cool yard charges more
         if price > p["cash"]:
             raise GameError(tx("e.ship_cost", ship=SHIPS[kind]["name"], price=money(price)))
@@ -7121,10 +7139,9 @@ class Game:
         return out
 
     def _flag_floor(self, p, target):
-        """The flagship always sinks last: while any other ship of the fleet is afloat, a shot that
-        would sink her leaves her at 1 hull point."""
+        """Flagships sink last: while any non-flagship is afloat, a shot that would sink one leaves her at 1 hull."""
         if target["hull"] <= 0 and role_of(target["type"]) == FLAG and \
-                any(sh is not target and sh["hull"] > 0 for sh in p["ships"]):
+                any(role_of(sh["type"]) != FLAG and sh["hull"] > 0 for sh in p["ships"]):
             target["hull"] = 1
 
     def flag_deter(self, p):
@@ -7676,6 +7693,7 @@ class Game:
                            "hold": ship_hold(sh),
                            "value": int(self.ship_value(sh)),
                            "repair": int(math.ceil(self.repair_need(p, sh) * self.repair_rate(p, sh))),
+                           "can_repair": self.repair_need(p, sh) > 0 and p["cash"] >= self.repair_rate(p, sh),
                            "needs_yard": self.repair_ceiling(p, sh) < SHIPS[sh["type"]]["hull"]
                            and sh["hull"] >= self.repair_ceiling(p, sh),
                            "wage": int(round(self.ship_wage(sh) * self.upkeep_rank_mult(p))),

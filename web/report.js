@@ -159,7 +159,8 @@
     let res = "";
     if (r === "busy") res = '<span class="muted">Replaying…</span>';
     else if (r) res = r.map(s => s.result === "same" ? `<span class="ok">Replays the same${s.note ? " (" + e(s.note.replace(/\.$/, "").toLowerCase()) + ")" : ""}</span>`
-      : s.result === "different" ? `<span class="err">Replay differs:</span><ul class="cr-diff">${s.errors.concat(s.diffs).map(d => "<li>" + e(d) + "</li>").join("")}</ul>`
+      : s.result === "different" || s.result === "version_mismatch"
+        ? `<span class="${s.result === "different" ? "err" : "muted"}">${s.result === "different" ? "Replay differs" : "Code revision differs"}. ${e(s.note || "")}</span><ul class="cr-diff">${s.errors.concat(s.diffs).map(d => "<li>" + e(d) + "</li>").join("")}</ul>`
       : `<span class="muted">${e(s.note || s.result)}</span>`).join(" ");
     return `<div class="cr-month"><b>Month ${turn}${t && t.date ? " · " + e(t.date) : ""}</b>
       ${withReplay ? `<button type="button" class="link" data-crreplay="${turn}">Replay check</button>` : ""}<span class="res">${res}</span></div>`;
@@ -226,7 +227,7 @@
     const turns = R.index ? R.index.turns : [];
     const pos = turns.findIndex(t => t.turn === R.turn);
     const whole = R.whole === "busy" ? '<span class="muted">Replaying every month…</span>' : R.whole
-      ? (R.whole.error ? `<span class="err">${e(R.whole.error)}</span>` : `<span class="${R.whole.different ? "err" : "ok"}">${R.whole.checked} stretches replayed, ${R.whole.different} different${R.whole.different ? ": months " + [...new Set(R.whole.segments.filter(s => s.result === "different").map(s => s.turn))].join(", ") : ""}</span>`) : "";
+      ? (R.whole.error ? `<span class="err">${e(R.whole.error)}</span>` : `<span class="${R.whole.different ? "err" : "muted"}">${R.whole.checked} stretches checked, ${R.whole.different} different, ${R.whole.version_mismatch || 0} code revision mismatches, ${R.whole.version_unknown || 0} with unknown revisions</span>`) : "";
     return `<section class="card">
       <div class="row" style="margin-top:0"><select id="crgame" style="flex:1 1 22rem">${st.games.map(x => `<option value="${e(x.id)}" ${x.id === R.game ? "selected" : ""}>${e(gameLabel(x))}</option>`).join("")}</select>
         <a href="/api/admin/journal/download?as=txt&game=${encodeURIComponent(R.game)}"><button type="button">Download as text</button></a>

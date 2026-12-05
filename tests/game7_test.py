@@ -95,10 +95,10 @@ def test_saved_settings_move_to_the_new_market_and_ranks_once():
 
 
 # ---- 2. ranks ----
-def test_hong_master_sits_at_250_million_for_ten_years():
+def test_hong_master_sits_at_the_end_of_the_ten_year_curve():
     setup()
-    assert engine.rank_thresholds(10)[-3:] == [40_000_000, 100_000_000, 250_000_000]
-    assert engine.rank_for(249_000_000, 10) == "Merchant Lord"
+    assert engine.rank_thresholds(10)[-3:] == [375_000_000, 1_000_000_000, 3_500_000_000]
+    assert engine.rank_for(3_499_000_000, 10) == "Merchant Lord"
 
 
 # ---- 3. commissions ----

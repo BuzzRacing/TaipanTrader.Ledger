@@ -1,0 +1,1331 @@
+{
+  "lines": {
+    "legend.share.say.flag.4": {
+      "spicy": "My colours and a port share are yours. Hang the flag high. I want every woman on the quay to know who finally made me take it down.",
+      "clean": "My colours and a port share are yours. Hang the flag high, Captain. You've earned it.",
+      "added": true,
+      "who": ""
+    },
+    "legend.share.say.flag.5": {
+      "spicy": "Take the port share with the flag. I am frequently admired, Captain. I am very rarely impressed. Do enjoy the difference.",
+      "clean": "Take the port share with the flag. It takes a formidable Captain to earn either from me.",
+      "added": true,
+      "who": ""
+    },
+    "legend.share.say.any.3": {
+      "spicy": "The sea put a port share in your name, Captain. She charges the rest of us dearly for so much as a look. I'd keep that deed somewhere close to the skin.",
+      "clean": "The sea has put a port share in your name, Captain. Keep the deed safe. It is an unusual honour.",
+      "added": true,
+      "who": ""
+    },
+    "legend.share.say.any.4": {
+      "spicy": "There's a port share for you. All those nights the sea watched you, and here I thought I was the only one paying attention.",
+      "clean": "There's a port share for you. The sea noticed how you carried yourself, and so did I.",
+      "added": true,
+      "who": ""
+    },
+    "legend.share.say.any.5": {
+      "spicy": "Your name's on the port share, Captain. I'd have put a little heart next to it, but the sea has appalling manners about the paperwork.",
+      "clean": "Your name is on the deed, Captain. Go on and look. You earned that port share.",
+      "added": true,
+      "who": ""
+    },
+    "legend.share.say.teller_drowned.2": {
+      "spicy": "The bell is quiet again. I brought you a port share from below. My old wedding papers never made me half so happy to see a name in ink.",
+      "clean": "The bell is quiet again. I brought you the deed from below. There's a port share in your name.",
+      "added": true,
+      "who": ""
+    },
+    "legend.share.say.teller_drowned.3": {
+      "spicy": "I held the deed to your port share beneath the waves until the ink set. It did take a while, darling. At least one of us enjoys being made to wait.",
+      "clean": "I kept your deed safe beneath the waves. The ink has set, and the port share is yours.",
+      "added": true,
+      "who": ""
+    },
+    "legend.share.say.teller_drowned.4": {
+      "spicy": "Here's your port share, Captain. It came dry out of the sea. I wish I could say the same for the dress I came in.",
+      "clean": "Here is your port share, Captain. It came dry out of the sea. Take it home safely.",
+      "added": true,
+      "who": ""
+    },
+    "legend.share.say.teller_drowned.5": {
+      "spicy": "I came back from below with your port share in my hands. Hold them both a moment. The deed keeps. It's the warmth I've missed.",
+      "clean": "I came back from below with your name on this deed. Take it. The port share is yours.",
+      "added": true,
+      "who": ""
+    },
+    "legend.share.say.teller_tavern.2": {
+      "spicy": "I have a port share for you and a bottle under the bar. You can have the deed now. The bottle comes out when you tell me the bits you left out.",
+      "clean": "I have a port share for you and a bottle under the bar. There's a toast waiting when you have time.",
+      "added": true,
+      "who": ""
+    },
+    "legend.share.say.teller_tavern.3": {
+      "spicy": "I announced your port share to the whole tavern. Quiet as a bedroom when the wrong husband comes home. Then they bought you a drink.",
+      "clean": "I announced your port share to the whole tavern. There was a moment of quiet, then the entire room toasted you.",
+      "added": true,
+      "who": ""
+    },
+    "legend.share.say.teller_tavern.4": {
+      "spicy": "A port share, Captain, and a seat by the fire. I give the cold benches to people who only do the decent thing when somebody's looking.",
+      "clean": "A port share, Captain, and a seat by the fire. You did the decent thing when nobody was keeping score.",
+      "added": true,
+      "who": ""
+    },
+    "legend.share.say.teller_tavern.5": {
+      "spicy": "Your port share is behind the good brandy. I hid the deed there because the regulars are too bloody cheap to find it.",
+      "clean": "The deed to your port share is behind the good brandy. Nobody touched it, Captain.",
+      "added": true,
+      "who": ""
+    },
+    "legend.share.say.teller_temple.2": {
+      "spicy": "I set the deed to your port share beside the incense. The old priest called it improper. I have heard that word said with considerably more enthusiasm.",
+      "clean": "I set the deed beside the incense, Captain. Your name is written on it. The port share is yours.",
+      "added": true,
+      "who": ""
+    },
+    "legend.share.say.teller_temple.3": {
+      "spicy": "Here is your port share. I told the novices it came of doing good in secret. They asked whether all secret things were rewarded. I sent them to sweep.",
+      "clean": "Here is your port share. You earned it by doing good when there was no promise of a reward.",
+      "added": true,
+      "who": ""
+    },
+    "legend.share.say.teller_temple.4": {
+      "spicy": "I kept your port share between the pages of a prayer book. It was the first thing I'd put in there that wouldn't have scandalised the head priest.",
+      "clean": "I kept the deed safe in a prayer book, Captain. Take it. The sea has awarded you a port share.",
+      "added": true,
+      "who": ""
+    },
+    "legend.share.say.teller_temple.5": {
+      "spicy": "The sea awarded you a port share, Captain. I lit a stick of incense. The second one was for my private thoughts, so you needn't ask.",
+      "clean": "The sea wrote you into her own books, Captain. I lit a stick of incense in thanks. This port share is yours.",
+      "added": true,
+      "who": ""
+    },
+    "battle.say.broke_off.2": {
+      "spicy": "They're turning away! Put the gun crews on their feet. If anyone's drawers are still clean, I want to know why.",
+      "clean": "They're turning away! Gun crews, stand ready until they're out of range.",
+      "added": true,
+      "who": ""
+    },
+    "battle.say.broke_off.3": {
+      "spicy": "There go the bastards. I haven't seen men leave that fast since I asked which one of them was paying for breakfast.",
+      "clean": "There they go, Captain. We held long enough to make them give it up.",
+      "added": true,
+      "who": ""
+    },
+    "battle.say.broke_off.4": {
+      "spicy": "They're breaking off. Tell the gun crews to breathe. That includes me, apparently.",
+      "clean": "They're breaking off. Take a breath, lads, and watch their sails.",
+      "added": true,
+      "who": ""
+    },
+    "battle.say.defeat.2": {
+      "spicy": "Boats, now! Leave the powder, leave the prize and leave my bloody coat. Get everybody who can still answer you.",
+      "clean": "Boats, now! Leave the gear and get everybody you can into the boats.",
+      "added": true,
+      "who": ""
+    },
+    "battle.say.defeat.3": {
+      "spicy": "It's over, Captain. If you're looking for my dignity, it's in the drink. Save your crew. I'll get another.",
+      "clean": "It's over, Captain. Leave everything you can't carry and get your crew to the boats.",
+      "added": true,
+      "who": ""
+    },
+    "battle.say.defeat.4": {
+      "spicy": "Hands to the boats! We'll decide whose fault it was on dry land, preferably with a bottle between us.",
+      "clean": "Hands to the boats! We'll settle the rest on dry land, Captain.",
+      "added": true,
+      "who": ""
+    },
+    "battle.say.prize_full.2": {
+      "spicy": "Not another crate, lads. I just saw the hold swallow the last one and make a noise I normally charge men for hearing.",
+      "clean": "Not another crate, lads. The hold is full. Leave the rest.",
+      "added": true,
+      "who": ""
+    },
+    "battle.say.prize_full.3": {
+      "spicy": "She's loaded to the beams. If anyone tells you they've found a spare inch, ask where they intend to put their arse.",
+      "clean": "She's loaded to the beams, Captain. There's no room for the rest of the prize.",
+      "added": true,
+      "who": ""
+    },
+    "battle.say.prize_full.4": {
+      "spicy": "That's it, Captain. We've run out of room while somebody else still has lovely things to give us. Story of my bloody life.",
+      "clean": "That's it, Captain. We've filled the hold. We'll have to leave the rest behind.",
+      "added": true,
+      "who": ""
+    },
+    "battle.say.tribute.2": {
+      "spicy": "That's Li Yue's fleet, Captain. If she wanted a friendly visit she'd have sent a fan. That boat's coming for tribute.",
+      "clean": "That's Li Yue's fleet, Captain. The boat coming over is carrying her demand for tribute.",
+      "added": true,
+      "who": ""
+    },
+    "battle.say.tribute.3": {
+      "spicy": "Her flag on every junk and a boat asking for tribute. She certainly knows how to make a girl feel underdressed.",
+      "clean": "Her flag is on every junk, Captain. She's sent a boat to collect tribute.",
+      "added": true,
+      "who": ""
+    },
+    "battle.say.tribute.4": {
+      "spicy": "The Admiral sent her price across the water. I'd tell her what she can do with it, Captain, but you've got the purse and I've got the manners.",
+      "clean": "The Admiral's sent her demand for tribute. Your call, Captain. The purse or the guns.",
+      "added": true,
+      "who": ""
+    },
+    "legend.palace.turtle.open.0.alt.0": {
+      "spicy": "The bell's stopped, Captain. Your crew has hauled up a turtle broad enough to dine on. I mean as a table. Tell the cook to put that knife down.",
+      "clean": "The bell's stopped, Captain. Your crew has hauled up a sea turtle broad enough to use as a table.",
+      "added": true,
+      "who": ""
+    },
+    "legend.palace.turtle.open.0.alt.1": {
+      "spicy": "Come to the rail, Captain. That's a sea turtle in your net. The bosun says it's the biggest thing she's had her hands on all week.",
+      "clean": "Come to the rail, Captain. The bosun says that's the largest sea turtle she's ever seen in a net.",
+      "added": true,
+      "who": ""
+    },
+    "legend.palace.palace.freed.0.alt.0": {
+      "spicy": "Dead calm. Look down, Captain. A lady in pearls is climbing your anchor chain with the confidence of someone who expects you to notice the pearls last.",
+      "clean": "Dead calm. Look down, Captain. A lady in pearls is climbing your anchor chain.",
+      "added": true,
+      "who": ""
+    },
+    "legend.palace.palace.freed.0.alt.1": {
+      "spicy": "The sea hasn't stirred all morning. The anchor chain just did. There's a woman on it wearing enough pearls to buy the ship and hardly enough else to visit the bank.",
+      "clean": "The sea hasn't stirred all morning, but the anchor chain just did. A woman in pearls is coming aboard.",
+      "added": true,
+      "who": ""
+    },
+    "legend.palace.box.box.0.alt.0": {
+      "spicy": "Your box is singing again, Captain. A collector in {port} heard it and named a price that made your bookkeeper loosen her collar.",
+      "clean": "Your box is singing again. A collector in {port} named a price that made your bookkeeper stop in her tracks.",
+      "added": true,
+      "who": ""
+    },
+    "legend.palace.box.box.0.alt.1": {
+      "spicy": "Hold the bell. The singing is coming from inside your box. A collector in {port} has offered a frankly indecent sum for the performance.",
+      "clean": "Hold the bell. The singing is coming from inside your box, and a collector in {port} has made a remarkable offer for it.",
+      "added": true,
+      "who": ""
+    },
+    "legend.jonah.fare.open.0.alt.0": {
+      "spicy": "Captain, there's a lady on the gangway carrying a purse with both hands. Half the crew is looking at her figure. The other half can hear what the purse is worth.",
+      "clean": "Captain, there's a lady on the gangway carrying a purse so heavy she needs both hands.",
+      "added": true,
+      "who": ""
+    },
+    "legend.jonah.fare.open.0.alt.1": {
+      "spicy": "Put the bell down. A woman on your gangway has asked for passage. Her purse looks heavier than her luggage, and I wouldn't put either of them on an honest man's scales.",
+      "clean": "Put the bell down. A woman with a very heavy purse has come to your gangway to ask for passage.",
+      "added": true,
+      "who": ""
+    },
+    "legend.jonah.storm.aboard.0.alt.0": {
+      "spicy": "The sky's gone purple, Captain. The crew insists it started the moment your passenger boarded. Funny how nobody blamed her when all they wanted was a look at her ankles.",
+      "clean": "The sky's gone purple, Captain. Your crew insists the storm started the moment your passenger boarded.",
+      "added": true,
+      "who": ""
+    },
+    "legend.jonah.storm.aboard.0.alt.1": {
+      "spicy": "Three days out and the sky looks like the far side of a tavern fight. Your crew has decided the lady brought the weather with her.",
+      "clean": "Three days out, the sky has darkened. Your crew has decided the lady brought the storm with her.",
+      "added": true,
+      "who": ""
+    },
+    "legend.jonah.truth.held.0.alt.0": {
+      "spicy": "My husband's creditors wanted the pearls I put in my stays. Some of them were frankly more interested in the stays. You gave me a key I could turn myself.",
+      "clean": "I hid my husband's pearls from his creditors. You gave me a cabin I could lock from the inside.",
+      "added": true,
+      "who": ""
+    },
+    "legend.jonah.truth.held.0.alt.1": {
+      "spicy": "I left my husband and his creditors with an empty jewel case. I stitched the pearls into my stays. Yours was the first cabin where I could undress without putting a chair against the door.",
+      "clean": "I took my husband's pearls and fled his creditors. Yours was the first cabin where I could sleep behind a door I could lock myself.",
+      "added": true,
+      "who": ""
+    },
+    "legend.bond.paper.open.0.alt.0": {
+      "spicy": "Madam Wu has sold you the note on Bee-Lian's only ship. She blew the dust off it and called it a beauty. Her clerk looked as though she'd said something considerably worse.",
+      "clean": "Madam Wu has sold you the bond on Nyonya Bee-Lian's only ship. Her clerk looked distinctly uneasy about it.",
+      "added": true,
+      "who": ""
+    },
+    "legend.bond.paper.open.0.alt.1": {
+      "spicy": "Come closer, Captain. The paper Madam Wu sold you gives you a claim on Nyonya Bee-Lian's only ship. You can do an awful lot with a little piece of paper when someone else is feeling exposed.",
+      "clean": "The paper Madam Wu sold you gives you a claim on Nyonya Bee-Lian's only ship, Captain. Read it carefully.",
+      "added": true,
+      "who": ""
+    },
+    "legend.bond.stair.forgave.0.alt.0": {
+      "spicy": "Bee-Lian got on her feet after you tore the bond. Now a rival says the thing was forged. He has called for a court and put on the cleanest shirt he owns. I distrust both decisions.",
+      "clean": "Bee-Lian has prospered. A rival claims her torn bond was a forgery, and the court has agreed to hear it.",
+      "added": true,
+      "who": ""
+    },
+    "legend.bond.stair.forgave.0.alt.1": {
+      "spicy": "Your forgiven debtor is trading well, Captain. Her rival didn't mind when she was broke. Now he wants a court to call her torn bond a fake. Pity he can't take his trousers off and show us where it really hurts.",
+      "clean": "Bee-Lian is trading well. Her rival has called for a court hearing and says the bond you tore was a forgery.",
+      "added": true,
+      "who": ""
+    },
+    "legend.bond.day.bailed.0.alt.0": {
+      "spicy": "There's a shelf on my new ship with your name on it, Captain. I thought about naming my cabin after you, but I didn't want the crew taking that as an invitation.",
+      "clean": "There's a shelf on my new ship with your name on it, Captain. What I've put there is yours.",
+      "added": true,
+      "who": ""
+    },
+    "legend.bond.day.bailed.0.alt.1": {
+      "spicy": "My new ship has a shelf reserved for you. Take what's there, Captain. I've waited a respectable length of time to see your face when you find it.",
+      "clean": "My new ship has a shelf reserved for you. Take what's there, Captain. I've been waiting to give it to you.",
+      "added": true,
+      "who": ""
+    },
+    "legend.hunger.famine.open.0.alt.0": {
+      "spicy": "The paddies failed, and the dealers have started circling your hold like men who heard a bedroom window was open. Saigon is hungry. The Mayor wants a word.",
+      "clean": "The paddies failed, and Saigon is hungry. The dealers have noticed your hold, and the Mayor wants a word.",
+      "added": true,
+      "who": ""
+    },
+    "legend.hunger.famine.open.0.alt.1": {
+      "spicy": "Saigon's paddies failed. Now one half of town can smell supper in your hold and the other half can smell a profit. The Mayor is coming down to the quay.",
+      "clean": "Saigon's paddies failed. The dealers know you have cargo, and the Mayor is coming down to the quay.",
+      "added": true,
+      "who": ""
+    },
+    "legend.hunger.hoard.open.0.alt.0": {
+      "spicy": "A rival has three warehouses full of rice and won't part with a grain until the price gets obscene. And here I thought I knew every profitable indecency in Saigon.",
+      "clean": "A rival has filled three warehouses with rice and won't release it until the price rises.",
+      "added": true,
+      "who": ""
+    },
+    "legend.hunger.hoard.open.0.alt.1": {
+      "spicy": "I hear your rival has three warehouses of rice behind locked doors. She's waiting for a price so high she'll have to shut the curtains when she names it.",
+      "clean": "I hear your rival has three warehouses of rice behind locked doors. She's waiting for the price to go up.",
+      "added": true,
+      "who": ""
+    },
+    "legend.hunger.noodles.fed.0.alt.0": {
+      "spicy": "Saigon invited you to the feast as guest of honour. The noodle cauldron is the length of the harbour wall. If anyone offers you the long end, darling, ask for a ladle first.",
+      "clean": "Saigon invited you to the feast as guest of honour. The noodle cauldron is as long as the harbour wall.",
+      "added": true,
+      "who": ""
+    },
+    "legend.hunger.noodles.fed.0.alt.1": {
+      "spicy": "That's your name at the head of the feast list. The cooks made a cauldron as long as the harbour wall. Take a napkin, Captain. There are liberties even a guest of honour shouldn't take with noodles.",
+      "clean": "That's your name at the head of the feast list. The cooks made a noodle cauldron as long as the harbour wall.",
+      "added": true,
+      "who": ""
+    },
+    "legend.robe.rocks.open.0.alt.0": {
+      "spicy": "The bosun found a robe of sea-silk folded on the rocks past the temple. She said it was still warm. I asked where she'd put her hand to find that out.",
+      "clean": "The bosun found a neatly folded robe of sea-silk on the rocks beyond the temple.",
+      "added": true,
+      "who": ""
+    },
+    "legend.robe.rocks.open.0.alt.1": {
+      "spicy": "Beyond the temple, on the rocks, your bosun found sea-silk folded like someone had taken care undressing. Whoever it was left in an uncommon hurry.",
+      "clean": "Your bosun found a sea-silk robe on the rocks beyond the temple, freshly folded and left behind.",
+      "added": true,
+      "who": ""
+    },
+    "legend.robe.wake.freed.0.alt.0": {
+      "spicy": "My sister's caught in her net on the shoals beyond {port}. You'll lose half a good morning going round, Captain. I'd have brought wine if I thought it would sweeten the detour.",
+      "clean": "My sister's net is snagged on the shoals beyond {port}. Going round to help will cost you half a morning.",
+      "added": true,
+      "who": ""
+    },
+    "legend.robe.wake.freed.0.alt.1": {
+      "spicy": "Beyond {port}, my sister has tangled her net in the shoals. Half a morning is a dear price for a far-off woman asking nicely. Will you go anyway?",
+      "clean": "My sister's net is tangled in the shoals beyond {port}. It will take half a morning to go round and help her.",
+      "added": true,
+      "who": ""
+    },
+    "legend.robe.silk.freed2.0.alt.0": {
+      "spicy": "I came back of my own accord, Captain. Leave the door open. It's much more fun to enter a room when everyone knows I can leave it.",
+      "clean": "I came back of my own accord, Captain. It matters to me that the door stays open.",
+      "added": true,
+      "who": ""
+    },
+    "legend.robe.silk.freed2.0.alt.1": {
+      "spicy": "I said I could steer, Captain. I never said I would forget the person who let me go. I came back because I wanted to.",
+      "clean": "I never forgot that you let me go, Captain. This time, I'm here by choice.",
+      "added": true,
+      "who": ""
+    },
+    "legend.ledger.page.open.0.alt.0": {
+      "spicy": "Your mullet came wrapped in a ledger page. Red ink, lovely penmanship, and a list of people who'd sooner show you their bare arses than their accounts.",
+      "clean": "Your mullet came wrapped in a ledger page. It lists people who owe far more than they can afford.",
+      "added": true,
+      "who": ""
+    },
+    "legend.ledger.page.open.0.alt.1": {
+      "spicy": "The fishwife handed you a mullet wrapped in a page of debts. Fine red ink, desperate names. I've seen love letters a great deal less compromising.",
+      "clean": "The fishwife handed you a mullet wrapped in a ledger page. Red ink marks a list of debts the people named can scarcely bear.",
+      "added": true,
+      "who": ""
+    },
+    "legend.ledger.pages.returned.0.alt.0": {
+      "spicy": "Page seven has the Mayor of {port} and all the captains who bribed her. One of them paid in flowers as well. I hope he kept those receipts somewhere private.",
+      "clean": "Page seven lists the Mayor of {port} and every captain who ever bribed her. They don't know we have it.",
+      "added": true,
+      "who": ""
+    },
+    "legend.ledger.pages.returned.0.alt.1": {
+      "spicy": "Here's page seven. The Mayor of {port} took bribes from every captain listed. Keep your voice down. Some of these people would be shocked at the price of their own company.",
+      "clean": "Page seven names the Mayor of {port} and the captains who bribed her. Some are dangerous and none knows we have this.",
+      "added": true,
+      "who": ""
+    },
+    "legend.ledger.last.good.0.alt.0": {
+      "spicy": "Hoa put the last page on your chart table. There's the Crimson Ledger, whole at last. I didn't know it was possible for a book to look that smug with its covers wide open.",
+      "clean": "Hoa put the last page on your chart table. At last the Crimson Ledger lies open, full of the coast's secrets.",
+      "added": true,
+      "who": ""
+    },
+    "legend.ledger.last.good.0.alt.1": {
+      "spicy": "Hoa brought the last page. Now the whole Crimson Ledger is on your table, and the coast is one bad decision away from seeing what everybody gets up to with the curtains drawn.",
+      "clean": "Hoa brought the last page. The whole Crimson Ledger is on your table, holding the coast's closely kept secrets.",
+      "added": true,
+      "who": ""
+    },
+    "chron.say.breath.rich.2": {
+      "spicy": "I ran out of room in the black log. The binder asked what you'd been doing to it. I said I'd rather show him the figures.",
+      "clean": "I ran out of room in the black log. The binder had to add pages just to fit your figures.",
+      "added": true,
+      "who": ""
+    },
+    "chron.say.breath.rich.3": {
+      "spicy": "Your fortune took up three pages. Your discretion took up half a line. I know which chapter they'll read first.",
+      "clean": "Your fortune took up several pages. I doubt the next voyage will be a quiet one.",
+      "added": true,
+      "who": ""
+    },
+    "chron.say.breath.up.2": {
+      "spicy": "You ended ahead, Captain. I wrote 'sound judgement' in the log. There was no polite way to credit the rest.",
+      "clean": "You ended ahead, Captain. I gave your judgement its due in the log.",
+      "added": true,
+      "who": ""
+    },
+    "chron.say.breath.up.3": {
+      "spicy": "The books say a gain. Your face says you got away with something. I shall enter only the first.",
+      "clean": "The voyage made a gain. I've entered it in the log with pleasure.",
+      "added": true,
+      "who": ""
+    },
+    "chron.say.breath.thin.2": {
+      "spicy": "The purse came home thin. The log came home fat. Next time, darling, let's see whether we can get both to swell.",
+      "clean": "The purse came home thin, but the log is full. We'll try for both next time.",
+      "added": true,
+      "who": ""
+    },
+    "chron.say.breath.thin.3": {
+      "spicy": "I wrote 'no gain' in black ink. The wash on the back of the page is where I spilt my rum about it.",
+      "clean": "I wrote 'no gain' in black ink. There's still plenty in the log to learn from.",
+      "added": true,
+      "who": ""
+    },
+    "chron.say.race.first.2": {
+      "spicy": "I chalked you first and spent the winnings on stockings. You may inspect the receipt, darling.",
+      "clean": "I chalked you first and spent the winnings already. You made me look clever.",
+      "added": true,
+      "who": ""
+    },
+    "chron.say.race.first.3": {
+      "spicy": "The man who bet against you stopped speaking to me. It's the first time I've been paid so well for getting rid of a bore.",
+      "clean": "The man who bet against you stopped speaking to me. I'll let the winnings speak for me.",
+      "added": true,
+      "who": ""
+    },
+    "chron.say.race.last.2": {
+      "spicy": "Last on the board, Captain. I'll pour the good stuff. The winners are already drunk on themselves.",
+      "clean": "Last on the board, Captain. Come have a drink and we'll talk through the race.",
+      "added": true,
+      "who": ""
+    },
+    "chron.say.race.last.3": {
+      "spicy": "Oh, darling, if I'd wanted a safe bet I'd have married an actuary. Sit down and tell me how it went.",
+      "clean": "If I'd wanted a safe bet I'd have picked a different trade. Tell me how the race went.",
+      "added": true,
+      "who": ""
+    },
+    "chron.say.race.mid.2": {
+      "spicy": "Middle of the board, darling. You had respectable company on both sides. I can vouch for perhaps one of them.",
+      "clean": "Middle of the board, Captain. It was a crowded finish.",
+      "added": true,
+      "who": ""
+    },
+    "chron.say.race.mid.3": {
+      "spicy": "You finished halfway up my slate. I left the chalk beside your name in case you wanted to draw something rude about the odds.",
+      "clean": "You finished halfway up my slate. Next time, let's make the favourites nervous.",
+      "added": true,
+      "who": ""
+    },
+    "chron.say.golden.any.2": {
+      "spicy": "When the {good} went in {port}, my clerk asked if I wanted a fan. I said I wanted another cargo.",
+      "clean": "That deal in {good} at {port} made my clerk look up from the abacus. I wanted another cargo just like it.",
+      "added": true,
+      "who": ""
+    },
+    "chron.say.golden.any.3": {
+      "spicy": "I've seen people come out of a back room in {port} looking less pleased than you did after selling that {good}.",
+      "clean": "You walked away from the {good} sale in {port} looking exactly as pleased as you ought to have been.",
+      "added": true,
+      "who": ""
+    },
+    "chron.say.night.back.2": {
+      "spicy": "I had a consoling speech all prepared. Then you climbed back up and made me waste a very good bottle.",
+      "clean": "I had my doubts after that month. Then you climbed back and proved them wrong.",
+      "added": true,
+      "who": ""
+    },
+    "chron.say.night.back.3": {
+      "spicy": "You came back from that losing month with your jaw set. I'd lend against that look before I'd lend against half the ships in this harbour.",
+      "clean": "You came back from that losing month with your jaw set. Persistence counts for a great deal in my books.",
+      "added": true,
+      "who": ""
+    },
+    "chron.say.night.never.2": {
+      "spicy": "Bring me the bad page, darling. We'll look at it over tea. If you want something stiffer, I keep that in the bottom drawer.",
+      "clean": "Bring me the bad page, Captain. We'll look at it over tea and work out where things turned.",
+      "added": true,
+      "who": ""
+    },
+    "chron.say.night.never.3": {
+      "spicy": "The old peak stayed out of reach. I've had worse disappointments, Captain, including one in a very expensive bridal suite.",
+      "clean": "The old peak stayed out of reach. Sailing on after a month like that takes nerve.",
+      "added": true,
+      "who": ""
+    },
+    "chron.say.night.any.2": {
+      "spicy": "The sea doesn't provide a receipt when she takes her cut. The nerve of the woman. At least I tell you what I'm charging.",
+      "clean": "The sea doesn't provide a receipt when she takes her cut. At least my rates are written down.",
+      "added": true,
+      "who": ""
+    },
+    "chron.say.night.any.3": {
+      "spicy": "If a clerk shows you that page before breakfast, send them to me. I keep my worst news until the second cup.",
+      "clean": "If a clerk shows you that page before breakfast, send them to me. Bad news can wait until you've had tea.",
+      "added": true,
+      "who": ""
+    },
+    "chron.say.guns.good.2": {
+      "spicy": "I put a clean shirt on for your victory drink. The girls bet it'd smell of powder before midnight. They know me far too well.",
+      "clean": "The girls still talk about your gunnery, Captain. I'd put them on your guns again tomorrow.",
+      "added": true,
+      "who": ""
+    },
+    "chron.say.guns.good.3": {
+      "spicy": "Well fought, Captain. My gun crews would follow you into a broadside and probably a very regrettable after-party.",
+      "clean": "Well fought, Captain. My gun crews would follow you into another broadside.",
+      "added": true,
+      "who": ""
+    },
+    "chron.say.guns.rough.2": {
+      "spicy": "Some days our shots were wide enough to keep their own berth. Pour me a rum and I'll tell you which ones were my bloody fault.",
+      "clean": "Some days our shots went wide. Sit with me and we'll go over what happened.",
+      "added": true,
+      "who": ""
+    },
+    "chron.say.guns.rough.3": {
+      "spicy": "We had smoke, noise and the occasional useful result. I've had dates with the same bloody report.",
+      "clean": "We had smoke, noise and the occasional useful result. Next voyage we'll drill harder.",
+      "added": true,
+      "who": ""
+    },
+    "chron.say.crown.caught.2": {
+      "spicy": "I kept the offending manifest. Every time I need a laugh, I unfold it and remember how sincerely you lied to my face.",
+      "clean": "I kept the offending manifest. It makes an excellent example for the new inspectors.",
+      "added": true,
+      "who": ""
+    },
+    "chron.say.crown.caught.3": {
+      "spicy": "I was halfway through the search when you tried your charming smile. The cargo worked harder at being convincing.",
+      "clean": "You had an explanation ready. Unfortunately, so did the cargo.",
+      "added": true,
+      "who": ""
+    },
+    "chron.say.crown.clean.2": {
+      "spicy": "My stamp had a busier voyage than my search crew. You can thank me by pretending to look frightened next time.",
+      "clean": "Your inspections went smoothly. I'd be glad to see more declarations like yours.",
+      "added": true,
+      "who": ""
+    },
+    "chron.say.crown.clean.3": {
+      "spicy": "I never caught you once. The desk has grown horribly respectable and I blame you personally.",
+      "clean": "I never caught a thing on your ships. Your inspections were clean throughout.",
+      "added": true,
+      "who": ""
+    },
+    "chron.say.crown.unseen.2": {
+      "spicy": "Not one visit. I had the forms laid out and everything. Captain, at least have the decency to send flowers.",
+      "clean": "I had the forms ready and never saw you at the desk. Perhaps next voyage.",
+      "added": true,
+      "who": ""
+    },
+    "chron.say.crown.unseen.3": {
+      "spicy": "You missed my desk entirely, Captain. I've seen people less determined to avoid their own wedding.",
+      "clean": "You passed the whole voyage without coming to my desk, Captain. That's quite a route you chose.",
+      "added": true,
+      "who": ""
+    },
+    "chron.say.close.first.2": {
+      "spicy": "Top of the register, Captain. I have a bottle in the bottom drawer and the good sense to lock the door before opening it.",
+      "clean": "Top of the register, Captain. I'm saving the good bottle for a finish like that.",
+      "added": true,
+      "who": ""
+    },
+    "chron.say.close.first.3": {
+      "spicy": "I copied your name at the top in my best hand. My clerk said it looked indecently fond. I told her to mind her own damn ink.",
+      "clean": "I copied your name at the top in my best hand. A finish like that deserved a flourish.",
+      "added": true,
+      "who": ""
+    },
+    "chron.say.close.other.2": {
+      "spicy": "Someone else took the top line. They can have the ink. It's your version I want over a drink.",
+      "clean": "Someone else took the top line. I still want to hear how your voyage went.",
+      "added": true,
+      "who": ""
+    },
+    "chron.say.close.other.3": {
+      "spicy": "The register can tell me who won. It can't tell me who you'd swear never saw you in that tavern. Pull up a chair.",
+      "clean": "The register can tell me who won. It can't tell me everything that happened. Pull up a chair.",
+      "added": true,
+      "who": ""
+    },
+    "chron.say.close.alone.2": {
+      "spicy": "One name on my register. I put a respectable amount of space around it so nobody would guess how much attention it got.",
+      "clean": "One name on my register, Captain. I gave it the whole page.",
+      "added": true,
+      "who": ""
+    },
+    "chron.say.close.alone.3": {
+      "spicy": "A solo voyage, darling. That takes nerve and a tolerance for your own company. I've got sherry if you've finally had enough of either.",
+      "clean": "A solo voyage takes nerve, Captain. Come sit a while and tell me how you managed it.",
+      "added": true,
+      "who": ""
+    },
+    "chron.say.beat.start.2": {
+      "spicy": "I saw a small purse and an ambitious face. I've financed worse combinations. Some of them were wearing considerably less.",
+      "clean": "I saw a small purse and an ambitious face. That's a familiar beginning around here.",
+      "added": true,
+      "who": ""
+    },
+    "chron.say.beat.start.3": {
+      "spicy": "The first page is all promise, Captain. That's why I make people sign it before I pour the good tea.",
+      "clean": "The first page is all promise, Captain. I was curious to see what you'd make of it.",
+      "added": true,
+      "who": ""
+    },
+    "chron.say.beat.debt_free.2": {
+      "spicy": "Balance clear, Captain. I'd give the receipt a kiss, but the bank has rules about what we leave on official paper.",
+      "clean": "Balance clear, Captain. I'll issue the receipt myself. That's a pleasure.",
+      "added": true,
+      "who": ""
+    },
+    "chron.say.beat.debt_free.3": {
+      "spicy": "The account is square. I've brought out the good pen. Frankly, darling, you've made me want to take the rest of the day off.",
+      "clean": "The account is square. I've brought out the good pen to sign it off.",
+      "added": true,
+      "who": ""
+    },
+    "chron.say.beat.night.2": {
+      "spicy": "The black log says the month was bad. The private draft says it was a bastard. I kept both.",
+      "clean": "The log records a hard month. It deserved a page of its own.",
+      "added": true,
+      "who": ""
+    },
+    "chron.say.beat.night.3": {
+      "spicy": "There's a splatter on that page, Captain. I told the clerk it was ink and she was kind enough to believe me.",
+      "clean": "I stopped and started three times on that page. Hard months take longer to write down.",
+      "added": true,
+      "who": ""
+    },
+    "chron.say.beat.sale.2": {
+      "spicy": "I slid the sale slip into my sleeve. It would have ended up somewhere warmer if I hadn't needed it for the books.",
+      "clean": "I kept the sale slip in my sleeve until I could enter it in the books myself.",
+      "added": true,
+      "who": ""
+    },
+    "chron.say.beat.sale.3": {
+      "spicy": "That's what a good margin looks like. The junior clerk asked if I always smiled at figures. Only the indecent ones, darling.",
+      "clean": "That's what a good margin looks like. I made the junior clerk copy it out as an example.",
+      "added": true,
+      "who": ""
+    },
+    "chron.say.beat.peak.2": {
+      "spicy": "Highest you'll see on this chart. I put the chalk down, took my shoes off and decided the odds could wait.",
+      "clean": "That's your high water mark. I put down the chalk and took a proper look.",
+      "added": true,
+      "who": ""
+    },
+    "chron.say.beat.peak.3": {
+      "spicy": "At that point I'd have shortened your odds just for walking into the room. Look at the height on that thing.",
+      "clean": "That was your highest point. Anyone keeping odds would have had to look twice.",
+      "added": true,
+      "who": ""
+    },
+    "chron.say.beat.end.2": {
+      "spicy": "That's the lot, Captain. The register closes. The drawer with the good sherry is another matter entirely.",
+      "clean": "That's the lot, Captain. The register closes, but there's still time for a drink.",
+      "added": true,
+      "who": ""
+    },
+    "chron.say.beat.end.3": {
+      "spicy": "I drew a line under the final entry. Everything you tell me after this is for my own wicked little memory.",
+      "clean": "I drew a line under the final entry. Come and tell me what the figures left out.",
+      "added": true,
+      "who": ""
+    },
+    "cert.say.bosun.good.4": {
+      "spicy": "Put that on the wall, Captain. My powder crew had a look and voted you the only officer they'd follow into a bad idea twice.",
+      "clean": "Put that on the wall, Captain. My powder crew says they'd sail with you again.",
+      "added": true,
+      "who": ""
+    },
+    "cert.say.bosun.good.5": {
+      "spicy": "I tried to sign in powder. The clerk said it was a fire hazard. I told him that was the nicest thing anyone had said to me all week.",
+      "clean": "I tried to sign in powder. The clerk gave me a pen. Fine work, Captain.",
+      "added": true,
+      "who": ""
+    },
+    "cert.say.bosun.bad.2": {
+      "spicy": "We gave the sea a good run at us. Next time she'll have to buy us a drink before she gets that close.",
+      "clean": "We gave the sea a good run at us. Next time we'll be better prepared.",
+      "added": true,
+      "who": ""
+    },
+    "cert.say.bosun.bad.3": {
+      "spicy": "I've had mornings where the best thing I could say was that I'd found both boots. You finished a voyage. Start there.",
+      "clean": "Some mornings just getting back on your feet is enough. You finished the voyage. Start there.",
+      "added": true,
+      "who": ""
+    },
+    "cert.say.pirate.good.4": {
+      "spicy": "A peony on a piece of paper is no great honour. This one came from my own table. You will know the difference.",
+      "clean": "The peony on this certificate came from my own table. Keep it well.",
+      "added": true,
+      "who": ""
+    },
+    "cert.say.pirate.good.5": {
+      "spicy": "You may put my name on the wall, darling. I prefer to be the first thing you look at when the company goes home.",
+      "clean": "You may put my name on the wall, Captain. The voyage earned it.",
+      "added": true,
+      "who": ""
+    },
+    "cert.say.pirate.bad.2": {
+      "spicy": "I have buried finer fortunes. A Captain who can face me with empty pockets interests me more.",
+      "clean": "I have seen greater fortunes lost. A Captain who comes back still has my attention.",
+      "added": true,
+      "who": ""
+    },
+    "cert.say.pirate.bad.3": {
+      "spicy": "Fold it carefully, Captain. There is no shame in keeping a poor result somewhere private. I maintain an entire room for mine.",
+      "clean": "Keep it, Captain. I keep a record of my own reverses. They have taught me more than my victories.",
+      "added": true,
+      "who": ""
+    },
+    "cert.say.agent.good.4": {
+      "spicy": "I've shown the certificate to my girls. They want to buy you a drink. I told them to form a queue and bring their own money.",
+      "clean": "I showed the certificate to my crews. They asked me to pass on their congratulations.",
+      "added": true,
+      "who": ""
+    },
+    "cert.say.agent.good.5": {
+      "spicy": "The Praya will hear you came out ahead, Captain. I shall be very particular about who hears how much I enjoyed it.",
+      "clean": "The Praya will hear you came out ahead, Captain. I give credit where it's due.",
+      "added": true,
+      "who": ""
+    },
+    "cert.say.agent.bad.2": {
+      "spicy": "I pressed this flat under my ivory scales. It's the first thing from your voyage that behaved when I put weight on it.",
+      "clean": "I pressed the certificate flat under my ivory scales. Keep it for when you're ready to sail again.",
+      "added": true,
+      "who": ""
+    },
+    "cert.say.agent.bad.3": {
+      "spicy": "Sit by the window next time you're on the Praya, Captain. The light there makes even a thin purse look indecently promising.",
+      "clean": "Next time you're on the Praya, come for tea. There's always another deal to be made.",
+      "added": true,
+      "who": ""
+    },
+    "cert.say.lender.good.4": {
+      "spicy": "I could lend you a frame for this, Captain. You are at liberty to decline. I'm told that's very exciting for a borrower.",
+      "clean": "I could lend you a frame, Captain, though you're well placed to buy one outright.",
+      "added": true,
+      "who": ""
+    },
+    "cert.say.lender.good.5": {
+      "spicy": "That certificate may be public. What I wrote beside your name in my own book is between me and a very good lock.",
+      "clean": "Your certificate is public. My note beside your name is private, but you would be pleased to read it.",
+      "added": true,
+      "who": ""
+    },
+    "cert.say.lender.bad.2": {
+      "spicy": "I left room under your name for a second voyage. I always leave room for a borrower who can take a licking.",
+      "clean": "I left room under your name for a second voyage. I hope you'll use it.",
+      "added": true,
+      "who": ""
+    },
+    "cert.say.lender.bad.3": {
+      "spicy": "Bring me a sound plan next time. I have financed a pretty face before, darling, and it was a dreadful rate of return.",
+      "clean": "Bring me a sound plan next time. A fresh start is easier with one.",
+      "added": true,
+      "who": ""
+    },
+    "cert.say.officer.good.4": {
+      "spicy": "I gave the certificate a particularly firm stamp. Don't read anything into that. The clerk has already read quite enough into it.",
+      "clean": "I stamped the certificate myself. A voyage with a record like yours deserved it.",
+      "added": true,
+      "who": ""
+    },
+    "cert.say.officer.good.5": {
+      "spicy": "You may show this off in the tavern, Captain. If it gets you into the sort of trouble I can't tax, I commend your ingenuity.",
+      "clean": "Show it off in the tavern, Captain. A voyage like that is worth celebrating.",
+      "added": true,
+      "who": ""
+    },
+    "cert.say.officer.bad.2": {
+      "spicy": "I stamped the certificate anyhow. Regulation leaves me no space to write 'better in person,' which is a bloody shame.",
+      "clean": "I stamped the certificate anyhow. The finish is only one part of the record.",
+      "added": true,
+      "who": ""
+    },
+    "cert.say.officer.bad.3": {
+      "spicy": "If you're thinking of hiding the certificate, Captain, try somewhere better than the places you hide your cargo.",
+      "clean": "Keep the certificate somewhere safe, Captain. A hard voyage is still worth recording.",
+      "added": true,
+      "who": ""
+    },
+    "cert.say.taxlady.good.4": {
+      "spicy": "{name}, I sharpened my pencil for the closing figures. When I saw yours I put it down and reached for the good sherry.",
+      "clean": "{name}, your closing figures called for the good sherry. A splendid finish.",
+      "added": true,
+      "who": ""
+    },
+    "cert.say.taxlady.good.5": {
+      "spicy": "I've kept a copy in the top drawer. There are very few things in there I'd admit to enjoying as much.",
+      "clean": "I've kept a copy in the top drawer. It's a result worth remembering.",
+      "added": true,
+      "who": ""
+    },
+    "cert.say.taxlady.bad.2": {
+      "spicy": "{name}, the figures were appalling. Your manners were lovely. You'd be surprised which one I still remember at bedtime.",
+      "clean": "{name}, the figures were hard to look at. I still appreciated the way you carried yourself.",
+      "added": true,
+      "who": ""
+    },
+    "cert.say.taxlady.bad.3": {
+      "spicy": "I've drawn a firm line beneath the result, Captain. Come back when you feel like giving me a reason to reach for the eraser.",
+      "clean": "I've drawn a line beneath the result, Captain. Come back when you're ready to begin a new page.",
+      "added": true,
+      "who": ""
+    },
+    "cert.say.gamemaster.good.4": {
+      "spicy": "I kept my composure until the bell, {name}. Then I went behind the curtain and made a sound the orchestra couldn't cover.",
+      "clean": "I kept my composure until the bell, {name}. Then I cheered louder than the orchestra.",
+      "added": true,
+      "who": ""
+    },
+    "cert.say.gamemaster.good.5": {
+      "spicy": "Bring that certificate to my table. Show it to whoever says I play favourites. If they persist, ask them to shuffle.",
+      "clean": "Bring that certificate to my table. Let the other captains see what a well-played voyage looks like.",
+      "added": true,
+      "who": ""
+    },
+    "cert.say.gamemaster.bad.2": {
+      "spicy": "Darling, the cards were dreadful. Fortunately I've seen you with your sleeves rolled up and I know you can manage a fresh deal.",
+      "clean": "The cards were dreadful, Captain. I'm ready to deal you a fresh hand whenever you return.",
+      "added": true,
+      "who": ""
+    },
+    "cert.say.gamemaster.bad.3": {
+      "spicy": "{name}, you can leave a losing table with your head up. The rest of my regulars are mostly checking whether they still have trousers.",
+      "clean": "{name}, you can leave a losing table with your head up. It takes nerve to stay until the last bell.",
+      "added": true,
+      "who": ""
+    },
+    "gm.month_open.3": {
+      "spicy": "New month, darlings. I've rung the bell once. If you want to hear me do it harder, give me something worth announcing.",
+      "clean": "New month, Captains. Bell's rung. Let's see what you make of it.",
+      "added": true,
+      "who": "gamemaster"
+    },
+    "gm.month_open.4": {
+      "spicy": "Make your opening wagers, please. The house accepts silver, sound judgment and outrageous confidence. We know which you'll bring.",
+      "clean": "Make your opening wagers, please. This month favours anyone with sound judgment and a little nerve.",
+      "added": true,
+      "who": "gamemaster"
+    },
+    "gm.month_open.5": {
+      "spicy": "I polished the bell myself this morning. I took longer than I needed. Right, Captains, you're up.",
+      "clean": "The bell's ready and so is the table. You're up, Captains.",
+      "added": true,
+      "who": "gamemaster"
+    },
+    "gm.month_open.6": {
+      "spicy": "The table is open. Any captain who blushes at what they ordered last month may take the chair nearest the fan.",
+      "clean": "The table is open. If last month's orders went badly, here's a fresh hand.",
+      "added": true,
+      "who": "gamemaster"
+    },
+    "gm.month_open.7": {
+      "spicy": "A fresh month, darling. Put your hands on the table where I can see them. There. Now we can begin.",
+      "clean": "A fresh month, Captains. Settle in. We can begin.",
+      "added": true,
+      "who": "gamemaster"
+    },
+    "gm.month_open.8": {
+      "spicy": "Someone left a stocking under the table. The house will keep it until the owner wins it back. New month, Captains.",
+      "clean": "Someone left a glove under the table. I'll keep it safe. New month, Captains.",
+      "added": true,
+      "who": "gamemaster"
+    },
+    "gm.month_open.9": {
+      "spicy": "I've shuffled twice and cut once. If you still think the house has a favourite, flatter me later.",
+      "clean": "I've shuffled and cut. Fresh month, Captains. The table's yours.",
+      "added": true,
+      "who": "gamemaster"
+    },
+    "gm.month_open.10": {
+      "spicy": "First bell, darlings. Make a sound decision or a scandalous one. I can sell tickets to either.",
+      "clean": "First bell, Captains. Whatever you decide, make it count.",
+      "added": true,
+      "who": "gamemaster"
+    },
+    "gm.month_open.11": {
+      "spicy": "Fresh month. The respectable wagers go on top. I keep a drawer for the ones you don't want your clerk to see.",
+      "clean": "Fresh month. Put your plans on the table. I'm ready to see the bold ones.",
+      "added": true,
+      "who": "gamemaster"
+    },
+    "gm.month_open.12": {
+      "spicy": "Good evening, darlings. Someone at this table is about to get lucky. I took the liberty of dressing for it.",
+      "clean": "Good evening, Captains. Someone at this table is about to have a fine month.",
+      "added": true,
+      "who": "gamemaster"
+    },
+    "gm.month_open.13": {
+      "spicy": "I can hear your dice rattling, darling. Save a little of that enthusiasm for when the stakes go up.",
+      "clean": "I can hear your dice rattling, Captains. On to the stakes.",
+      "added": true,
+      "who": "gamemaster"
+    },
+    "gm.month_open.14": {
+      "spicy": "New month. I'll be watching the hands, the cards and anyone who tries to convince me that heavy breathing is a strategy.",
+      "clean": "New month. I'll be watching the table. Good luck, Captains.",
+      "added": true,
+      "who": "gamemaster"
+    },
+    "gm.departure.12": {
+      "spicy": "Off to {port}, darling. I've heard what captains get up to once they're out of sight of land. I used to charge admission.",
+      "clean": "Off to {port}, Captain. Here's to clear water and a good story.",
+      "added": true,
+      "who": "gamemaster"
+    },
+    "gm.departure.13": {
+      "spicy": "{port} gets the next dance. Try to bring her back something prettier than a bill.",
+      "clean": "{port} is next, Captain. Fair winds and a sound bargain at the other end.",
+      "added": true,
+      "who": "gamemaster"
+    },
+    "gm.departure.14": {
+      "spicy": "Your sails are up and so is my wager. If this goes badly, darling, I'll expect a scandalous explanation.",
+      "clean": "Your sails are up and so is my wager. Good sailing, Captain.",
+      "added": true,
+      "who": "gamemaster"
+    },
+    "gm.departure.15": {
+      "spicy": "Make for {port}, darling. I've kept your chair. There are easier ways to warm it, but I admire the commitment.",
+      "clean": "Make for {port}, Captain. Your chair will be waiting when you get back.",
+      "added": true,
+      "who": "gamemaster"
+    },
+    "gm.arrival.12": {
+      "spicy": "You've made {port}, darling. Try to leave an impression the harbour master can't itemise.",
+      "clean": "You've made {port}, Captain. Good luck at the quay.",
+      "added": true,
+      "who": "gamemaster"
+    },
+    "gm.arrival.13": {
+      "spicy": "There she is, {port}. Take your coat ashore. What you come back wearing is between you and the tide.",
+      "clean": "There she is, {port}. Tie up and take a look around.",
+      "added": true,
+      "who": "gamemaster"
+    },
+    "gm.arrival.14": {
+      "spicy": "Anchor down, Captain. You look pleased with yourself. The port has a whole row of offices devoted to that condition.",
+      "clean": "Anchor down, Captain. The port offices are waiting to hear what you've brought.",
+      "added": true,
+      "who": "gamemaster"
+    },
+    "gm.arrival.15": {
+      "spicy": "Welcome to {port}, darling. I'd tell you to behave, but my table would lose half its best stories.",
+      "clean": "Welcome to {port}, Captain. Find yourself a bargain worth bringing home.",
+      "added": true,
+      "who": "gamemaster"
+    },
+    "gm.customs_clear.7": {
+      "spicy": "That squeak was the stamp, darling. I was listening very closely.",
+      "clean": "That's the stamp. Papers cleared, Captain.",
+      "added": true,
+      "who": "gamemaster"
+    },
+    "gm.customs_clear.8": {
+      "spicy": "Your papers passed. I can't speak for the face you made when she asked to see them.",
+      "clean": "Your papers passed, Captain. You're clear to go.",
+      "added": true,
+      "who": "gamemaster"
+    },
+    "gm.customs_clear.9": {
+      "spicy": "Cleared, darling. You may now look guilty about something the port can't charge for.",
+      "clean": "Cleared, Captain. The port has no further questions.",
+      "added": true,
+      "who": "gamemaster"
+    },
+    "gm.customs_clear.10": {
+      "spicy": "You've been stamped and found presentable. At my table we only insist on one of those things.",
+      "clean": "You've been stamped through, Captain. I'll see you back at the table.",
+      "added": true,
+      "who": "gamemaster"
+    },
+    "gm.customs_clear.11": {
+      "spicy": "Straight through. I had a bottle under the table in case it turned into a long inspection. What a pity.",
+      "clean": "Straight through. I thought we'd be waiting longer than that.",
+      "added": true,
+      "who": "gamemaster"
+    },
+    "gm.customs_clear.12": {
+      "spicy": "Put your papers away, darling. You can keep the look of injured innocence. It becomes you.",
+      "clean": "Put your papers away, Captain. You're clear to trade.",
+      "added": true,
+      "who": "gamemaster"
+    },
+    "battle.foe.agent.broke_off.3": {
+      "spicy": "Girls, back to the Praya. I've had expensive evenings before, but usually I've had more fun.",
+      "clean": "Girls, back to the Praya. We've already spent enough on this fight.",
+      "added": true,
+      "who": ""
+    },
+    "battle.foe.agent.defeated.5": {
+      "spicy": "You may tell the tea house you took me cleanly. I reserve the right to tell it dirtier.",
+      "clean": "Tell the tea house you won fairly. I'll tell them the same.",
+      "added": true,
+      "who": ""
+    },
+    "battle.foe.agent.got_away.4": {
+      "spicy": "Go on then, Captain. I've already put your name on the good linen. Sheets of account, obviously.",
+      "clean": "Go on then, Captain. Your name is still in my ledger.",
+      "added": true,
+      "who": ""
+    },
+    "battle.foe.agent.hit_us.4": {
+      "spicy": "There's the sound I like. Again, girls. I want the Captain to feel that one in the morning.",
+      "clean": "That found its mark. Again, girls. Keep the same range.",
+      "added": true,
+      "who": ""
+    },
+    "battle.foe.agent.lost_junk.4": {
+      "spicy": "That was my favourite junk. The boys at the tea house know what happens when you break my favourite things.",
+      "clean": "That was my favourite junk. I'll remember who put it out of the fight.",
+      "added": true,
+      "who": ""
+    },
+    "battle.foe.agent.lowball.3": {
+      "spicy": "I can let you through for a little silver. Don't look so hurt, darling. I'd charge more if you looked expensive.",
+      "clean": "A small payment will see you through. Your cargo hardly calls for more.",
+      "added": true,
+      "who": ""
+    },
+    "battle.foe.agent.noguns.3": {
+      "spicy": "Nothing under the gunports? I do wish people would warn me before turning up completely bare.",
+      "clean": "No guns behind those ports? Then I'd advise you to bargain.",
+      "added": true,
+      "who": ""
+    },
+    "battle.foe.agent.offer.4": {
+      "spicy": "I'm putting an offer on the table, Captain. If you'd like me to sweeten it, at least have the decency to blush.",
+      "clean": "I have an offer for you, Captain. Let's hear what you make of it.",
+      "added": true,
+      "who": ""
+    },
+    "battle.foe.agent.paid.4": {
+      "spicy": "My scales say we're square. My girls say you owe them a wave. Best do it, darling. They're armed.",
+      "clean": "My scales say we're square. My girls will let you pass.",
+      "added": true,
+      "who": ""
+    },
+    "battle.foe.agent.plunder.3": {
+      "spicy": "Leave the common crates. I want whatever the Captain tucked away for a very good night.",
+      "clean": "Leave the common crates. Bring me the cargo the Captain packed most carefully.",
+      "added": true,
+      "who": ""
+    },
+    "battle.foe.agent.price.4": {
+      "spicy": "Cash first, darling. I learnt a great many things running a tea house. That was the first.",
+      "clean": "The price is payable now, Captain. That's how I do business.",
+      "added": true,
+      "who": ""
+    },
+    "battle.foe.agent.ransom.4": {
+      "spicy": "You can count it again if it pleases you. I rather like watching what you do with your fingers.",
+      "clean": "You can count it again if you like. You'll find the payment exact.",
+      "added": true,
+      "who": ""
+    },
+    "battle.foe.agent.reprice.4": {
+      "spicy": "Well, well. A hold that rich and you were going to let me settle for pocket money. You shameless tease.",
+      "clean": "Your hold is richer than you let on. My first price no longer stands.",
+      "added": true,
+      "who": ""
+    },
+    "battle.foe.agent.retreat.3": {
+      "spicy": "Look at all those crates. You do throw a handsome tantrum, Captain.",
+      "clean": "My girls can salvage those crates. Let the Captain go.",
+      "added": true,
+      "who": ""
+    },
+    "battle.foe.agent.sank_ours.5": {
+      "spicy": "Mark that ship off the books, girls. The Captain can have a stiff drink. Put it on the same page.",
+      "clean": "Mark that ship off the books, girls. The rest of the fleet is still in the fight.",
+      "added": true,
+      "who": ""
+    },
+    "battle.foe.agent.sighting.5": {
+      "spicy": "Good day, darling. You've sailed right into my afternoon. I was just wondering what to do with my hands.",
+      "clean": "Good day, Captain. My girls sighted your fleet from the headland.",
+      "added": true,
+      "who": ""
+    },
+    "battle.foe.agent.spite.3": {
+      "spicy": "The manifest says it's dear, but the way you're clutching the rail tells me which crate you really love.",
+      "clean": "Aim for the valuable crates, girls. I've read the manifest.",
+      "added": true,
+      "who": ""
+    },
+    "battle.foe.agent.victory.3": {
+      "spicy": "Fetch the receipt book, girls. I like to leave a souvenir when I've had a Captain all to myself.",
+      "clean": "Fetch the receipt book, girls. The Captain's account is closed.",
+      "added": true,
+      "who": ""
+    },
+    "battle.foe.pirate.broke_off.3": {
+      "spicy": "Call back my junks. You have made me sweat, Captain. You may tell that story once.",
+      "clean": "Call back my junks. You've earned a story to tell, Captain.",
+      "added": true,
+      "who": ""
+    },
+    "battle.foe.pirate.defeated.6": {
+      "spicy": "You have made me say your name twice today. Enjoy the distinction. The first time was much less polite.",
+      "clean": "You have made me remember your name today. Few earn that distinction.",
+      "added": true,
+      "who": ""
+    },
+    "battle.foe.pirate.got_away.3": {
+      "spicy": "You leave just when I begin to enjoy myself. A terrible habit, Captain. I shall remember it.",
+      "clean": "You found clear water just in time. I shall remember how you did it.",
+      "added": true,
+      "who": ""
+    },
+    "battle.foe.pirate.hit_us.5": {
+      "spicy": "Yes, Captain, I felt you flinch. Steady, my dears. Give her another at exactly that spot.",
+      "clean": "I saw the hull shudder. Steady, my dears. Hold that aim.",
+      "added": true,
+      "who": ""
+    },
+    "battle.foe.pirate.lost_junk.5": {
+      "spicy": "You undid one line of my fleet, darling. Now see what happens when I loosen the rest.",
+      "clean": "You broke one part of my line, Captain. The rest will close the gap.",
+      "added": true,
+      "who": ""
+    },
+    "battle.foe.pirate.noguns.3": {
+      "spicy": "I see no guns. Did you come to surrender, darling, or do you make a habit of arriving undressed?",
+      "clean": "I see no guns. Your best course is to hear my terms.",
+      "added": true,
+      "who": ""
+    },
+    "battle.foe.pirate.paid.4": {
+      "spicy": "My peony is yours for the season. Wear it where everyone can see who has been keeping you.",
+      "clean": "My peony is yours for the season. Fly it so my fleet knows to let you pass.",
+      "added": true,
+      "who": ""
+    },
+    "battle.foe.pirate.plunder.3": {
+      "spicy": "Take the cargo first, my dears. Leave the Captain a little pride. I might want some next time.",
+      "clean": "Take the cargo, my dears. The Captain may keep her pride.",
+      "added": true,
+      "who": ""
+    },
+    "battle.foe.pirate.price.4": {
+      "spicy": "I want tribute, Captain. Close that pretty mouth long enough to think what your fleet is worth.",
+      "clean": "I want tribute, Captain. Consider what your fleet is worth before you answer.",
+      "added": true,
+      "who": ""
+    },
+    "battle.foe.pirate.retreat.3": {
+      "spicy": "Look how swiftly you undress your fleet when you're frightened. My divers will see to the rest.",
+      "clean": "You've thrown your cargo overboard. My divers will see to the rest.",
+      "added": true,
+      "who": ""
+    },
+    "battle.foe.pirate.sank_ours.5": {
+      "spicy": "There goes one of yours. I warned you my patience was deep. The water is deeper.",
+      "clean": "There goes one of yours. You still have time to think of the others.",
+      "added": true,
+      "who": ""
+    },
+    "battle.foe.pirate.sighting.6": {
+      "spicy": "Come closer, Captain. It is difficult to make a proper first impression across so much water.",
+      "clean": "Come closer, Captain. Li Yue wishes to speak with you.",
+      "added": true,
+      "who": ""
+    },
+    "battle.foe.pirate.spite.3": {
+      "spicy": "I asked for the cargo. You preferred to make a scene. Now we shall both have one.",
+      "clean": "I asked for the cargo. Since you refused, I shall put it out of reach.",
+      "added": true,
+      "who": ""
+    },
+    "battle.foe.pirate.victory.5": {
+      "spicy": "Remember this feeling, Captain. The next time you see my peony, you can save us both a great deal of undressing.",
+      "clean": "Remember this day, Captain. The next time you see my peony, heed it.",
+      "added": true,
+      "who": ""
+    },
+    "battle.foe.agent.sighting.6": {
+      "spicy": "Leave your spyglass up if you like, darling. I know a woman being appraised. I even know her price.",
+      "clean": "Leave your spyglass up, Captain. I want you to see exactly whose sails these are.",
+      "added": true,
+      "who": ""
+    },
+    "battle.foe.agent.hit_us.5": {
+      "spicy": "Girls, she's leaning right into it. I hardly ever get that sort of cooperation at the tea house.",
+      "clean": "Girls, her turn has opened up the shot. Take it while we have it.",
+      "added": true,
+      "who": ""
+    },
+    "battle.foe.agent.price.5": {
+      "spicy": "The sum is fair, Captain. If you want to haggle, come to my tea house and wear something worth bargaining over.",
+      "clean": "The sum is fair, Captain. You can bargain at my tea house next time.",
+      "added": true,
+      "who": ""
+    },
+    "battle.foe.pirate.sighting.7": {
+      "spicy": "I sent a peony, darling. If I wanted a polite reply I would have sent it to your mother.",
+      "clean": "I sent a peony, Captain. It was a summons. Attend to it.",
+      "added": true,
+      "who": ""
+    },
+    "battle.foe.pirate.hit_us.6": {
+      "spicy": "My dears, give the Captain a breath. I want you to hear what she calls me before the next one lands.",
+      "clean": "Hold a breath, my dears. Then put the next shot beside the last.",
+      "added": true,
+      "who": ""
+    },
+    "battle.foe.pirate.price.5": {
+      "spicy": "Pay me before I have to ask twice. I have been told the second time is rather less charming.",
+      "clean": "Pay me now, Captain. I will not ask a second time.",
+      "added": true,
+      "who": ""
+    },
+    "legend.share.say.any.1": {
+      "spicy": "The sea has put a port share in your name, Captain. I had a look at her accounts. She's usually a great deal stingier with people she likes.",
+      "clean": "The sea has put a port share in your name, Captain. She keeps careful accounts and remembers a kindness.",
+      "added": true,
+      "who": ""
+    },
+    "legend.share.say.any.2": {
+      "spicy": "Here is your port share, Captain. You may frame the deed if you like. Personally, I'd rather spend the dividends.",
+      "clean": "Here is your port share, Captain. Keep the deed safe. You've earned a place in the port's books.",
+      "added": true,
+      "who": ""
+    },
+    "battle.say.miss.2": {
+      "spicy": "You've frightened the fish, lads. A fine day's work if any of the fish were armed.",
+      "clean": "That fell short. Mind the swell and try again.",
+      "added": true,
+      "who": ""
+    },
+    "battle.say.miss.3": {
+      "spicy": "Ow, my pride. Hold till she rolls back, lads. She's a ship, not a bloody tavern door.",
+      "clean": "Wait for her to roll back, lads. Pick your moment and make the next one count.",
+      "added": true,
+      "who": ""
+    },
+    "battle.say.parley.2": {
+      "spicy": "Listen to them trying to sound expensive, Captain. They've named their price. Shall we buy the peace?",
+      "clean": "They've named their price, Captain. We can pay for passage or stand to our guns.",
+      "added": true,
+      "who": ""
+    },
+    "battle.say.parley.3": {
+      "spicy": "They're asking for silver before we even know their names. You've had worse offers ashore, Captain.",
+      "clean": "Silver to let us through, Captain. That's their offer. What's our answer?",
+      "added": true,
+      "who": ""
+    },
+    "battle.say.paid.2": {
+      "spicy": "They've got their silver and they're off. If anyone asks, Captain, that was the price of my good mood.",
+      "clean": "They've got their silver and they're standing off. We can make sail, Captain.",
+      "added": true,
+      "who": ""
+    },
+    "battle.say.paid.3": {
+      "spicy": "There they go. For what we paid, the bastards might at least have waved.",
+      "clean": "They're pulling away. Keep a watch on them until we're clear.",
+      "added": true,
+      "who": ""
+    },
+    "battle.foe.agent.offer.2": {
+      "spicy": "Captain, I came out here to turn a profit, and I've been enjoying myself far too much. Shall we settle before the arithmetic gets any worse?",
+      "clean": "Captain, I've made you an offer. We can settle this before the fighting costs either of us more.",
+      "added": true,
+      "who": ""
+    },
+    "battle.foe.agent.offer.3": {
+      "spicy": "Let's do this the way I do business at the tea house. My offer first, Captain. Then we both pretend you've never seen me flustered.",
+      "clean": "Hear my terms, Captain. If they suit you, we can both be on our way.",
+      "added": true,
+      "who": ""
+    },
+    "battle.foe.agent.ransom.2": {
+      "spicy": "There. All yours. Do keep the receipt, Captain. I rarely give anyone proof they've had the better of me.",
+      "clean": "There. You've been paid as agreed. Here's your receipt, Captain.",
+      "added": true,
+      "who": ""
+    },
+    "battle.foe.agent.ransom.3": {
+      "spicy": "Go on, enjoy it. I haven't lost at mahjong all week. I was beginning to forget what this face felt like.",
+      "clean": "The payment is yours. Well played, Captain. I'll remember this round.",
+      "added": true,
+      "who": ""
+    },
+    "jail.caught.contraband.2": {
+      "spicy": "Vane pulls the false bottom out of your crate. It comes away in her hand. So does the smile on your face.",
+      "clean": "Inspector Vane lifts the false bottom out of your crate. She sets it beside the cargo you failed to declare.",
+      "added": true,
+      "who": ""
+    },
+    "jail.caught.contraband.3": {
+      "spicy": "Inspector Vane asks whether you pack all your cargo that snugly. She waits until you're halfway through a stupid answer to call the watch.",
+      "clean": "Inspector Vane compares the open crate with your declaration, then signals for the harbour watch.",
+      "added": true,
+      "who": ""
+    },
+    "jail.caught.slip.2": {
+      "spicy": "Her Worship is on the jetty in her slippers. You'd have found that funny if the harbour watch hadn't been in boots.",
+      "clean": "Her Worship is on the jetty in her slippers. The booted ranks behind her are the harbour watch.",
+      "added": true,
+      "who": ""
+    },
+    "jail.caught.slip.3": {
+      "spicy": "A lantern flickers at the harbour mouth. The Mayor waves cheerfully from the watch boat. For one dreadful moment, you wave back.",
+      "clean": "The Mayor's watch boat shows a lantern at the harbour mouth. The watch signals your ships to turn back.",
+      "added": true,
+      "who": ""
+    }
+  },
+  "voice": {}
+}

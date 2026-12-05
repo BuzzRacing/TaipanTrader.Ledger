@@ -26,6 +26,13 @@ STYLE states only what is wanted: the renderer runs at CFG 1.0, where "no ..." w
 ADULT = "unmistakably adult"
 LOOKS = ("sultry", "boudoir", "topless", "nude", "clean")
 SHOTS = {"portrait": "3:4", "wide": "16:9"}
+PLACEMENTS = {
+    "held": ("In hand", "holding {}"),
+    "table": ("On the table", "{} resting on the table"),
+    "nearby": ("Nearby", "{} beside her"),
+    "worn": ("Worn", "wearing {}"),
+}
+MAX_PROPS = 16
 
 # The shared style line for each shot and look. Each starts with ", romanticized" on purpose:
 # persona_pairs.split() looks for it.
@@ -101,8 +108,10 @@ def soften(identity, look):
 FIELDS = (
     ("heritage", "Heritage", "In every picture", "A few words ending in what she is: \"Chinese woman\", \"Thai court lady\". Her age is added for you."),
     ("face", "Face, hair and build", "In every picture", "Used when she is painted away from home: storm, battle, rotten cargo."),
-    ("home", "Role, home setting and props", "At home", "Who she is, where she stands, what she holds, her usual expression."),
+    ("home", "Home setting and role", "At home", "Describe her usual setting and role. Put recurring objects in Props."),
     ("light", "Her light", "At home", ""),
+    ("expression", "Default expression", "At home", "A selected mood replaces this expression."),
+    ("style", "Visual style", "In every picture", "Optional. Replaces the house photographic style for this persona. Keep wardrobe in its own fields."),
     ("pose", "Pose", "In every picture", "What she is doing, in every look and shot. Leave it empty and each look's own wording poses her."),
     ("wide", "Wide scene", "At home", "Her 16:9 wallpaper scene. She is alone in it."),
     ("clean", "Wears: clean", "Wardrobe", "Family screens. Buttoned, high collar."),
@@ -127,8 +136,40 @@ def tidy(saved, default=None):
     default's wording for it; a field saved empty stays empty."""
     saved = saved if isinstance(saved, dict) else {}
     default = default or {}
-    return {f: " ".join(str(saved[f] if f in saved else default.get(f, "")).split())[:MAX * (2 if f == "sultry" else 1)]
-            for f in TEXT}
+    result = {f: " ".join(str(saved[f] if f in saved else default.get(f, "")).split())[:MAX * (2 if f == "sultry" else 1)]
+              for f in TEXT}
+    rows = saved.get("props", default.get("props", []))
+    result["props"] = []
+    if isinstance(rows, list):
+        for row in rows[:MAX_PROPS]:
+            if not isinstance(row, dict) or not isinstance(row.get("name"), str):
+                continue
+            name = " ".join(row["name"].split())[:160].strip(" ,")
+            placement = row.get("placement")
+            if name and isinstance(placement, str) and placement in PLACEMENTS:
+                result["props"].append({"name": name, "placement": placement, "away": row.get("away") is True})
+    return result
+
+
+def prop_clauses(sheet, away=False):
+    return [PLACEMENTS[prop["placement"]][1].format(prop["name"])
+            for prop in _sheet(sheet).get("props", ()) if not away or prop["away"]]
+
+
+def migrate(saved, original, key):
+    """Move known shipped wording from older saves into its dedicated fields."""
+    original = original if isinstance(original, dict) else {}
+    if "props" not in original:
+        for field, replacements in PROP_MIGRATIONS.get(key, {}).items():
+            for old, new in replacements:
+                saved[field] = saved[field].replace(old, new)
+    if "expression" not in original:
+        expression = saved.get("expression")
+        if expression:
+            for field in ("home", *LOOKS):
+                saved[field] = ", ".join(part for part in saved[field].split(", ") if part != expression)
+            if key in ("warden_hongkong", "warden_singapore") and saved["home"].endswith(", " + expression):
+                saved["home"] = saved["home"][:-(len(expression) + 2)]
 
 
 def _sheet(sheet):
@@ -155,15 +196,16 @@ def _wears(s, look, place):
     return (s.get("sultry_plain") or s["sultry"]) if place and look == "sultry" else s[look]
 
 
-def used(look="boudoir", shot="portrait", place=""):
+def used(look="boudoir", shot="portrait", place="", mood=""):
     """The sheet fields that go into a picture, in the order they appear in the prompt."""
     costume = "sultry_plain" if place and look == "sultry" else look
     if place:
-        return ("heritage", "face", "pose", costume)
-    return ("heritage", "home", "pose", costume) + (("wide",) if shot == "wide" else ()) + ("light",)
+        return ("heritage", "face", "pose", costume, "style")
+    return (("heritage", "home") + (() if mood else ("expression",)) + ("pose", costume)
+            + (("wide",) if shot == "wide" else ()) + ("light", "style"))
 
 
-def parts(sheet, look="boudoir", shot="portrait", place=""):
+def parts(sheet, look="boudoir", shot="portrait", place="", mood="", aspect="", frame=""):
     """(her picture up to where a mood goes, the style line). sheet is her key or a sheet (with her age) not yet
     saved. compose() is the two joined with the mood between them.
 
@@ -176,28 +218,53 @@ def parts(sheet, look="boudoir", shot="portrait", place=""):
         raise ValueError("shot must be one of " + ", ".join(SHOTS))
     s = _sheet(sheet)
     place = " ".join(str(place or "").split())
-    if place:
-        gaps = [LABELS[f] for f in ("heritage", "sultry" if look == "sultry" else look) if not s.get(f)]
-        if not isinstance(s.get("age"), int) or s["age"] < 18:
-            gaps.append("an adult Age")
-    else:
-        gaps = missing(s)
+    fields = ("heritage", look) if place else ("heritage", "home", look)
+    gaps = [LABELS[f] for f in fields if not s.get(f)]
+    if not isinstance(s.get("age"), int) or s["age"] < 18:
+        gaps.append("an adult Age")
     if gaps:
         raise ValueError("Her look still needs: " + ", ".join(gaps))
     pose = [s["pose"]] if s.get("pose") else []
+    visual_style = s.get("style", "")
+    style = STYLE[shot][look]
+    if visual_style:
+        style = ", " + visual_style + style[style.index(",", 2):]
+    if aspect and aspect != SHOTS[shot]:
+        style = style.replace(SHOTS[shot], aspect)
+    if frame and shot == "wide":
+        style = style.replace("epic cinematic wallpaper master shot", frame)
     if place:
         parts = [soften(portable(s)[0], look)] + pose + [place, _wears(s, look, place)]
     else:
-        lead = "Vintage glamour photograph of an " if look == "sultry" and shot == "portrait" else "An "
-        parts = [lead + who(s, look)] + pose + [s[look]] + ([s["wide"]] if shot == "wide" else []) + [s["light"]]
-    return ", ".join(parts), STYLE[shot][look]
+        lead = "Vintage glamour photograph of an " if not visual_style and look == "sultry" and shot == "portrait" else "An "
+        expression = [s["expression"]] if not mood and s.get("expression") else []
+        parts = [lead + who(s, look)] + expression + pose + [s[look]] + ([s.get("wide")] if shot == "wide" else []) + [s.get("light")]
+    return ", ".join(filter(None, parts + prop_clauses(s, away=bool(place)))), style
 
 
-def compose(sheet, look="boudoir", shot="portrait", mood=None, place=""):
+def compose(sheet, look="boudoir", shot="portrait", mood=None, place="", aspect="", direction="", frame=""):
     """The full prompt for one picture of her. mood is a key of MOODS or ROLE_MOODS, or your own words. place paints
     her somewhere other than home (see parts)."""
-    head, style = parts(sheet, look, shot, place)
-    return head + (", " + (MOODS.get(mood) or ROLE_MOODS.get(mood) or mood) if mood else "") + style
+    head, style = parts(sheet, look, shot, place, mood, aspect, frame)
+    mood = MOODS.get(mood) or ROLE_MOODS.get(mood) or mood
+    return ", ".join(part for part in (head, mood, direction, style.removeprefix(", ")) if part)
+
+
+def movement(sheet):
+    s = _sheet(sheet)
+    return ", ".join(filter(None, (s.get("motion"), *prop_clauses(s))))
+
+
+PROP_MIGRATIONS = {
+    "gamemaster": {
+        "home": ((", jewelled brass bell and ivory gavel before her", ""),),
+        "sultry": (("one gloved hand on the gavel, the other raising the bell beside her ear", "one gloved hand poised above the table"),),
+        "boudoir": ((", the ivory gavel held across her chest like a sceptre", ""),),
+        "topless": ((", the jewelled bell held up to cover very little", ""),),
+        "nude": ((" with the jewelled bell raised in one hand and the ivory gavel across her knees like a sceptre", ""),),
+        "motion": (("raising the jewelled bell and ringing it once with a sovereign's flourish, the ivory gavel spinning between her gloved fingers", "a measured gesture of her gloved hand"),),
+    },
+}
 
 
 def scene_who(sheet):
@@ -230,16 +297,16 @@ SHEETS = {
         "heritage": "Parsi woman",
         "age": 41,
         "face": "black hair under a black Parsi topi, composed and sharp-eyed",
-        "home": "the pirate first mate on a schooner quarterdeck in Hong Kong harbour at dusk, black logbook under one arm, ",
+        "home": "the pirate first mate on a schooner quarterdeck in Hong Kong harbour at dusk, black logbook under one arm",
         "light": "low gold dusk light, warm soft focus, fine film grain",
         "clean": "lacquer-black frock coat buttoned over an ivory blouse, oxblood sash, black Parsi topi",
         "sultry": "leaning back against the ship's rail with one hip cocked, chin tilted down and eyes up at the viewer, pulling a glove off with her teeth, frock coat open to the sternum over a loosened ivory corset exposing her cleavage, bare collarbones, oxblood sash slung low on her hips, one stocking-clad leg bent against the rail",
         "sultry_plain": "lacquer-black frock coat open over an ivory angrakha-cut corset exposing her cleavage, oxblood sash",
         "boudoir": "frock coat slipping off both shoulders, corset laced loose exposing her cleavage, ivory stockings above her boots, ",
-        "topless": "completely topless under the open frock coat, oxblood sash low on her hips, logbook her only cover",
+        "topless": "completely topless under the open frock coat, oxblood sash low on her hips",
         "nude": "completely naked and unashamed at the rail, the open frock coat fallen behind her, oxblood sash trailing from one hand, turned three-quarters away with the chronometer held low",
         "garment": "her lacquer-black frock coat and oxblood sash",
-        "battle": "a long lacquer-black frock coat swept back by the blast over an war torn ivory corset exposing her cleavage, and oxblood sash, dark trousers and tall boots, a smoking flintlock pistol held low in one hand",
+        "battle": "a long lacquer-black frock coat swept back by the blast over an war torn ivory corset exposing her cleavage and mons pubis, and oxblood sash, dark trousers and tall boots, a smoking flintlock pistol held low in one hand",
         "battle_clean": "a long lacquer-black frock coat buttoned over an ivory high-collared blouse, oxblood sash, black tricorn, dark trousers and tall boots, a smoking flintlock pistol held low in one hand",
         "pose": "",
         "wide": "alone at the helm of the schooner as a typhoon front glows crimson behind her, brass instruments gleaming, the lights of Hong Kong spread far below",
@@ -249,17 +316,18 @@ SHEETS = {
         "heritage": "Irish woman",
         "age": 34,
         "face": "long loose copper-red hair, powder smudges on her cheek",
-        "home": "voluptuous pirate bosun and master gunner beside a smoking brass cannon, red hair whipping loose, powder smudges on her skin, coil of slow match in one hand, fierce laughing grin",
+        "home": "voluptuous pirate bosun and master gunner beside a smoking brass cannon, red hair whipping loose, powder smudges on her skin, coil of slow match in one hand",
+        "expression": "fierce laughing grin",
         "light": "hard orange gun-flash from one side, smoke haze, high contrast",
         "clean": "tobacco-leather waistcoat buttoned over a laced linen shirt with a high collar, oxblood sash, sleeves rolled",
-        "sultry": "straddling the cannon barrel and leaning toward the viewer with a wicked laugh, dragging the slow match slowly along her thigh, waistcoat unbuttoned to the waist exposing her ample cleavage over a wet linen shirt knotted under her bust, bare midriff, belt riding low, bare thighs above tall boots",
-        "sultry_plain": "tobacco-leather waistcoat over a deeply unlaced linen shirt exposing her ample cleavage, oxblood sash, leather gun belt",
+        "sultry": "straddling the cannon barrel and leaning toward the viewer with a wicked laugh, dragging the slow match slowly along her thigh, waistcoat unbuttoned to the waist exposing her ample cleavage over a wet war torn linen shirt knotted under her bust, bare midriff, belt riding low, bare thighs above tall boots",
+        "sultry_plain": "tobacco-leather waistcoat over a deeply unlaced war torn linen shirt exposing her ample cleavage, oxblood sash, leather gun belt",
         "boudoir": "waistcoat hanging open, shirt knotted under her bust exposing her ample cleavage, leather straps crossed over her hips, a stray lock of red hair across her chest",
         "topless": "completely topless in an open leather waistcoat, powder-streaked, gun belt slung low on her hips, grinning like she dares you to say something",
         "nude": "completely naked except for the gun belt and powder-streaked skin, leaning back against a cannon with one knee raised, grinning like she dares you to say something",
-        "garment": "a tobacco-leather waistcoat, cream linen shirt and oxblood sash",
-        "battle": "a tobacco-leather corset over an unlaced linen shirt exposing her ample cleavage, with the shirt sleeves rolled up, leather breeches and boots, a cutlass over her shoulder and a burning slow match in her fist, powder smudges",
-        "battle_clean": "a tobacco-leather waistcoat unbuttoned exposing her ample cleavage over a loose linen shirt with rolled sleeves, leather breeches and boots, a cutlass over her shoulder and a burning slow match in her fist, powder smudges",
+        "garment": "a tobacco-leather waistcoat, war torn cream linen shirt and oxblood sash",
+        "battle": "a tobacco-leather corset over an unlaced war torn linen shirt exposing her ample cleavage, with the shirt sleeves rolled up, leather breeches and boots, a cutlass over her shoulder and a burning slow match in her fist, powder smudges",
+        "battle_clean": "a tobacco-leather waistcoat unbuttoned exposing her ample cleavage over a war torn loose linen shirt with rolled sleeves, leather breeches and boots, a cutlass over her shoulder and a burning slow match in her fist, powder smudges",
         "pose": "",
         "wide": "alone in a smoke-filled gun deck framed by a blazing broadside, rows of brass cannon firing, sparks and embers drifting past her",
         "motion": "smoke curling off the cannon, hair whipping in the wind, the slow match glowing and swinging",
@@ -268,7 +336,8 @@ SHEETS = {
         "heritage": "Cantonese woman",
         "age": 63,
         "face": "elegant silver hair, a faint knowing smile",
-        "home": "the silver-haired Silver Queen of Hong Kong behind a rosewood desk in a lamplit counting house, abacus, stacks of silver dollars, and stacks of gold coins, and ledgers before her, a faint seductive smile",
+        "home": "the silver-haired Silver Queen of Hong Kong behind a rosewood desk in a lamplit counting house, abacus, stacks of silver dollars, and stacks of gold coins, and ledgers before her",
+        "expression": "a faint seductive smile",
         "light": "warm lamplight with a soft glow, rich amber shadows, velvet depth",
         "clean": "dark Qing-era silk jacket with a high mandarin collar and imperial-jade fastenings",
         "sultry": "reclining sideways across the rosewood desk on one elbow, legs crossed, slowly lowering a fan to reveal a smile, silk jacket open to the waist over a sheer chemise, bare shoulders exposing her naked breast, silk garters and stocking tops showing where the hem rides up",
@@ -285,7 +354,8 @@ SHEETS = {
         "heritage": "Cantonese woman",
         "age": 48,
         "face": "elaborate pinned black hair with a white peony, utterly calm",
-        "home": "the Pirate Queen of the South China Sea on the stern deck of a great war junk at night, elaborate pinned hair, coldly sensual and utterly calm",
+        "home": "the Pirate Queen of the South China Sea on the stern deck of a great war junk at night, elaborate pinned hair",
+        "expression": "coldly sensual and utterly calm",
         "light": "lantern light from below, deep blue night, a rim of silver moon",
         "clean": "dark quilted silk robe closed over sculpted leather armour, oxblood sash",
         "sultry": "sitting sideways on the stern rail with one boot up, head tilted, eyes half-lidded, quilted robe sliding off both shoulders over a leather bodice laced to the navel exposing her cleavage, bare thighs between the robe and thigh-high boots",
@@ -302,7 +372,8 @@ SHEETS = {
         "heritage": "Macanese-Chinese woman",
         "age": 37,
         "face": "glossy black hair, a knowing half-smile",
-        "home": "the pirate queen's dangerously glamorous agent seated in a lacquered tea house on the Hong Kong waterfront, small ivory coin balance before her, red silk protection token between two fingers, commanding pose and knowing half-smile",
+        "home": "the pirate queen's dangerously glamorous agent seated in a lacquered tea house on the Hong Kong waterfront, small ivory coin balance before her, red silk protection token between two fingers",
+        "expression": "commanding pose and knowing half-smile",
         "light": "red paper-lantern glow, warm smoky haze, soft shadows",
         "clean": "fitted oxblood Qing-era silk jacket with sheer sleeves over a high-necked under-blouse, gold hairpins",
         "sultry": "perched on the edge of the tea table leaning forward with her elbows on her knees, dangling the red token above her parted lips, oxblood jacket open to the waist over a lace-edged chemise, a high thigh slit showing a garter, bare shoulders",
@@ -319,7 +390,8 @@ SHEETS = {
         "heritage": "Scottish woman",
         "age": 52,
         "face": "statuesque, pinned auburn hair, steel spectacles",
-        "home": "statuesque chief cashier behind a brass teller's grille in a Hong Kong bank, steel spectacles, pinned auburn hair, silver dollars and a ledger, cool appraising gaze charged with erotic authority",
+        "home": "statuesque chief cashier behind a brass teller's grille in a Hong Kong bank, steel spectacles, pinned auburn hair, silver dollars and a ledger",
+        "expression": "cool appraising gaze charged with erotic authority",
         "light": "cool green banker's-lamp light against warm brass, crisp and glossy",
         "clean": "severe lacquer-black frock coat over a high-necked burgundy silk blouse, leather gloves",
         "sultry": "leaning across the counter on both palms, chin down, eyes over her spectacles, pulling one leather glove off finger by finger, frock coat open over a burgundy corset laced low, bare shoulders, velvet choker, a hitched skirt showing stocking tops and garters",
@@ -338,7 +410,8 @@ SHEETS = {
         "heritage": "Cantonese woman",
         "age": 45,
         "face": "heavy-set and full-figured, black hair pinned up",
-        "home": "heavy-set, full-figured and voluptuous comprador in a busy godown of tea chests and silk bales, abacus under one arm, writing brush in hand, confident appraising look",
+        "home": "heavy-set, full-figured and voluptuous comprador in a busy godown of tea chests and silk bales, abacus under one arm, writing brush in hand",
+        "expression": "confident appraising look",
         "light": "sticky golden tropical light through shutters, glossy skin, soft focus",
         "clean": "storm-blue Qing-era jacket with jade fastenings buttoned to the collar, trousers",
         "sultry": "sprawled back against the silk bales with one leg stretched out, fanning herself lazily, sweat on her throat, jacket open to the navel over a damp silk camisole clinging in the heat, trousers riding low on her hips, jade bangles",
@@ -357,7 +430,8 @@ SHEETS = {
         "heritage": "Cantonese woman",
         "age": 56,
         "face": "muscular, silver-streaked hair tied back",
-        "home": "muscular master shipwright beside a half-built junk hull, adze on one shoulder, silver-streaked hair tied back, weathered hands on teak, proud gruff smile",
+        "home": "muscular master shipwright beside a half-built junk hull, adze on one shoulder, silver-streaked hair tied back, weathered hands on teak",
+        "expression": "proud gruff smile",
         "light": "late sun through the unfinished ribs of the hull, warm shafts, gentle haze",
         "clean": "linen shirt buttoned to the collar with sleeves rolled, a leather work apron over it",
         "sultry": "sitting on a timber beam with her back arched, wiping sweat from her throat with a rag, a lazy proud grin, linen shirt open to the waist and soaked through, leather apron slung low, bare strong thighs under a short work skirt",
@@ -374,7 +448,8 @@ SHEETS = {
         "heritage": "English woman",
         "age": 39,
         "face": "tall and powerfully muscular, strawberry-blonde hair in a tight braid",
-        "home": "tall and powerfully muscular, strawberry-blonde hair in a tight braid, fierce customs inspector on a crowded Shanghai wharf, pith helmet under one arm, manifest clipboard, brass manacles at her belt, stern sensual glare",
+        "home": "tall and powerfully muscular, strawberry-blonde hair in a tight braid, fierce customs inspector on a crowded Shanghai wharf, pith helmet under one arm, manifest clipboard, brass manacles at her belt",
+        "expression": "stern sensual glare",
         "light": "hard morning wharf light, crisp shadows, glossy highlights",
         "clean": "storm-blue uniform coat with brass buttons fastened to the collar",
         "sultry": "sitting on the edge of her desk with one boot propped on a crate, chin raised, tapping the baton against her palm, uniform coat open to the waist over a black silk corset, shirt untucked, brass manacles swinging from her belt, a bare thigh above thigh-high boots",
@@ -391,7 +466,8 @@ SHEETS = {
         "heritage": "English woman",
         "age": 29,
         "face": "auburn hair escaping a small cocked hat, a wicked grin",
-        "home": "the dazzling Gazette crier on the Hong Kong waterfront, fresh broadsheet and brass handbell in her hands, auburn hair escaping a small cocked hat, one boot on a bollard, mid-call with a wicked grin",
+        "home": "the dazzling Gazette crier on the Hong Kong waterfront, fresh broadsheet and brass handbell in her hands, auburn hair escaping a small cocked hat, one boot on a bollard",
+        "expression": "mid-call with a wicked grin",
         "light": "bright cheeky harbour sunshine, sparkle on the water, high-key and playful",
         "clean": "short tobacco-leather jacket buttoned over a high-collared ivory blouse and an oxblood skirt",
         "sultry": "kicking one leg up from the bollard and laughing mid-shout, the bell held high, the broadsheet fluttering against her hip, jacket open over a half-laced ivory corset, split skirt showing stocking tops and a garter, bare shoulders",
@@ -408,7 +484,8 @@ SHEETS = {
         "heritage": "Macanese woman",
         "age": 34,
         "face": "glossy black hair pinned with a gold fan comb",
-        "home": "the bookmaker of the Golden Fan, leaning over a lacquered fan-tan table with one ringed hand on a gold-and-jade abacus, a chalked odds board behind her, glossy black hair pinned with a gold fan comb, amused gaze straight into the camera",
+        "home": "the bookmaker of the Golden Fan, leaning over a lacquered fan-tan table with one ringed hand on a gold-and-jade abacus, a chalked odds board behind her, glossy black hair pinned with a gold fan comb",
+        "expression": "amused gaze straight into the camera",
         "light": "green baize glow with warm lantern smoke, casino chiaroscuro, glossy highlights",
         "clean": "black silk cheongsam-cut gown with oxblood and gold embroidery and a high mandarin collar, jade drop earrings",
         "sultry": "leaning across the fan-tan table toward the viewer with her chin on a ringed hand, the high slit falling open over a bare thigh, cheongsam gown unhooked at the collar and slit to the hip, a stocking and garter showing, shoulders bare",
@@ -425,7 +502,8 @@ SHEETS = {
         "heritage": "Black Swahili woman from Zanzibar",
         "age": 47,
         "face": "tall, full-figured and commanding, deep brown skin, hair wrapped high in an oxblood silk headwrap, heavy gold hoops",
-        "home": "tall, full-figured and commanding, deep brown skin, hair wrapped high in an oxblood silk headwrap with heavy gold hoops, the Mayor of a treaty port behind a teak harbour-office desk, ledger and iron strongbox before her, gold chain of office, harbour lanterns through the window, cool appraising smile",
+        "home": "tall, full-figured and commanding, deep brown skin, hair wrapped high in an oxblood silk headwrap with heavy gold hoops, the Mayor of a treaty port behind a teak harbour-office desk, ledger and iron strongbox before her, gold chain of office, harbour lanterns through the window",
+        "expression": "cool appraising smile",
         "light": "warm harbour dusk through the window, gold rim light, regal and unhurried",
         "clean": "fitted pirate frock coat buttoned over a high-necked blouse, the gold chain of office across her chest",
         "sultry": "sitting on the front of the teak desk with her legs crossed, drawing the chain of office slowly through her fingers, frock coat open over an unlaced corset, bare shoulders, stockings, the gold chain resting between her breasts",
@@ -442,7 +520,8 @@ SHEETS = {
         "heritage": "English woman",
         "age": 36,
         "face": "dark hair pinned up with spectacles pushed into it",
-        "home": "Mrs. Evelyn Marlowe, the widowed Registrar of the Port of Hong Kong at a harbour-office desk on a foggy wharf, dark hair pinned up with spectacles pushed up into it, open ledger and a jade-topped pencil, conspiratorial half-smile",
+        "home": "Mrs. Evelyn Marlowe, the widowed Registrar of the Port of Hong Kong at a harbour-office desk on a foggy wharf, dark hair pinned up with spectacles pushed up into it, open ledger and a jade-topped pencil",
+        "expression": "conspiratorial half-smile",
         "light": "soft fog-diffused window light, pearly and intimate, gentle shadows",
         "clean": "black coat buttoned over an oxblood high-collared blouse, a ribbon at her throat",
         "sultry": "perched on the desk edge with one shoe dangling, a pencil between her teeth, spectacles pushed up into her hair, about to share a secret, coat slipping off one shoulder over a half-unlaced oxblood corset, ribbon at her throat, sheer stockings and garters showing",
@@ -476,7 +555,8 @@ SHEETS = {
         "heritage": "Spanish-Filipina woman",
         "age": 38,
         "face": "black hair under a black lace mantilla",
-        "home": "the charming Port Authority officer of Manila in a carved narra-wood customs office, fan of Manila embroidery in one hand, ivory customs seal in the other, bales of silk behind her, inviting smile and hungry eyes",
+        "home": "the charming Port Authority officer of Manila in a carved narra-wood customs office, fan of Manila embroidery in one hand, ivory customs seal in the other, bales of silk behind her",
+        "expression": "inviting smile and hungry eyes",
         "light": "warm candlelight on carved wood, golden and soft, lace shadows across her skin",
         "clean": "black lace mantilla gown with a high neckline and a crimson silk sash",
         "sultry": "leaning on the customs desk toward the viewer with her head tilted, slowly lowering the fan to reveal a hungry smile, lace mantilla gown pulled low off both shoulders, a deep plunge to the crimson sash, a bare leg through the slit",
@@ -493,7 +573,8 @@ SHEETS = {
         "heritage": "French woman",
         "age": 33,
         "face": "chestnut hair loosely pinned, a teasing sidelong smile",
-        "home": "the mercurial colonial Port Authority officer of Saigon reclining on a chaise in a shuttered customs house, a glass of absinthe and a gold coin on the table beside an open ledger, a teasing sidelong smile",
+        "home": "the mercurial colonial Port Authority officer of Saigon reclining on a chaise in a shuttered customs house, a glass of absinthe and a gold coin on the table beside an open ledger",
+        "expression": "a teasing sidelong smile",
         "light": "slatted tropical light striping her skin, warm and humid, soft shutter shadows",
         "clean": "violet silk day dress with a high neckline and a tricolour sash",
         "sultry": "stretched along the chaise on one hip, flipping the gold coin, eyes sliding sidelong to the viewer, violet corset laced half open, tricolour sash loose, bare legs crossed at the ankle, a silk stocking and garter",
@@ -510,7 +591,8 @@ SHEETS = {
         "heritage": "Japanese woman",
         "age": 35,
         "face": "black hair in a neat knot, a calm piercing gaze",
-        "home": "the precise Port Authority officer of Nagasaki kneeling at a low lacquer desk in the Dejima customs house, brush and inkstone, an abacus and a Dutch ledger before her, a calm piercing stare",
+        "home": "the precise Port Authority officer of Nagasaki kneeling at a low lacquer desk in the Dejima customs house, brush and inkstone, an abacus and a Dutch ledger before her",
+        "expression": "a calm piercing stare",
         "light": "soft paper-lantern glow, pale and quiet, delicate shadows",
         "clean": "deep indigo silk kimono neatly worn and tied with the obi",
         "sultry": "kneeling and looking back over her bare shoulder at the viewer, the brush held to her lower lip, indigo kimono dragged off both shoulders to the elbows, obi undone and trailing, her nape and bare back to the lantern",
@@ -527,10 +609,11 @@ SHEETS = {
         "heritage": "Chinese woman",
         "age": 40,
         "face": "jade pins in her black hair, a slow knowing smile",
-        "home": "the Port Authority officer of Foochow serving tea in a customs house hung with tea-chest labels, jade pins in her black hair, a steaming clay teapot tilted in her hand, a slow knowing smile",
+        "home": "the Port Authority officer of Foochow serving tea in a customs house hung with tea-chest labels, jade pins in her black hair, a steaming clay teapot tilted in her hand",
+        "expression": "a slow knowing smile",
         "light": "soft river light through lattice, pearly green, dreamy and warm",
         "clean": "jade-green silk qipao buttoned to the collar",
-        "sultry": "leaning forward to pour tea, the gown parting over one bare thigh, a slow knowing smile, qipao unbuttoned to the waist with a thigh-high slit, jade pins in her hair, bare shoulders",
+        "sultry": "leaning forward to pour tea, the gown parting over one bare thigh, qipao unbuttoned to the waist with a thigh-high slit, jade pins in her hair, bare shoulders",
         "sultry_plain": "jade-green silk qipao with a thigh-high slit, unbuttoned at the collar",
         "boudoir": "qipao unbuttoned to the waist and slipping off one shoulder, bare thigh through the slit, a porcelain teacup held to her lips",
         "topless": "completely topless in an open jade qipao, jade pins in her hair, steam from the teapot curling over her shoulder",
@@ -544,7 +627,8 @@ SHEETS = {
         "heritage": "Chinese woman",
         "age": 37,
         "face": "commanding, upswept black hair, an imperious half-smile",
-        "home": "the commanding Port Authority officer of Shanghai standing on the Bund customs house steps, gold-embroidered riding gloves and a customs baton, clerks and cargo behind her, imperious half-smile",
+        "home": "the commanding Port Authority officer of Shanghai standing on the Bund customs house steps, gold-embroidered riding gloves and a customs baton, clerks and cargo behind her",
+        "expression": "imperious half-smile",
         "light": "crisp Bund morning light, bright and glossy, crisp rim light on her hair",
         "clean": "fitted oxblood brocade jacket buttoned over a black silk blouse, high collar, gold-embroidered riding gloves",
         "sultry": "standing one step above the viewer with her hip cocked, tapping the baton against her glove, looking down with a smirk, brocade jacket open to the navel over a black corset, gold riding gloves, high boots with a bare thigh above them",
@@ -561,7 +645,8 @@ SHEETS = {
         "heritage": "Thai court lady",
         "age": 42,
         "face": "gold court jewellery and a jasmine garland, serene smile",
-        "home": "the gracious Port Authority officer of Bangkok seated in a gilded river pavilion, jasmine garland and gold court jewellery, a palm-leaf tally and a royal seal beside her, river barges behind, serene smile with steel in her eyes",
+        "home": "the gracious Port Authority officer of Bangkok seated in a gilded river pavilion, jasmine garland and gold court jewellery, a palm-leaf tally and a royal seal beside her, river barges behind",
+        "expression": "serene smile with steel in her eyes",
         "light": "warm river-reflected light on gold leaf, glowing and serene",
         "clean": "gold-threaded silk sabai draped neatly over a fitted silk blouse",
         "sultry": "reclining on silk cushions on one elbow, drawing the jasmine garland slowly through her fingers, sabai slipped to the waist and draped to cover very little, gold armlets, a gold belly chain, bare shoulders",
@@ -578,7 +663,8 @@ SHEETS = {
         "heritage": "Dutch woman",
         "age": 39,
         "face": "pale blonde hair pinned tight, spectacles low on her nose",
-        "home": "the strict Port Authority officer of Batavia in a whitewashed VOC customs hall, a riding crop resting across an open ledger, spectacles low on her nose, pale blonde hair pinned tight, a stern stare with a hint of wicked enjoyment",
+        "home": "the strict Port Authority officer of Batavia in a whitewashed VOC customs hall, a riding crop resting across an open ledger, spectacles low on her nose, pale blonde hair pinned tight",
+        "expression": "a stern stare with a hint of wicked enjoyment",
         "light": "cool whitewashed hall light with a warm hard accent, crisp and glossy",
         "clean": "severe black lace-collared gown buttoned to the throat, long black gloves",
         "sultry": "sitting on the ledger desk with her boots up on the chair, tapping the crop against a gloved palm, spectacles low, a smirk, black lace gown unbuttoned to the waist over a laced leather corset, long gloves, stocking tops showing",
@@ -595,10 +681,11 @@ SHEETS = {
         "heritage": "English woman",
         "age": 46,
         "face": "heavyset and statuesque, platinum-blonde hair piled high, a ruby choker",
-        "home": "heavyset and statuesque with an imposing bosom and platinum-blonde hair piled high, the ruthless Port Authority officer of Calcutta at a mahogany desk in the Strand Road customs house, a strongbox lid half open beside her, a peacock-feather fan, a sweet venomous smile",
+        "home": "heavyset and statuesque with an imposing bosom and platinum-blonde hair piled high, the ruthless Port Authority officer of Calcutta at a mahogany desk in the Strand Road customs house, a strongbox lid half open beside her, a peacock-feather fan",
+        "expression": "a sweet venomous smile",
         "light": "swaying punkah shadows, deep plum and gold, luxurious and slow",
         "clean": "midnight-purple silk day gown with a modest neckline, ruby choker, long gloves",
-        "sultry": "reclining in her chair, drawing the peacock fan slowly down her throat, a sweet venomous smile, midnight-purple gown dragged down off both shoulders in a deep plunge, ruby choker, long gloves",
+        "sultry": "reclining in her chair, drawing the peacock fan slowly down her throat, midnight-purple gown dragged down off both shoulders in a deep plunge, ruby choker, long gloves",
         "sultry_plain": "plunging midnight-purple silk evening gown, ruby choker, long gloves",
         "boudoir": "evening gown pulled down off her shoulders, ruby choker, long gloves, the peacock fan held coyly across her chest",
         "topless": "completely topless in a ruby choker and long gloves, purple silk pooled at her waist, the peacock fan opened beside her",
@@ -612,10 +699,11 @@ SHEETS = {
         "heritage": "Portuguese woman",
         "age": 33,
         "face": "dark wavy hair, a gold crucifix, a slow dangerous smile",
-        "home": "the Port Authority officer of Hong Kong on a crowded Victoria Harbour wharf, a gold crucifix and a dagger at her hip, leaning over a customs desk with a manifest upside down before her, a slow dangerous smile",
+        "home": "the Port Authority officer of Hong Kong on a crowded Victoria Harbour wharf, a gold crucifix and a dagger at her hip, leaning over a customs desk with a manifest upside down before her",
+        "expression": "a slow dangerous smile",
         "light": "bright harbour glare with warm reflected water-light, glossy and bold",
         "clean": "wine-red silk jacket buttoned over a black lace blouse",
-        "sultry": "leaning across the desk toward the viewer on her forearms, the dagger belt riding low, a slow dangerous smile, wine-red jacket open over a half-unlaced black lace corset, bare shoulders, the gold crucifix between her breasts",
+        "sultry": "leaning across the desk toward the viewer on her forearms, the dagger belt riding low, wine-red jacket open over a half-unlaced black lace corset, bare shoulders, the gold crucifix between her breasts",
         "sultry_plain": "wine-red silk jacket open over a black lace corset",
         "boudoir": "wine-red jacket slipping off her shoulders, black lace corset half unlaced, the dagger belt riding low on her hips",
         "topless": "completely topless in an open wine-red jacket, gold crucifix between her breasts, dagger at her hip, the manifest read upside down with a smile",
@@ -629,7 +717,8 @@ SHEETS = {
         "heritage": "English woman",
         "age": 52,
         "face": "tall and broad-shouldered, iron-grey hair in a severe bun",
-        "home": "Mrs. Agatha Crane, tall, broad-shouldered and handsome with a full mature figure, iron-grey hair in a severe bun, the matron of Victoria Gaol in Hong Kong at an open iron cell door, a great ring of brass keys at her belt, a dry knowing half-smile, fully in command",
+        "home": "Mrs. Agatha Crane, tall, broad-shouldered and handsome with a full mature figure, iron-grey hair in a severe bun, the matron of Victoria Gaol in Hong Kong at an open iron cell door, a great ring of brass keys at her belt",
+        "expression": "a dry knowing half-smile, fully in command",
         "light": "lamplight on whitewashed stone, cold grey-gold, striped with shadows of bars",
         "clean": "grey matron's dress buttoned to the collar, starched white collar, wide black belt with a ring of brass keys",
         "sultry": "leaning one shoulder on the cell door, twirling the ring of keys on one finger, grey matron's dress unbuttoned to the waist over a laced black corset, starched white collar, black stockings",
@@ -646,7 +735,8 @@ SHEETS = {
         "heritage": "English woman",
         "age": 36,
         "face": "slim and curvy, sun-browned, chestnut curls under a tipped-back pith helmet",
-        "home": "Miss Rosalind Pell, slim and curvy with sun-browned skin and chestnut curls pinned up loosely, the keeper of the Pearl's Hill lock-up in Singapore leaning against barred teak doors, a pith helmet tipped back, a ring of keys twirled on one finger, a bright teasing smile, playful and in charge",
+        "home": "Miss Rosalind Pell, slim and curvy with sun-browned skin and chestnut curls pinned up loosely, the keeper of the Pearl's Hill lock-up in Singapore leaning against barred teak doors, a pith helmet tipped back, a ring of keys twirled on one finger",
+        "expression": "a bright teasing smile, playful and in charge",
         "light": "slatted tropical sunlight striping skin and teak, bright and warm",
         "clean": "crisp white linen officer's tunic buttoned to the collar, pith helmet, key ring at her belt",
         "sultry": "leaning back against the teak doors with one boot up, twirling the key ring, white linen officer's tunic unbuttoned to the waist over a loose camisole, pith helmet tipped back",
@@ -663,7 +753,8 @@ SHEETS = {
         "heritage": "Spanish-Filipina mestiza woman",
         "age": 48,
         "face": "full-figured, black hair under a black lace mantilla",
-        "home": "Dona Remedios Salcedo, full-figured and statuesque with wide hips, black hair under a sheer black lace mantilla, the alcaide of the Bilibid prison in a candlelit stone archway, a rosary wound around one wrist and a ring of iron keys in her hand, a serene merciless gaze",
+        "home": "Dona Remedios Salcedo, full-figured and statuesque with wide hips, black hair under a sheer black lace mantilla, the alcaide of the Bilibid prison in a candlelit stone archway, a rosary wound around one wrist and a ring of iron keys in her hand",
+        "expression": "a serene merciless gaze",
         "light": "candlelight gold on old stone, warm and heavy",
         "clean": "black lace mantilla gown with a high neckline, crimson sash, rosary at her wrist, a ring of iron keys",
         "sultry": "framed in the candlelit archway with one hip cocked, the rosary slipping through her fingers, black lace gown dragged off her shoulders under the mantilla, crimson sash knotted at her waist",
@@ -680,7 +771,8 @@ SHEETS = {
         "heritage": "Corsican-French woman",
         "age": 41,
         "face": "lean and curvy, olive skin, cropped black hair",
-        "home": "Madame Odile Marchetti, lean and curvy with olive skin and cropped black hair, the gardienne of the Maison Centrale in Saigon seated on a stool before a cell, a hand of playing cards fanned against the bars, a thin cigarette between her lips, an amused, bored, dangerous look",
+        "home": "Madame Odile Marchetti, lean and curvy with olive skin and cropped black hair, the gardienne of the Maison Centrale in Saigon seated on a stool before a cell, a hand of playing cards fanned against the bars, a thin cigarette between her lips, an amused, bored",
+        "expression": "dangerous look",
         "light": "shuttered tropical bars of light across her skin, cigarette smoke curling",
         "clean": "military coat buttoned to the collar over a white blouse, pistol belt, cards in one hand",
         "sultry": "straddling the stool backwards with her chin on the chair back, cards fanned, military coat open over a black camisole, pistol belt riding low",
@@ -697,7 +789,8 @@ SHEETS = {
         "heritage": "Japanese woman",
         "age": 44,
         "face": "slender and composed, black hair in a tight knot",
-        "home": "Kuroda Hisa, slender and composed, black hair in a tight samurai-wife's knot, the warden of the Sakuramachi gaol kneeling upright on a tatami platform before a wooden lattice cell, a brush and an open register before her, a ring of iron keys beside her knee, a perfectly calm unreadable stare",
+        "home": "Kuroda Hisa, slender and composed, black hair in a tight samurai-wife's knot, the warden of the Sakuramachi gaol kneeling upright on a tatami platform before a wooden lattice cell, a brush and an open register before her, a ring of iron keys beside her knee",
+        "expression": "a perfectly calm unreadable stare",
         "light": "paper lantern glow on pale skin, soft amber, deep still shadows",
         "clean": "dark indigo kimono neatly worn and tied with the obi, keys at her knee",
         "sultry": "kneeling upright, one hand lifting the brush, the kimono slipping at one shoulder, dark indigo kimono worn loose and low at the collar, obi loosened",
@@ -714,7 +807,8 @@ SHEETS = {
         "heritage": "Chinese woman",
         "age": 50,
         "face": "plump and handsome, silver-streaked hair pinned with jade",
-        "home": "Madam Chen Yue-hua, plump, soft and handsome with a round belly, silver-streaked hair pinned up with jade, the keeper of the yamen cells on the Min River at Foochow before a wooden-barred cell, a lantern and a cup of tea in her hands, a ring of keys on a red cord at her waist, a patient knowing smile",
+        "home": "Madam Chen Yue-hua, plump, soft and handsome with a round belly, silver-streaked hair pinned up with jade, the keeper of the yamen cells on the Min River at Foochow before a wooden-barred cell, a lantern and a cup of tea in her hands, a ring of keys on a red cord at her waist",
+        "expression": "a patient knowing smile",
         "light": "smoky lantern light, warm and soft, river mist at the bars",
         "clean": "dark green silk jacket buttoned to the collar, keys on a red cord",
         "sultry": "leaning on the cell bars with the tea cup raised, the jacket slipping from one shoulder, dark green silk jacket worn open, loose silk trousers, keys on a red cord",
@@ -731,7 +825,8 @@ SHEETS = {
         "heritage": "Chinese woman",
         "age": 39,
         "face": "tall and athletic, a sharp jaw, a long black braid",
-        "home": "Madam Tang Xiu-ying, tall and athletic with a sharp jaw and strong legs, black hair in a long braid over one shoulder, the gaoler of the Mixed Court cells in Shanghai striding down a stone corridor of iron-barred cells, a bamboo rod resting on her shoulder, a cold commanding stare",
+        "home": "Madam Tang Xiu-ying, tall and athletic with a sharp jaw and strong legs, black hair in a long braid over one shoulder, the gaoler of the Mixed Court cells in Shanghai striding down a stone corridor of iron-barred cells, a bamboo rod resting on her shoulder",
+        "expression": "a cold commanding stare",
         "light": "cold blue gaslight on stone, hard and clean",
         "clean": "black riding jacket buttoned to the collar, gloves and boots, leather key strap across her chest",
         "sultry": "striding toward the viewer with the bamboo rod on her shoulder, the coat flaring, black riding jacket open over a fitted corset, riding gloves and boots, keys on a leather strap",
@@ -748,7 +843,8 @@ SHEETS = {
         "heritage": "Thai court lady",
         "age": 46,
         "face": "graceful and full-figured, short court-style hair",
-        "home": "Khun Ying Prapai, graceful and full-figured with short court-style hair, the keeper of the King's prison at a teak-barred cell in a gilded courtyard, a lotus bud in one hand and a ring of keys in the other, a gracious immovable smile",
+        "home": "Khun Ying Prapai, graceful and full-figured with short court-style hair, the keeper of the King's prison at a teak-barred cell in a gilded courtyard, a lotus bud in one hand and a ring of keys in the other",
+        "expression": "a gracious immovable smile",
         "light": "warm river light on gold and teak, soft haze",
         "clean": "gold-threaded silk sabai draped neatly over a fitted silk blouse, gold armlets",
         "sultry": "standing in the gilded courtyard with one hip out, the lotus bud at her lips, gold-threaded silk sabai draped low over a fitted bandeau, heavy gold armlets",
@@ -765,7 +861,8 @@ SHEETS = {
         "heritage": "Dutch woman",
         "age": 45,
         "face": "tall and robust, pale blonde hair under a white cap",
-        "home": "Mevrouw Hendrika Visser, tall and robust with broad hips, pale blonde hair pinned tight under a white cap, the keeper of the cells beneath the Stadhuis of Batavia in a vaulted brick cellar before an iron grille, a lantern held high and a printed list of rules in her other hand, a stern wickedly amused look",
+        "home": "Mevrouw Hendrika Visser, tall and robust with broad hips, pale blonde hair pinned tight under a white cap, the keeper of the cells beneath the Stadhuis of Batavia in a vaulted brick cellar before an iron grille, a lantern held high and a printed list of rules in her other hand",
+        "expression": "a stern wickedly amused look",
         "light": "lantern light in a vaulted brick cellar, warm orange against cold shadow",
         "clean": "grey wool dress buttoned to the throat, starched white collar and cap, key ring at her belt",
         "sultry": "leaning on the iron grille with the list of rules raised, one eyebrow cocked, grey wool dress unbuttoned to the waist, starched white collar, white cap, black stockings",
@@ -782,7 +879,8 @@ SHEETS = {
         "heritage": "English woman",
         "age": 49,
         "face": "heavyset, rosy cheeks, greying auburn curls",
-        "home": "Mrs. Lavinia Hartley, heavyset and comfortable with a soft belly and rosy cheeks, auburn hair going grey in soft curls, the superintendent of the Presidency Jail in Calcutta at a barred cell door, a folded blanket over one arm and a great ring of keys in her hand, a sweet motherly quietly terrifying smile",
+        "home": "Mrs. Lavinia Hartley, heavyset and comfortable with a soft belly and rosy cheeks, auburn hair going grey in soft curls, the superintendent of the Presidency Jail in Calcutta at a barred cell door, a folded blanket over one arm and a great ring of keys in her hand",
+        "expression": "a sweet motherly quietly terrifying smile",
         "light": "punkah-stirred air, warm lamplight on skin and iron, honey gold",
         "clean": "plum silk day gown with a modest neckline, cameo brooch on a velvet ribbon, a great ring of keys",
         "sultry": "leaning in the doorway with the blanket over her arm, the keys swinging, plum silk gown with a plunging neckline, a cameo brooch on a velvet ribbon",
@@ -799,7 +897,8 @@ SHEETS = {
         "heritage": "Chinese woman",
         "age": 47,
         "face": "full-figured, long black hair with red lacquer pins",
-        "home": "Mother Chen Sui-lan, graceful and full-figured with a calm beautiful face, long black hair pinned up with red lacquer pins, the keeper of the lantern at a sea goddess temple on the Fujian coast kneeling beside a great glowing red paper lantern, incense smoke curling around her, gilded carvings of waves and dragons behind, an open scroll across her lap, a serene knowing smile as if she has already read the ending",
+        "home": "Mother Chen Sui-lan, graceful and full-figured with a calm beautiful face, long black hair pinned up with red lacquer pins, the keeper of the lantern at a sea goddess temple on the Fujian coast kneeling beside a great glowing red paper lantern, incense smoke curling around her, gilded carvings of waves and dragons behind, an open scroll across her lap",
+        "expression": "a serene knowing smile as if she has already read the ending",
         "light": "red lantern glow and incense haze on gold, warm and devotional",
         "clean": "crimson and gold silk temple robe worn closed with a high collar",
         "sultry": "kneeling with the scroll unrolled, one hand lifting the lantern light across her face, crimson and gold silk temple robe loosened and falling off her shoulders",
@@ -816,7 +915,8 @@ SHEETS = {
         "heritage": "Spanish-Filipina woman",
         "age": 34,
         "face": "curvy, warm brown skin, a mass of dark curls, gold hoops",
-        "home": "Josefina \"La Golondrina\" Reyes, curvy and vivid with warm brown skin, a mass of dark curls and gold hoop earrings, a tavern singer on a small stage in a smoky waterfront tavern, seated on the edge of a table with a guitar across her knee and a glass of rum raised, head thrown back in a wicked laugh",
+        "home": "Josefina \"La Golondrina\" Reyes, curvy and vivid with warm brown skin, a mass of dark curls and gold hoop earrings, a tavern singer on a small stage in a smoky waterfront tavern, seated on the edge of a table with a guitar across her knee and a glass of rum raised",
+        "expression": "head thrown back in a wicked laugh",
         "light": "warm lantern light, smoky amber haze, sailors' silhouettes behind",
         "clean": "scarlet off-shoulder blouse with a modest neckline and a tiered skirt",
         "sultry": "perched on the table edge with the guitar on her knee, one bare foot swinging, plunging scarlet off-shoulder blouse and a tiered skirt hiked above her knee",
@@ -833,7 +933,8 @@ SHEETS = {
         "heritage": "Cornish woman",
         "age": 29,
         "face": "pale, sea-green eyes, long wet dark hair strung with shells and pearls",
-        "home": "Morwenna Teague, the Drowned Bride, pale and beautiful with sea-green eyes and long dark wet hair strung with tiny shells and a strand of pearls, risen from the sea on the moonlit deck of a trading junk, a ship's bell frozen mid-swing beside her, a soft teasing smile meant for one person only",
+        "home": "Morwenna Teague, the Drowned Bride, pale and beautiful with sea-green eyes and long dark wet hair strung with tiny shells and a strand of pearls, risen from the sea on the moonlit deck of a trading junk, a ship's bell frozen mid-swing beside her",
+        "expression": "a soft teasing smile meant for one person only",
         "light": "a faint blue-green glow, moonlight, fog and still black water",
         "clean": "ivory wedding gown with a high lace collar and long sleeves, sea water dripping from the hem",
         "sultry": "standing at the rail with water streaming from the hem, one hand on the frozen bell, a soaked ivory off-shoulder wedding gown clinging to her",
@@ -850,7 +951,8 @@ SHEETS = {
         "heritage": "Japanese woman",
         "age": 30,
         "face": "tall, ink-black hair to her hips pinned with coral and gold",
-        "home": "Princess Otohime, tall and exquisite with ink-black hair falling to her hips and pinned with coral and gold, the daughter of the Dragon King in an undersea palace of coral and lacquer, a small black lacquer box tied with a red cord in both hands, a great sea turtle at her side, an amused regal dangerous smile",
+        "home": "Princess Otohime, tall and exquisite with ink-black hair falling to her hips and pinned with coral and gold, the daughter of the Dragon King in an undersea palace of coral and lacquer, a small black lacquer box tied with a red cord in both hands, a great sea turtle at her side",
+        "expression": "an amused regal dangerous smile",
         "light": "shafts of green light falling through the water, pearl shimmer, deep teal",
         "clean": "high-collared sea-blue and silver court robe trailing in the water, ropes of pearls",
         "sultry": "floating upright in the green water, the lacquer box offered in both hands, the robe drifting, a plunging sea-blue and silver court robe trailing in the water like a tail, ropes of pearls",
@@ -891,7 +993,8 @@ SHEETS = {
         "heritage": "French-Indian woman",
         "age": 38,
         "face": "dark hair pinned up, gold wire spectacles, ink-stained fingers",
-        "home": "Mademoiselle Celeste Vautrin, the House's private bookkeeper reclining in a leather chair in a lamplit counting room above the Hong Kong wharf, a great crimson-bound ledger open across her lap, quill in her ink-stained fingers, gold wire spectacles low on her nose, a smouldering gaze over the rims",
+        "home": "Mademoiselle Celeste Vautrin, the House's private bookkeeper reclining in a leather chair in a lamplit counting room above the Hong Kong wharf, a great crimson-bound ledger open across her lap, quill in her ink-stained fingers, gold wire spectacles low on her nose",
+        "expression": "a smouldering gaze over the rims",
         "light": "candle glow, warm brass and silver highlights, deep red shadows, intimate",
         "clean": "black silk blouse buttoned to the collar under an oxblood waistcoat, gold wire spectacles",
         "sultry": "stretched out in the leather chair with one leg over the arm, drawing the quill slowly across her lower lip, heavy-lidded, silk blouse open to the navel and slipping off one shoulder over an unlaced lace corset, garter belt and sheer stockings",
@@ -908,24 +1011,30 @@ SHEETS = {
         "heritage": "Armenian woman",
         "age": 44,
         "face": "regal, dark hair swept up beneath a small gold diadem, a ruby collar",
-        "home": "Madame Anahit Sarkissian, the regal ringmistress-croupier presiding at a gilded gaming table in a Calcutta merchant-palace hall, jewelled brass bell and ivory gavel before her, dark hair swept up beneath a small gold diadem, a ruby collar necklace, a queen's knowing smile",
+        "home": "Madame Anahit Sarkissian, the regal ringmistress-croupier presiding at a gilded gaming table in a Calcutta merchant-palace hall, dark hair swept up beneath a small gold diadem, a ruby collar necklace",
+        "expression": "a queen's knowing smile",
+        "props": [
+            {"name": "a jewelled brass bell", "placement": "table", "away": True},
+            {"name": "an ivory gavel", "placement": "table", "away": True},
+        ],
         "light": "chandelier and footlight glow on rosewood and gold leaf, amber and crimson velvet shadows, opulent and regal",
         "clean": "crimson velvet ringmaster's tailcoat with gold braid and ermine lapels buttoned over a high-collared white silk blouse with a lace jabot, gold waistcoat chain, white opera gloves",
-        "sultry": "standing tall at the head of the table, one gloved hand on the gavel, the other raising the bell beside her ear, chin lifted, a queen calling the court to order, crimson velvet ringmaster's tailcoat with gold braid and ermine lapels open to the waist over a gold-embroidered black corset, white opera gloves, bare collarbones",
+        "sultry": "standing tall at the head of the table, one gloved hand poised above the table, chin lifted, a queen calling the court to order, crimson velvet ringmaster's tailcoat with gold braid and ermine lapels open to the waist over a gold-embroidered black corset, white opera gloves, bare collarbones",
         "sultry_plain": "crimson velvet ringmaster's tailcoat with gold braid and ermine lapels open to the waist over a gold-embroidered black corset, white opera gloves, bare collarbones",
-        "boudoir": "crimson velvet tailcoat slipping off both shoulders exposing a lot of her skin, black corset laced loose, opera gloves, stockings above gold-capped boots, the ivory gavel held across her chest like a sceptre",
-        "topless": "completely topless in an open crimson velvet tailcoat with gold braid and ermine trim, opera gloves, the jewelled bell held up to cover very little, utterly in command",
-        "nude": "completely naked except for white opera gloves, the ruby collar necklace and the gold diadem, seated enthroned on the edge of the gilded table with the jewelled bell raised in one hand and the ivory gavel across her knees like a sceptre, a sovereign's dare in her smile",
+        "boudoir": "crimson velvet tailcoat slipping off both shoulders exposing a lot of her skin, black corset laced loose, opera gloves, stockings above gold-capped boots",
+        "topless": "completely topless in an open crimson velvet tailcoat with gold braid and ermine trim, opera gloves, utterly in command",
+        "nude": "completely naked except for white opera gloves, the ruby collar necklace and the gold diadem, seated enthroned on the edge of the gilded table, a sovereign's dare in her smile",
         "garment": "a crimson velvet tailcoat with gold braid",
         "pose": "",
         "wide": "alone at the head of a vast gilded gaming palace at night, a long rosewood table stretching away under crystal chandeliers, gold dice glowing before her, crimson velvet drapes and marble columns",
-        "motion": "raising the jewelled bell and ringing it once with a sovereign's flourish, the ivory gavel spinning between her gloved fingers, gold dice rolling across green baize, chandelier light flickering",
+        "motion": "a measured gesture of her gloved hand, gold dice rolling across green baize, chandelier light flickering",
     },
     "thieves": {
         "heritage": "Tamil woman",
         "age": 31,
         "face": "a long dark braid wound with jasmine, a brass nose-stud, mischievous grin",
-        "home": "Kamala \"Magpie\" Pillai, the pickpocket queen of a crowded Singapore quay market at night, long dark braid wound with jasmine, a small brass nose-stud, one hand lifting a fat purse from a captain's coat while the other holds a peacock feather and a china teacup, a mischievous grin as if you have already noticed and do not mind",
+        "home": "Kamala \"Magpie\" Pillai, the pickpocket queen of a crowded Singapore quay market at night, long dark braid wound with jasmine, a small brass nose-stud, one hand lifting a fat purse from a captain's coat while the other holds a peacock feather and a china teacup",
+        "expression": "a mischievous grin as if you have already noticed and do not mind",
         "light": "lantern-lit night market, warm amber lamps against a cool teal haze, playful sparkle on silk and brass",
         "clean": "teal silk jacket buttoned over an ivory high-collared blouse, a wide gold-threaded sash, jasmine in her braid, bangles on one wrist",
         "sultry": "slipping through the market crowd with one hip cocked, a purse dangling from two fingers, glancing back over her shoulder with a wink, teal silk jacket open over an ivory blouse and a wide gold-threaded sash, bare collarbones, bangles stacked up one forearm",

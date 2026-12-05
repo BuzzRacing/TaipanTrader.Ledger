@@ -18,6 +18,7 @@ The Admin page reads all of this on its Captain's Report page. The files are
 plain text, so they can also be opened in any editor.
 """
 import collections
+import functools
 import hashlib
 import json
 import os
@@ -36,6 +37,16 @@ SECRET_KEYS = ("token", "password", "current", "key", "api_key")
 
 SESSION = time.strftime("s%Y%m%d-%H%M%S")     # one per run of the server
 KEEP = {"games": 50, "days": 30}
+
+
+@functools.lru_cache(maxsize=1)
+def code_revision():
+    digest = hashlib.sha256()
+    for name in sorted(os.listdir(ROOT)):
+        if name.endswith(".py") and os.path.isfile(os.path.join(ROOT, name)):
+            with open(os.path.join(ROOT, name), "rb") as source:
+                digest.update(name.encode("utf-8") + b"\0" + source.read().replace(b"\r\n", b"\n") + b"\0")
+    return digest.hexdigest()[:16]
 
 _lock = threading.RLock()
 _cur = None                 # the game being recorded: {"gid", "dir", "n", "meta", "cfg", "game"}
@@ -222,6 +233,7 @@ def record(e):
         line.update({"n": _cur["n"], "t": int(now * 1000), "at": _stamp(now)})   # never let an event's own data replace these
         if "state" in line:
             line["cfg"] = _cur["cfg"]
+            line["code_revision"] = code_revision()
         try:
             _append(os.path.join(_cur["dir"], "events.jsonl"), line)
         except OSError as x:

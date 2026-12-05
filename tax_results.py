@@ -14,6 +14,7 @@ This module is the one source of those prompts. It is used by:
                                           "Tax lady result pictures" paints the same pictures again)
 """
 import persona_prompts_v2 as pp
+import persona_sheet
 
 ROLES = ("tax_good", "tax_bad")
 ASPECT = "16:9"
@@ -44,19 +45,13 @@ def who():
             and all(t in pp.LOOKS[k] for t in ("nude", "clean", "light"))]
 
 
-def _tail(tier):
-    return pp.MASTER_TAIL[tier].replace("epic cinematic wallpaper master shot", FRAME)
-
-
 def build(key, result, tier="clean"):
     """One full prompt. result is tax_good or tax_bad; tier is one of her looks (nude, topless, clean...)."""
     if result not in SCENES:
         raise ValueError("result must be tax_good or tax_bad")
     if tier not in pp.ALL_TIERS:
         raise ValueError("tier must be one of " + ", ".join(pp.ALL_TIERS))
-    look = pp.LOOKS[key]
-    parts = ["An " + pp._who(look, tier), look[tier], pp.MASTER[key], SCENES[result], look["light"]]
-    return ", ".join(parts) + _tail(tier)
+    return persona_sheet.compose(key, tier, "wide", direction=SCENES[result], frame=FRAME)
 
 
 def all_prompts(nsfw_tier="nude"):

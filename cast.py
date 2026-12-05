@@ -615,16 +615,29 @@ def _old_parts(cid, old):
         return None
     at = old.find(", romanticized")
     body = old[3:at] if at > 0 else old[3:]
+    prop_tail = "".join(", " + part for part in _ps.prop_clauses(d))
+    if prop_tail and body.endswith(prop_tail):
+        body = body[:-len(prop_tail)]
     if not body.endswith(", " + d["light"]):
         return None
     body = body[:-len(d["light"]) - 2]
-    who = "{} {} (age {}), {}".format(_ADULT, d["heritage"], d["age"], d["home"])
-    if body.startswith(who + ", "):
-        costume = body[len(who) + 2:].strip()
-        return {} if costume == d["topless"] else {"topless": costume[:_ps.MAX]}
-    if body.endswith(", " + d["topless"]):
-        m = _OLD_IDENTITY.match(body[:-len(d["topless"]) - 2].strip())
-        return {"heritage": m.group(1)[:_ps.MAX], "home": m.group(2)[:_ps.MAX]} if m else None
+    homes = [d["home"]]
+    if cid == "gamemaster":
+        homes.append(homes[0].replace(", dark hair", ", jewelled brass bell and ivory gavel before her, dark hair", 1))
+    for home in homes:
+        expression = d.get("expression")
+        for identity in (home + ", " + expression, home) if expression else (home,):
+            who = "{} {} (age {}), {}".format(_ADULT, d["heritage"], d["age"], identity)
+            if body.startswith(who + ", "):
+                costume = body[len(who) + 2:]
+                return {} if costume == d["topless"] else {"topless": costume[:_ps.MAX]}
+    costumes = [d["topless"]]
+    if cid == "gamemaster":
+        costumes.append(costumes[0].replace(", utterly in command", ", the jewelled bell held up to cover very little, utterly in command", 1))
+    for costume in costumes:
+        if body.endswith(", " + costume):
+            m = _OLD_IDENTITY.match(body[:-len(costume) - 2].strip())
+            return {"heritage": m.group(1)[:_ps.MAX], "home": m.group(2)[:_ps.MAX]} if m else None
     return None
 
 
@@ -1191,6 +1204,7 @@ def clean(cfg, url_re, errors):
             # so her sultry pictures stay as they were. Pose now goes into every picture and starts empty.
             d["look"]["sultry"] = (d["look"]["pose"] + ", " + d["look"]["sultry"])[:_ps.MAX * 2]
             d["look"]["pose"] = ""
+        _ps.migrate(d["look"], c.get("look"), cid)
         d["prompt_before_sheet"] = kept[:2000]
         sheet = dict(d["look"], age=d["age"])
         if not _ps.missing(sheet):      # a persona without a full sheet keeps her typed prompt

@@ -58,12 +58,21 @@ def test_every_dilemma_can_be_staged_and_shown(house, key):
     assert "l.mayor_commission." + key in strings.FAMILY
 
 
+def test_commission_asks_for_one_fifth_of_the_fleet_hold(house):
+    game, p = house
+    note = mayor_commission.open_dilemma(game, p, "famine")
+    assert note["qty"] == int(game.capacity(p) * 0.20 // 10) * 10
+
+
 def test_prizes_are_shares_of_net_worth(house):
     game, p = house
     worth = game.worth(p)
     note = mayor_commission.open_dilemma(game, p, "famine")
-    assert note["sides"]["a"]["fee"] == pytest.approx(0.10 * worth, abs=100)
-    assert note["sides"]["b"]["fee"] == pytest.approx(0.40 * worth, abs=100)
+    assert note["sides"]["a"]["fee"] == pytest.approx(worth / 15, abs=100)
+    assert note["sides"]["b"]["fee"] == pytest.approx(4 * worth / 15, abs=100)
+    p.pop("mayor_commission")
+    note = mayor_commission.open_dilemma(game, p, "festival")
+    assert note["sides"]["b"]["fee"] == pytest.approx(worth / 3, abs=100)
 
 
 def test_the_famine_lifts_the_price_where_it_strikes(house):

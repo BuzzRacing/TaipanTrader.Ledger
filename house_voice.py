@@ -80,7 +80,7 @@ LINES.update({
     "e.depot_open_already": "You already keep a warehouse in {port}. One is all a captain needs in each port.",
     "e.nothing_to_sell": "No {good} here to sell, Captain. You can't sell what you haven't got.",
     "e.class_locked.flagship": "The yard builds a flagship only for a house with {n} merchantmen in its line. She only goes with the big ones, Captain.",
-    "e.flagship_have": "Your house already has her flagship. There is only one, and she's very jealous.",
+    "e.flagship_have": "Your house already commands every flagship your rank allows. Greedy, Captain.",
     "e.ship_name_taken": "A ship called {name} is already afloat, darling. Choose another name. I won't have two of her.",
     "e.trade_down_fleet": "Only your last ship can be traded down, Captain. With more than one, sell a ship instead.",
     "e.trade_down_none": "The '{name}' is worth no more than a new {junk}, Captain. There is nothing to trade down to. She's already as low as she goes.",

@@ -445,11 +445,10 @@
       prompt: "Theatrical one-sheet movie poster key art, tall portrait, epic action adventure: an unmistakably adult woman (age 34), a pirate-queen merchant-captain in a black tricorn with a tall oxblood feather, oxblood brocade coat and leather waistcoat, cutlass raised in one hand and a brass spyglass in the other, braced on the bow of a teak clipper as it crashes through a storm wave in the China Seas in 1860, a rival war junk exploding in cannon fire behind her with flaming battened sails, lightning splitting a bruised sky, silver coins and torn ledger pages whirling through the spray, her loyal crew hauling ropes at her heels, a brass-bound treasure chest sliding across the wet deck, low heroic camera angle, strong diagonal composition, firelight orange against storm blue, wet specular highlights, blockbuster one-sheet finish, clear dark storm sky across the top fifth for the title and a quiet dark band across the bottom fifth for the credit block, no lettering. " + FAMILY_STYLE });
   }
 
-  /* The cast, read-only: up to 10 random personas, straight from Cast & Voices (name, title, portrait and the live
-     portrait prompt). Nothing here is saved, generated or edited; change a persona under Cast & Voices. */
+  /* Preview the cast and open its image prompt editor. */
   const GALLERY_SIZE = 10;
   function castGallery(cfg) {
-    const all = Object.entries((cfg && cfg.characters) || {}).filter(([, v]) => v && (v.portrait || (v.portrait_prompt || "").trim()));
+    const all = Object.entries((cfg && cfg.characters) || {}).filter(([, v]) => v && (v.portrait || v.look?.home));
     const pool = all.filter(([, v]) => v.portrait);
     const list = (pool.length >= GALLERY_SIZE ? pool : all).slice();
     for (let i = list.length - 1; i > 0; i--) {   // Fisher-Yates shuffle
@@ -463,10 +462,10 @@
         : `<div style="width:100%;aspect-ratio:3/4;border-radius:8px;display:grid;place-items:center;background:rgba(255,255,255,.06)"><small>No portrait yet</small></div>`;
       return `<article class="ab-rule" style="padding:8px">${art}<h4 style="margin:8px 0 0">${e(name)}</h4>
         <small>${e(v.title || "")}${v.origin ? " · " + e(v.origin) : ""}${v.age ? " · " + e(v.age) : ""}</small>
-        <details><summary><small>Portrait prompt (live)</small></summary><p style="font-size:.8em">${e((v.portrait_prompt || "").trim() || "(No portrait prompt yet.)")}</p></details></article>`;
+        <button type="button" class="link" data-ab-cast="${e(key)}">Image Prompts</button></article>`;
     }).join("");
     return `<div class="ab-coll"><div class="ab-coll-head"><div><h3>The cast</h3>
-      <p>${list.length ? Math.min(GALLERY_SIZE, list.length) + " of " + all.length + " personas, picked at random, shown exactly as they are in Cast &amp; Voices. Read-only: to change a persona, her prompt or her picture, edit her card under Cast &amp; Voices." : "No personas yet. Add them under Cast &amp; Voices."}</p></div>
+      <p>${list.length ? Math.min(GALLERY_SIZE, list.length) + " of " + all.length + " personas from Cast." : "No personas yet. Add them under Cast."}</p></div>
       ${all.length > GALLERY_SIZE ? `<button type="button" class="ab-copy" data-ab-shuffle="1">Show others</button>` : ""}</div>
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px">${tiles}</div></div>`;
   }
@@ -779,6 +778,8 @@
   document.addEventListener("click", event => {
     const t = event.target;
     if (!t.closest || !t.closest("#art-bible, #ab-queue")) return;
+    const castCard = t.closest("[data-ab-cast]");
+    if (castCard) return SeaTraderCast.openImagePrompts(castCard.dataset.abCast);
     if (t.closest("[data-ab-shuffle]")) {
       const box = document.getElementById("ab-cast-gallery");
       if (box && CUR) box.innerHTML = castGallery(CUR);

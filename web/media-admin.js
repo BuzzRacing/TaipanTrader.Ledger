@@ -117,10 +117,10 @@
     if (hit) return hit[0];
     return /heavy iron keys/.test(m) ? "keys" : "custom";
   }
-  const motionLabel = k => MOTIONS[k] ? MOTIONS[k][0].replace(/\s*\(.*\)$/, "") : k === "keys" ? "Keys (old Jailer)" : k === "custom" ? "Own words" : String(k).replace(/[-_]/g, " ");
-  const motionSel = cur => {
+  const motionLabel = k => MOTIONS[k] ? MOTIONS[k][0].replace(/\s*\(.*\)$/, "") : k === "keys" ? "Keys (old Jailer)" : k === "custom" ? "Own words" : k === "persona" ? "Cast movement" : String(k).replace(/[-_]/g, " ");
+  const motionSel = (cur, persona) => {
     const opts = grp => Object.entries(MOTIONS).filter(([, v]) => v[2] === grp).map(([k, v]) => `<option value="${k}"${k === cur ? " selected" : ""}>${e(v[0])}</option>`).join("");
-    return `<optgroup label="Everyday (clean)">${opts("clean")}</optgroup><optgroup label="Cheeky (NSFW)">${opts("nsfw")}</optgroup><option value="own"${cur === "own" ? " selected" : ""}>My own words</option>`;
+    return `${persona ? `<option value="persona"${cur === "persona" ? " selected" : ""}>From Cast</option>` : ""}<optgroup label="Everyday (clean)">${opts("clean")}</optgroup><optgroup label="Cheeky (NSFW)">${opts("nsfw")}</optgroup><option value="own"${cur === "own" ? " selected" : ""}>My own words</option>`;
   };
   // The other half of a pair: the newest picture of the same subject on the other side of the NSFW line
   // (a "clean" tag counts as clean), else any other picture of that subject.
@@ -138,8 +138,21 @@
     M.vid.open = true; M.vid.src = id; M.vid.partner = suggestPartner(i); M.cmp = "";
     M.drawer = { open: true, mode: "vid", src: id };
     M.vid.pair = !!M.vid.partner;
-    if (!M.vid.motion) { M.vid.motion = MOTIONS[M.vid.preset][1]; M.vid.clean = MOTIONS[M.vid.preset][3] || ""; }
+    const looks = i.kind === "persona" && (CFG.characters[i.subject] || {}).look;
+    if (looks?.motion) { M.vid.preset = "persona"; M.vid.motion = ""; M.vid.clean = ""; previewMotion(i.subject); }
+    else if (M.vid.preset === "persona" || !M.vid.motion) {
+      M.vid.preset = "idle"; M.vid.motion = MOTIONS.idle[1]; M.vid.clean = "";
+    }
     if (!M.vid.tags && i.tags.some(t => t.includes("jail"))) M.vid.tags = "jail warden";
+  }
+
+  async function previewMotion(subject) {
+    const source = M.vid.src;
+    const res = await api("cast/prompt", { character: subject, selection: { motion: true } });
+    if (source !== M.vid.src || M.vid.preset !== "persona") return;
+    M.vid.motion = res.prompt || "";
+    const box = $("mlvidmotion");
+    if (box) box.value = M.vid.motion;
   }
 
   function vidPanel() {
@@ -161,11 +174,11 @@
       <div class="ml-gen-grid">
         <label class="ml-check"><input type="checkbox" data-mlvidf="pair"${M.vid.pair ? " checked" : ""}${pics.length ? "" : " disabled"}> Make a pair (clean + NSFW)</label>
         ${M.vid.pair ? `<label>Other picture<select data-mlvidf="partner">${pics.map(i => `<option value="${e(i.id)}"${i.id === M.vid.partner ? " selected" : ""}>${e((i.title || i.tags.join(", ") || i.url.split("/").pop()).slice(0, 60))}${i.nsfw ? " (NSFW)" : ""}</option>`).join("")}</select></label>` : ""}
-        <label>Movement<select data-mlvidf="preset">${motionSel(M.vid.preset)}</select></label>
+        <label>Movement<select data-mlvidf="preset">${motionSel(M.vid.preset, src.kind === "persona" && CFG.characters[src.subject]?.look?.motion)}</select></label>
         <label>Takes${partner ? " each" : ""}<input type="number" min="1" max="4" value="${M.vid.count}" data-mlvidf="count"></label>
         <label class="ml-grow">Tags<input type="text" value="${e(M.vid.tags)}" data-mlvidf="tags" placeholder="jail warden, night"></label>
       </div>
-      <textarea rows="4" class="code" data-mlvidf="motion" id="mlvidmotion">${e(M.vid.motion)}</textarea>
+      <textarea rows="4" class="code" data-mlvidf="motion" id="mlvidmotion" ${M.vid.preset === "persona" ? "readonly" : ""}>${e(M.vid.motion)}</textarea>
       ${M.vid.pair && M.vid.clean ? `<label class="ml-cleantwin"><span>Clean half uses this softer movement <small>(the NSFW half uses the one above)</small></span><textarea rows="3" class="code" data-mlvidf="clean" id="mlvidclean">${e(M.vid.clean)}</textarea></label>` : ""}
       <div class="row"><button type="button" class="primary" data-mlvidgo="1">Make ${n} clip${n === 1 ? "" : "s"}</button>
         <button type="button" class="link" data-mlvidclose="1">close</button>
@@ -633,27 +646,35 @@
     return `Ship portrait of ${look}, 1860s China Seas, the whole ship side-on and filling the frame, detailed rigging and weathered hull, calm harbour water, ${SHIP_WOMEN}, ${style}`;
   }
 
-  // Mood wording and her looks come from the server (persona_sheet.py): this page writes none of her look itself.
   const PERSONA_MOODS = {};
   const useLib = res => { Object.keys(PERSONA_MOODS).forEach(k => delete PERSONA_MOODS[k]); Object.assign(PERSONA_MOODS, (res && res.role_moods) || {}); };
-  // Her prompt at one look (clean, nude ...) from her Persona Sheet, "" when she has no full sheet.
-  function lookPrompt(subject, look, mood) {
-    const lp = ((((M.lib || {}).look_prompts) || {})[subject] || {})[look];
-    return lp ? lp[0] + (mood ? ", " + mood : "") + lp[1] : "";
+  const personaLooks = subject => ((M.lib || {}).persona_looks || {})[subject] || [];
+  function stockLook(subject) {
+    const looks = personaLooks(subject);
+    return (M.lib || {}).family ? (looks.includes("clean") ? "clean" : "")
+      : (looks.includes(M.lib?.portrait_look) ? M.lib.portrait_look : (looks[0] || ""));
   }
-  const personaLooks = subject => Object.keys((((M.lib || {}).look_prompts) || {})[subject] || {});
-  // The look a prompt is the stock wording of (with or without a mood), "" when it is your own words.
-  function personaLook(subject, prompt) {
-    const moods = [undefined].concat(Object.keys(PERSONA_MOODS));
-    return personaLooks(subject).find(l => moods.some(r => prompt === personaPrompt(subject, r, l))) || "";
+  function stockSelection(look, mood, aspect) {
+    return { look, mode: look === "clean" ? "family" : "historical", mood: mood || "",
+      shot: aspect === "16:9" ? "wide" : "portrait", aspect };
   }
-  function personaPrompt(subject, mood, look) {
-    const base = (CFG.characters[subject] || {}).portrait_prompt || "";
-    const clause = PERSONA_MOODS[mood];
-    if (look) return lookPrompt(subject, look, clause);
-    if (!clause || !base) return base;
-    const at = base.indexOf(", romanticized");
-    return at > 0 ? base.slice(0, at) + ", " + clause + base.slice(at) : base + ", " + clause;
+  function generatorSelection() {
+    const g = M.gen;
+    return g.look ? stockSelection(g.look, g.mood, g.aspect) : null;
+  }
+  function refreshStock() {
+    const selection = generatorSelection(), g = M.gen, subject = g.subject;
+    if (!selection) return;
+    const key = JSON.stringify([subject, selection, (CFG.characters[subject] || {}).look]);
+    if (g.preview?.key === key) return;
+    const request = g.preview = { key, prompt: "", note: "Building from Cast…" };
+    api("cast/prompt", { character: subject, selection }).then(res => {
+      if (g.preview !== request) return;
+      request.prompt = res.prompt || "";
+      request.note = res.ok ? "From the saved Cast card" : (res.error || "Could not build the prompt.");
+      const box = $("mlgenprompt"), note = $("mlstocknote");
+      if (g.look && box && note) { box.value = request.prompt; note.textContent = request.note; }
+    });
   }
 
   function defaultPrompt(kind, subject, role, clean) {
@@ -695,7 +716,6 @@
   // Starting prompt and shape for one subject + role (the same ones ticking that role in the drawer would give).
   function roleStart(kind, subject, role) {
     let prompt = defaultPrompt(kind, subject, role || undefined), aspect = ASPECT_FOR[kind] || "3:4";
-    if (kind === "persona" && role && PERSONA_MOODS[role]) prompt = personaPrompt(subject, role);
     const sp = scenePrompt(kind, subject, role);
     if (sp) { prompt = sp.nsfw; aspect = sp.aspect || "16:9"; }
     if (kind === "port" && role && (["keeper", "shipmaster", "mayor", "taxlady"].includes(role) || role.startsWith("mayor_"))) aspect = "3:4";
@@ -827,6 +847,7 @@
       if (r.exact) { needC = r.mode === "plain" ? 0 : Math.max(0, r.clean); needN = Math.max(0, r.mode === "plain" ? r.count : r.nsfw); }   // exact: no gap-finding, just the numbers asked for
       else if (r.mode === "plain") { needC = 0; needN = Math.max(0, r.count - have.length - pendC - pendN); }
       else { needC = Math.max(0, r.clean - haveC - pendC); needN = Math.max(0, r.nsfw - haveN - pendN); }
+      if ((M.lib || {}).family && r.mode === "pairs" && r.kind === "persona" && stockLook(t.s) && !sp) needN = 0;
       let held = 0;
       if (needC && cleanHeld(r, t)) { held = needC; needC = 0; }
       if (isGroup(r) && (r.cast || []).length < 2) { needC = 0; needN = 0; }
@@ -848,12 +869,20 @@
       fixed: !!sp.role, tags: sp.tags || null, variants: sp.variants || null };
     const pics = recPics(r, t).filter(i => i.prompt && i.prompt.length >= 20).sort(byAdded);
     const loose = pics.length ? pics : items().filter(i => i.type === "image" && !i.missing && i.kind === r.kind && i.subject === t.s && i.prompt && i.prompt.length >= 20).sort(byAdded);
+    const look = r.kind === "persona" ? stockLook(t.s) : "";
+    if (look) {
+      const mood = r.mood || (PERSONA_MOODS[t.role] ? t.role : "");
+      const aspect = t.role === "wallpaper" ? "16:9" : "3:4";
+      return { aspect, person: true, stock: {
+        auto: stockSelection(look, mood, aspect), yes: stockSelection("nude", mood, aspect), no: stockSelection("clean", mood, aspect)
+      } };
+    }
     const persona = r.kind === "persona" && CFG.characters[t.s] && CFG.characters[t.s].portrait_prompt;
     const rs = roleStart(r.kind, t.s, t.role);
     let mood = r.mood;
     if (persona && !mood && t.role && PERSONA_MOODS[t.role]) mood = PERSONA_MOODS[t.role];
     let nsfwP, cleanP, plainP;
-    if (persona) { nsfwP = lookPrompt(t.s, "nude", mood) || nsfwText(persona, mood); cleanP = lookPrompt(t.s, "clean", mood) || cleanText(persona, mood); plainP = persona + (mood ? ", " + mood : ""); }
+    if (persona) { nsfwP = nsfwText(persona, mood); cleanP = cleanText(persona, mood); plainP = persona + (mood ? ", " + mood : ""); }
     else {
       const nPic = loose.find(i => i.nsfw) || loose[0], cPic = loose.find(isClean);
       // A port face (keeper, ship master, mayor, tax lady) is painted from her card (Cast & Voices), not from the
@@ -922,6 +951,10 @@
       const rows = plan.filter(p => p.needC || p.needN || p.pendC || p.pendN).slice(0, 80);
       const held = plan.filter(p => p.held), heldN = held.reduce((a, p) => a + p.held, 0);
       const first = plan.filter(p => p.needC || p.needN).slice(0, 4).map(p => { const pr = recPrompts(d, p.t);
+        if (pr.stock) {
+          const options = p.plain ? [pr.stock.auto] : [p.needN && pr.stock.yes, p.needC && pr.stock.no].filter(Boolean);
+          return `<details class="ml-rec-pr"><summary>${e(p.label)}</summary>${options.map(spec => `<p><button type="button" data-mlrecpreview="${e(p.t.s)}" data-spec="${e(JSON.stringify(spec))}">Preview ${e(spec.look)} prompt</button><span class="mono ml-prompt"></span></p>`).join("")}</details>`;
+        }
         return `<details class="ml-rec-pr"><summary>${e(p.label)}</summary>${p.plain ? `<p class="mono">${e(pr.plainP)}</p>` : `${p.needN ? `<p class="mono"><b>NSFW:</b> ${e(pr.nsfwP)}</p>` : ""}${p.needC ? `<p class="mono"><b>Clean:</b> ${e(pr.cleanP)}</p>` : ""}`}</details>`; }).join("");
       prev = `<h3>Preview <small>${plan.length} target${plan.length === 1 ? "" : "s"} · ${total ? (d.exact ? `<b>${total}</b> picture${total === 1 ? "" : "s"} to make (${needC} clean, ${needN} ${d.mode === "plain" ? "plain" : "NSFW"})` : `<b>${total}</b> picture${total === 1 ? "" : "s"} short (${needC} clean, ${needN} ${d.mode === "plain" ? "plain" : "NSFW"})`) : (d.exact ? "set a number above 0" : "nothing short")}</small></h3>
         ${heldN ? `<p class="help ml-short"><b>${heldN} clean picture${heldN === 1 ? "" : "s"} held back:</b> the prompt still reads as NSFW. Reword it by hand for ${held.slice(0, 12).map(p => e(p.label)).join(", ")}${held.length > 12 ? ` and ${held.length - 12} more` : ""}.</p>` : ""}
@@ -965,16 +998,18 @@
       const roles = sp ? [sp.role] : p.t.role ? [p.t.role] : d.roles.slice();
       const batches = p.plain ? [["auto", p.needN, pr.plainP, ""]] : [["yes", p.needN, pr.nsfwP, ""], ["no", p.needC, pr.cleanP, "clean"]];
       for (const [nsfw, n, base, extra] of batches) {
-        if (!n || !base) continue;      // a recipe picture with no prompt on this side (weather looks have only one) is left alone
+        const selection = pr.stock?.[nsfw];
+        if (!n || (!base && !selection)) continue;      // a recipe picture with no prompt on this side (weather looks have only one) is left alone
         const have = nsfw === "no" ? p.haveC + p.pendC : p.haveN + p.pendN;
         const own = pr.variants && (nsfw === "no" ? pr.variants.clean : pr.variants.nsfw);     // one prompt per pose (the weather set)
         const jobs = d.pose && own && own.length ? Array.from({ length: n }, (_, i) => [1, own[(have + i) % own.length]])
-          : d.pose && !pr.fixed ? Array.from({ length: n }, (_, i) => [1, `${base}, ${pool[(have + i) % pool.length]}`])
+          : d.pose && !pr.fixed ? Array.from({ length: n }, (_, i) => [1, selection ? pool[(have + i) % pool.length] : `${base}, ${pool[(have + i) % pool.length]}`])
           : Array.from({ length: Math.ceil(n / 8) }, (_, i) => [Math.min(8, n - i * 8), base]);      // the farm takes at most 8 in one job
         for (const [count, prompt] of jobs) {
           const tags = pr.tags ? pr.tags.concat(nsfw === "no" ? ["clean"] : []).join(", ") : [tag, extra].concat(need).filter(Boolean).join(", ");
           const group = isGroup(d) ? { cast: d.cast, prompt: d.mood } : {};
-          const res = await api("media/generate", Object.assign({ kind: d.kind, subject: p.t.s, roles, prompt, aspect: pr.aspect, count: Math.min(8, count), nsfw, tags, require_clean: nsfw === "no" }, group));
+          const wording = selection ? { selection: { ...selection, direction: prompt || "" } } : { prompt };
+          const res = await api("media/generate", Object.assign({ kind: d.kind, subject: p.t.s, roles, aspect: pr.aspect, count: Math.min(8, count), nsfw, tags, require_clean: nsfw === "no" }, wording, group));
           if (res.ok) made += count; else { failed += count; last = res.error || last; }
           progress(`Queued ${made} of ${total}…`);
         }
@@ -1039,7 +1074,8 @@
     const kind = it ? it.kind : (M.kind || "persona"), K = kinds()[kind] || { roles: [] };
     const subs = subjectsFor(kind);
     const subject = it ? it.subject : (M.subject || (subs[0] ? subs[0][0] : ""));
-    Object.assign(M.gen, { kind, subject, forKey: kind + ":" + subject });
+    Object.assign(M.gen, { kind, subject, forKey: kind + ":" + subject, mood: "", preview: null,
+      look: kind === "persona" && (!it || !it.prompt) ? stockLook(subject) : "" });
     if (it) {
       M.gen.prompt = it.prompt || defaultPrompt(kind, subject);
       M.gen.roles = it.roles.slice(); M.gen.aspect = shapeOf(it); M.gen.tags = it.tags.join(", ");
@@ -1058,16 +1094,19 @@
     const subject = g.subject || (subs[0] ? subs[0][0] : "");
     const key = kind + ":" + subject;
     if (g.forKey !== key) {
-      Object.assign(g, { kind, subject, forKey: key, prompt: defaultPrompt(kind, subject), aspect: ASPECT_FOR[kind] || "3:4", roles: K.default_role ? [K.default_role] : [] });
+      Object.assign(g, { kind, subject, forKey: key, prompt: defaultPrompt(kind, subject), aspect: ASPECT_FOR[kind] || "3:4",
+        roles: K.default_role ? [K.default_role] : [], look: kind === "persona" ? stockLook(subject) : "", mood: "", preview: null });
     }
     const aspects = Object.keys((M.lib && M.lib.aspects) || { "3:4": 1 });
     const q = M.pickQ.trim().toLowerCase();
     const found = !M.pickOpen ? [] : items().filter(i => i.type === "image" && i.prompt && (!q || [i.title, i.subject, i.prompt, i.tags.join(" ")].join(" ").toLowerCase().includes(q)))
       .sort(byAdded).slice(0, 6);
     const noSeed = src && src.seed == null;
-    const looks = kind === "persona" ? personaLooks(subject) : [], lookNow = looks.length ? personaLook(subject, g.prompt) : "";
+    const looks = kind === "persona" ? personaLooks(subject).filter(look => !(M.lib || {}).family || look === "clean") : [];
+    if (g.look && !looks.includes(g.look)) { g.look = stockLook(subject); g.preview = null; }
+    refreshStock();
     return `<div class="ml-dcols"><div class="ml-dleft">
-      ${g.twin ? `<p class="ml-twinhint"><b>Clean twin.</b> NSFW tag is set to <b>Never</b> and the tag <i>clean</i> is added. Reword the prompt to remove nudity or erotic styling before painting.</p>` : ""}
+      ${g.twin ? `<p class="ml-twinhint"><b>Clean twin.</b> ${g.look ? "Uses the clean wardrobe from Cast." : "Check the wording before painting. The picture will be filed as clean."}</p>` : ""}
       ${src ? `<div class="ml-src"><img src="${e(src.url)}" alt=""><div><b>${e(src.title || subjectName(src.kind, src.subject))}</b><small>${e(subjectName(src.kind, src.subject))}${src.seed != null ? " · seed " + e(src.seed) : ""}</small>
         <div class="row"><button type="button" data-mlquickredo="${e(src.id)}" data-mode="same" class="${noSeed ? "none" : ""}" title="Same prompt, same seed">↻ Regen</button>
         <button type="button" data-mlquickredo="${e(src.id)}" data-mode="new" title="Same prompt, new seed">🎲 Reroll</button>
@@ -1082,16 +1121,17 @@
         <label>Kind<select data-mlgenf="kind">${KIND_ORDER.filter(k => kinds()[k]).map(k => `<option value="${k}"${k === kind ? " selected" : ""}>${e(kinds()[k].one)}</option>`).join("")}</select></label>
         <label>${e(K.one || "Subject")}<select data-mlgenf="subject">${subs.map(([k, n]) => `<option value="${e(k)}"${k === subject ? " selected" : ""}>${e(n)}</option>`).join("")}</select></label>
         <label>Shape<select data-mlgenf="aspect">${aspects.map(a => `<option${a === g.aspect ? " selected" : ""}>${e(a)}</option>`).join("")}</select></label>
-        ${looks.length ? `<label>Look<select data-mlgenf="look" title="Her stock prompt at this look, from her card. Picking one replaces the prompt.">${lookNow ? "" : '<option value="" selected>Your own wording</option>'}${looks.map(l => `<option value="${e(l)}"${l === lookNow ? " selected" : ""}>${e(l[0].toUpperCase() + l.slice(1))}</option>`).join("")}</select></label>` : ""}
+        ${looks.length ? `<label>Look<select data-mlgenf="look"><option value="">Your own wording</option>${looks.map(l => `<option value="${e(l)}"${l === g.look ? " selected" : ""}>${e(l[0].toUpperCase() + l.slice(1))}</option>`).join("")}</select></label>` : ""}
         <label>How many<input type="number" min="1" max="8" value="${g.count}" data-mlgenf="count"></label>
         <label class="ml-check"><input type="checkbox" data-mlgenf="pose"${g.pose ? " checked" : ""}> Vary the pose or camera for each picture</label>
-        <label class="wide">NSFW tag<select data-mlgenf="nsfw">${[["auto", "Read the prompt"], ["yes", "Always NSFW"], ["no", "Never NSFW"]].map(([k, n]) => `<option value="${k}"${k === g.nsfw ? " selected" : ""}>${n}</option>`).join("")}</select></label>
+        ${g.look ? "" : `<label class="wide">NSFW tag<select data-mlgenf="nsfw">${[["auto", "Read the prompt"], ["yes", "Always NSFW"], ["no", "Never NSFW"]].map(([k, n]) => `<option value="${k}"${k === g.nsfw ? " selected" : ""}>${n}</option>`).join("")}</select></label>`}
         <label class="wide">Tags<input type="text" value="${e(g.tags)}" data-mlgenf="tags" placeholder="night, rain, close-up"></label>
       </div>
       ${K.roles.length ? `<details class="ml-rolesbox"${g.roles.length ? "" : " open"}><summary>Roles <small>${g.roles.length ? g.roles.map(r => e(roleName(kind, r))).join(", ") : "any"}</small></summary><div class="ml-roles">${K.roles.map(([k, n]) => `<label class="ml-check"><input type="checkbox" data-mlgenrole="${k}"${g.roles.includes(k) ? " checked" : ""}> ${e(n)}</label>`).join("")}</div></details>` : ""}
       ${src && src.type === "image" && src.seed != null ? abBox(src) : ""}
       </div><div class="ml-dright">
-      <textarea rows="9" class="code ml-prompt-box" data-mlgenf="prompt" id="mlgenprompt" placeholder="Describe the picture…">${e(g.prompt)}</textarea>
+      <textarea rows="9" class="code ml-prompt-box" data-mlgenf="prompt" id="mlgenprompt" placeholder="Describe the picture…" ${g.look ? "readonly" : ""}>${e(g.look ? g.preview?.prompt : g.prompt)}</textarea>
+      ${g.look ? `<small id="mlstocknote">${e(g.preview?.note || "Building from Cast…")}</small> <button type="button" class="link" data-mlcast="${e(subject)}">Edit Image Prompts</button>` : ""}
       <div class="row"><button type="button" class="primary" data-mlgo="${e(kind)}|${e(subject)}">Paint ${g.count} picture${g.count == 1 ? "" : "s"}</button>
         <span class="help">Filed under ${e(K.one || "")} · ${e(subjectName(kind, subject))}</span></div>
       </div></div>`;
@@ -1371,7 +1411,7 @@
         if (section !== "media") return;
         const res = await api("media/jobs");
         if (!res.ok) return;
-        const sig = () => JSON.stringify(M.jobs.map(j => [j.id, j.done, j.status]));
+        const sig = () => JSON.stringify(M.jobs.map(j => [j.id, j.done, j.status, j.error]));
         const before = sig(), pill = JSON.stringify([M.jobs.map(j => [j.id, j.pos, j.eta_s, j.progress, j.status]), M.queue]);
         M.jobs = res.jobs; M.queue = res.queue || M.queue;
         if (sig() !== before) await load(true);
@@ -1428,16 +1468,28 @@
       const r = newRecipe(); r.kind = M.kind; r.name = (kinds()[M.kind] || {}).label + " gap fill"; r.by = "role"; r.roles = ((kinds()[M.kind] || {}).roles || []).map(x => x[0]); r.clean = 1; r.nsfw = 2;
       M.rec = { open: true, draft: r, busy: false, prog: "" }; M.cov = false; redraw(); return window.scrollTo(0, 0);
     }
+    if (d.mlrecpreview) {
+      el.disabled = true;
+      const res = await api("cast/prompt", { character: d.mlrecpreview, selection: JSON.parse(d.spec) });
+      if (el.isConnected) { el.nextElementSibling.textContent = res.prompt || res.error; el.disabled = false; }
+      return;
+    }
+    if (d.mlcast) return SeaTraderCast.openImagePrompts(d.mlcast);
     if (d.mlrec !== undefined) { ev.preventDefault(); return recClick(el); }
     if (d.mlcov !== undefined) {
       const [sub, role] = d.mlcov.split("|"), kind = M.kind, rs = roleStart(kind, sub, role);
-      Object.assign(M.gen, { kind, subject: sub, forKey: kind + ":" + sub, prompt: rs.prompt, aspect: rs.aspect, roles: role ? [role] : [], tags: "", nsfw: "auto", twin: false });
+      Object.assign(M.gen, { kind, subject: sub, forKey: kind + ":" + sub, prompt: rs.prompt,
+        aspect: kind === "persona" && role === "wallpaper" ? "16:9" : rs.aspect, roles: role ? [role] : [], tags: "", nsfw: "auto", twin: false,
+        look: kind === "persona" && !scenePrompt(kind, sub, role) ? stockLook(sub) : "", mood: PERSONA_MOODS[role] ? role : "", preview: null });
       M.vid.open = false; M.drawer = { open: true, mode: "gen", src: "" };
       return redraw();
     }
     if (d.mltwin) {
       const it = byId(d.mltwin); if (!it) return;
       openGen(it); M.gen.nsfw = "no"; M.gen.twin = true;
+      if (it.kind === "persona" && personaLooks(it.subject).includes("clean")) {
+        M.gen.look = "clean"; M.gen.mood = it.roles.find(role => PERSONA_MOODS[role]) || "";
+      }
       M.gen.tags = it.tags.filter(t => t !== "clean").concat("clean").join(", ");
       return redraw();
     }
@@ -1452,12 +1504,11 @@
     }
     if (d.mlstart) {
       const src = byId(M.drawer.src), g = M.gen;
+      g.look = d.mlstart === "stock" && g.kind === "persona" ? stockLook(g.subject) : "";
+      g.mood = ""; g.preview = null;
       if (d.mlstart === "blank") g.prompt = "";
-      else if (d.mlstart === "stock") {
-        const look = g.kind === "persona" ? personaLook(g.subject, g.prompt) : "";
-        g.prompt = look ? personaPrompt(g.subject, undefined, look) : defaultPrompt(g.kind, g.subject);
-      }
-      else if (d.mlstart === "src" && src) g.prompt = src.prompt || "";
+      else if (d.mlstart === "stock") g.prompt = defaultPrompt(g.kind, g.subject);
+      else if (src) g.prompt = src.prompt || "";
       return redraw();
     }
     if (d.mlpickopen) { M.pickOpen = !M.pickOpen; return redraw(); }
@@ -1508,8 +1559,9 @@
       const motion = (($("mlvidmotion") || {}).value || M.vid.motion).trim();
       const src = byId(M.vid.src), partner = M.vid.pair ? byId(M.vid.partner) : null;
       if (!src) return toast("That picture is no longer in the library.", true);
-      const mk = MOTIONS[M.vid.preset] && motion === MOTIONS[M.vid.preset][1] ? M.vid.preset : "custom";
-      let body = { motion, count: M.vid.count, tags: [M.vid.tags, "motion-" + mk].filter(Boolean).join(", ") };
+      const fromCast = M.vid.preset === "persona";
+      const mk = fromCast || (MOTIONS[M.vid.preset] && motion === MOTIONS[M.vid.preset][1]) ? M.vid.preset : "custom";
+      let body = { motion, persona_motion: fromCast, count: M.vid.count, tags: [M.vid.tags, "motion-" + mk].filter(Boolean).join(", ") };
       if (partner) {
         const srcNsfw = src.nsfw && !src.tags.includes("clean"), partnerClean = !partner.nsfw || partner.tags.includes("clean");
         const [n, c] = srcNsfw || partnerClean ? [src, partner] : [partner, src];
@@ -1593,9 +1645,11 @@
     if (d.mlgo) {
       const [kind, subject] = d.mlgo.split("|");
       const prompt = ($("mlgenprompt") || {}).value || M.gen.prompt;
-      const body = { kind, subject, roles: M.gen.roles.slice(), prompt, aspect: M.gen.aspect, count: M.gen.count, nsfw: M.gen.nsfw, tags: M.gen.tags };
+      const selection = generatorSelection();
+      const body = { kind, subject, roles: M.gen.roles.slice(), aspect: M.gen.aspect, count: M.gen.count,
+        nsfw: selection ? "auto" : M.gen.nsfw, tags: M.gen.tags, ...(selection ? { selection } : { prompt }) };
       el.disabled = true;
-      if (!M.gen.pose || !prompt.trim()) {
+      if (!M.gen.pose || (!selection && !prompt.trim())) {
         const res = await api("media/generate", body);
         el.disabled = false;
         toast(res.ok ? res.msg : res.error, !res.ok);
@@ -1610,7 +1664,9 @@
       const base = stripPose(prompt.trim());
       let made = 0, last = "";
       for (let i = 0; i < body.count; i++) {
-        const res = await api("media/generate", Object.assign({}, body, { prompt: `${base}, ${pool[(have + i) % pool.length]}`, count: 1 }));
+        const direction = pool[(have + i) % pool.length];
+        const wording = selection ? { selection: { ...selection, direction } } : { prompt: `${base}, ${direction}` };
+        const res = await api("media/generate", Object.assign({}, body, wording, { count: 1 }));
         if (res.ok) made++; else last = res.error || last;
       }
       el.disabled = false;
@@ -1711,15 +1767,11 @@
       if (k === "subject") { M.gen.subject = el.value; M.gen.forKey = ""; return redraw(); }
       if (k === "kind") { M.gen.kind = el.value; const sb = subjectsFor(el.value); M.gen.subject = sb[0] ? sb[0][0] : ""; M.gen.forKey = ""; return redraw(); }
       if (k === "look") {
-        if (el.value) {
-          // Keep a mood only when the prompt carries one: the default role is ticked on a portrait that has none.
-          const was = personaLook(M.gen.subject, M.gen.prompt);
-          const mood = was && Object.keys(PERSONA_MOODS).find(r => M.gen.prompt === personaPrompt(M.gen.subject, r, was));
-          M.gen.prompt = personaPrompt(M.gen.subject, mood, el.value);
-          if (!M.gen.twin) M.gen.nsfw = el.value === "clean" ? "no" : M.gen.nsfw === "no" ? "auto" : M.gen.nsfw;
-        }
+        if (!el.value && M.gen.look) M.gen.prompt = M.gen.preview?.prompt || "";
+        M.gen.look = el.value; M.gen.preview = null;
         return redraw();
       }
+      if (k === "aspect" && M.gen.look) { M.gen.aspect = el.value; return redraw(); }
       M.gen[k] = el.type === "checkbox" ? el.checked : k === "count" ? Math.max(1, Math.min(8, parseInt(el.value, 10) || 1)) : el.value;
       if (k === "count" && ev.type === "change") redraw();
       return;
@@ -1738,19 +1790,9 @@
         M.gen.roles = [d.mlgenrole]; M.gen.aspect = "3:4";
         return redraw();
       }
-      // A persona's mood pictures (18 Nov 2026): ticking a mood puts that expression into her own portrait prompt
-      // (stock prompts only), e.g. Sly for Powder's whisper when pirates misjudge the hold.
       if (M.gen.kind === "persona" && PERSONA_MOODS[d.mlgenrole]) {
-        const pid = M.gen.forKey.split(":")[1] || "";
-        const box = $("mlgenprompt"), now = (box && box.value) || M.gen.prompt;
-        const look = personaLook(pid, now);
-        const stock = look || [undefined].concat(Object.keys(PERSONA_MOODS)).some(r => now === personaPrompt(pid, r));
-        if (el.checked) {
-          if (!now.trim() || stock) M.gen.prompt = personaPrompt(pid, d.mlgenrole, look);
-          M.gen.roles = [d.mlgenrole]; M.gen.aspect = "3:4";
-        } else if (stock) {
-          M.gen.prompt = personaPrompt(pid, M.gen.roles[0], look);
-        }
+        if (M.gen.look) M.gen.mood = el.checked ? d.mlgenrole : (M.gen.roles.find(role => PERSONA_MOODS[role]) || "");
+        if (el.checked) { M.gen.roles = [d.mlgenrole]; M.gen.aspect = "3:4"; }
         return redraw();
       }
       // A ship's card, under-sail and in-battle pictures each get their own starting prompt (stock prompts only).
@@ -1786,7 +1828,12 @@
       const k = d.mlvidf;
       if (k === "pair") { M.vid.pair = el.checked; if (M.vid.pair && !M.vid.partner) M.vid.partner = suggestPartner(byId(M.vid.src) || {}); return redraw(); }
       if (k === "partner") { M.vid.partner = el.value; return redraw(); }
-      if (k === "preset") { M.vid.preset = el.value; if (MOTIONS[el.value]) { M.vid.motion = MOTIONS[el.value][1]; M.vid.clean = MOTIONS[el.value][3] || ""; } return redraw(); }
+      if (k === "preset") {
+        M.vid.preset = el.value;
+        if (el.value === "persona") { M.vid.motion = ""; M.vid.clean = ""; previewMotion(byId(M.vid.src).subject); }
+        else if (MOTIONS[el.value]) { M.vid.motion = MOTIONS[el.value][1]; M.vid.clean = MOTIONS[el.value][3] || ""; }
+        return redraw();
+      }
       if (k === "count") { M.vid.count = Math.max(1, Math.min(4, parseInt(el.value, 10) || 1)); if (ev.type === "change") redraw(); return; }
       if (k === "motion") { M.vid.motion = el.value; if (M.vid.preset !== "own" && MOTIONS[M.vid.preset] && el.value !== MOTIONS[M.vid.preset][1]) M.vid.preset = "own"; return; }
       M.vid[k] = el.value;
@@ -1905,11 +1952,12 @@
       const { kind, subject } = g[0];
       if (M.jobs.some(j => j.type !== "video" && ACTIVE.includes(j.status) && j.kind === kind && j.subject === subject && j.nsfw === "no")) { out.waiting++; return; }
       const base = kind === "persona" && (CFG.characters[subject] || {}).portrait_prompt;
-      const src = g.slice().sort(byAdded)[0], mood = src.roles.map(r => PERSONA_MOODS[r]).find(Boolean) || "";
-      const prompt = base ? (lookPrompt(subject, "clean", mood) || cleanText(base, mood)) : "";
-      if (!prompt || !rude || rude.test(prompt)) { out.byHand++; return; }
-      out.ready.push({ label: subjectName(kind, subject), body: { kind, subject, roles: src.roles.slice(), prompt,
-        aspect: "3:4", count: 1, nsfw: "no", tags: "clean-twin, clean", require_clean: true } });
+      const src = g.slice().sort(byAdded)[0], mood = src.roles.find(r => PERSONA_MOODS[r]) || "";
+      const selection = kind === "persona" && personaLooks(subject).includes("clean") ? stockSelection("clean", mood, "3:4") : null;
+      const prompt = base && !selection ? cleanText(base, PERSONA_MOODS[mood]) : "";
+      if (!selection && (!prompt || !rude || rude.test(prompt))) { out.byHand++; return; }
+      out.ready.push({ label: subjectName(kind, subject), body: { kind, subject, roles: src.roles.slice(),
+        ...(selection ? { selection } : { prompt }), aspect: "3:4", count: 1, nsfw: "no", tags: "clean-twin, clean", require_clean: true } });
     });
     return out;
   }

@@ -33,6 +33,7 @@ is kept on the run; when a chapter closes with enough chapters answered rightly,
 """
 import random
 
+import banks
 import honour
 import legend_cast
 import legend_tales
@@ -424,17 +425,24 @@ def _close(g, p, L):
 
 
 # ---------------------------------------------------------------- view --
-def speakers(L):
+def speakers(g, p, L):
     """[(cast key, wording key)] for every line now on the screen (the server finds each one's voice clip)."""
     ch = _chapter(L)
     tid = L["tale"]
+    wording = E().TEXT
     out = []
     for name, i in L.get("beats") or ():
         lines = (ch["nodes"].get(name) or {}).get("beats") or ()
         if i >= len(lines):
             continue        # a Legend open on screen while its wording was shortened: skip the lines now gone
         who = lines[i][0]
-        out.append((L["teller"] if who == legend_tales.T else who, legend_tales._key(tid, ch["id"], name, i)))
+        key = legend_tales._key(tid, ch["id"], name, i)
+        variants = banks.live_keys(key + ".alt", wording)
+        if variants:
+            variants = ([key] if wording.get(key) else []) + variants
+            seed = (g.s.get("game_id"), p.get("name"), L["id"], L["turn"], key)
+            key = random.Random(repr(seed)).choice(variants)
+        out.append((L["teller"] if who == legend_tales.T else who, key))
     return out
 
 
@@ -450,7 +458,7 @@ def view(g, p):
     ch = _chapter(L)
     port = e.PORTS[L["port"]]["name"] if L["port"] in e.PORTS else ""
     beats = [{"who": who, "side": "left" if who == L["teller"] else "right", "text": e.tx(key, port=port)}
-             for who, key in speakers(L)]
+             for who, key in speakers(g, p, L)]
     node = ch["nodes"][L["node"]]
     choices = [] if L.get("done") else [
         {"key": c[0], "label": e.tx("legend.{}.{}.{}.c.{}".format(tid, ch["id"], L["node"], c[0]))}

@@ -9,35 +9,29 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import live_sheets  # noqa: E402  (also puts the game folder on the path)
 import persona_sheet  # noqa: E402
 
-STYLE = (", romantic cinematic historical realism, China Seas in 1860, period-correct materials and dress, "
-         "natural skin, luxurious salt-dark teak, oxblood silk, antique brass, imperial jade, ivory, "
-         "warm lantern light against cool sea light, dramatic painterly depth, no text, no letters, "
-         "no watermark, no border, no UI, no modern objects, fully clothed adult glamour")
+TABLE_DIRECTION = ("period-correct materials and dress, salt-dark teak, oxblood silk, antique brass, imperial jade, "
+                   "ivory, warm lantern light against cool sea light, head and hands fully in frame, generous headroom")
 
 
-def her(key):
-    """Who she is and her clean costume, from her Persona Sheet."""
-    return persona_sheet.scene_who(key) + ", " + persona_sheet.SHEETS[key]["clean"]
+def scene(place):
+    return dict(look="clean", mode="family", place=place, direction=TABLE_DIRECTION)
 
 
 def jobs():
-    gm = her("gamemaster") + ", the croupier-auctioneer mistress of a trading game aboard an 1860 ship"
+    gm = "the croupier-auctioneer mistress of a trading game aboard an 1860 ship, knees-up portrait, "
     return [
         ("persona", "gamemaster", ["wallpaper", "speaking"], "table-host", "3:4",
-         gm + ", knees-up portrait at the head of the captain's gaming table, ringing a brass bell once, "
-         "a dice-topped gavel beside her, eyes on the viewer, head and both hands fully in frame, generous headroom"),
+         scene(gm + "at the head of the captain's gaming table, signaling the start of play with a gloved hand")),
         ("persona", "gamemaster", ["sly"], "table-sly", "3:4",
-         gm + ", knees-up portrait leaning one gloved hand on the teak table, eyebrow raised at the viewer, "
-         "one eyebrow promising trouble, poised to unveil a wager, head and hands fully in frame"),
+         scene(gm + "leaning one gloved hand on the teak table, eyebrow raised at the viewer, poised to unveil a wager")),
         ("persona", "gamemaster", ["happy"], "table-happy", "3:4",
-         gm + ", knees-up portrait with a delighted cutting smile, presenting a fan of sealed House orders, "
-         "brass bell at her elbow, an auctioneer crowning a successful captain, head and hands fully in frame"),
+         scene(gm + "with a delighted cutting smile, presenting a fan of sealed House orders to a successful captain")),
         ("persona", "narrator", ["storm"], "table-storm", "3:4",
-         her("narrator") + ", gripping a wet brass rail and black logbook, brass chronometer, "
-         "rain and wind on the quarterdeck, defiant steady gaze, knees-up portrait, head and hands fully in frame"),
+         scene("gripping a wet brass rail and black logbook, brass chronometer, rain and wind on the quarterdeck, "
+               "defiant steady gaze, knees-up portrait")),
         ("persona", "bosun", ["angry", "speaking"], "table-angry", "3:4",
-         her("bosun") + ", fierce delighted grin beside a smoking brass cannon, "
-         "slow match in one hand, powder marks on her sleeves, knees-up portrait, head and hands fully in frame"),
+         scene("fierce delighted grin beside a smoking brass cannon, slow match in one hand, powder marks on her sleeves, "
+               "knees-up portrait")),
         ("scene", "loading", ["background"], "table-cabin", "16:9",
          "The sumptuous stern cabin of an 1860 China Seas merchant clipper, no people, broad polished dark "
          "teak gaming table in the foreground, rich jade and oxblood silk at its edges, antique brass lanterns, "
@@ -62,12 +56,17 @@ def main():
     live_sheets.use(server)
     library = request(server, "/api/info")["media"]["items"]
     receipts = []
-    for kind, subject, roles, tag, aspect, prompt in jobs():
+    for kind, subject, roles, tag, aspect, brief in jobs():
         if any(tag in item.get("g", []) for item in library.get(kind, {}).get(subject, [])):
             print(tag + ": gallery already has this composition")
             continue
-        job = dict(kind=kind, subject=subject, roles=roles, tags="table-story, " + tag,
-                   aspect=aspect, prompt=prompt + STYLE, nsfw="no", count=1)
+        job = dict(kind=kind, subject=subject, roles=roles, tags="table-story, " + tag, aspect=aspect, nsfw="no", count=1)
+        if kind == "persona":
+            job["selection"] = brief
+            if args.dry:
+                job["prompt"] = persona_sheet.compose(subject, **{k: brief[k] for k in ("look", "place", "direction")})
+        else:
+            job["prompt"] = brief + ", " + TABLE_DIRECTION
         result = {"ok": True, "dry": True} if args.dry else request(server, "/api/admin/media/generate", job)
         receipts.append({"tag": tag, "job": job, "result": result})
         print(tag + ": " + json.dumps(result, ensure_ascii=True))

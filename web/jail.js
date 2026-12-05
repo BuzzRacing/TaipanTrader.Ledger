@@ -54,12 +54,35 @@ const Jail = (() => {
   }
   const hash = s => { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
   /* one line of a bank (jail.month.0, .1, ...), chosen from a seed so a redraw never changes it */
-  function bankLine(prefix, seed, vars) {
-    const keys = Object.keys(T).filter(k => k.startsWith(prefix + ".") && T[k] != null && String(T[k]).trim()).sort();
+  const hasLine = key => T[key] != null && String(T[key]).trim();
+  function bankLine(prefix, seed, vars, include = () => true) {
+    const keys = Object.keys(T).filter(k => k.startsWith(prefix + ".") && hasLine(k) && include(k)).sort();
     if (!keys.length) return "";
     return te(keys[hash(seed) % keys.length], vars);
   }
   const hasBank = prefix => Object.keys(T).some(k => k.startsWith(prefix + ".") && T[k] != null && String(T[k]).trim());
+  const WARDEN_MONTH_LINES = new Map([
+    ["hongkong", 8], ["singapore", 10], ["manila", 12], ["saigon", 14], ["nagasaki", 16],
+    ["foochow", 18], ["shanghai", 20], ["bangkok", 22], ["batavia", 24], ["calcutta", 26]
+  ]);
+  const isGeneralMonthLine = key => !/^jail\.month\.(?:[89]|1\d|2[0-7])$/.test(key);
+  function monthCaption(j, key, lastMonth, vars) {
+    const prefix = lastMonth ? "jail.month_last" : "jail.month";
+    if (D.rating === "family") {
+      // Non-English text packs can fall back to the spicy English text when they have no clean twin.
+      return bankLine(prefix, key, vars, D.lang === "en" ? undefined : isGeneralMonthLine);
+    }
+
+    const first = WARDEN_MONTH_LINES.get(j.port);
+    if (first !== undefined) {
+      const turn = (hash(j.port + "|" + j.since) + (j.served || 0)) % 2;
+      for (const index of [first + turn, first + 1 - turn]) {
+        const line = "jail.month." + index;
+        if (hasLine(line)) return te(line, vars);
+      }
+    }
+    return bankLine(prefix, key, vars, isGeneralMonthLine);
+  }
 
   /* ---- pictures ----------------------------------------------------------------------------------- */
   const clean = i => (i.g || []).includes("clean");
@@ -338,7 +361,7 @@ const Jail = (() => {
     beats.push(Object.assign({}, base, {
       kind: "month", who: j.warden, bg: cellUrl(port), eyebrow: te("jail.eyebrow", { port: name }),
       title: te("jail.month_of", { n, months: j.months }),
-      cap: bankLine(lastMonth ? "jail.month_last" : "jail.month", key, { port: name }),
+      cap: monthCaption(j, key, lastMonth, { port: name }),
       button: "jail_serve", label: lastMonth ? te("jail.btn_last") : te("jail.btn_serve"), last: true }));
     return beats;
   }

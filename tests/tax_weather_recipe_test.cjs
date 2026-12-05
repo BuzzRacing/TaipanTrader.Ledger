@@ -109,3 +109,16 @@ WET.weather_clean_calm.variants.clean = ["C1", "C2"];
 const ok = media.recPlan({ kind: "persona", subjects: ["crier"], roles: ["weather_clean_calm"], by: "role", mode: "pairs", clean: 3, nsfw: 0, count: 1, mood: "", pose: true });
 eq([ok[0].needC, ok[0].held], [2, 0], "a decent prompt is queued as before");
 console.log("recipes: a clean prompt that reads as NSFW is held back");
+
+M.lib.persona_looks = { officer_a: ["clean", "nude", "topless"] };
+M.lib.portrait_look = "topless";
+const castRecipe = { ...own, mood: "wink", matchTags: "", roles: ["wallpaper"], exact: true };
+M.lib.kinds.persona.roles.push(["wallpaper", "Wallpaper"]);
+const castTarget = media.recPlan(castRecipe)[0];
+const castPrompts = media.recPrompts(castRecipe, castTarget.t);
+eq(castPrompts.stock.no, { look: "clean", mode: "family", mood: "wink", shot: "wide", aspect: "16:9" });
+eq(castPrompts.stock.yes, { look: "nude", mode: "historical", mood: "wink", shot: "wide", aspect: "16:9" });
+assert.equal(castPrompts.cleanP, undefined);
+M.lib.family = true;
+eq(media.recPlan(castRecipe).map(p => [p.needC, p.needN]), [[1, 0]], "Family mode queues only the clean half");
+console.log("Cast recipes send reusable look, mood, and shot selections");

@@ -80,12 +80,18 @@
   /* One line from the bank chron.say.<place>.<mood> (chronicle_text.py): the same one each time this house is
      read. The mood must be earned by the figures, because the line says what happened. */
   function line(bank) {
-    const keys = [0, 1].map(i => `chron.say.${bank}.${i}`);
+    const prefix = `chron.say.${bank}.`;
+    const keys = Object.keys(T).filter(key => key.startsWith(prefix) && /^\d+$/.test(key.slice(prefix.length)) && String(T[key] || "").trim())
+      .sort((a, b) => Number(a.slice(prefix.length)) - Number(b.slice(prefix.length)));
+    if (!keys.length) return "";
     let n = 0;
     for (const c of book.game + H.id + bank) n = (n * 31 + c.charCodeAt(0)) >>> 0;
     return keys[(n >>> 3) % keys.length];
   }
-  const said = (bank, who, fields) => `<figure class="vc-said" data-rv><blockquote>“${te(line(bank), fields)}”</blockquote><figcaption>${esc(castName(who))}</figcaption></figure>`;
+  function said(bank, who, fields) {
+    const key = line(bank);
+    return key ? `<figure class="vc-said" data-rv><blockquote>“${te(key, fields)}”</blockquote><figcaption>${esc(castName(who))}</figcaption></figure>` : "";
+  }
   const MOOD = {
     breath: () => H.breath.worth <= H.breath.start ? "thin" : H.climb.ranks.filter(r => r.reached).length * 2 >= H.climb.ranks.length ? "rich" : "up",
     race: () => H.place === 1 ? "first" : H.place >= book.compare.length ? "last" : "mid",
@@ -382,8 +388,9 @@
         $(".vc-txt time", sec).textContent = b.date;
         $(".vc-txt h3", sec).textContent = words.title;
         $(".vc-txt p", sec).textContent = words.text;
-        $(".vc-txt blockquote", sec).textContent = `“${t(line("beat." + b.kind))}”`;
-        $(".vc-txt cite", sec).textContent = castName(SLOTS["beat_" + b.kind][0]);
+        const key = line("beat." + b.kind);
+        $(".vc-txt blockquote", sec).textContent = key ? `“${t(key)}”` : "";
+        $(".vc-txt cite", sec).textContent = key ? castName(SLOTS["beat_" + b.kind][0]) : "";
       }
     }
     const redeal = j => { if (pics[j]) { const on = pics[j].classList.contains("on"); pics[j] = deal("beat_" + beats[j].kind, pics[j]) || pics[j]; pics[j].classList.toggle("on", on); } };
@@ -458,6 +465,7 @@
     /* 3: the magazine cover, its cover lines from this house's own figures */
     3(cast) {
       const b = H.breath, sale = (H.golden || {}).sale;
+      const quote = line("close." + MOOD.close());
       const teller = fullName(cast.includes("bosun") ? "bosun" : cast[0] || "bosun");
       const second = b.battles ? `<h3>${pct(b.won / b.battles)}</h3><p>${te("chron.poster.won_sub", { name: teller })}</p>`
         : `<h3>${num(b.voyages)}</h3><p>${te("chron.poster.passages_sub", { name: teller })}</p>`;
@@ -465,7 +473,7 @@
         <div class="vc-strap in" style="--i:1"><span>${te("chron.poster.strap")}</span><span>${te("chron.poster.issue", { date: book.last })}</span></div>
         <div class="vc-code in" style="--i:3"><i></i>${te("chron.poster.number", { n: num(b.months), price: CUR + "1" })}</div>
         <div class="vc-col-l in" style="--i:2"><h3>${esc(short(b.worth))}</h3><p>${te("chron.poster.worth_sub", { firm: H.firm })}</p><hr>${second}</div>
-        <div class="vc-col-r in" style="--i:3"><q>${te(line("close." + MOOD.close()))}</q><cite>${esc(castName("taxlady"))}</cite>
+        <div class="vc-col-r in" style="--i:3">${quote ? `<q>${te(quote)}</q><cite>${esc(castName("taxlady"))}</cite>` : ""}
           ${sale ? `<hr><h3>${te("chron.golden")}</h3><p>${te("chron.poster.sale_sub", { good: good(sale.good), port: port(sale.port), profit: short(sale.profit) })}</p>` : ""}</div>
         <div class="vc-centre in" style="--i:4"><h2><span>${te("chron.poster.exclusive")}</span>${te("chron.closed")}</h2><div class="vc-acts">${buttons()}</div></div>
         <div class="vc-gloss"></div>`;

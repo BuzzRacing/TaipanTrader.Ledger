@@ -9,7 +9,7 @@ Preview: Admin > Scene Theatre > Mayor's Dilemma.
 
 ## The library
 
-| # | Dilemma | Cargo | Choice A (10% of worth) | Choice B (40% of worth) | The sting |
+| # | Dilemma | Cargo | Choice A (6.67% of worth) | Choice B (26.67% of worth) | The sting |
 |---|---|---|---|---|---|
 | 1 | The Hungry Harbour | Rice | Feed the famine: +25 standing there, a perk | The Mayor's friend | B: -15 in the famine port |
 | 2 | Fever in the Quarter | Spices | Hospital: +25, tax holiday | Perfumer | B: -15 in the fever port |
@@ -19,7 +19,7 @@ Preview: Admin > Scene Theatre > Mayor's Dilemma.
 | 6 | Guns for Whom? | Arms | Militia: +25, protection | Private collector | B: -26 in the militia port |
 | 7 | The State Banquet | Porcelain | Envoy: +25 there, +8 home, port share | Collector | B: -15 at home |
 | 8 | The Run on the Bank | Gold | Bank: +25, 12-month tax holiday | Speculator | B: -15 in the bank's port |
-| 9 | Festival Night | Opium (family: Fireworks) | Physician: +25, perk, licensed past customs | Back room, **50%** | B: normal customs risk |
+| 9 | Festival Night | Opium (family: Fireworks) | Physician: +25, perk, licensed past customs | Back room, **33.33%** | B: normal customs risk |
 | 10 | The Typhoon Run | General Cargo | Nearest port: +8 home | Farthest port | B: one month less |
 
 - B also gives +8 home standing where the buyer is the Mayor's friend (not in 7).
@@ -29,7 +29,7 @@ Preview: Admin > Scene Theatre > Mayor's Dilemma.
 
 ## Rules (all in Admin)
 - At home, in a month with no other story, at least 12 months apart, none before month 12.
-- Cargo: 0.3 of the hold, limited so buying it costs at most 25% of net worth, at least 10 units.
+- Cargo: 0.2 of the hold, limited so buying it costs at most 25% of net worth, at least 10 units.
 - 4 months to deliver. A missed job pays nothing and costs 10 home standing.
 
 ## The back-stab deck (declining)
