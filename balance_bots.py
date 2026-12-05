@@ -240,20 +240,27 @@ class Bot:
     def bank_here(self):
         return engine.port_has(self.p, self.p["port"], "bank")
 
-    def banking(self, keep):
+    def draw_bank(self):
+        """Take everything out before shopping: silver left at the counter buys no cargo."""
         p = self.p
-        if self.bank_here() and p["cash"] > keep * 1.5:
-            self.act({"type": "bank", "op": "deposit", "amount": int(p["cash"] - keep)})
-        elif self.bank_here() and p["cash"] < keep * 0.5 and p["bank"] > 0:
-            self.act({"type": "bank", "op": "withdraw", "amount": int(min(p["bank"], keep - p["cash"]))})
+        if self.bank_here() and p["bank"] > 0:
+            self.act({"type": "bank", "op": "withdraw", "amount": int(p["bank"])})
+
+    def bank_surplus(self):
+        p = self.p
+        if self.bank_here() and p["cash"] > 60000:
+            self.act({"type": "bank", "op": "deposit", "amount": int(p["cash"] - 40000)})
 
     def battle(self, v):
         return "fight" if v["can_fight"] else "run"
 
     def sail(self, dest):
+        if self.banks_surplus:
+            self.bank_surplus()               # only now, with the cargo already bought
         self.act({"type": "sail", "dest": dest, "orders": self.orders})
 
     orders = "fight"
+    banks_surplus = False
 
     def rescue(self):
         """Out of silver with one big ship: trade her down at a shipyard (or sail for the nearest yard)."""
@@ -325,6 +332,7 @@ class Smuggler(Bot):
     """Opium and gold, shaves declarations, bribes the odd officer, seals cargo in bond."""
     name, style = "Bao", "smuggler"
     orders = "run"
+    banks_surplus = True
 
     def declare_share(self):
         return self.rng.choice([0.4, 0.55, 0.7, 0.85])
@@ -348,6 +356,7 @@ class Smuggler(Bot):
     def turn(self):
         p = self.p
         self.customs()
+        self.draw_bank()
         self.sell_into_boom()
         self.sell_all_good(threshold=0.95)
         self.repair()
@@ -358,7 +367,6 @@ class Smuggler(Bot):
                 self.act({"type": "protection"})
         self.maybe_ship(["clipper", "lorcha"], keep=40000)
         self.guns_up(keep=30000, max_per_ship=6)
-        self.banking(keep=40000)
         if self.chase_boom(goods_ok=["opium", "gold", "silk"]):
             return
         plan = self.plan(goods_ok=["opium", "gold", "silk"]) or self.plan()
@@ -453,6 +461,7 @@ class Admiral(Bot):
     """Guns first: big armed fleet, never pays tribute, sometimes skips protection."""
     name, style = "Dee", "gunboat admiral"
     orders = "fight"
+    banks_surplus = True
 
     def declare_share(self):
         return 0.9
@@ -460,6 +469,7 @@ class Admiral(Bot):
     def turn(self):
         p = self.p
         self.customs()
+        self.draw_bank()
         self.sell_into_boom()
         self.sell_all_good()
         self.repair()
@@ -470,7 +480,6 @@ class Admiral(Bot):
                 self.act({"type": "loan", "op": "borrow", "amount": 10000})
         self.guns_up(keep=8000)
         self.maybe_ship(["barque", "lorcha"], keep=15000)
-        self.banking(keep=50000)
         if self.chase_boom():
             return
         plan = self.plan()
