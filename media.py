@@ -1537,6 +1537,15 @@ class Jobs:
             self._save_locked()
         return found
 
+    def dismiss(self, job_id):
+        """Mark one failed job as dealt with, whether or not it could be redone. No file is touched."""
+        with self.lock:
+            job = next((j for j in self.jobs if j["id"] == job_id and is_failed(j)), None)
+            if job:
+                job["handled"] = "dismissed"
+                self._save_locked()
+        return bool(job)
+
     def redo_failed(self):
         """Queue again whatever each failed job did not make. Returns (jobs queued, pictures or clips asked for)."""
         found, items = self._take_failed("redone", False), 0
@@ -1556,7 +1565,7 @@ class Jobs:
 
     def command(self, body):
         """One entry point for the admin page:
-        {action: cancel_all|move|pause|resume|clear|redo_failed|dismiss_failed, job, to, lane}."""
+        {action: cancel_all|move|pause|resume|clear|redo_failed|dismiss_failed|dismiss, job, to, lane}."""
         act, lane = str(body.get("action") or ""), body.get("lane")
         if act == "cancel_all":
             n = self.cancel_all(lane)
@@ -1576,6 +1585,9 @@ class Jobs:
         if act == "dismiss_failed":
             n = len(self._take_failed("dismissed", True))
             return {"ok": True, "msg": "Dismissed {} job{} that could not be redone.".format(n, "" if n == 1 else "s")}
+        if act == "dismiss":
+            return {"ok": self.dismiss(str(body.get("job") or "")), "msg": "Dismissed.",
+                    "error": "That job is no longer listed as failed."}
         return {"ok": False, "error": "Unknown queue action."}
 
     # ----------------------------------------------------------- workers --

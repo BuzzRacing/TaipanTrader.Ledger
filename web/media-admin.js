@@ -1226,10 +1226,11 @@
       ${M.jobsFront ? `<button type="button" data-mljobspop="1">Close</button>` : ""}
       <span>Pictures run first, so they never wait behind a clip; the queue survives a restart.</span></div>`;
     const lanes = laneBlock("picture", "Pictures") + laneBlock("video", "Videos") || '<p class="help">Nothing waiting.</p>';
+    const unhandled = j => !j.handled && (j.status === "failed" || (j.status === "done" && j.failed));
     // Needs Attention opens the queue on the failed jobs, however far down the finished list they are.
-    const shown = M.jobsFailed ? finishedRows.filter(j => !j.handled && (j.status === "failed" || (j.status === "done" && j.failed))) : M.jobsOpen ? finishedRows.slice(0, 10) : [];
+    const shown = M.jobsFailed ? finishedRows.filter(unhandled) : M.jobsOpen ? finishedRows.slice(0, 10) : [];
     const toggle = finishedRows.length ? `<div class="ml-lane-h"><button type="button" class="link ml-jobs-toggle" data-mljobs="1">${M.jobsOpen ? "hide finished" : `show ${finishedRows.length} finished`}</button>${M.jobsOpen ? `<button type="button" class="link" data-mlq="clear|">clear</button>` : ""}</div>` : "";
-    const done = shown.length ? `<ul class="ml-jobs">${shown.map(j => `<li class="${e(j.status)}"><b>${e(subjectName(j.kind, j.subject))}</b> <span>${j.type === "video" ? "▶ " : ""}${j.done}/${j.count}${j.failed ? `, ${j.failed} failed` : ""} · ${e(j.status)}</span>${j.error ? `<small>${e(j.error)}</small>` : ""}</li>`).join("")}</ul>` : "";
+    const done = shown.length ? `<ul class="ml-jobs">${shown.map(j => `<li class="${e(j.status)}"><b>${e(subjectName(j.kind, j.subject))}</b> <span>${j.type === "video" ? "▶ " : ""}${j.done}/${j.count}${j.failed ? `, ${j.failed} failed` : ""} · ${e(j.status)}</span>${j.error ? `<small>${e(j.error)}</small>` : ""}${unhandled(j) ? `<i class="ml-jobbtns"><button type="button" title="Take this job off the failed list. No file is deleted." data-mlq="dismiss|${e(j.id)}">Dismiss</button></i>` : ""}</li>`).join("")}</ul>` : "";
     if (!M.jobsFailed) return top + lanes + toggle + done;
     return top + '<h3>Failed jobs</h3>' + (done || '<p class="help">No failed jobs left.</p>') + lanes + toggle;
   }
@@ -1725,7 +1726,7 @@
       const [act, arg] = d.mlq.split("|");
       if (act === "cancel_all" && !confirm("Stop every waiting and running job? The picture being painted right now finishes first.")) return;
       const body = { action: act === "top" || act === "up" || act === "down" ? "move" : act };
-      if (body.action === "move") { body.job = arg; body.to = act; } else if (arg) body.lane = arg;
+      if (body.action === "move") { body.job = arg; body.to = act; } else if (act === "dismiss") body.job = arg; else if (arg) body.lane = arg;
       const res = await api("media/queue", body);
       toast(res.ok ? res.msg : res.error, !res.ok);
       return load(true);
