@@ -161,49 +161,49 @@
    "scales": false
   },
   {
-   "worth": 10000,
+   "worth": 500000,
    "title": "Trader",
    "id": "trader",
-   "scales": false
+   "scales": true
   },
   {
-   "worth": 50000,
+   "worth": 2500000,
    "title": "Merchant",
    "id": "merchant",
-   "scales": false
+   "scales": true
   },
   {
-   "worth": 200000,
+   "worth": 10000000,
    "title": "Senior Merchant",
    "id": "senior_merchant",
-   "scales": false
+   "scales": true
   },
   {
-   "worth": 500000,
+   "worth": 37500000,
    "title": "Merchant Prince",
    "id": "merchant_prince",
-   "scales": false
+   "scales": true
   },
   {
-   "worth": 1000000,
+   "worth": 125000000,
    "title": "Taipan",
    "id": "taipan",
-   "scales": false
+   "scales": true
   },
   {
-   "worth": 20000000,
+   "worth": 375000000,
    "title": "Tai-Pan of the China Seas",
    "id": "tai_pan_china_seas",
    "scales": true
   },
   {
-   "worth": 120000000,
+   "worth": 1000000000,
    "title": "Merchant Lord",
    "id": "merchant_lord",
    "scales": true
   },
   {
-   "worth": 700000000,
+   "worth": 3500000000,
    "title": "Hong Master",
    "id": "hong_master",
    "scales": true
@@ -223,7 +223,8 @@
    "default_years": 10,
    "grace_seconds": 25,
    "rank_years": 10,
-   "late_ranks_v1": true
+   "late_ranks_v1": true,
+   "promotion_curve_v1": true
   },
   "start": {
    "cash": 7500,
@@ -289,7 +290,7 @@
    "tier1_to": 25000000,
    "tier2_rate": 0.005,
    "tier2_to": 100000000,
-   "tier3_rate": 0.0025,
+   "tier3_rate": 0.0015,
    "bills_from_bank": true,
    "loan_rate": 0.03,
    "loan_base": 5000,
@@ -326,7 +327,8 @@
    "remit_rob_max": 0.8,
    "remit_skim_chance": 0.15,
    "remit_skim_min": 0.02,
-   "remit_skim_max": 0.1
+   "remit_skim_max": 0.1,
+   "high_balance_v1": true
   },
   "fleet": {
    "max_fleet": 5,
@@ -412,7 +414,7 @@
    "seize_chance": 0.15,
    "seize_banned": 0.85,
    "seize_rep_relief": 0.002,
-   "fine_per_unit": 300,
+   "fine_share": 0.2,
    "rep_penalty": 15.0
   },
   "weather": {
@@ -845,39 +847,47 @@
   },
   "contracts": {
    "enabled": true,
-   "short_min": 3,
-   "short_max": 5,
-   "supply_months": 3,
-   "offer_months": 3,
-   "hold_share_short": 0.35,
-   "hold_share_year": 0.6,
+   "gap": 12,
+   "first_turn": 12,
+   "months": 4,
+   "hold_share": 0.2,
    "min_qty": 10,
-   "fee_share": 0.25,
-   "fee_share_year": 0.35,
-   "supply_mult": 1.5,
-   "shortage_at": 1.35,
-   "standing_short": 10,
-   "standing_year": 25,
-   "standing_fee": 0.0015,
-   "rep_short": 3.0,
-   "rep_year": 8.0,
-   "fee_wealth": true,
-   "job_scale": true,
-   "job_ref": 5000000,
-   "job_exp": 0.5,
-   "job_max": 10.0,
-   "job_cap_short": 0.35,
-   "job_cap_year": 0.6,
-   "job_one_hold": true,
-   "fee_cap_share": 1.0,
-   "perks": true,
+   "cost_cap": 0.25,
+   "kind_prize": 0.06666666666666667,
+   "silver_prize": 0.26666666666666666,
+   "high_prize": 0.3333333333333333,
+   "snub_rep": 15.0,
    "perk_tax_months": 6,
    "perk_protect_months": 6,
    "perk_share": true,
-   "perk_short_months": 3,
-   "notify": true,
-   "notify_worth": 0.08,
-   "notify_gap": 6
+   "revenge": true,
+   "revenge_min": 1,
+   "revenge_max": 2,
+   "revenge_standing": 15.0,
+   "rob_min": 0.1,
+   "rob_max": 0.25,
+   "seize_share": 0.25,
+   "gouge_mult": 4.0,
+   "jail_months": 1,
+   "w_standing": 25.0,
+   "w_robbery": 25.0,
+   "w_seizure": 20.0,
+   "w_gouge": 25.0,
+   "w_jail": 5.0,
+   "w_fire": 15.0,
+   "w_loan": 15.0,
+   "w_shakedown": 15.0,
+   "w_pirates": 15.0,
+   "w_protection": 10.0,
+   "w_shipyard": 10.0,
+   "w_guns": 10.0,
+   "fire_share": 0.33,
+   "loan_share": 0.25,
+   "dues_mult": 5.0,
+   "dues_worth": 0.05,
+   "yard_mult": 3.0,
+   "yard_months": 3,
+   "guns_share": 0.25
   },
   "counter": {
    "enabled": false,
@@ -979,6 +989,7 @@
     "officer_saigon",
     "officer_shanghai",
     "officer_singapore",
+    "port_mayors_3",
     "teller_drowned",
     "teller_tavern",
     "teller_temple",
@@ -1048,7 +1059,7 @@
    "beaten": 3.0,
    "dump": 2.0,
    "dump_below": 0.6,
-   "contract_missed": 0.0,
+   "contract_missed": 10.0,
    "pay_correct": 1.0,
    "pay_more": 3.0,
    "pay_more_at": 1.1,
@@ -1801,6 +1812,8 @@
     "face": "black hair under a black Parsi topi, composed and sharp-eyed",
     "home": "the pirate first mate on a schooner quarterdeck in Hong Kong harbour at dusk, black logbook under one arm, brass chronometer in her hand",
     "light": "low gold dusk light, warm soft focus, fine film grain",
+    "expression": "",
+    "style": "",
     "pose": "",
     "wide": "alone at the helm of the schooner as a typhoon front glows crimson behind her, brass instruments gleaming, the lights of Hong Kong spread far below",
     "clean": "lacquer-black frock coat buttoned over an ivory high-collared blouse, oxblood sash, black Parsi topi",
@@ -1812,7 +1825,8 @@
     "boudoir": "lacquer-black frock coat buttoned over an ivory high-collared blouse, oxblood sash, black Parsi topi",
     "topless": "lacquer-black frock coat buttoned over an ivory high-collared blouse, oxblood sash, black Parsi topi",
     "nude": "lacquer-black frock coat buttoned over an ivory high-collared blouse, oxblood sash, black Parsi topi",
-    "battle": "a long lacquer-black frock coat buttoned over an ivory high-collared blouse, oxblood sash, black tricorn, dark trousers and tall boots, a smoking flintlock pistol held low in one hand"
+    "battle": "a long lacquer-black frock coat buttoned over an ivory high-collared blouse, oxblood sash, black tricorn, dark trousers and tall boots, a smoking flintlock pistol held low in one hand",
+    "props": []
    }
   },
   "bosun": {
@@ -1845,8 +1859,10 @@
    "look": {
     "heritage": "Irish man",
     "face": "red beard and wild red hair, powder smudges on his face",
-    "home": "broad-shouldered pirate bosun and master gunner beside a smoking brass cannon, red beard and wild red hair, powder smudges on his face and forearms, coil of slow match in one hand, fierce laughing grin",
+    "home": "broad-shouldered pirate bosun and master gunner beside a smoking brass cannon, red beard and wild red hair, powder smudges on his face and forearms, coil of slow match in one hand",
     "light": "hard orange gun-flash from one side, smoke haze, high contrast",
+    "expression": "fierce laughing grin",
+    "style": "",
     "pose": "",
     "wide": "alone in a smoke-filled gun deck framed by a blazing broadside, rows of brass cannon firing, sparks and embers drifting past him",
     "clean": "tobacco-leather waistcoat buttoned over a linen shirt, oxblood sash, sleeves rolled, leather gun belt",
@@ -1858,7 +1874,8 @@
     "boudoir": "tobacco-leather waistcoat buttoned over a linen shirt, oxblood sash, sleeves rolled, leather gun belt",
     "topless": "tobacco-leather waistcoat buttoned over a linen shirt, oxblood sash, sleeves rolled, leather gun belt",
     "nude": "tobacco-leather waistcoat buttoned over a linen shirt, oxblood sash, sleeves rolled, leather gun belt",
-    "battle": "a tobacco-leather waistcoat buttoned over a linen shirt with rolled sleeves, leather breeches and boots, a cutlass over his shoulder and a burning slow match in his fist, powder smudges"
+    "battle": "a tobacco-leather waistcoat buttoned over a linen shirt with rolled sleeves, leather breeches and boots, a cutlass over his shoulder and a burning slow match in his fist, powder smudges",
+    "props": []
    }
   },
   "lender": {
@@ -1891,8 +1908,10 @@
    "look": {
     "heritage": "Cantonese woman",
     "face": "elegant silver hair, a faint knowing smile",
-    "home": "the silver-haired Silver Queen of Hong Kong behind a rosewood desk in a lamplit counting house, abacus, silver dollars and ledgers before her, a faint knowing smile",
+    "home": "the silver-haired Silver Queen of Hong Kong behind a rosewood desk in a lamplit counting house, abacus, silver dollars and ledgers before her",
     "light": "warm lamplight with a soft glow, rich amber shadows, velvet depth",
+    "expression": "a faint knowing smile",
+    "style": "",
     "pose": "",
     "wide": "enthroned behind a vast rosewood desk in a grand lamplit counting house, mountains of silver dollars and towering ledger shelves rising into shadow behind her",
     "clean": "dark Qing-era silk jacket with a high mandarin collar and imperial-jade fastenings",
@@ -1904,7 +1923,8 @@
     "boudoir": "dark Qing-era silk jacket with a high mandarin collar and imperial-jade fastenings",
     "topless": "dark Qing-era silk jacket with a high mandarin collar and imperial-jade fastenings",
     "nude": "dark Qing-era silk jacket with a high mandarin collar and imperial-jade fastenings",
-    "battle": ""
+    "battle": "",
+    "props": []
    }
   },
   "pirate": {
@@ -1937,8 +1957,10 @@
    "look": {
     "heritage": "Cantonese woman",
     "face": "elaborate pinned black hair with a white peony, utterly calm",
-    "home": "the Pirate Queen of the South China Sea on the stern deck of a great war junk at night, elaborate pinned hair, a single white peony on the rail, cold and utterly calm",
+    "home": "the Pirate Queen of the South China Sea on the stern deck of a great war junk at night, elaborate pinned hair, a single white peony on the rail",
     "light": "lantern light from below, deep blue night, a rim of silver moon",
+    "expression": "cold and utterly calm",
+    "style": "",
     "pose": "",
     "wide": "alone on the stern of her flagship at the head of a night fleet of black-sailed war junks, lanterns stretching to the horizon, a storm breaking behind her",
     "clean": "dark quilted silk robe closed over sculpted leather armour, high collar, oxblood sash",
@@ -1950,7 +1972,8 @@
     "boudoir": "dark quilted silk robe closed over sculpted leather armour, high collar, oxblood sash",
     "topless": "dark quilted silk robe closed over sculpted leather armour, high collar, oxblood sash",
     "nude": "dark quilted silk robe closed over sculpted leather armour, high collar, oxblood sash",
-    "battle": ""
+    "battle": "",
+    "props": []
    }
   },
   "agent": {
@@ -1983,8 +2006,10 @@
    "look": {
     "heritage": "Macanese-Chinese woman",
     "face": "glossy black hair, a knowing half-smile",
-    "home": "the pirate queen's dangerously glamorous agent seated in a lacquered tea house on the Hong Kong waterfront, small ivory coin balance before her, red silk protection token between two fingers, commanding pose and knowing half-smile",
+    "home": "the pirate queen's dangerously glamorous agent seated in a lacquered tea house on the Hong Kong waterfront, small ivory coin balance before her, red silk protection token between two fingers",
     "light": "red paper-lantern glow, warm smoky haze, soft shadows",
+    "expression": "commanding pose and knowing half-smile",
+    "style": "",
     "pose": "",
     "wide": "alone in a grand lantern-hung tea house above the Praya at night, red silk banners cascading, the harbour glittering through open screens",
     "clean": "fitted oxblood Qing-era silk jacket with sheer sleeves over a high-necked under-blouse, gold hairpins",
@@ -1996,7 +2021,8 @@
     "boudoir": "fitted oxblood Qing-era silk jacket with sheer sleeves over a high-necked under-blouse, gold hairpins",
     "topless": "fitted oxblood Qing-era silk jacket with sheer sleeves over a high-necked under-blouse, gold hairpins",
     "nude": "fitted oxblood Qing-era silk jacket with sheer sleeves over a high-necked under-blouse, gold hairpins",
-    "battle": ""
+    "battle": "",
+    "props": []
    }
   },
   "banker": {
@@ -2029,8 +2055,10 @@
    "look": {
     "heritage": "Scottish man",
     "face": "tall and lean, steel spectacles, neat auburn side-whiskers going grey",
-    "home": "tall, lean chief cashier behind a brass teller's grille in a Hong Kong bank, steel spectacles, neat auburn side-whiskers going grey, leather gloves, silver dollars and a ledger before him, cool appraising gaze",
+    "home": "tall, lean chief cashier behind a brass teller's grille in a Hong Kong bank, steel spectacles, neat auburn side-whiskers going grey, leather gloves, silver dollars and a ledger before him",
     "light": "cool green banker's-lamp light against warm brass, crisp and glossy",
+    "expression": "cool appraising gaze",
+    "style": "",
     "pose": "",
     "wide": "alone at the heart of the great vault hall, walls of iron safes and brass grilles receding into shadow, shafts of gaslight falling on him",
     "clean": "severe lacquer-black frock coat over a burgundy silk waistcoat, high white collar and black cravat",
@@ -2042,7 +2070,8 @@
     "boudoir": "severe lacquer-black frock coat over a burgundy silk waistcoat, high white collar and black cravat",
     "topless": "severe lacquer-black frock coat over a burgundy silk waistcoat, high white collar and black cravat",
     "nude": "severe lacquer-black frock coat over a burgundy silk waistcoat, high white collar and black cravat",
-    "battle": "a severe black leather greatcoat over a burgundy silk waistcoat and high white collar, leather gloves, spectacles, dark trousers and boots, a pistol raised beside his shoulder"
+    "battle": "a severe black leather greatcoat over a burgundy silk waistcoat and high white collar, leather gloves, spectacles, dark trousers and boots, a pistol raised beside his shoulder",
+    "props": []
    }
   },
   "comprador": {
@@ -2075,8 +2104,10 @@
    "look": {
     "heritage": "Cantonese man",
     "face": "stout, a round shrewd face, thin moustache and long queue",
-    "home": "stout, prosperous comprador in a busy godown of tea chests and silk bales, round shrewd face, thin moustache, long queue, abacus under one arm and writing brush in hand, confident appraising look",
+    "home": "stout, prosperous comprador in a busy godown of tea chests and silk bales, round shrewd face, thin moustache, long queue, abacus under one arm and writing brush in hand",
     "light": "sticky golden tropical light through shutters, glossy skin, soft focus",
+    "expression": "confident appraising look",
+    "style": "",
     "pose": "",
     "wide": "alone in a cathedral of silk bales and tea chests in a vast godown, shafts of golden light pouring through high shutters",
     "clean": "storm-blue Qing-era silk changshan with jade buttons, black silk skullcap, jade ring",
@@ -2088,7 +2119,8 @@
     "boudoir": "storm-blue Qing-era silk changshan with jade buttons, black silk skullcap, jade ring",
     "topless": "storm-blue Qing-era silk changshan with jade buttons, black silk skullcap, jade ring",
     "nude": "storm-blue Qing-era silk changshan with jade buttons, black silk skullcap, jade ring",
-    "battle": "a storm-blue Qing-era jacket with jade fastenings buttoned to the collar, dark silk trousers and boots, a long musket held across his hips"
+    "battle": "a storm-blue Qing-era jacket with jade fastenings buttoned to the collar, dark silk trousers and boots, a long musket held across his hips",
+    "props": []
    }
   },
   "shipwright": {
@@ -2121,8 +2153,10 @@
    "look": {
     "heritage": "Cantonese man",
     "face": "muscular and sun-browned, grey-streaked hair tied back",
-    "home": "muscular master shipwright beside a half-built junk hull, adze on one shoulder, sawdust on sun-browned forearms, grey-streaked hair tied back, weathered hands on teak, proud gruff smile",
+    "home": "muscular master shipwright beside a half-built junk hull, adze on one shoulder, sawdust on sun-browned forearms, grey-streaked hair tied back, weathered hands on teak",
     "light": "late sun through the unfinished ribs of the hull, warm shafts, gentle haze",
+    "expression": "proud gruff smile",
+    "style": "",
     "pose": "",
     "wide": "alone before a towering half-built junk on the slip at sunset, ribs of timber soaring above him, sparks and sawdust glowing in the light",
     "clean": "linen shirt buttoned with sleeves rolled, a leather work apron over it, cloth wrapped at the wrists",
@@ -2134,7 +2168,8 @@
     "boudoir": "linen shirt buttoned with sleeves rolled, a leather work apron over it, cloth wrapped at the wrists",
     "topless": "linen shirt buttoned with sleeves rolled, a leather work apron over it, cloth wrapped at the wrists",
     "nude": "linen shirt buttoned with sleeves rolled, a leather work apron over it, cloth wrapped at the wrists",
-    "battle": ""
+    "battle": "",
+    "props": []
    }
   },
   "customs": {
@@ -2167,8 +2202,10 @@
    "look": {
     "heritage": "English man",
     "face": "tall and powerfully built, close-cropped fair hair and a clipped moustache",
-    "home": "tall and powerfully built, close-cropped fair hair and a clipped moustache, fierce customs inspector on a crowded Shanghai wharf, pith helmet under one arm, manifest clipboard and boarding pistol, crates opened behind him, stern glare",
+    "home": "tall and powerfully built, close-cropped fair hair and a clipped moustache, fierce customs inspector on a crowded Shanghai wharf, pith helmet under one arm, manifest clipboard and boarding pistol, crates opened behind him",
     "light": "hard morning wharf light, crisp shadows, glossy highlights",
+    "expression": "stern glare",
+    "style": "",
     "pose": "",
     "wide": "alone on the Bund wharf steps at dawn above a harbour full of ships, flags snapping, a mountain of seized crates at his feet",
     "clean": "storm-blue uniform coat with brass buttons fastened to the collar, white cross-belt",
@@ -2180,7 +2217,8 @@
     "boudoir": "storm-blue uniform coat with brass buttons fastened to the collar, white cross-belt",
     "topless": "storm-blue uniform coat with brass buttons fastened to the collar, white cross-belt",
     "nude": "storm-blue uniform coat with brass buttons fastened to the collar, white cross-belt",
-    "battle": ""
+    "battle": "",
+    "props": []
    }
   },
   "crier": {
@@ -2213,8 +2251,10 @@
    "look": {
     "heritage": "English man",
     "face": "wiry, tousled auburn hair under a battered cocked hat, ink on his fingers",
-    "home": "wiry, grinning news crier on the Hong Kong waterfront, holding a fresh broadsheet and brass handbell, ink on his fingers, tousled auburn hair under a battered cocked hat, one boot on a bollard, mid-call",
+    "home": "wiry, grinning news crier on the Hong Kong waterfront, holding a fresh broadsheet and brass handbell, ink on his fingers, tousled auburn hair under a battered cocked hat, one boot on a bollard",
     "light": "bright cheeky harbour sunshine, sparkle on the water, high-key and playful",
+    "expression": "mid-call",
+    "style": "",
     "pose": "",
     "wide": "high in the rigging above the Hong Kong waterfront at golden hour, broadsheets fluttering down around him like confetti",
     "clean": "short tobacco-leather jacket over a striped shirt and neckerchief, oxblood trousers tucked into boots",
@@ -2226,7 +2266,8 @@
     "boudoir": "short tobacco-leather jacket over a striped shirt and neckerchief, oxblood trousers tucked into boots",
     "topless": "short tobacco-leather jacket over a striped shirt and neckerchief, oxblood trousers tucked into boots",
     "nude": "short tobacco-leather jacket over a striped shirt and neckerchief, oxblood trousers tucked into boots",
-    "battle": ""
+    "battle": "",
+    "props": []
    }
   },
   "bookmaker": {
@@ -2259,8 +2300,10 @@
    "look": {
     "heritage": "Macanese woman",
     "face": "glossy black hair pinned with a gold fan comb",
-    "home": "the bookmaker of the Golden Fan, leaning over a lacquered fan-tan table with one ringed hand on a gold-and-jade abacus, a chalked odds board behind her, glossy black hair pinned with a gold fan comb, amused gaze straight into the camera",
+    "home": "the bookmaker of the Golden Fan, leaning over a lacquered fan-tan table with one ringed hand on a gold-and-jade abacus, a chalked odds board behind her, glossy black hair pinned with a gold fan comb",
     "light": "green baize glow with warm lantern smoke, casino chiaroscuro, glossy highlights",
+    "expression": "amused gaze straight into the camera",
+    "style": "",
     "pose": "",
     "wide": "alone at the head of a grand fan-tan hall, green baize tables stretching away, chandeliers and lantern smoke, a towering odds board blazing behind her",
     "clean": "black silk cheongsam-cut gown with oxblood and gold embroidery and a high mandarin collar, jade drop earrings",
@@ -2272,7 +2315,8 @@
     "boudoir": "black silk cheongsam-cut gown with oxblood and gold embroidery and a high mandarin collar, jade drop earrings",
     "topless": "black silk cheongsam-cut gown with oxblood and gold embroidery and a high mandarin collar, jade drop earrings",
     "nude": "black silk cheongsam-cut gown with oxblood and gold embroidery and a high mandarin collar, jade drop earrings",
-    "battle": ""
+    "battle": "",
+    "props": []
    }
   },
   "mayor": {
@@ -2305,8 +2349,10 @@
    "look": {
     "heritage": "Black Swahili woman from Zanzibar",
     "face": "tall, stately and commanding, deep brown skin, hair wrapped high in an oxblood silk headwrap, heavy gold hoops",
-    "home": "tall, full-figured and commanding, deep brown skin, hair wrapped high in an oxblood silk headwrap with heavy gold hoops, the Mayor of a treaty port behind a teak harbour-office desk, ledger and iron strongbox before her, gold chain of office, harbour lanterns through the window, cool appraising smile",
+    "home": "tall, full-figured and commanding, deep brown skin, hair wrapped high in an oxblood silk headwrap with heavy gold hoops, the Mayor of a treaty port behind a teak harbour-office desk, ledger and iron strongbox before her, gold chain of office, harbour lanterns through the window",
     "light": "warm harbour dusk through the window, gold rim light, regal and unhurried",
+    "expression": "cool appraising smile",
+    "style": "",
     "pose": "",
     "wide": "alone at the great window of the harbour office at dusk, the whole port and its fleet glittering below, the chain of office catching the light",
     "clean": "fitted pirate frock coat buttoned over a high-necked blouse, the gold chain of office across her chest",
@@ -2318,7 +2364,8 @@
     "boudoir": "fitted pirate frock coat buttoned over a high-necked blouse, the gold chain of office across her chest",
     "topless": "fitted pirate frock coat buttoned over a high-necked blouse, the gold chain of office across her chest",
     "nude": "fitted pirate frock coat buttoned over a high-necked blouse, the gold chain of office across her chest",
-    "battle": ""
+    "battle": "",
+    "props": []
    }
   },
   "taxlady": {
@@ -2351,8 +2398,10 @@
    "look": {
     "heritage": "English woman",
     "face": "dark hair pinned up with spectacles pushed into it",
-    "home": "Mrs. Evelyn Marlowe, the widowed Registrar of the Port of Hong Kong at a harbour-office desk on a foggy wharf, dark hair pinned up with spectacles pushed up into it, open ledger and a jade-topped pencil, conspiratorial half-smile",
+    "home": "Mrs. Evelyn Marlowe, the widowed Registrar of the Port of Hong Kong at a harbour-office desk on a foggy wharf, dark hair pinned up with spectacles pushed up into it, open ledger and a jade-topped pencil",
     "light": "soft fog-diffused window light, pearly and intimate, gentle shadows",
+    "expression": "conspiratorial half-smile",
+    "style": "",
     "pose": "",
     "wide": "alone on the harbour-office steps in rolling fog, a great ledger open in her arms, ship lanterns glowing like stars through the mist",
     "clean": "black coat buttoned over an oxblood high-collared blouse, a ribbon at her throat",
@@ -2364,7 +2413,8 @@
     "boudoir": "black coat buttoned over an oxblood high-collared blouse, a ribbon at her throat",
     "topless": "black coat buttoned over an oxblood high-collared blouse, a ribbon at her throat",
     "nude": "black coat buttoned over an oxblood high-collared blouse, a ribbon at her throat",
-    "battle": ""
+    "battle": "",
+    "props": []
    }
   },
   "officer_singapore": {
@@ -2399,6 +2449,8 @@
     "face": "portly and genial, thinning sandy hair",
     "home": "portly and genial with thinning sandy hair, the languid Port Authority officer of Singapore lounging in a rattan chair on a shaded colonial wharf-office veranda, a glass of lime cordial in one hand and a customs stamp dangling forgotten from the other, ceiling fan and palms, heavy-lidded amused gaze",
     "light": "hot dappled veranda light through palms, hazy and honeyed",
+    "expression": "",
+    "style": "",
     "pose": "",
     "wide": "alone on a vast colonial veranda at sunset, palms and the Singapore roads blazing orange beyond the balustrade",
     "clean": "rumpled white linen suit with a loosened cravat and a straw boater",
@@ -2410,7 +2462,8 @@
     "boudoir": "rumpled white linen suit with a loosened cravat and a straw boater",
     "topless": "rumpled white linen suit with a loosened cravat and a straw boater",
     "nude": "rumpled white linen suit with a loosened cravat and a straw boater",
-    "battle": ""
+    "battle": "",
+    "props": []
    }
   },
   "officer_manila": {
@@ -2443,8 +2496,10 @@
    "look": {
     "heritage": "Spanish-Filipina woman",
     "face": "black hair under a black lace mantilla",
-    "home": "the charming Port Authority officer of Manila in a carved narra-wood customs office, fan of Manila embroidery in one hand, ivory customs seal in the other, bales of silk behind her, inviting smile and hungry eyes",
+    "home": "the charming Port Authority officer of Manila in a carved narra-wood customs office, fan of Manila embroidery in one hand, ivory customs seal in the other, bales of silk behind her",
     "light": "warm candlelight on carved wood, golden and soft, lace shadows across her skin",
+    "expression": "inviting smile and hungry eyes",
+    "style": "",
     "pose": "",
     "wide": "alone in a grand narra-wood customs hall under hanging lanterns, mountains of silk bales and porcelain lit gold around her",
     "clean": "black lace mantilla gown with a high neckline and a crimson silk sash",
@@ -2456,7 +2511,8 @@
     "boudoir": "black lace mantilla gown with a high neckline and a crimson silk sash",
     "topless": "black lace mantilla gown with a high neckline and a crimson silk sash",
     "nude": "black lace mantilla gown with a high neckline and a crimson silk sash",
-    "battle": ""
+    "battle": "",
+    "props": []
    }
   },
   "officer_saigon": {
@@ -2489,8 +2545,10 @@
    "look": {
     "heritage": "French woman",
     "face": "chestnut hair loosely pinned, a teasing sidelong smile",
-    "home": "the mercurial colonial Port Authority officer of Saigon reclining on a chaise in a shuttered customs house, a glass of absinthe and a gold coin on the table beside an open ledger, a teasing sidelong smile",
+    "home": "the mercurial colonial Port Authority officer of Saigon reclining on a chaise in a shuttered customs house, a glass of absinthe and a gold coin on the table beside an open ledger",
     "light": "slatted tropical light striping her skin, warm and humid, soft shutter shadows",
+    "expression": "a teasing sidelong smile",
+    "style": "",
     "pose": "",
     "wide": "alone on a chaise in a vast shuttered customs hall, bars of tropical light slicing across the floor, ceiling fans turning slowly overhead",
     "clean": "violet silk day dress with a high neckline and a tricolour sash",
@@ -2502,7 +2560,8 @@
     "boudoir": "violet silk day dress with a high neckline and a tricolour sash",
     "topless": "violet silk day dress with a high neckline and a tricolour sash",
     "nude": "violet silk day dress with a high neckline and a tricolour sash",
-    "battle": ""
+    "battle": "",
+    "props": []
    }
   },
   "officer_nagasaki": {
@@ -2535,8 +2594,10 @@
    "look": {
     "heritage": "Japanese man",
     "face": "slender and composed, hair in a neat topknot",
-    "home": "slender and composed, hair in a neat topknot, the ledger-keeper of the Dejima customs house in Nagasaki at a low lacquered desk with brush, abacus and open ledger, calm unblinking gaze",
+    "home": "slender and composed, hair in a neat topknot, the ledger-keeper of the Dejima customs house in Nagasaki at a low lacquered desk with brush, abacus and open ledger",
     "light": "soft paper-lantern glow, pale and quiet, delicate shadows",
+    "expression": "calm unblinking gaze",
+    "style": "",
     "pose": "",
     "wide": "alone on a tatami platform in a lantern-lit hall above Dejima bay, paper screens glowing, mist drifting over the water beyond",
     "clean": "deep indigo silk kimono and hakama, neatly worn",
@@ -2548,7 +2609,8 @@
     "boudoir": "deep indigo silk kimono and hakama, neatly worn",
     "topless": "deep indigo silk kimono and hakama, neatly worn",
     "nude": "deep indigo silk kimono and hakama, neatly worn",
-    "battle": ""
+    "battle": "",
+    "props": []
    }
   },
   "officer_foochow": {
@@ -2581,8 +2643,10 @@
    "look": {
     "heritage": "Chinese woman",
     "face": "jade pins in her black hair, a slow knowing smile",
-    "home": "the Port Authority officer of Foochow serving tea in a customs house hung with tea-chest labels, jade pins in her black hair, a steaming clay teapot tilted in her hand, a slow knowing smile",
+    "home": "the Port Authority officer of Foochow serving tea in a customs house hung with tea-chest labels, jade pins in her black hair, a steaming clay teapot tilted in her hand",
     "light": "soft river light through lattice, pearly green, dreamy and warm",
+    "expression": "a slow knowing smile",
+    "style": "",
     "pose": "",
     "wide": "alone in a tea-house hall hung with tea-chest banners, river mist and green hills glowing through carved lattice behind her",
     "clean": "jade-green silk qipao buttoned to the collar",
@@ -2594,7 +2658,8 @@
     "boudoir": "jade-green silk qipao buttoned to the collar",
     "topless": "jade-green silk qipao buttoned to the collar",
     "nude": "jade-green silk qipao buttoned to the collar",
-    "battle": ""
+    "battle": "",
+    "props": []
    }
   },
   "officer_shanghai": {
@@ -2627,8 +2692,10 @@
    "look": {
     "heritage": "Ningbo Chinese man",
     "face": "imposing and broad, shaven forehead and a long queue",
-    "home": "imposing and broad, shaven forehead and long queue, the collector of the Bund behind a carved desk, clerks waiting, the Shanghai riverfront behind him, commanding amused gaze",
+    "home": "imposing and broad, shaven forehead and long queue, the collector of the Bund behind a carved desk, clerks waiting, the Shanghai riverfront behind him",
     "light": "crisp Bund morning light, bright and glossy, crisp rim light on his hair",
+    "expression": "commanding amused gaze",
+    "style": "",
     "pose": "",
     "wide": "alone on the Bund customs house steps at dawn, the whole skyline of ships and godowns stretched behind him, brocade banners snapping",
     "clean": "fitted oxblood brocade magua jacket over a black silk robe, mandarin hat with a coral button",
@@ -2640,7 +2707,8 @@
     "boudoir": "fitted oxblood brocade magua jacket over a black silk robe, mandarin hat with a coral button",
     "topless": "fitted oxblood brocade magua jacket over a black silk robe, mandarin hat with a coral button",
     "nude": "fitted oxblood brocade magua jacket over a black silk robe, mandarin hat with a coral button",
-    "battle": ""
+    "battle": "",
+    "props": []
    }
   },
   "officer_bangkok": {
@@ -2673,8 +2741,10 @@
    "look": {
     "heritage": "Siamese man",
     "face": "dignified, close-cropped greying hair",
-    "home": "dignified court official with close-cropped greying hair, keeper of the King's river tolls at Bangkok in a teak pavilion over the Chao Phraya, jasmine garland in hand, gracious steady gaze",
+    "home": "dignified court official with close-cropped greying hair, keeper of the King's river tolls at Bangkok in a teak pavilion over the Chao Phraya, jasmine garland in hand",
     "light": "warm river-reflected light on gold leaf, glowing and serene",
+    "expression": "gracious steady gaze",
+    "style": "",
     "pose": "",
     "wide": "alone in a gilded river pavilion at golden hour, temple spires and royal barges glowing on the river behind him",
     "clean": "gold-threaded silk raj pattern jacket buttoned high over a silk chong kraben",
@@ -2686,7 +2756,8 @@
     "boudoir": "gold-threaded silk raj pattern jacket buttoned high over a silk chong kraben",
     "topless": "gold-threaded silk raj pattern jacket buttoned high over a silk chong kraben",
     "nude": "gold-threaded silk raj pattern jacket buttoned high over a silk chong kraben",
-    "battle": ""
+    "battle": "",
+    "props": []
    }
   },
   "officer_batavia": {
@@ -2719,8 +2790,10 @@
    "look": {
     "heritage": "Dutch woman",
     "face": "pale blonde hair pinned tight, spectacles low on her nose",
-    "home": "the strict Port Authority officer of Batavia in a whitewashed VOC customs hall, a long brass ruler resting across an open ledger, spectacles low on her nose, pale blonde hair pinned tight, a stern stare with a flicker of dry amusement",
+    "home": "the strict Port Authority officer of Batavia in a whitewashed VOC customs hall, a long brass ruler resting across an open ledger, spectacles low on her nose, pale blonde hair pinned tight",
     "light": "cool whitewashed hall light with a warm hard accent, crisp and glossy",
+    "expression": "a stern stare with a flicker of dry amusement",
+    "style": "",
     "pose": "",
     "wide": "alone at the head of a whitewashed VOC hall of columns and ledgers, long shafts of cold light and a wall of iron strongboxes behind her",
     "clean": "severe black lace-collared gown buttoned to the throat, long black gloves",
@@ -2732,7 +2805,8 @@
     "boudoir": "severe black lace-collared gown buttoned to the throat, long black gloves",
     "topless": "severe black lace-collared gown buttoned to the throat, long black gloves",
     "nude": "severe black lace-collared gown buttoned to the throat, long black gloves",
-    "battle": ""
+    "battle": "",
+    "props": []
    }
   },
   "officer_calcutta": {
@@ -2765,8 +2839,10 @@
    "look": {
     "heritage": "English man",
     "face": "sleek and silver-haired with a waxed moustache",
-    "home": "sleek and silver-haired with a waxed moustache, the collector of the port of Calcutta at a vast mahogany desk in a hall of pillars, punkahs swaying, strongboxes behind him, sweet poisonous smile",
+    "home": "sleek and silver-haired with a waxed moustache, the collector of the port of Calcutta at a vast mahogany desk in a hall of pillars, punkahs swaying, strongboxes behind him",
     "light": "swaying punkah shadows, deep plum and gold, luxurious and slow",
+    "expression": "sweet poisonous smile",
+    "style": "",
     "pose": "",
     "wide": "alone at a vast mahogany desk in a Strand Road hall of pillars, punkahs swaying, a wall of open strongboxes and rubies glittering behind him",
     "clean": "midnight-purple frock coat over a silk waistcoat, ruby tie pin, white gloves",
@@ -2778,7 +2854,8 @@
     "boudoir": "midnight-purple frock coat over a silk waistcoat, ruby tie pin, white gloves",
     "topless": "midnight-purple frock coat over a silk waistcoat, ruby tie pin, white gloves",
     "nude": "midnight-purple frock coat over a silk waistcoat, ruby tie pin, white gloves",
-    "battle": ""
+    "battle": "",
+    "props": []
    }
   },
   "officer_hongkong": {
@@ -2811,8 +2888,10 @@
    "look": {
     "heritage": "Portuguese woman",
     "face": "dark wavy hair, a gold crucifix, a slow dangerous smile",
-    "home": "the Port Authority officer of Hong Kong on a crowded Victoria Harbour wharf, a gold crucifix and a dagger at her hip, leaning over a customs desk with a manifest upside down before her, a slow dangerous smile",
+    "home": "the Port Authority officer of Hong Kong on a crowded Victoria Harbour wharf, a gold crucifix and a dagger at her hip, leaning over a customs desk with a manifest upside down before her",
     "light": "bright harbour glare with warm reflected water-light, glossy and bold",
+    "expression": "a slow dangerous smile",
+    "style": "",
     "pose": "",
     "wide": "alone on a crowded Victoria Harbour quay at golden hour, lorchas and junks packed behind her, the Peak glowing in the haze",
     "clean": "wine-red silk jacket buttoned over a black lace blouse",
@@ -2824,7 +2903,8 @@
     "boudoir": "wine-red silk jacket buttoned over a black lace blouse",
     "topless": "wine-red silk jacket buttoned over a black lace blouse",
     "nude": "wine-red silk jacket buttoned over a black lace blouse",
-    "battle": ""
+    "battle": "",
+    "props": []
    }
   },
   "warden_hongkong": {
@@ -2857,8 +2937,10 @@
    "look": {
     "heritage": "English man",
     "face": "tall and grizzled, iron-grey mutton-chop whiskers",
-    "home": "tall, broad-shouldered and grizzled with iron-grey mutton-chop whiskers, the governor of Victoria Gaol in Hong Kong in 1860, standing at an open iron cell door with one hand on the bars and a great ring of brass keys at his belt, lamplight on whitewashed stone, a dry, knowing half-smile",
+    "home": "tall, broad-shouldered and grizzled with iron-grey mutton-chop whiskers, the governor of Victoria Gaol in Hong Kong in 1860, standing at an open iron cell door with one hand on the bars and a great ring of brass keys at his belt, lamplight on whitewashed stone, a dry",
     "light": "lamplight on whitewashed stone, cold grey-gold, striped with shadows of bars",
+    "expression": "knowing half-smile",
+    "style": "",
     "pose": "",
     "wide": "alone in the long whitewashed corridor of Victoria Gaol, tiers of iron cell doors receding into lamplit shadow, the great key ring raised in one hand",
     "clean": "dark blue gaoler's frock coat buttoned to the collar, wide leather belt",
@@ -2870,7 +2952,8 @@
     "boudoir": "dark blue gaoler's frock coat buttoned to the collar, wide leather belt",
     "topless": "dark blue gaoler's frock coat buttoned to the collar, wide leather belt",
     "nude": "dark blue gaoler's frock coat buttoned to the collar, wide leather belt",
-    "battle": ""
+    "battle": "",
+    "props": []
    }
   },
   "warden_singapore": {
@@ -2903,8 +2986,10 @@
    "look": {
     "heritage": "English woman",
     "face": "slim, sun-browned, chestnut curls under a tipped-back pith helmet",
-    "home": "Miss Rosalind Pell, slim with sun-browned skin and chestnut curls pinned up loosely, the keeper of the Pearl's Hill lock-up in Singapore leaning against barred teak doors, a pith helmet tipped back, a ring of keys twirled on one finger, a bright teasing smile, playful and in charge",
+    "home": "Miss Rosalind Pell, slim with sun-browned skin and chestnut curls pinned up loosely, the keeper of the Pearl's Hill lock-up in Singapore leaning against barred teak doors, a pith helmet tipped back, a ring of keys twirled on one finger",
     "light": "slatted tropical sunlight striping skin and teak, bright and warm",
+    "expression": "a bright teasing smile, playful and in charge",
+    "style": "",
     "pose": "",
     "wide": "alone before the great barred teak doors of the Pearl's Hill lock-up at noon, hard stripes of tropical sun cutting through the slats, a ring of keys spinning in one hand",
     "clean": "crisp white linen officer's tunic buttoned to the collar, pith helmet, key ring at her belt",
@@ -2916,7 +3001,8 @@
     "boudoir": "crisp white linen officer's tunic buttoned to the collar, pith helmet, key ring at her belt",
     "topless": "crisp white linen officer's tunic buttoned to the collar, pith helmet, key ring at her belt",
     "nude": "crisp white linen officer's tunic buttoned to the collar, pith helmet, key ring at her belt",
-    "battle": ""
+    "battle": "",
+    "props": []
    }
   },
   "warden_manila": {
@@ -2949,8 +3035,10 @@
    "look": {
     "heritage": "Spanish man",
     "face": "lean and severe, a trimmed black beard",
-    "home": "lean and severe with a trimmed black beard, the alcaide of the Bilibid prison in Manila in 1860, a rosary in one hand and a ring of keys in the other, stone archway and iron grille behind him, cold pious gaze",
+    "home": "lean and severe with a trimmed black beard, the alcaide of the Bilibid prison in Manila in 1860, a rosary in one hand and a ring of keys in the other, stone archway and iron grille behind him",
     "light": "candlelight gold on old stone, warm and heavy",
+    "expression": "cold pious gaze",
+    "style": "",
     "pose": "",
     "wide": "alone in the vaulted candlelit corridor of the Bilibid, stone arches and iron grilles receding into gold shadow, his black coat stirring in a draught",
     "clean": "black military frock coat buttoned to the throat with a crimson sash",
@@ -2962,7 +3050,8 @@
     "boudoir": "black military frock coat buttoned to the throat with a crimson sash",
     "topless": "black military frock coat buttoned to the throat with a crimson sash",
     "nude": "black military frock coat buttoned to the throat with a crimson sash",
-    "battle": ""
+    "battle": "",
+    "props": []
    }
   },
   "warden_saigon": {
@@ -2995,8 +3084,10 @@
    "look": {
     "heritage": "Corsican-French woman",
     "face": "lean, olive skin, cropped black hair",
-    "home": "Madame Odile Marchetti, lean with olive skin and cropped black hair, the gardienne of the Maison Centrale in Saigon seated on a stool before a cell, a hand of playing cards fanned against the bars, a thin smile on her lips, an amused, bored, dangerous look",
+    "home": "Madame Odile Marchetti, lean with olive skin and cropped black hair, the gardienne of the Maison Centrale in Saigon seated on a stool before a cell, a hand of playing cards fanned against the bars, a thin smile on her lips, an amused, bored",
     "light": "shuttered tropical bars of light across her skin, cigarette smoke curling",
+    "expression": "dangerous look",
+    "style": "",
     "pose": "",
     "wide": "alone in the shuttered central hall of the Saigon Maison Centrale, bars of tropical light slicing across tiers of cells, smoke drifting, a stool and a fanned hand of cards",
     "clean": "military coat buttoned to the collar over a white blouse, pistol belt, cards in one hand",
@@ -3008,7 +3099,8 @@
     "boudoir": "military coat buttoned to the collar over a white blouse, pistol belt, cards in one hand",
     "topless": "military coat buttoned to the collar over a white blouse, pistol belt, cards in one hand",
     "nude": "military coat buttoned to the collar over a white blouse, pistol belt, cards in one hand",
-    "battle": ""
+    "battle": "",
+    "props": []
    }
   },
   "warden_nagasaki": {
@@ -3041,8 +3133,10 @@
    "look": {
     "heritage": "Japanese woman",
     "face": "slender and composed, black hair in a tight knot",
-    "home": "Kuroda Hisa, slender and composed, black hair in a tight samurai-wife's knot, the warden of the Sakuramachi gaol kneeling upright on a tatami platform before a wooden lattice cell, a brush and an open register before her, a ring of iron keys beside her knee, a perfectly calm unreadable stare",
+    "home": "Kuroda Hisa, slender and composed, black hair in a tight samurai-wife's knot, the warden of the Sakuramachi gaol kneeling upright on a tatami platform before a wooden lattice cell, a brush and an open register before her, a ring of iron keys beside her knee",
     "light": "paper lantern glow on pale skin, soft amber, deep still shadows",
+    "expression": "a perfectly calm unreadable stare",
+    "style": "",
     "pose": "",
     "wide": "alone on the tatami platform of the Sakuramachi gaol, a long wooden lattice of cells receding behind her, paper lanterns glowing, rain on the roof",
     "clean": "dark indigo kimono neatly worn and tied with the obi, keys at her knee",
@@ -3054,7 +3148,8 @@
     "boudoir": "dark indigo kimono neatly worn and tied with the obi, keys at her knee",
     "topless": "dark indigo kimono neatly worn and tied with the obi, keys at her knee",
     "nude": "dark indigo kimono neatly worn and tied with the obi, keys at her knee",
-    "battle": ""
+    "battle": "",
+    "props": []
    }
   },
   "warden_foochow": {
@@ -3087,8 +3182,10 @@
    "look": {
     "heritage": "Fujianese man",
     "face": "wiry and patient, a long grey queue and a thin beard",
-    "home": "wiry and patient with a long grey queue and a thin beard, the keeper of the Min River yamen cells in Foochow in 1860, seated by a wooden cell door with a teapot and a single cup, lantern light, soft knowing smile",
+    "home": "wiry and patient with a long grey queue and a thin beard, the keeper of the Min River yamen cells in Foochow in 1860, seated by a wooden cell door with a teapot and a single cup, lantern light",
     "light": "smoky lantern light, warm and soft, river mist at the bars",
+    "expression": "soft knowing smile",
+    "style": "",
     "pose": "",
     "wide": "alone in a lantern-lit yamen corridor of wooden cells above the Min River, river mist drifting through the lattice, a cup of tea steaming in his hands",
     "clean": "plain dark blue yamen official's robe, black cap",
@@ -3100,7 +3197,8 @@
     "boudoir": "plain dark blue yamen official's robe, black cap",
     "topless": "plain dark blue yamen official's robe, black cap",
     "nude": "plain dark blue yamen official's robe, black cap",
-    "battle": ""
+    "battle": "",
+    "props": []
    }
   },
   "warden_shanghai": {
@@ -3133,8 +3231,10 @@
    "look": {
     "heritage": "Chinese woman",
     "face": "tall and athletic, a sharp jaw, a long black braid",
-    "home": "Madam Tang Xiu-ying, tall and athletic with a sharp jaw and strong legs, black hair in a long braid over one shoulder, the gaoler of the Mixed Court cells in Shanghai striding down a stone corridor of iron-barred cells, a bamboo rod resting on her shoulder, a cold commanding stare",
+    "home": "Madam Tang Xiu-ying, tall and athletic with a sharp jaw and strong legs, black hair in a long braid over one shoulder, the gaoler of the Mixed Court cells in Shanghai striding down a stone corridor of iron-barred cells, a bamboo rod resting on her shoulder",
     "light": "cold blue gaslight on stone, hard and clean",
+    "expression": "a cold commanding stare",
+    "style": "",
     "pose": "",
     "wide": "alone at the centre of a vast stone corridor of iron-barred cells under cold gaslight, perspective lines racing to a far door, the bamboo rod on her shoulder",
     "clean": "black riding jacket buttoned to the collar, gloves and boots, leather key strap across her chest",
@@ -3146,7 +3246,8 @@
     "boudoir": "black riding jacket buttoned to the collar, gloves and boots, leather key strap across her chest",
     "topless": "black riding jacket buttoned to the collar, gloves and boots, leather key strap across her chest",
     "nude": "black riding jacket buttoned to the collar, gloves and boots, leather key strap across her chest",
-    "battle": ""
+    "battle": "",
+    "props": []
    }
   },
   "warden_bangkok": {
@@ -3179,8 +3280,10 @@
    "look": {
     "heritage": "Thai court lady",
     "face": "graceful and poised, short court-style hair",
-    "home": "Khun Ying Prapai, graceful and full-figured with short court-style hair, the keeper of the King's prison at a teak-barred cell in a gilded courtyard, a lotus bud in one hand and a ring of keys in the other, a gracious immovable smile",
+    "home": "Khun Ying Prapai, graceful and full-figured with short court-style hair, the keeper of the King's prison at a teak-barred cell in a gilded courtyard, a lotus bud in one hand and a ring of keys in the other",
     "light": "warm river light on gold and teak, soft haze",
+    "expression": "a gracious immovable smile",
+    "style": "",
     "pose": "",
     "wide": "alone in a gilded palace courtyard of teak-barred cells, temple spires and golden light beyond the gate, lotus petals drifting on a still pool",
     "clean": "gold-threaded silk sabai draped neatly over a fitted silk blouse, gold armlets",
@@ -3192,7 +3295,8 @@
     "boudoir": "gold-threaded silk sabai draped neatly over a fitted silk blouse, gold armlets",
     "topless": "gold-threaded silk sabai draped neatly over a fitted silk blouse, gold armlets",
     "nude": "gold-threaded silk sabai draped neatly over a fitted silk blouse, gold armlets",
-    "battle": ""
+    "battle": "",
+    "props": []
    }
   },
   "warden_batavia": {
@@ -3225,8 +3329,10 @@
    "look": {
     "heritage": "Dutch man",
     "face": "stout and red-cheeked, a clipped fair beard",
-    "home": "stout and red-cheeked with a clipped fair beard, the gaoler of the Batavia Stadhuis cells in 1860, reading from a long printed list of rules beneath whitewashed vaults, keys at his belt, dry wicked smile",
+    "home": "stout and red-cheeked with a clipped fair beard, the gaoler of the Batavia Stadhuis cells in 1860, reading from a long printed list of rules beneath whitewashed vaults, keys at his belt",
     "light": "lantern light in a vaulted brick cellar, warm orange against cold shadow",
+    "expression": "dry wicked smile",
+    "style": "",
     "pose": "",
     "wide": "alone in a vast vaulted brick cellar beneath the Stadhuis, rows of iron grilles and arches receding into lantern-lit gloom",
     "clean": "black coat with a starched white collar, buttoned waistcoat",
@@ -3238,7 +3344,8 @@
     "boudoir": "black coat with a starched white collar, buttoned waistcoat",
     "topless": "black coat with a starched white collar, buttoned waistcoat",
     "nude": "black coat with a starched white collar, buttoned waistcoat",
-    "battle": ""
+    "battle": "",
+    "props": []
    }
   },
   "warden_calcutta": {
@@ -3271,8 +3378,10 @@
    "look": {
     "heritage": "English man",
     "face": "plump and kindly-faced, white side-whiskers and spectacles",
-    "home": "plump and kindly-faced with white side-whiskers and spectacles, the superintendent of the Presidency Jail in Calcutta in 1860, holding a folded blanket and a ring of keys by a barred door, punkah and lamplight, warm unsettling smile",
+    "home": "plump and kindly-faced with white side-whiskers and spectacles, the superintendent of the Presidency Jail in Calcutta in 1860, holding a folded blanket and a ring of keys by a barred door, punkah and lamplight",
     "light": "punkah-stirred air, warm lamplight on skin and iron, honey gold",
+    "expression": "warm unsettling smile",
+    "style": "",
     "pose": "",
     "wide": "alone in a pillared Presidency Jail gallery, punkahs swaying overhead, tiers of barred doors lit honey gold, a folded blanket over his arm",
     "clean": "white linen coat buttoned high over a waistcoat, black cravat",
@@ -3284,7 +3393,8 @@
     "boudoir": "white linen coat buttoned high over a waistcoat, black cravat",
     "topless": "white linen coat buttoned high over a waistcoat, black cravat",
     "nude": "white linen coat buttoned high over a waistcoat, black cravat",
-    "battle": ""
+    "battle": "",
+    "props": []
    }
   },
   "teller_temple": {
@@ -3317,8 +3427,10 @@
    "look": {
     "heritage": "Chinese woman",
     "face": "long black hair with red lacquer pins",
-    "home": "Mother Chen Sui-lan, graceful and full-figured with a calm beautiful face, long black hair pinned up with red lacquer pins, the keeper of the lantern at a sea goddess temple on the Fujian coast kneeling beside a great glowing red paper lantern, incense smoke curling around her, gilded carvings of waves and dragons behind, an open scroll across her lap, a serene knowing smile as if she has already read the ending",
+    "home": "Mother Chen Sui-lan, graceful and full-figured with a calm beautiful face, long black hair pinned up with red lacquer pins, the keeper of the lantern at a sea goddess temple on the Fujian coast kneeling beside a great glowing red paper lantern, incense smoke curling around her, gilded carvings of waves and dragons behind, an open scroll across her lap",
     "light": "red lantern glow and incense haze on gold, warm and devotional",
+    "expression": "a serene knowing smile as if she has already read the ending",
+    "style": "",
     "pose": "",
     "wide": "alone in the great hall of a sea goddess temple, towering red lanterns and gilded wave carvings, incense smoke rising in shafts of gold",
     "clean": "crimson and gold silk temple robe worn closed with a high collar",
@@ -3330,7 +3442,8 @@
     "boudoir": "crimson and gold silk temple robe worn closed with a high collar",
     "topless": "crimson and gold silk temple robe worn closed with a high collar",
     "nude": "crimson and gold silk temple robe worn closed with a high collar",
-    "battle": ""
+    "battle": "",
+    "props": []
    }
   },
   "teller_tavern": {
@@ -3363,8 +3476,10 @@
    "look": {
     "heritage": "Spanish-Filipina woman",
     "face": "warm brown skin, a mass of dark curls, gold hoops",
-    "home": "Josefina \"La Golondrina\" Reyes, vivid with warm brown skin, a mass of dark curls and gold hoop earrings, a tavern singer on a small stage in a smoky waterfront tavern, seated on the edge of a table with a guitar across her knee and a glass of rum raised, head thrown back in a wicked laugh",
+    "home": "Josefina \"La Golondrina\" Reyes, vivid with warm brown skin, a mass of dark curls and gold hoop earrings, a tavern singer on a small stage in a smoky waterfront tavern, seated on the edge of a table with a guitar across her knee and a glass of rum raised",
     "light": "warm lantern light, smoky amber haze, sailors' silhouettes behind",
+    "expression": "head thrown back in a wicked laugh",
+    "style": "",
     "pose": "",
     "wide": "alone on a tiny stage in a smoky waterfront tavern, lanterns and sailors' silhouettes in the haze, the harbour glittering beyond the door",
     "clean": "scarlet off-shoulder blouse with a modest neckline and a tiered skirt",
@@ -3376,7 +3491,8 @@
     "boudoir": "scarlet off-shoulder blouse with a modest neckline and a tiered skirt",
     "topless": "scarlet off-shoulder blouse with a modest neckline and a tiered skirt",
     "nude": "scarlet off-shoulder blouse with a modest neckline and a tiered skirt",
-    "battle": ""
+    "battle": "",
+    "props": []
    }
   },
   "teller_drowned": {
@@ -3409,8 +3525,10 @@
    "look": {
     "heritage": "Cornish woman",
     "face": "pale, sea-green eyes, long wet dark hair strung with shells and pearls",
-    "home": "Morwenna Teague, the Drowned Bride, pale and beautiful with sea-green eyes and long dark wet hair strung with tiny shells and a strand of pearls, risen from the sea on the moonlit deck of a trading junk, a ship's bell frozen mid-swing beside her, a soft sad smile",
+    "home": "Morwenna Teague, the Drowned Bride, pale and beautiful with sea-green eyes and long dark wet hair strung with tiny shells and a strand of pearls, risen from the sea on the moonlit deck of a trading junk, a ship's bell frozen mid-swing beside her",
     "light": "a faint blue-green glow, moonlight, fog and still black water",
+    "expression": "a soft sad smile",
+    "style": "",
     "pose": "",
     "wide": "alone on the moonlit deck of a ghostly trading junk, fog and still black water to the horizon, the frozen bell beside her, a faint blue-green glow rising from the sea",
     "clean": "ivory wedding gown with a high lace collar and long sleeves, sea water dripping from the hem",
@@ -3422,7 +3540,8 @@
     "boudoir": "ivory wedding gown with a high lace collar and long sleeves, sea water dripping from the hem",
     "topless": "ivory wedding gown with a high lace collar and long sleeves, sea water dripping from the hem",
     "nude": "ivory wedding gown with a high lace collar and long sleeves, sea water dripping from the hem",
-    "battle": ""
+    "battle": "",
+    "props": []
    }
   },
   "legend_otohime": {
@@ -3455,8 +3574,10 @@
    "look": {
     "heritage": "Japanese woman",
     "face": "tall, ink-black hair to her hips pinned with coral and gold",
-    "home": "Princess Otohime, tall and exquisite with ink-black hair falling to her hips and pinned with coral and gold, the daughter of the Dragon King in an undersea palace of coral and lacquer, a small black lacquer box tied with a red cord in both hands, a great sea turtle at her side, an amused regal dangerous smile",
+    "home": "Princess Otohime, tall and exquisite with ink-black hair falling to her hips and pinned with coral and gold, the daughter of the Dragon King in an undersea palace of coral and lacquer, a small black lacquer box tied with a red cord in both hands, a great sea turtle at her side",
     "light": "shafts of green light falling through the water, pearl shimmer, deep teal",
+    "expression": "an amused regal dangerous smile",
+    "style": "",
     "pose": "",
     "wide": "alone in the great hall of the Dragon King's palace beneath the waves, coral pillars and lacquer gates, shafts of green light, a great sea turtle gliding past",
     "clean": "high-collared sea-blue and silver court robe trailing in the water, ropes of pearls",
@@ -3468,7 +3589,8 @@
     "boudoir": "high-collared sea-blue and silver court robe trailing in the water, ropes of pearls",
     "topless": "high-collared sea-blue and silver court robe trailing in the water, ropes of pearls",
     "nude": "high-collared sea-blue and silver court robe trailing in the water, ropes of pearls",
-    "battle": ""
+    "battle": "",
+    "props": []
    }
   },
   "legend_passenger": {
@@ -3503,6 +3625,8 @@
     "face": "elegant, olive skin, dark hair under a black lace mantilla",
     "home": "",
     "light": "",
+    "expression": "",
+    "style": "",
     "pose": "",
     "wide": "",
     "clean": "",
@@ -3514,7 +3638,8 @@
     "boudoir": "",
     "topless": "",
     "nude": "",
-    "battle": ""
+    "battle": "",
+    "props": []
    }
   },
   "legend_debtor": {
@@ -3549,6 +3674,8 @@
     "face": "poised, sleek dark chignon pinned with gold",
     "home": "",
     "light": "",
+    "expression": "",
+    "style": "",
     "pose": "",
     "wide": "",
     "clean": "",
@@ -3560,7 +3687,8 @@
     "boudoir": "",
     "topless": "",
     "nude": "",
-    "battle": ""
+    "battle": "",
+    "props": []
    }
   },
   "legend_robe": {
@@ -3595,6 +3723,8 @@
     "face": "long wet black hair, pale skin dusted with sea-glitter",
     "home": "",
     "light": "",
+    "expression": "",
+    "style": "",
     "pose": "",
     "wide": "",
     "clean": "",
@@ -3606,7 +3736,8 @@
     "boudoir": "",
     "topless": "",
     "nude": "",
-    "battle": ""
+    "battle": "",
+    "props": []
    }
   },
   "legend_clerk": {
@@ -3641,6 +3772,8 @@
     "face": "slender, a long black braid, spectacles pushed up into her hair",
     "home": "",
     "light": "",
+    "expression": "",
+    "style": "",
     "pose": "",
     "wide": "",
     "clean": "",
@@ -3652,7 +3785,8 @@
     "boudoir": "",
     "topless": "",
     "nude": "",
-    "battle": ""
+    "battle": "",
+    "props": []
    }
   },
   "bookkeeper": {
@@ -3685,8 +3819,10 @@
    "look": {
     "heritage": "French-Indian woman",
     "face": "dark hair pinned up, gold wire spectacles, ink-stained fingers",
-    "home": "Mademoiselle Celeste Vautrin, the House's private bookkeeper seated upright at a rosewood desk in a lamplit counting room above the Hong Kong wharf, a great crimson-bound ledger open before her, quill in her ink-stained fingers, gold wire spectacles low on her nose, a wry appraising gaze over the rims",
+    "home": "Mademoiselle Celeste Vautrin, the House's private bookkeeper seated upright at a rosewood desk in a lamplit counting room above the Hong Kong wharf, a great crimson-bound ledger open before her, quill in her ink-stained fingers, gold wire spectacles low on her nose",
     "light": "candle glow, warm brass and silver highlights, deep red shadows, intimate",
+    "expression": "a wry appraising gaze over the rims",
+    "style": "",
     "pose": "",
     "wide": "alone in her lamplit counting room above the wharf, walls of crimson ledgers rising into shadow, a window full of moonlit harbour behind her",
     "clean": "black silk blouse buttoned to the collar under an oxblood waistcoat, gold wire spectacles",
@@ -3698,7 +3834,8 @@
     "boudoir": "black silk blouse buttoned to the collar under an oxblood waistcoat, gold wire spectacles",
     "topless": "black silk blouse buttoned to the collar under an oxblood waistcoat, gold wire spectacles",
     "nude": "black silk blouse buttoned to the collar under an oxblood waistcoat, gold wire spectacles",
-    "battle": ""
+    "battle": "",
+    "props": []
    }
   },
   "gamemaster": {
@@ -3725,26 +3862,40 @@
     "charm": 9,
     "greed": 4
    },
-   "portrait_prompt": "An adult Armenian woman (age 44), Madame Anahit Sarkissian, the regal ringmistress-croupier presiding at a gilded gaming table in a Calcutta merchant-palace hall, jewelled brass bell and ivory gavel before her, dark hair swept up beneath a small gold diadem, a ruby collar necklace, a queen's knowing smile, crimson velvet ringmaster's tailcoat with gold braid and ermine lapels buttoned over a high-collared white silk blouse with a lace jabot, gold waistcoat chain, white opera gloves, chandelier and footlight glow on rosewood and gold leaf, amber and crimson velvet shadows, opulent and regal, romanticized 1860 China Seas photograph, elegant fully dressed styling, high necklines, natural skin, confident direct gaze, hands in frame, 3:4 portrait",
+   "portrait_prompt": "An adult Armenian woman (age 44), Madame Anahit Sarkissian, the regal ringmistress-croupier presiding at a gilded gaming table in a Calcutta merchant-palace hall, dark hair swept up beneath a small gold diadem, a ruby collar necklace, a queen's knowing smile, crimson velvet ringmaster's tailcoat with gold braid and ermine lapels buttoned over a high-collared white silk blouse with a lace jabot, gold waistcoat chain, white opera gloves, chandelier and footlight glow on rosewood and gold leaf, amber and crimson velvet shadows, opulent and regal, a jewelled brass bell resting on the table, an ivory gavel resting on the table, romanticized 1860 China Seas photograph, elegant fully dressed styling, high necklines, natural skin, confident direct gaze, hands in frame, 3:4 portrait",
    "prompt_before_sheet": "",
    "look_version": 2,
    "look": {
     "heritage": "Armenian woman",
     "face": "regal, dark hair swept up beneath a small gold diadem, a ruby collar",
-    "home": "Madame Anahit Sarkissian, the regal ringmistress-croupier presiding at a gilded gaming table in a Calcutta merchant-palace hall, jewelled brass bell and ivory gavel before her, dark hair swept up beneath a small gold diadem, a ruby collar necklace, a queen's knowing smile",
+    "home": "Madame Anahit Sarkissian, the regal ringmistress-croupier presiding at a gilded gaming table in a Calcutta merchant-palace hall, dark hair swept up beneath a small gold diadem, a ruby collar necklace",
     "light": "chandelier and footlight glow on rosewood and gold leaf, amber and crimson velvet shadows, opulent and regal",
+    "expression": "a queen's knowing smile",
+    "style": "",
     "pose": "",
     "wide": "alone at the head of a vast gilded gaming palace at night, a long rosewood table stretching away under crystal chandeliers, gold dice glowing before her, crimson velvet drapes and marble columns",
     "clean": "crimson velvet ringmaster's tailcoat with gold braid and ermine lapels buttoned over a high-collared white silk blouse with a lace jabot, gold waistcoat chain, white opera gloves",
     "garment": "a crimson velvet tailcoat with gold braid",
     "battle_clean": "",
-    "motion": "raising the jewelled bell and ringing it once with a sovereign's flourish, the ivory gavel spinning between her gloved fingers, gold dice rolling across green baize, chandelier light flickering",
+    "motion": "a measured gesture of her gloved hand, gold dice rolling across green baize, chandelier light flickering",
     "sultry": "crimson velvet ringmaster's tailcoat with gold braid and ermine lapels buttoned over a high-collared white silk blouse with a lace jabot, gold waistcoat chain, white opera gloves",
     "sultry_plain": "crimson velvet ringmaster's tailcoat with gold braid and ermine lapels buttoned over a high-collared white silk blouse with a lace jabot, gold waistcoat chain, white opera gloves",
     "boudoir": "crimson velvet ringmaster's tailcoat with gold braid and ermine lapels buttoned over a high-collared white silk blouse with a lace jabot, gold waistcoat chain, white opera gloves",
     "topless": "crimson velvet ringmaster's tailcoat with gold braid and ermine lapels buttoned over a high-collared white silk blouse with a lace jabot, gold waistcoat chain, white opera gloves",
     "nude": "crimson velvet ringmaster's tailcoat with gold braid and ermine lapels buttoned over a high-collared white silk blouse with a lace jabot, gold waistcoat chain, white opera gloves",
-    "battle": ""
+    "battle": "",
+    "props": [
+     {
+      "name": "a jewelled brass bell",
+      "placement": "table",
+      "away": true
+     },
+     {
+      "name": "an ivory gavel",
+      "placement": "table",
+      "away": true
+     }
+    ]
    }
   },
   "thieves": {
@@ -3777,8 +3928,10 @@
    "look": {
     "heritage": "Tamil woman",
     "face": "a long dark braid wound with jasmine, a brass nose-stud, mischievous grin",
-    "home": "Kamala \"Magpie\" Pillai, the pickpocket queen of a crowded Singapore quay market at night, long dark braid wound with jasmine, a small brass nose-stud, one hand lifting a fat purse from a captain's coat while the other holds a peacock feather and a china teacup, a mischievous grin as if you have already noticed and do not mind",
+    "home": "Kamala \"Magpie\" Pillai, the pickpocket queen of a crowded Singapore quay market at night, long dark braid wound with jasmine, a small brass nose-stud, one hand lifting a fat purse from a captain's coat while the other holds a peacock feather and a china teacup",
     "light": "lantern-lit night market, warm amber lamps against a cool teal haze, playful sparkle on silk and brass",
+    "expression": "a mischievous grin as if you have already noticed and do not mind",
+    "style": "",
     "pose": "",
     "wide": "alone in a lantern-lit Singapore quay market at dusk, stalls and hanging lamps and sampans receding behind her, a peacock feather in her hand and purses swinging from her sash, the crowd a blur of silk and steam",
     "clean": "teal silk jacket buttoned over an ivory high-collared blouse, a wide gold-threaded sash, jasmine in her braid, bangles on one wrist",
@@ -3790,7 +3943,498 @@
     "boudoir": "teal silk jacket buttoned over an ivory high-collared blouse, a wide gold-threaded sash, jasmine in her braid, bangles on one wrist",
     "topless": "teal silk jacket buttoned over an ivory high-collared blouse, a wide gold-threaded sash, jasmine in her braid, bangles on one wrist",
     "nude": "teal silk jacket buttoned over an ivory high-collared blouse, a wide gold-threaded sash, jasmine in her braid, bangles on one wrist",
-    "battle": ""
+    "battle": "",
+    "props": []
+   }
+  },
+  "mayor_hongkong": {
+   "name": "Madam Leung Wai-ching",
+   "title": "Mayor of Hong Kong & Keeper of the Harbour Watch",
+   "brand_link": "",
+   "age": 58,
+   "origin": "Canton and Hong Kong",
+   "home_port": "hongkong",
+   "color": "#b8862b",
+   "portrait": "",
+   "portrait_video": "",
+   "voice_id": "Serene",
+   "speaking_rate": 0.94,
+   "delivery": "slow, warm and amused, a Cantonese matriarch who has never once been hurried",
+   "catchphrase": "Sit, Captain. Tea first. Then we discuss what you owe.",
+   "bio": "Widowed with five children and one failing rice firm, Madam Leung turned both into institutions. The merchants elected her because she already knew what each of them owed. Her grandchildren are the only people in Hong Kong who get an extension.",
+   "quirk": "Offers tea first and bad news second.",
+   "vice": "Aged oolong, a full ledger and a grandchild's drawing pinned to the wall.",
+   "secret": "She keeps every IOU the harbour ever wrote her, tied in red string, and has burned none of them.",
+   "stats": {
+    "cunning": 9,
+    "nerve": 7,
+    "charm": 9,
+    "greed": 6
+   },
+   "portrait_prompt": "An adult Cantonese matriarch (age 58), the lady Mayor of Hong Kong at a blackwood table in the harbour office above Victoria Harbour, a teapot, the port seal and an open ledger before her, a shrewd, welcoming half-smile, a voluminous imperial-jade brocade robe closed over a gold-embroidered high-necked bodice, the gold chain of office, soft amber lamplight, romanticized 1860 China Seas photograph, elegant fully dressed styling, high necklines, natural skin, confident direct gaze, hands in frame, 3:4 portrait",
+   "prompt_before_sheet": "",
+   "look_version": 2,
+   "look": {
+    "heritage": "Cantonese matriarch",
+    "face": "heavyset and full-figured, a soft double chin, shrewd eyes, silver-streaked black hair swept up with gold pins",
+    "home": "the lady Mayor of Hong Kong at a blackwood table in the harbour office above Victoria Harbour, a teapot, the port seal and an open ledger before her",
+    "light": "soft amber lamplight",
+    "expression": "a shrewd, welcoming half-smile",
+    "style": "",
+    "pose": "",
+    "wide": "alone on the verandah of the harbour office at dusk, junks and steamers crowding the roads below, a teacup in one hand",
+    "clean": "a voluminous imperial-jade brocade robe closed over a gold-embroidered high-necked bodice, the gold chain of office",
+    "garment": "an imperial-jade brocade robe with a gold chain of office",
+    "battle_clean": "",
+    "motion": "tea pouring in a long steady stream, lantern light swaying across the ledger",
+    "sultry": "a voluminous imperial-jade brocade robe closed over a gold-embroidered high-necked bodice, the gold chain of office",
+    "sultry_plain": "a voluminous imperial-jade brocade robe closed over a gold-embroidered high-necked bodice, the gold chain of office",
+    "boudoir": "a voluminous imperial-jade brocade robe closed over a gold-embroidered high-necked bodice, the gold chain of office",
+    "topless": "a voluminous imperial-jade brocade robe closed over a gold-embroidered high-necked bodice, the gold chain of office",
+    "nude": "a voluminous imperial-jade brocade robe closed over a gold-embroidered high-necked bodice, the gold chain of office",
+    "battle": "",
+    "props": []
+   }
+  },
+  "mayor_shanghai": {
+   "name": "Mrs. Ingrid Sjoberg",
+   "title": "Mayor of Shanghai & Keeper of the Harbour Watch",
+   "brand_link": "",
+   "age": 45,
+   "origin": "Gothenburg, Sweden",
+   "home_port": "shanghai",
+   "color": "#5f86a8",
+   "portrait": "",
+   "portrait_video": "",
+   "voice_id": "Lore",
+   "speaking_rate": 0.94,
+   "delivery": "cool, level and precise, a Swedish lilt with frost on it",
+   "catchphrase": "The figures first, Captain. If they please me, we may discuss the rest.",
+   "bio": "Ingrid commanded her late husband's barque home through the Sunda Strait and found the paperwork harder than the reefs. She took over the harbour board the year it lost its own accounts. She keeps a jar of salted liquorice for guests she wishes would leave.",
+   "quirk": "Starts meetings on the minute, empty chairs or not.",
+   "vice": "Exact sums, salted liquorice and a captain who keeps a promise to the hour.",
+   "secret": "She still takes the old barque up the river alone on nights with no moon, just to keep her hand in.",
+   "stats": {
+    "cunning": 9,
+    "nerve": 9,
+    "charm": 6,
+    "greed": 5
+   },
+   "portrait_prompt": "An adult Swedish woman (age 45), the lady Mayor of Shanghai at a tall window in an office over the Bund, a brass spyglass, ledgers squared to the edge of the desk, a level, measuring half-smile, a high-necked midnight-blue velvet gown with long sleeves, under a black lacquer captain's coat, crisp silver light off the river, romanticized 1860 China Seas photograph, elegant fully dressed styling, high necklines, natural skin, confident direct gaze, hands in frame, 3:4 portrait",
+   "prompt_before_sheet": "",
+   "look_version": 2,
+   "look": {
+    "heritage": "Swedish woman",
+    "face": "statuesque, ice-blue eyes, ash-blonde hair in a crown braid with loose tendrils",
+    "home": "the lady Mayor of Shanghai at a tall window in an office over the Bund, a brass spyglass, ledgers squared to the edge of the desk",
+    "light": "crisp silver light off the river",
+    "expression": "a level, measuring half-smile",
+    "style": "",
+    "pose": "",
+    "wide": "alone at the tall windows over the Whangpoo, a forest of masts in the river mist, her coat over her shoulders",
+    "clean": "a high-necked midnight-blue velvet gown with long sleeves, under a black lacquer captain's coat",
+    "garment": "a black captain's coat with a gold chain of office",
+    "battle_clean": "",
+    "motion": "the spyglass lowering slowly, river mist drifting past the glass",
+    "sultry": "a high-necked midnight-blue velvet gown with long sleeves, under a black lacquer captain's coat",
+    "sultry_plain": "a high-necked midnight-blue velvet gown with long sleeves, under a black lacquer captain's coat",
+    "boudoir": "a high-necked midnight-blue velvet gown with long sleeves, under a black lacquer captain's coat",
+    "topless": "a high-necked midnight-blue velvet gown with long sleeves, under a black lacquer captain's coat",
+    "nude": "a high-necked midnight-blue velvet gown with long sleeves, under a black lacquer captain's coat",
+    "battle": "",
+    "props": []
+   }
+  },
+  "mayor_foochow": {
+   "name": "Mrs. Morag Sinclair",
+   "title": "Mayor of Foochow & Keeper of the Harbour Watch",
+   "brand_link": "",
+   "age": 42,
+   "origin": "Dundee, Scotland",
+   "home_port": "foochow",
+   "color": "#4e7a52",
+   "portrait": "",
+   "portrait_video": "",
+   "voice_id": "Winifred",
+   "speaking_rate": 0.94,
+   "delivery": "warm, quick and dry, a Scots tea trader who drives a hard bargain with a smile",
+   "catchphrase": "Come in out of the damp, Captain. The tea's free. Nothing else is.",
+   "bio": "Morag came as a company tea taster and bought the company when it faltered. The merchants made her Mayor on the theory that it would keep her out of the auctions. It has not. She writes to Dundee for marmalade and rations it like powder.",
+   "quirk": "Spits out bad tea and says so.",
+   "vice": "First-flush leaf, a good argument and winning it by a farthing.",
+   "secret": "Her rationed marmalade jar is the only thing in Foochow she has never once bargained over.",
+   "stats": {
+    "cunning": 8,
+    "nerve": 7,
+    "charm": 9,
+    "greed": 6
+   },
+   "portrait_prompt": "An adult Scottish woman (age 42), the lady Mayor of Foochow at a long tasting bench in the harbour office, rows of steaming tasting cups and tea chests along the wall, eyes narrowed in judgement over a tasting cup, a tartan sash over a high-necked black silk gown, and a lacquer coat, grey-gold light through lattice windows, romanticized 1860 China Seas photograph, elegant fully dressed styling, high necklines, natural skin, confident direct gaze, hands in frame, 3:4 portrait",
+   "prompt_before_sheet": "",
+   "look_version": 2,
+   "look": {
+    "heritage": "Scottish woman",
+    "face": "freckled, flame-red hair loose down her back",
+    "home": "the lady Mayor of Foochow at a long tasting bench in the harbour office, rows of steaming tasting cups and tea chests along the wall",
+    "light": "grey-gold light through lattice windows",
+    "expression": "eyes narrowed in judgement over a tasting cup",
+    "style": "",
+    "pose": "",
+    "wide": "alone on the harbour office steps above the Pagoda anchorage, tea clippers loading below, terraced hills behind",
+    "clean": "a tartan sash over a high-necked black silk gown, and a lacquer coat",
+    "garment": "a dark lacquered coat with a tartan sash and a gold chain of office",
+    "battle_clean": "",
+    "motion": "steam lifting from a row of tasting cups, a quick decisive nod",
+    "sultry": "a tartan sash over a high-necked black silk gown, and a lacquer coat",
+    "sultry_plain": "a tartan sash over a high-necked black silk gown, and a lacquer coat",
+    "boudoir": "a tartan sash over a high-necked black silk gown, and a lacquer coat",
+    "topless": "a tartan sash over a high-necked black silk gown, and a lacquer coat",
+    "nude": "a tartan sash over a high-necked black silk gown, and a lacquer coat",
+    "battle": "",
+    "props": []
+   }
+  },
+  "mayor_nagasaki": {
+   "name": "Mevrouw Orin de Vries",
+   "title": "Mayor of Nagasaki & Keeper of the Harbour Watch",
+   "brand_link": "",
+   "age": 40,
+   "origin": "Dejima, Nagasaki",
+   "home_port": "nagasaki",
+   "color": "#7a4e86",
+   "portrait": "",
+   "portrait_video": "",
+   "voice_id": "Katrien",
+   "speaking_rate": 0.94,
+   "delivery": "soft, exact and courteous, every word placed like a stone in a garden",
+   "catchphrase": "You are welcome, Captain. Please do not make me say it differently.",
+   "bio": "Orin grew up translating between her father's counting house and her mother's family, usually improving both sides. The town chose her because nobody else could be understood by everyone. She is writing a dictionary of insults and is stuck, happily, on the letter k.",
+   "quirk": "Closes her fan with a snap to end a debate.",
+   "vice": "Clocks, plum wine and a guest who knows when to be quiet.",
+   "secret": "Her dictionary of insults has a whole page on captains who arrive late, and it is very polite.",
+   "stats": {
+    "cunning": 9,
+    "nerve": 7,
+    "charm": 8,
+    "greed": 4
+   },
+   "portrait_prompt": "An adult Dutch-Japanese woman (age 40), the lady Mayor of Nagasaki seated very upright in a Dejima merchant house, a brass globe, a flower arrangement and paper screens behind her, a small exact smile, a folding fan closed against her palm, a Dejima-merchant gown of ivory silk with a high lace collar, under a black lacquer coat, cool twilight with one warm lantern, romanticized 1860 China Seas photograph, elegant fully dressed styling, high necklines, natural skin, confident direct gaze, hands in frame, 3:4 portrait",
+   "prompt_before_sheet": "",
+   "look_version": 2,
+   "look": {
+    "heritage": "Dutch-Japanese woman",
+    "face": "slim, striking hazel eyes, honey-brown hair swept up Dutch-fashion with a jade comb",
+    "home": "the lady Mayor of Nagasaki seated very upright in a Dejima merchant house, a brass globe, a flower arrangement and paper screens behind her",
+    "light": "cool twilight with one warm lantern",
+    "expression": "a small exact smile, a folding fan closed against her palm",
+    "style": "",
+    "pose": "",
+    "wide": "alone on the sea wall at Dejima at evening, lanterns on the water, green hills folding round the bay",
+    "clean": "a Dejima-merchant gown of ivory silk with a high lace collar, under a black lacquer coat",
+    "garment": "a black coat over ivory silk with a gold chain of office",
+    "battle_clean": "",
+    "motion": "a fan closing one rib at a time, her eyes lifting from the ledger",
+    "sultry": "a Dejima-merchant gown of ivory silk with a high lace collar, under a black lacquer coat",
+    "sultry_plain": "a Dejima-merchant gown of ivory silk with a high lace collar, under a black lacquer coat",
+    "boudoir": "a Dejima-merchant gown of ivory silk with a high lace collar, under a black lacquer coat",
+    "topless": "a Dejima-merchant gown of ivory silk with a high lace collar, under a black lacquer coat",
+    "nude": "a Dejima-merchant gown of ivory silk with a high lace collar, under a black lacquer coat",
+    "battle": "",
+    "props": []
+   }
+  },
+  "mayor_manila": {
+   "name": "Dona Remedios Alvarado",
+   "title": "Mayor of Manila & Keeper of the Harbour Watch",
+   "brand_link": "",
+   "age": 62,
+   "origin": "Intramuros, Manila",
+   "home_port": "manila",
+   "color": "#a8452f",
+   "portrait": "",
+   "portrait_video": "",
+   "voice_id": "Matilde",
+   "speaking_rate": 0.94,
+   "delivery": "grand, rolling and theatrical, a Manila grand dame holding court",
+   "catchphrase": "Sit, Captain. Nobody leaves before dessert.",
+   "bio": "Dona Remedios has outlived two husbands, three governors and an earthquake that took the east wing of her house. She runs the port from the dining table, where nobody can leave before dessert. She cheats at cards and gives the winnings to the church, to keep matters square.",
+   "quirk": "Remembers every promise made at her dinner table.",
+   "vice": "Chocolate, gossip and a card game she is certainly not cheating at.",
+   "secret": "The church's new bell was paid for entirely out of her winnings at cards.",
+   "stats": {
+    "cunning": 8,
+    "nerve": 9,
+    "charm": 8,
+    "greed": 6
+   },
+   "portrait_prompt": "An adult Spanish-Filipina grand dame (age 62), the lady Mayor of Manila enthroned in a carved chair at the head of a long dining table in a harbour house within the old walls, a lorgnette in hand, enormous amusement and a wicked smile, a high-necked black lace gown with long sleeves and a crimson sash, the gold chain of office, candle gold against dark carved wood, romanticized 1860 China Seas photograph, elegant fully dressed styling, high necklines, natural skin, confident direct gaze, hands in frame, 3:4 portrait",
+   "prompt_before_sheet": "",
+   "look_version": 2,
+   "look": {
+    "heritage": "Spanish-Filipina grand dame",
+    "face": "heavyset and imposing, silver hair under a tall tortoiseshell comb and black lace mantilla",
+    "home": "the lady Mayor of Manila enthroned in a carved chair at the head of a long dining table in a harbour house within the old walls, a lorgnette in hand",
+    "light": "candle gold against dark carved wood",
+    "expression": "enormous amusement and a wicked smile",
+    "style": "",
+    "pose": "",
+    "wide": "alone on the balcony above the Pasig at sunset, church towers and moored lorchas behind, fan in hand",
+    "clean": "a high-necked black lace gown with long sleeves and a crimson sash, the gold chain of office",
+    "garment": "a black lace gown with a crimson sash and a gold chain of office",
+    "battle_clean": "",
+    "motion": "her fan snapping open, the lace of her mantilla lifting in the evening air",
+    "sultry": "a high-necked black lace gown with long sleeves and a crimson sash, the gold chain of office",
+    "sultry_plain": "a high-necked black lace gown with long sleeves and a crimson sash, the gold chain of office",
+    "boudoir": "a high-necked black lace gown with long sleeves and a crimson sash, the gold chain of office",
+    "topless": "a high-necked black lace gown with long sleeves and a crimson sash, the gold chain of office",
+    "nude": "a high-necked black lace gown with long sleeves and a crimson sash, the gold chain of office",
+    "battle": "",
+    "props": []
+   }
+  },
+  "mayor_saigon": {
+   "name": "Madame Delphine Aubert",
+   "title": "Mayor of Saigon & Keeper of the Harbour Watch",
+   "brand_link": "",
+   "age": 50,
+   "origin": "Marseille, France",
+   "home_port": "saigon",
+   "color": "#8a5a7a",
+   "portrait": "",
+   "portrait_video": "",
+   "voice_id": "Marta",
+   "speaking_rate": 0.94,
+   "delivery": "low, unhurried and French, as if every sentence were a confidence",
+   "catchphrase": "Have an almond tart, Captain. Then we shall see about your papers.",
+   "bio": "Delphine came out as a confectioner and catered so many official quarrels that she learned to end them. Her appointment was meant to be temporary, six years ago. She still bakes before council, and the vote tends to follow the almond tart.",
+   "quirk": "Signs nothing on an empty stomach.",
+   "vice": "Almond tarts, long lunches and a quarrel she can settle by teatime.",
+   "secret": "The council votes the way she bakes: almond for yes, lemon for think again.",
+   "stats": {
+    "cunning": 8,
+    "nerve": 6,
+    "charm": 9,
+    "greed": 7
+   },
+   "portrait_prompt": "An adult French woman (age 50), the lady Mayor of Saigon at a table of pastries and unsigned petitions in a shuttered colonial office, a slow, confiding smile, a violet silk gown with a high lace collar and long sleeves, and a tricolour sash, the gold chain of office, warm shuttered afternoon light, romanticized 1860 China Seas photograph, elegant fully dressed styling, high necklines, natural skin, confident direct gaze, hands in frame, 3:4 portrait",
+   "prompt_before_sheet": "",
+   "look_version": 2,
+   "look": {
+    "heritage": "French woman",
+    "face": "plump, knowing eyes, strawberry-blonde curls going silver, piled high",
+    "home": "the lady Mayor of Saigon at a table of pastries and unsigned petitions in a shuttered colonial office",
+    "light": "warm shuttered afternoon light",
+    "expression": "a slow, confiding smile",
+    "style": "",
+    "pose": "",
+    "wide": "alone on a deep verandah over the Saigon River, ceiling fans, sampans below and storm clouds building",
+    "clean": "a violet silk gown with a high lace collar and long sleeves, and a tricolour sash, the gold chain of office",
+    "garment": "a violet silk gown with a tricolour sash and a gold chain of office",
+    "battle_clean": "",
+    "motion": "a fan moving lazily, shutter shadows sliding across the pastries",
+    "sultry": "a violet silk gown with a high lace collar and long sleeves, and a tricolour sash, the gold chain of office",
+    "sultry_plain": "a violet silk gown with a high lace collar and long sleeves, and a tricolour sash, the gold chain of office",
+    "boudoir": "a violet silk gown with a high lace collar and long sleeves, and a tricolour sash, the gold chain of office",
+    "topless": "a violet silk gown with a high lace collar and long sleeves, and a tricolour sash, the gold chain of office",
+    "nude": "a violet silk gown with a high lace collar and long sleeves, and a tricolour sash, the gold chain of office",
+    "battle": "",
+    "props": []
+   }
+  },
+  "mayor_bangkok": {
+   "name": "Khun Ladda Suwan",
+   "title": "Mayor of Bangkok & Keeper of the Harbour Watch",
+   "brand_link": "",
+   "age": 55,
+   "origin": "Bangkok, Siam",
+   "home_port": "bangkok",
+   "color": "#c79a2e",
+   "portrait": "",
+   "portrait_video": "",
+   "voice_id": "Maricel",
+   "speaking_rate": 0.94,
+   "delivery": "quiet, formal and very sure, a court lady who never repeats herself",
+   "catchphrase": "You may speak, Captain. Briefly is better.",
+   "bio": "Ladda managed a royal granary for twenty years and was never short a single basket. The river merchants asked for her, then briefly regretted it. She raises prize fish and gives each one the name of a trader who has disappointed her.",
+   "quirk": "Waits in silence until you offer a better figure.",
+   "vice": "Jasmine tea, perfect manners and her prize fish.",
+   "secret": "Her finest fish is named after the one trader who never once disappointed her, and she will not say who.",
+   "stats": {
+    "cunning": 10,
+    "nerve": 8,
+    "charm": 6,
+    "greed": 5
+   },
+   "portrait_prompt": "An adult Siamese noblewoman (age 55), the lady Mayor of Bangkok standing in a teak river pavilion, palm-leaf registers on a gilded low desk, a lotus bud in hand, one eyebrow lifted, unblinking and composed, a gold-threaded silk jacket buttoned high under a draped sabai, and heavy gold court jewellery, river-reflected light on gold leaf, romanticized 1860 China Seas photograph, elegant fully dressed styling, high necklines, natural skin, confident direct gaze, hands in frame, 3:4 portrait",
+   "prompt_before_sheet": "",
+   "look_version": 2,
+   "look": {
+    "heritage": "Siamese noblewoman",
+    "face": "wiry and sharp-featured, fine lines, steel in her eyes, short cropped grey hair in the old court style",
+    "home": "the lady Mayor of Bangkok standing in a teak river pavilion, palm-leaf registers on a gilded low desk, a lotus bud in hand",
+    "light": "river-reflected light on gold leaf",
+    "expression": "one eyebrow lifted, unblinking and composed",
+    "style": "",
+    "pose": "",
+    "wide": "alone at the river landing before the teak pavilion, temple spires and rice barges in the heavy evening air",
+    "clean": "a gold-threaded silk jacket buttoned high under a draped sabai, and heavy gold court jewellery",
+    "garment": "a gold-threaded court jacket with a gold chain of office",
+    "battle_clean": "",
+    "motion": "one finger lifting from the register, river light rippling on the ceiling",
+    "sultry": "a gold-threaded silk jacket buttoned high under a draped sabai, and heavy gold court jewellery",
+    "sultry_plain": "a gold-threaded silk jacket buttoned high under a draped sabai, and heavy gold court jewellery",
+    "boudoir": "a gold-threaded silk jacket buttoned high under a draped sabai, and heavy gold court jewellery",
+    "topless": "a gold-threaded silk jacket buttoned high under a draped sabai, and heavy gold court jewellery",
+    "nude": "a gold-threaded silk jacket buttoned high under a draped sabai, and heavy gold court jewellery",
+    "battle": "",
+    "props": []
+   }
+  },
+  "mayor_singapore": {
+   "name": "Mrs. Meenakshi Raman",
+   "title": "Mayor of Singapore & Keeper of the Harbour Watch",
+   "brand_link": "",
+   "age": 49,
+   "origin": "Madras and Singapore",
+   "home_port": "singapore",
+   "color": "#9a3f2a",
+   "portrait": "",
+   "portrait_video": "",
+   "voice_id": "Anjali",
+   "speaking_rate": 0.94,
+   "delivery": "deep, warm and commanding, Indian English with a laugh held just behind it",
+   "catchphrase": "Come, come, Captain. Let me look at what you've brought me.",
+   "bio": "Meenakshi ran a chandlery that lent to half the harbour and never lost a debt or a friend. When the quay committee deadlocked, she brought food and left as its head. Her door is open from dawn, and so is the queue.",
+   "quirk": "Knows your cargo before you declare it.",
+   "vice": "Sweet milk coffee, a full queue at her door and feeding everyone in it.",
+   "secret": "Half the quay committee still owes her lunch, and she keeps count.",
+   "stats": {
+    "cunning": 9,
+    "nerve": 8,
+    "charm": 9,
+    "greed": 5
+   },
+   "portrait_prompt": "An adult Tamil woman (age 49), the lady Mayor of Singapore at a broad teak desk in a whitewashed harbour office, a harbour chart spread under both hands, a warm, commanding smile, a deep crimson Kanchipuram silk sari draped modestly over a long-sleeved high-necked blouse, heavy gold temple jewellery, bright tropical light through tall louvres, romanticized 1860 China Seas photograph, elegant fully dressed styling, high necklines, natural skin, confident direct gaze, hands in frame, 3:4 portrait",
+   "prompt_before_sheet": "",
+   "look_version": 2,
+   "look": {
+    "heritage": "Tamil woman",
+    "face": "heavyset, dark skin, a gold nose ring, commanding eyes, long black hair in a jasmine-wound plait",
+    "home": "the lady Mayor of Singapore at a broad teak desk in a whitewashed harbour office, a harbour chart spread under both hands",
+    "light": "bright tropical light through tall louvres",
+    "expression": "a warm, commanding smile",
+    "style": "",
+    "pose": "",
+    "wide": "alone on the harbour office balcony over the river mouth, godowns and bumboats below, a monsoon sky",
+    "clean": "a deep crimson Kanchipuram silk sari draped modestly over a long-sleeved high-necked blouse, heavy gold temple jewellery",
+    "garment": "a crimson silk sari with a gold chain of office",
+    "battle_clean": "",
+    "motion": "gold bangles sliding as she turns a page, jasmine petals stirring in the fan's breeze",
+    "sultry": "a deep crimson Kanchipuram silk sari draped modestly over a long-sleeved high-necked blouse, heavy gold temple jewellery",
+    "sultry_plain": "a deep crimson Kanchipuram silk sari draped modestly over a long-sleeved high-necked blouse, heavy gold temple jewellery",
+    "boudoir": "a deep crimson Kanchipuram silk sari draped modestly over a long-sleeved high-necked blouse, heavy gold temple jewellery",
+    "topless": "a deep crimson Kanchipuram silk sari draped modestly over a long-sleeved high-necked blouse, heavy gold temple jewellery",
+    "nude": "a deep crimson Kanchipuram silk sari draped modestly over a long-sleeved high-necked blouse, heavy gold temple jewellery",
+    "battle": "",
+    "props": []
+   }
+  },
+  "mayor_batavia": {
+   "name": "Ibu Cornelia Raden",
+   "title": "Mayor of Batavia & Keeper of the Harbour Watch",
+   "brand_link": "",
+   "age": 60,
+   "origin": "Batavia, Java",
+   "home_port": "batavia",
+   "color": "#6a7f3a",
+   "portrait": "",
+   "portrait_video": "",
+   "voice_id": "Tamara",
+   "speaking_rate": 0.94,
+   "delivery": "comfortable, sly and motherly, Dutch vowels and a long memory",
+   "catchphrase": "Eat first, Captain. People are so much more honest with their mouths full.",
+   "bio": "Cornelia speaks four languages and listens in six. Governors take her for a harmless grandmother, which has been the cornerstone of her career. She does have eleven grandchildren, and uses them as messengers.",
+   "quirk": "Appears to be dozing during the important part.",
+   "vice": "Card games she never loses and other people's family news.",
+   "secret": "She is never asleep in meetings. Not once.",
+   "stats": {
+    "cunning": 9,
+    "nerve": 6,
+    "charm": 9,
+    "greed": 5
+   },
+   "portrait_prompt": "An adult Dutch-Javanese matriarch (age 60), the lady Mayor of Batavia rocking in a cane chair on a wide veranda, a sealed letter in her lap, a sly, knowing smile, a white lace kebaya pinned closed with gold brooches over a batik sarong, a gold chain of office, soft green garden light, romanticized 1860 China Seas photograph, elegant fully dressed styling, high necklines, natural skin, confident direct gaze, hands in frame, 3:4 portrait",
+   "prompt_before_sheet": "",
+   "look_version": 2,
+   "look": {
+    "heritage": "Dutch-Javanese matriarch",
+    "face": "plump and comfortable, grey hair in a neat bun with a gold pin",
+    "home": "the lady Mayor of Batavia rocking in a cane chair on a wide veranda, a sealed letter in her lap",
+    "light": "soft green garden light",
+    "expression": "a sly, knowing smile",
+    "style": "",
+    "pose": "",
+    "wide": "alone on the gallery above the Kali Besar canal, red tile roofs, prahus and frangipani in the dusk",
+    "clean": "a white lace kebaya pinned closed with gold brooches over a batik sarong, a gold chain of office",
+    "garment": "a white lace kebaya with a gold chain of office",
+    "battle_clean": "",
+    "motion": "the rocking chair easing forward, a palm fan moving lazily, eyes half-closed",
+    "sultry": "a white lace kebaya pinned closed with gold brooches over a batik sarong, a gold chain of office",
+    "sultry_plain": "a white lace kebaya pinned closed with gold brooches over a batik sarong, a gold chain of office",
+    "boudoir": "a white lace kebaya pinned closed with gold brooches over a batik sarong, a gold chain of office",
+    "topless": "a white lace kebaya pinned closed with gold brooches over a batik sarong, a gold chain of office",
+    "nude": "a white lace kebaya pinned closed with gold brooches over a batik sarong, a gold chain of office",
+    "battle": "",
+    "props": []
+   }
+  },
+  "mayor_calcutta": {
+   "name": "Srimati Bidhumukhi Devi",
+   "title": "Mayor of Calcutta & Keeper of the Harbour Watch",
+   "brand_link": "",
+   "age": 64,
+   "origin": "Calcutta, Bengal",
+   "home_port": "calcutta",
+   "color": "#5a4a8a",
+   "portrait": "",
+   "portrait_video": "",
+   "voice_id": "Saanvi",
+   "speaking_rate": 0.94,
+   "delivery": "slow, heavy-lidded and regal, a widow who weighs each word before she spends it",
+   "catchphrase": "I have outlived better captains than you. Impress me anyway.",
+   "bio": "Bidhumukhi was told that a widow should retire to prayer, and instead recovered her estate through nine years of lawsuits. Calcutta's merchants came to her for advice, then for rulings. She prays daily, mainly for the patience to hear them.",
+   "quirk": "One lifted finger ends any speech.",
+   "vice": "Rosewater sherbet, lawsuits and a visitor who stands until asked to sit.",
+   "secret": "She won all nine of her lawsuits, and kept the judges' notes on how.",
+   "stats": {
+    "cunning": 9,
+    "nerve": 8,
+    "charm": 7,
+    "greed": 5
+   },
+   "portrait_prompt": "An adult Bengali landholder's widow (age 64), the lady Mayor of Calcutta behind a low desk stacked with petitions in a pillared river mansion, one hand raised for silence, a slow appraising stare, a fine white muslin sari draped over a long-sleeved blouse, heavy gold bangles, the gold chain of office, dim cool light in a pillared hall, romanticized 1860 China Seas photograph, elegant fully dressed styling, high necklines, natural skin, confident direct gaze, hands in frame, 3:4 portrait",
+   "prompt_before_sheet": "",
+   "look_version": 2,
+   "look": {
+    "heritage": "Bengali landholder's widow",
+    "face": "heavyset and imposing, a heavy-lidded appraising stare, white hair drawn back severely",
+    "home": "the lady Mayor of Calcutta behind a low desk stacked with petitions in a pillared river mansion",
+    "light": "dim cool light in a pillared hall",
+    "expression": "one hand raised for silence, a slow appraising stare",
+    "style": "",
+    "pose": "",
+    "wide": "alone among the pillars above the Hooghly ghats, country ships on the brown river, a punkah swaying",
+    "clean": "a fine white muslin sari draped over a long-sleeved blouse, heavy gold bangles, the gold chain of office",
+    "garment": "a white muslin sari with a gold chain of office",
+    "battle_clean": "",
+    "motion": "her bangles chiming once, the punkah shadow crossing her face",
+    "sultry": "a fine white muslin sari draped over a long-sleeved blouse, heavy gold bangles, the gold chain of office",
+    "sultry_plain": "a fine white muslin sari draped over a long-sleeved blouse, heavy gold bangles, the gold chain of office",
+    "boudoir": "a fine white muslin sari draped over a long-sleeved blouse, heavy gold bangles, the gold chain of office",
+    "topless": "a fine white muslin sari draped over a long-sleeved blouse, heavy gold bangles, the gold chain of office",
+    "nude": "a fine white muslin sari draped over a long-sleeved blouse, heavy gold bangles, the gold chain of office",
+    "battle": "",
+    "props": []
    }
   }
  },
@@ -3821,267 +4465,454 @@
     "gap": 2
    },
    "narrator_sea": 2
+  },
+  "receipts": {
+   "per_visit": 1,
+   "single_gap": 6,
+   "chance": {
+    "m.customs_clean": 0.34
+   }
   }
  },
  "port_faces": {
   "hongkong": {
    "keeper": {
-    "who": "petite, slender Hakka Chinese woman of 26 with a heart-shaped face",
-    "hair": "glossy black hair coiled in twin buns bound with red silk cord",
-    "dress": "a close-fitting oxblood silk jacket with gold frogging, buttoned to the collar",
-    "dress_clean": ""
+    "name": "Chung Ah-fuk",
+    "story": "Chung came down from the hill villages with one basket of dried plums and sold it before the boat had tied up. He now runs the busiest stall on the Praya and still counts every plum. He is saving for a shop with a door, which he intends to open and close all day for the pleasure of it.",
+    "quirk": "Quotes a price, then looks wounded on its behalf.",
+    "who": "wiry, quick-eyed Hakka Chinese man of 27 with a gap-toothed grin",
+    "hair": "a neat black queue wound once around his neck",
+    "dress": "a faded indigo cotton jacket with cloth frog buttons and a canvas money apron",
+    "scene": "juggling two tangerines over a stall stacked with tea tins, one eyebrow raised mid-bargain",
+    "light": "bright noon sun through a striped awning"
    },
    "shipmaster": {
-    "who": "tall, powerfully muscular Black Mozambican-Portuguese woman of 38 raised in Macau, deep brown skin, broad strong shoulders",
-    "hair": "close-cropped natural hair under a gold-braided black tricorn",
-    "dress": "a fitted black lacquer naval coat with oxblood silk lining over a white high-collared blouse, sleeves pushed up over strong forearms",
-    "dress_clean": ""
+    "name": "Baltasar Machava",
+    "story": "Baltasar went to sea at twelve as a cook's boy and came ashore a master rigger after a typhoon proved him the only man aboard who could splice in the dark. Ships leave his yard tighter than they were launched. He keeps a caged cricket in the sail loft and asks its opinion on the weather.",
+    "quirk": "Hums fado while he works and denies it.",
+    "who": "very tall, powerfully built Black Mozambican-Portuguese man of 42 from Macau, deep brown skin and a broad calm face",
+    "hair": "close-cropped hair greying at the temples and a short trimmed beard",
+    "dress": "a black sea coat with brass buttons over a white high-collared shirt, sleeves pushed up over strong forearms",
+    "scene": "sighting along a new spar with one eye closed, a coil of rope over one shoulder",
+    "light": "cool morning light off the harbour",
+    "voice_id": "Ronald",
+    "delivery": "deep, calm and unhurried, a big man who hums while he works"
    },
    "mayor": {
+    "name": "Madam Leung Wai-ching",
+    "story": "Widowed with five children and one failing rice firm, Madam Leung turned both into institutions. The merchants elected her because she already knew what each of them owed. Her grandchildren are the only people in Hong Kong who get an extension.",
+    "quirk": "Offers tea first and bad news second.",
     "who": "heavyset, full-figured Cantonese matriarch of 58 with a soft double chin and shrewd eyes",
     "hair": "silver-streaked black hair swept up with gold pins",
     "dress": "a voluminous imperial-jade brocade robe closed over a gold-embroidered high-necked bodice",
-    "dress_clean": ""
+    "scene": "pouring tea at a blackwood table without looking at the cup, the port seal beside the pot",
+    "light": "soft amber lamplight"
    },
    "taxlady": {
+    "name": "Mrs. Bridget Cassidy",
+    "story": "Bridget kept the books for her father's Cork inn, where creative arithmetic was a family sport, and became very hard to fool. She sailed east for the salary and stayed for the arguments. She sends half her wages home with a note itemising what it is not to be spent on.",
+    "quirk": "Reads your total aloud as if announcing a prize.",
     "who": "freckled Irish woman of 31 with green eyes",
     "hair": "a riot of copper-red curls barely pinned up",
-    "dress": "a fitted black lacquer waistcoat buttoned over an ivory silk blouse with a high collar",
-    "dress_clean": ""
+    "dress": "a fitted black waistcoat buttoned over an ivory silk blouse with a high collar",
+    "scene": "blowing the ink dry on a long receipt while peering over it with a delighted smirk",
+    "light": "a shaft of window light full of paper dust"
    }
   },
   "shanghai": {
    "keeper": {
-    "who": "stout, Ningbo Chinese woman of 44 with a round, rosy face",
-    "hair": "black hair in a lacquered bun with gold hairpins",
-    "dress": "a peony-red silk jacket with every frog button fastened to the collar",
-    "dress_clean": ""
+    "name": "Zhou Baoquan",
+    "story": "Zhou has traded silk through floods, riots and three changes of customs rules, and gained a chin for each. He knows every weaver upriver by their children's names. He claims to be retiring next spring, and has claimed it for nine springs.",
+    "quirk": "Rests his thumb near the scales and calls it a habit.",
+    "who": "round, rosy-faced Ningbo Chinese man of 51 with a magnificent belly",
+    "hair": "a thin greying queue under a black skullcap with a red knot",
+    "dress": "a plum silk long gown under a dark sleeveless waistcoat, a jade thumb ring",
+    "scene": "laughing heartily behind brass scales, one thumb hooked suspiciously close to the weighing pan",
+    "light": "warm lantern light among hanging silk"
    },
    "shipmaster": {
-    "who": "tall, broad-shouldered, athletic Punjabi Sikh woman of 35 with a strong jaw and kohl-dark eyes",
-    "hair": "a long thick black braid over one shoulder and a steel kara on her wrist",
-    "dress": "a fitted saffron-and-black naval coat buttoned over a silk kurti",
-    "dress_clean": ""
+    "name": "Harjit Singh",
+    "story": "Harjit learned shipwork in a Bombay dockyard and followed a half-finished steamer to Shanghai to see it done properly. He stayed to fix everyone else's. He sings to new keels, quietly, and the yard has noticed they leak less.",
+    "quirk": "Can name a rotten plank by its sound.",
+    "who": "tall, broad-shouldered Punjabi Sikh man of 36 with kohl-dark eyes and a full black beard neatly tied",
+    "hair": "a saffron turban wound high and exact",
+    "dress": "a dark blue naval coat with brass buttons, a woven sash and a steel kara on his wrist",
+    "scene": "tapping a hull plank with a wooden mallet and listening closely to the note",
+    "light": "hazy river dawn",
+    "voice_id": "Clive",
+    "delivery": "measured and exact, a Bombay-trained shipwright who listens to timber"
    },
    "mayor": {
+    "name": "Mrs. Ingrid Sjoberg",
+    "story": "Ingrid commanded her late husband's barque home through the Sunda Strait and found the paperwork harder than the reefs. She took over the harbour board the year it lost its own accounts. She keeps a jar of salted liquorice for guests she wishes would leave.",
+    "quirk": "Starts meetings on the minute, empty chairs or not.",
     "who": "statuesque Swedish woman of 45 with ice-blue eyes",
     "hair": "ash-blonde hair in a crown braid with loose tendrils",
     "dress": "a high-necked midnight-blue velvet gown with long sleeves, under a black lacquer captain's coat",
-    "dress_clean": ""
+    "scene": "standing at a tall window with a brass spyglass lowered, watching the river with a level half-smile",
+    "light": "crisp silver light off the river"
    },
    "taxlady": {
-    "who": "slender, elegant Korean woman of 29 with a long neck and cool gaze",
+    "name": "Mrs. Han Seo-yeon",
+    "story": "A scholar's daughter who read the account books when she had finished the poetry, Seo-yeon found them more honest. She is saving to print her father's verses in a proper binding. Captains who recite one back to her get a warmer \"interesting\".",
+    "quirk": "Says \"interesting\" and nothing else for a very long time.",
+    "who": "slender, elegant Korean woman of 29 with a long neck and a cool gaze",
     "hair": "black hair in a low chignon held by a silver binyeo pin",
     "dress": "a plum silk jeogori jacket neatly tied, over a high-waisted crimson skirt",
-    "dress_clean": ""
+    "scene": "turning a ledger page with the tip of a brush handle, eyes lifted in polite disbelief",
+    "light": "pale paper-screen light"
    }
   },
   "nagasaki": {
    "keeper": {
-    "who": "soft, matronly Japanese woman of 52 with laughing eyes and fine smile lines",
-    "hair": "greying hair in a marumage with tortoiseshell combs",
-    "dress": "an indigo kimono worn neatly closed at the collar, obi tied with care",
-    "dress_clean": ""
+    "name": "Yoshida Gensuke",
+    "story": "Gensuke has sold porcelain on the same corner for fifty years and remembers who broke what. He learned enough Dutch from Dejima traders to haggle and to complain about the weather. His apprentices say he is strict; his cat says otherwise.",
+    "quirk": "Refuses to sell a bowl to anyone who holds it badly.",
+    "who": "small, bright-eyed Japanese man of 68 with deep laugh lines and wispy white eyebrows",
+    "hair": "thinning white hair tied in a modest topknot",
+    "dress": "a grey-blue cotton kimono with an indigo shop apron",
+    "scene": "holding a porcelain bowl up to the light and flicking it with one fingernail to hear it ring",
+    "light": "soft light through sliding paper screens"
    },
    "shipmaster": {
-    "who": "lean, wiry, hard-muscled Japanese woman of 33 with a thin scar on one cheek",
-    "hair": "black hair pulled into a high warrior's topknot",
-    "dress": "a black lacquer coat over a dark kimono wrapped closed at the throat",
-    "dress_clean": ""
+    "name": "Tsuneyoshi Raizo",
+    "story": "Raizo's family built fishing boats for six generations, and then the black ships arrived and he wanted to know how they worked. He traded sake for drawings until he could build one himself. The scar is from a chisel, and he lets people assume otherwise.",
+    "quirk": "Answers most questions by planing something.",
+    "who": "lean, wiry, hard-muscled Japanese man of 33 with a thin scar on one cheek",
+    "hair": "black hair pulled into a high topknot with a twisted cloth headband",
+    "dress": "a dark workman's happi coat tied over a closed under-kimono, a tool roll at the hip",
+    "scene": "crouched on a timber with a long plane, curls of pale wood around his feet, glancing up unimpressed",
+    "light": "low golden evening light in an open boathouse",
+    "voice_id": "Satoshi",
+    "delivery": "short, dry and unimpressed, a craftsman who would rather be planing"
    },
    "mayor": {
-    "who": "striking Dutch-Japanese Eurasian woman of 40 with hazel eyes and a slim, figure",
+    "name": "Mevrouw Orin de Vries",
+    "story": "Orin grew up translating between her father's counting house and her mother's family, usually improving both sides. The town chose her because nobody else could be understood by everyone. She is writing a dictionary of insults and is stuck, happily, on the letter k.",
+    "quirk": "Closes her fan with a snap to end a debate.",
+    "who": "striking Dutch-Japanese woman of 40 with hazel eyes and a slim figure",
     "hair": "honey-brown hair swept up Dutch-fashion with a jade comb",
     "dress": "a Dejima-merchant gown of ivory silk with a high lace collar, under a black lacquer coat",
-    "dress_clean": ""
+    "scene": "seated very upright between a brass globe and a flower arrangement, a folding fan closed against her palm",
+    "light": "cool twilight with one warm lantern"
    },
    "taxlady": {
-    "who": "African-American woman of 34, a New Bedford whaler's widow, rich dark brown skin",
+    "name": "Mrs. Abigail Freeman",
+    "story": "Abigail kept a whaler's accounts from shore until her husband's last voyage, then took ship to see where the oil money went. Nagasaki wanted someone who could count in English and would not be hurried. She plays the concertina badly on rest days and invites the neighbours to suffer.",
+    "quirk": "Sharpens her quill when your sums look wrong.",
+    "who": "African-American woman of 34 from New Bedford, rich dark brown skin and a warm sharp smile",
     "hair": "hair wrapped high in an oxblood silk headscarf, gold hoops in her ears",
     "dress": "a fitted black waistcoat buttoned over a white high-collared blouse",
-    "dress_clean": ""
+    "scene": "sharpening a quill with a small penknife, a stack of manifests squared neatly before her",
+    "light": "clear sea light through a shipping-office window"
    }
   },
   "manila": {
    "keeper": {
-    "who": "petite Tagalog Filipina of 24 with warm brown skin and dimples",
-    "hair": "long loose black hair tucked with sampaguita flowers",
-    "dress": "an embroidered pina-fibre baro blouse over a closed bodice, and a bright saya skirt",
-    "dress_clean": ""
+    "name": "Mang Isko Dimaculangan",
+    "story": "Isko began with a single carabao cart and now supplies half the waterfront with sugar and rope. His stall is where Manila goes to hear who got married and who should not have. He keeps a fighting rooster that has never fought, being far too well fed.",
+    "quirk": "Throws in one free mango and mentions it for a week.",
+    "who": "cheerful, barrel-chested Tagalog Filipino man of 46 with warm brown skin and a thick moustache",
+    "hair": "short black hair under a wide woven salakot hat",
+    "dress": "an embroidered pina-fibre barong shirt buttoned to the collar and dark trousers",
+    "scene": "fanning himself with a palm fan behind sacks of sugar and coils of abaca, offering a sample with a wink",
+    "light": "hot dappled market sun"
    },
    "shipmaster": {
-    "who": "muscular, sun-browned Tausug Moro woman of 41, a famed corsair, with fierce dark eyes",
-    "hair": "hair bound under a patterned headwrap with a gold pin",
-    "dress": "a fitted black jacket buttoned over a wrapped silk tunic",
-    "dress_clean": ""
+    "name": "Panglima Jamil Arasid",
+    "story": "Jamil raced the fastest boats in Sulu until a governor offered him a choice between a cell and a shipyard. He chose the yard and has been smug about it ever since, because it pays better. His hulls are narrow, quick and faintly disrespectful to patrol cutters.",
+    "quirk": "Judges a captain by how they tie a knot.",
+    "who": "muscular, sun-browned Tausug Moro man of 41 with fierce dark eyes and a close beard",
+    "hair": "hair bound under a richly patterned headcloth",
+    "dress": "a fitted black jacket with rows of small buttons over a bright wrapped sash",
+    "scene": "hauling a yard rope hand over hand on a beached outrigger, grinning with effort",
+    "light": "blazing tropical afternoon, deep blue sea behind",
+    "voice_id": "Alex",
+    "delivery": "bright and cocky, a retired racer who still sails too fast"
    },
    "mayor": {
-    "who": "heavyset, imposing Spanish-Filipina mestiza grand dame of 62 with a wicked smile",
+    "name": "Dona Remedios Alvarado",
+    "story": "Dona Remedios has outlived two husbands, three governors and an earthquake that took the east wing of her house. She runs the port from the dining table, where nobody can leave before dessert. She cheats at cards and gives the winnings to the church, to keep matters square.",
+    "quirk": "Remembers every promise made at her dinner table.",
+    "who": "heavyset, imposing Spanish-Filipina grand dame of 62 with a wicked smile",
     "hair": "silver hair under a tall tortoiseshell comb and black lace mantilla",
     "dress": "a high-necked black lace gown with long sleeves and a crimson sash",
-    "dress_clean": ""
+    "scene": "enthroned in a carved chair, peering through a lorgnette with enormous amusement",
+    "light": "candle gold against dark carved wood"
    },
    "taxlady": {
-    "who": "slender, sharp-featured Chinese-Filipina mestiza of 30",
+    "name": "Binibining Liwayway Tan",
+    "story": "Liwayway learned the abacus in her uncle's shop and the Spanish forms from a clerk who owed him money. She is the only person in the customs house who understands both. Her ambition is a house by the water with no paper in it whatsoever.",
+    "quirk": "Finishes your arithmetic before you start it.",
+    "who": "slender, sharp-featured Chinese-Filipina woman of 30",
     "hair": "a long black braid wound with gold thread",
-    "dress": "a fitted embroidered kimona blouse buttoned to the collar, over a striped saya",
-    "dress_clean": ""
+    "dress": "a fitted embroidered blouse buttoned to the collar, over a striped saya skirt",
+    "scene": "flicking abacus beads at speed with one hand while holding up a manifest with the other",
+    "light": "bright capiz-shell window light"
    }
   },
   "saigon": {
    "keeper": {
-    "who": "slender, graceful Vietnamese woman of 28 with a long elegant neck",
-    "hair": "long black hair wound into a black velvet khăn vấn turban",
-    "dress": "a close-fitting silk ao tac gown of deep teal with a high mandarin collar",
-    "dress_clean": ""
+    "name": "Nguyen Van Loc",
+    "story": "Loc was once a village schoolmaster and still corrects people's counting. He trades spice because pupils never paid and pepper does. He composes a two-line poem for every large sale and charges nothing extra, which customers regard as a narrow escape.",
+    "quirk": "Sniffs your silver, as a joke, mostly.",
+    "who": "slender, courtly Vietnamese man of 55 with a long thin grey goatee",
+    "hair": "grey hair under a neatly wound black turban",
+    "dress": "a deep teal silk tunic with a high collar",
+    "scene": "rubbing a pinch of cinnamon between his fingers and closing his eyes to judge the scent",
+    "light": "slatted shutter light over baskets of spice"
    },
    "shipmaster": {
-    "who": "tall, powerfully built Senegalese woman of 36 with very dark skin and high cheekbones",
-    "hair": "intricate braids under a madras-check headtie",
-    "dress": "a French naval coat with gold epaulettes buttoned over an indigo tunic",
-    "dress_clean": ""
+    "name": "Mamadou Ndiaye",
+    "story": "Mamadou joined the French fleet at Saint-Louis as a caulker and finished three campaigns as its best one. When the squadron sailed he stayed, having found a slipway and a noodle seller he trusted. He insists the second was the deciding matter.",
+    "quirk": "Names every hull after a river back home.",
+    "who": "tall, powerfully built Senegalese man of 38 with very dark skin and high cheekbones",
+    "hair": "close-shaved head under a red knitted sailor's cap",
+    "dress": "a French naval coat with brass buttons over an indigo tunic",
+    "scene": "unrolling a ship's plan across an upturned dinghy and pinning it flat with two mallets",
+    "light": "heavy humid light before rain",
+    "voice_id": "Desmond",
+    "delivery": "warm and booming, a caulker who laughs at his own jokes"
    },
    "mayor": {
+    "name": "Madame Delphine Aubert",
+    "story": "Delphine came out as a confectioner and catered so many official quarrels that she learned to end them. Her appointment was meant to be temporary, six years ago. She still bakes before council, and the vote tends to follow the almond tart.",
+    "quirk": "Signs nothing on an empty stomach.",
     "who": "plump French woman of 50 with knowing eyes",
     "hair": "strawberry-blonde curls going silver, piled high",
     "dress": "a violet silk gown with a high lace collar and long sleeves, and a tricolour sash",
-    "dress_clean": ""
+    "scene": "fanning herself beside a table of pastries and unsigned petitions, choosing a pastry first",
+    "light": "warm shuttered afternoon light"
    },
    "taxlady": {
-    "who": "sun-gold Khmer woman of 33",
+    "name": "Neang Sophea Chan",
+    "story": "Sophea carved seals in her father's workshop and could spot a forged one from across a room. The customs house hired her after she pointed out that theirs was. She still carves at night, mostly small animals for the children on her lane.",
+    "quirk": "Stamps so hard the inkpot jumps.",
+    "who": "sun-gold Khmer woman of 33 with a serene round face",
     "hair": "short cropped black hair in the Khmer fashion and gold earrings",
     "dress": "a wrapped silk sampot and a fitted jacket buttoned to the throat",
-    "dress_clean": ""
+    "scene": "pressing a red seal firmly onto a document with both hands, entirely unbothered",
+    "light": "soft green light through banana leaves"
    }
   },
   "bangkok": {
    "keeper": {
-    "who": "heavy, round-faced, jolly Teochew-Thai woman of 47 with a generous figure",
-    "hair": "black hair in a neat bun with a jasmine sprig",
-    "dress": "a silk blouse buttoned high, over a pha nung wrap",
-    "dress_clean": ""
+    "name": "Lim Heng Thong",
+    "story": "Heng Thong sells from the same boat he was born on, now somewhat lower in the water. He can steer, weigh rice and settle a family argument at once. He has promised his wife he will move ashore the moment the shore starts floating.",
+    "quirk": "Haggles lying down when the day is hot.",
+    "who": "heavy, round-faced, jolly Teochew-Thai man of 47 with a generous belly",
+    "hair": "a shaved forehead and short thick queue",
+    "dress": "a loose white cotton jacket buttoned high and indigo wrapped trousers",
+    "scene": "leaning out from a floating market boat piled with fruit and rice sacks, offering a durian with great pride",
+    "light": "sparkling canal sunlight"
    },
    "shipmaster": {
-    "who": "athletic Malay woman of 31 with sun-browned skin",
-    "hair": "black hair in a tight knot under a songket headcloth",
-    "dress": "a short fitted baju jacket buttoned over a cotton tunic, sarong hitched to the knee",
-    "dress_clean": ""
+    "name": "Nakhoda Yusof bin Awang",
+    "story": "Yusof inherited his grandfather's adze and none of his grandfather's patience. He builds fast and then sails the thing himself to see what falls off. Very little does, which annoys the older builders enormously.",
+    "quirk": "Tests every mast by climbing it.",
+    "who": "athletic Malay man of 31 with sun-browned skin and a bright reckless smile",
+    "hair": "black hair under a folded songket headcloth",
+    "dress": "a short fitted baju jacket buttoned over a cotton tunic, a checked sarong hitched at the knee",
+    "scene": "swinging from a rope beside a half-planked hull, an adze in one hand",
+    "light": "golden river light",
+    "voice_id": "Boonleng",
+    "delivery": "quick and reckless, a young builder who tests every mast by climbing it"
    },
    "mayor": {
+    "name": "Khun Ladda Suwan",
+    "story": "Ladda managed a royal granary for twenty years and was never short a single basket. The river merchants asked for her, then briefly regretted it. She raises prize fish and gives each one the name of a trader who has disappointed her.",
+    "quirk": "Waits in silence until you offer a better figure.",
     "who": "wiry, sharp-featured Siamese noblewoman of 55 with fine lines and steel in her eyes",
     "hair": "short cropped grey hair in the old court style",
     "dress": "a gold-threaded silk jacket buttoned high under a draped sabai, and heavy gold court jewellery",
-    "dress_clean": ""
+    "scene": "standing in a teak pavilion with a lotus bud in hand, one eyebrow lifted at a petitioner",
+    "light": "river-reflected light on gold leaf"
    },
    "taxlady": {
+    "name": "Mrs. Hansa Mehta",
+    "story": "Hansa's family have traded cloth across three oceans, and she audited all the cousins before she was twenty. Bangkok offered her a desk far from every one of them. She writes home weekly and encloses corrections.",
+    "quirk": "Always finds the one chest you forgot.",
     "who": "Gujarati woman of 37 with a gold nose ring and kohl-lined eyes",
     "hair": "long oiled black hair in a thick plait",
-    "dress": "a vivid bandhani silk sari draped modestly over a long-sleeved, high-necked blouse",
-    "dress_clean": ""
+    "dress": "a vivid bandhani silk sari draped over a long-sleeved, high-necked blouse",
+    "scene": "running a finger down a column of figures and stopping dead on one, with a slow smile",
+    "light": "warm lamp glow with jewel colours"
    }
   },
   "singapore": {
    "keeper": {
-    "who": "round-faced Peranakan Nyonya of 39 with a coy smile",
-    "hair": "black hair in a sanggul bun with gold kerosang pins",
-    "dress": "a lace-embroidered kebaya pinned closed with gold brooches, over a batik sarong",
-    "dress_clean": ""
+    "name": "Baba Tan Keng Siew",
+    "story": "Keng Siew inherited a spice house and added a mirror, two parrots and excellent manners. He knows the price in four ports before breakfast. He is secretly teaching one parrot to say \"a bargain\", with mixed success.",
+    "quirk": "Changes his watch chain to suit the customer.",
+    "who": "dapper, round-faced Peranakan man of 39 with a coy smile",
+    "hair": "a glossy queue and a small black cap with a pearl button",
+    "dress": "an ivory silk jacket with gold buttons over batik trousers, a watch chain across the front",
+    "scene": "presenting an open tin of nutmeg with a theatrical bow in a tiled shop arcade",
+    "light": "clear morning light on painted tiles"
    },
    "shipmaster": {
-    "who": "sinewy, scarred, sun-darkened Bugis sea-captain of 43",
-    "hair": "long black hair tied back with a red cord",
-    "dress": "a fitted black coat buttoned over a plain linen shirt",
-    "dress_clean": ""
+    "name": "Daeng Mappasessu",
+    "story": "Mappasessu sailed the monsoon routes for thirty years and builds the boats he wished he had had. He draws no plans, having the whole hull in his head. He says each ship tells him its name at launching, and so far none has asked to be called anything silly.",
+    "quirk": "Will not launch on a Tuesday.",
+    "who": "sinewy, scarred, sun-darkened Bugis sea captain, a man of 52 with calm hooded eyes",
+    "hair": "long greying hair tied back with a red cord under a woven headcloth",
+    "dress": "a fitted black coat buttoned over a plain linen shirt and a silk waist sash",
+    "scene": "standing beneath the great curved bow of a wooden schooner, palm pressed to its planks",
+    "light": "deep orange sunset on wet timber",
+    "voice_id": "Mark",
+    "delivery": "quiet and grave, an old sea captain who never hurries a launch"
    },
    "mayor": {
+    "name": "Mrs. Meenakshi Raman",
+    "story": "Meenakshi ran a chandlery that lent to half the harbour and never lost a debt or a friend. When the quay committee deadlocked, she brought food and left as its head. Her door is open from dawn, and so is the queue.",
+    "quirk": "Knows your cargo before you declare it.",
     "who": "heavyset Tamil woman of 49 with dark skin, a gold nose ring and commanding eyes",
     "hair": "long black hair in a jasmine-wound plait",
     "dress": "a deep crimson Kanchipuram silk sari draped modestly over a long-sleeved high-necked blouse, heavy gold temple jewellery",
-    "dress_clean": ""
+    "scene": "rising from her desk with both hands flat on a harbour chart",
+    "light": "bright tropical light through tall louvres"
    },
    "taxlady": {
+    "name": "Bibi Zainabu Said",
+    "story": "Zainabu grew up among clove warehouses and can price a sack by its smell through a closed door. She came to Singapore for one season to settle an uncle's debts, and found others needed settling too. Each receipt of hers carries a proverb nobody requested.",
+    "quirk": "Collects sayings, and charges interest on them.",
     "who": "tall, slender Swahili woman of 32 from Zanzibar with deep brown skin and an elegant neck",
     "hair": "hair wrapped in a bright kanga headwrap, gold coins at her brow",
     "dress": "a fitted black waistcoat buttoned over a white high-collared blouse",
-    "dress_clean": ""
+    "scene": "weighing a single clove in her palm, the other hand resting on a fat account book, trying not to laugh",
+    "light": "sea-breeze light with fluttering shutters"
    }
   },
   "batavia": {
    "keeper": {
-    "who": "slender, golden-skinned Javanese woman of 30 with almond eyes",
-    "hair": "black hair in a konde bun ringed with melati jasmine",
-    "dress": "a pale rose kebaya pinned closed to the collar, over a batik kain",
-    "dress_clean": ""
+    "name": "Said Umar Alhabshi",
+    "story": "Umar's grandfather arrived with a chest of dates and a good memory. Umar still has the memory, and lends against a handshake if he knows your mother. He walks the canal at dusk to count competitors' lanterns.",
+    "quirk": "No price is spoken before the second cup.",
+    "who": "tall, lean Hadhrami Arab-Javanese man of 44 with an aquiline nose and a neat dark beard",
+    "hair": "a white embroidered cap with a loosely wound turban cloth",
+    "dress": "a long striped silk robe over a high-collared shirt and a broad belt",
+    "scene": "pouring coffee in a long stream beside open sacks of beans and bolts of batik",
+    "light": "amber light in a deep shuttered shophouse"
    },
    "shipmaster": {
-    "who": "big-boned, muscular, sun-reddened Dutch woman of 37 with forearms like a stevedore's",
-    "hair": "a heavy flaxen-blonde braid",
-    "dress": "a VOC-blue coat buttoned over a laced linen shirt, sleeves rolled",
-    "dress_clean": ""
+    "name": "Baas Willem Brouwer",
+    "story": "Willem came out for two years and has been grumbling about the heat for thirty-three. No one patches a hull better, a fact he mentions before anyone else can. He grows tulips in pots and takes their annual failure personally.",
+    "quirk": "Complains about your hull while repairing it perfectly.",
+    "who": "big-boned, sun-reddened Dutch man of 57 with forearms like a stevedore's and a flaxen-grey beard",
+    "hair": "thinning fair hair under a battered flat sailor's cap",
+    "dress": "a faded blue coat open over a buttoned waistcoat and laced linen shirt, sleeves rolled",
+    "scene": "scowling affectionately at a wooden ship model held in huge careful hands",
+    "light": "flat white tropical glare in a boat shed",
+    "voice_id": "Dennis",
+    "delivery": "gruff and grumbling, a Dutch yard boss with a soft heart"
    },
    "mayor": {
-    "who": "plump, comfortable Indo (Dutch-Javanese) matriarch of 60 with a sly smile",
+    "name": "Ibu Cornelia Raden",
+    "story": "Cornelia speaks four languages and listens in six. Governors take her for a harmless grandmother, which has been the cornerstone of her career. She does have eleven grandchildren, and uses them as messengers.",
+    "quirk": "Appears to be dozing during the important part.",
+    "who": "plump, comfortable Dutch-Javanese matriarch of 60 with a sly smile",
     "hair": "grey hair in a neat bun with a gold pin",
     "dress": "a white lace kebaya pinned closed with gold brooches over a batik sarong, a gold chain of office",
-    "dress_clean": ""
+    "scene": "rocking in a cane chair on a wide veranda, a sealed letter in her lap and a knowing look",
+    "light": "soft green garden light"
    },
    "taxlady": {
-    "who": "Malagasy woman of 28 with dark brown skin and wide-set eyes",
+    "name": "Mademoiselle Voahangy Rakoto",
+    "story": "Voahangy left Madagascar with a mission-school sum book and a determination to see a real city. Batavia's customs house had a backlog of three years, which she cleared in one. She is now looking, with some anxiety, for another.",
+    "quirk": "Cannot leave a crooked coin tower alone.",
+    "who": "Malagasy woman of 28 with dark brown skin and wide-set bright eyes",
     "hair": "tight curls pinned up in small knots",
-    "dress": "a fitted black high-necked bodice with a lamba shawl wrapped over both shoulders",
-    "dress_clean": ""
+    "dress": "a fitted black high-necked bodice with a white lamba shawl wrapped over both shoulders",
+    "scene": "tucking a quill behind one ear while sorting coins into exact little towers",
+    "light": "cool lamp light in a whitewashed hall"
    }
   },
   "calcutta": {
    "keeper": {
-    "who": "plump, Bengali woman of 35 with large dark eyes",
-    "hair": "long oiled black hair in a loose knot, sindoor in her parting",
-    "dress": "a red-bordered white sari draped over a long-sleeved blouse in the Bengal fashion",
-    "dress_clean": ""
+    "name": "Ghanshyam Agarwal",
+    "story": "Ghanshyam has been on the brink of ruin, by his own account, since before most captains were born, and owns four godowns. His credit is good from here to Rangoon. He keeps sweets under the cash box for children and for hard negotiators.",
+    "quirk": "Swears every price is ruining him, cheerfully.",
+    "who": "stout, genial Marwari man of 53 with a grand curled moustache",
+    "hair": "a bright yellow tied turban",
+    "dress": "a long white cotton angarkha with a rose-coloured shawl",
+    "scene": "sitting cross-legged on white bolsters with a red account book, spreading his hands in innocent surprise",
+    "light": "honey light through a carved window screen"
    },
    "shipmaster": {
-    "who": "tall, powerful Siddi (Afro-Indian) woman of 40 with very dark skin and broad shoulders",
+    "name": "Sidi Feroze Mubarak",
+    "story": "Feroze served as boatswain to a hundred lascars and learned that a ship is mostly rope and tempers. He now fits out both in his own yard. At festivals he drums so well that rival yards stop work to listen.",
+    "quirk": "Whistles when satisfied, which is seldom.",
+    "who": "tall, powerful Siddi Afro-Indian man of 40 with very dark skin and broad shoulders",
     "hair": "short tight curls and a silver ring in one ear",
-    "dress": "a black lacquer naval coat buttoned over a sturdy silk tunic",
-    "dress_clean": ""
+    "dress": "a black naval coat buttoned over a sturdy silk tunic",
+    "scene": "lifting a heavy iron-bound pulley block with one arm, chalk marks on the hull behind him",
+    "light": "warm dusk on the Hooghly river",
+    "voice_id": "Timothy",
+    "delivery": "low, blunt and sure, a yard boss who has launched more hulls than you have sailed"
    },
    "mayor": {
-    "who": "heavyset, imposing Bengali zamindar's widow of 64 with a heavy-lidded, appraising stare",
+    "name": "Srimati Bidhumukhi Devi",
+    "story": "Bidhumukhi was told that a widow should retire to prayer, and instead recovered her estate through nine years of lawsuits. Calcutta's merchants came to her for advice, then for rulings. She prays daily, mainly for the patience to hear them.",
+    "quirk": "One lifted finger ends any speech.",
+    "who": "heavyset, imposing Bengali landholder's widow of 64, a woman with a heavy-lidded, appraising stare",
     "hair": "white hair drawn back severely",
     "dress": "a fine white muslin sari draped over a long-sleeved blouse, heavy gold bangles",
-    "dress_clean": ""
+    "scene": "seated behind a low desk stacked with petitions, one hand raised for silence",
+    "light": "dim cool light in a pillared hall"
    },
    "taxlady": {
+    "name": "Miss Clara D'Souza",
+    "story": "Clara taught arithmetic until she noticed that the customs office paid better and the pupils there were worse. She is quietly studying law from borrowed books. Captains who bring her a new volume find the queue surprisingly short.",
+    "quirk": "Alphabetises her complaints.",
     "who": "slender Anglo-Indian woman of 27 with olive skin and grey eyes",
     "hair": "chestnut hair in a loose Victorian chignon",
-    "dress": "an emerald silk bodice with a high collar, under a fitted black jacket",
-    "dress_clean": ""
+    "dress": "an emerald bodice with a high collar, under a fitted black jacket",
+    "scene": "adjusting small round spectacles over a towering stack of ledgers, a pencil between her fingers",
+    "light": "afternoon light striped by a swaying punkah"
    }
   },
   "foochow": {
    "keeper": {
-    "who": "sun-browned, strong-armed Tanka boatwoman of 33 with a wide easy grin",
+    "name": "Lam Hoi-sang",
+    "story": "Hoi-sang's whole shop floats, which spares him rent and unwelcome visitors. He grades tea by tasting river water first, so he says, to clear the palate. He once sold the same joke to an entire clipper crew.",
+    "quirk": "Brews a sample on a stove in mid-river.",
+    "who": "sun-browned, strong-armed Tanka boatman of 33 with a wide easy grin",
     "hair": "black hair under a woven bamboo hat tied with ribbons",
     "dress": "a faded blue jacket buttoned over a red tunic and rolled trousers",
-    "dress_clean": ""
+    "scene": "standing in the stern of a sampan laden with tea chests, holding out a small packet of leaves",
+    "light": "misty green river morning"
    },
    "shipmaster": {
-    "who": "stocky, heavy, immensely strong Hoklo Chinese woman of 51 with a broken nose",
-    "hair": "an iron-grey braid",
+    "name": "Gao Tiezhu",
+    "story": "Tiezhu has built junks for forty years and has an opinion about every foreign rudder. His three daughters run the yard accounts and, in practice, him. He carves toy boats at night and floats each one before he allows a child to have it.",
+    "quirk": "Praise from him is a single grunt.",
+    "who": "stocky, immensely strong Hoklo Chinese man of 61 with a broken nose and bushy grey eyebrows",
+    "hair": "an iron-grey queue coiled around his head",
     "dress": "a black quilted jacket buttoned over a plain tunic, sleeves rolled",
-    "dress_clean": ""
+    "scene": "hammering caulking into a junk's seam with a wooden maul, squinting fiercely",
+    "light": "smoky orange light from pitch fires",
+    "voice_id": "Ming",
+    "delivery": "gravelly and plain-spoken, a strong old builder of junks"
    },
    "mayor": {
+    "name": "Mrs. Morag Sinclair",
+    "story": "Morag came as a company tea taster and bought the company when it faltered. The merchants made her Mayor on the theory that it would keep her out of the auctions. It has not. She writes to Dundee for marmalade and rations it like powder.",
+    "quirk": "Spits out bad tea and says so.",
     "who": "freckled Scottish woman of 42 from the tea trade",
     "hair": "flame-red hair loose down her back",
     "dress": "a tartan sash over a high-necked black silk gown, and a lacquer coat",
-    "dress_clean": ""
+    "scene": "sniffing a steaming tasting cup with a row of others before her, eyes narrowed in judgement",
+    "light": "grey-gold light through lattice windows"
    },
    "taxlady": {
+    "name": "Ma Ruolan",
+    "story": "Ruolan took over her family's silver-assaying bench at twenty and has not been wrong in public since. The customs house borrows her scales and, with them, her. She practises calligraphy on old receipts and has framed one, anonymously, for the Mayor.",
+    "quirk": "Weighs everything twice, aloud.",
     "who": "Hui Muslim Chinese woman of 36 with grey-green eyes",
-    "hair": "hair under a dark silk cap and veil thrown back",
+    "hair": "hair under a dark silk cap with a veil thrown back",
     "dress": "a dark green silk jacket buttoned to the collar",
-    "dress_clean": ""
+    "scene": "weighing silver on a small hand scale, glancing up with a patient dry look",
+    "light": "cool morning light with drifting river mist"
    }
   }
  }
