@@ -2276,6 +2276,8 @@ body.player .mk-table tr[class*="heat-"] button.mk-go.buy { border: 2px solid va
 .mk-mayor { border-left: 3px solid var(--deck-brass); }
 .mk-mayor.here { color: var(--brass-hi); border-left-width: 6px; }
 .mk-mayor-tag { color: var(--brass-hi); border-color: var(--deck-brass); }
+/* The Mayor's revenge: the market charges this house its own price. */
+.mk-gouge { display: block; color: var(--danger, #e28b76); font-weight: 700; }
 .dest-mayor { position: absolute; left: .4rem; bottom: 2.6rem; z-index: 1; max-width: calc(100% - .8rem); padding: .2rem .55rem;
   border: 1px solid var(--deck-brass); border-radius: 999px; background: #15100ce6; color: var(--brass-hi); font: 600 .74rem/1.3 var(--sans); }
 .mayor-seal circle { fill: #7a2418; stroke: #f0d68a; stroke-width: 2; }

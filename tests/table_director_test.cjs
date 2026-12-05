@@ -90,6 +90,9 @@ assert.equal(received.length,1,'unhiding preserves a manual pause');
 live.pause();
 now+=1; live.tick();
 assert.equal(live.current.kind,'departure');
+live.skip();
+assert.equal(live.current.kind,'voyage');
+assert.equal(live.current.duration,6500,'the voyage keeps its configured travel hold');
 assert.equal(live.checkpoint(),0,'a reload recovers the incomplete journal group');
 
 for (const months of [20,120,240]) {
@@ -121,6 +124,24 @@ assert.equal(story.current.kind,'legend');
 assert.equal(story.queue.length,0,'the live Legend snapshot does not duplicate its journal segment');
 story.skip();
 assert.equal(story.checkpoint(),1);
+
+{
+  const shown = [];
+  const screen = new Director(scene => { if (scene) shown.push(scene.kind); }, () => now);
+  const year = (n, events = []) => ({game_id:'campaign',level:'open',campaign:{year:n},
+    state:{phase:'port',turn:(n-1)*12},events});
+  screen.ingest(year(19));
+  assert.equal(screen.current,null,'opening a late campaign does not play a chapter');
+  screen.ingest(year(20,[{n:1,type:'buy',pid:'p1'}]));
+  assert.equal(screen.current.kind,'trade','the recorded event plays before the chapter');
+  screen.skip();
+  while (screen.current?.kind === 'host') screen.skip();
+  assert.equal(screen.current.kind,'chapter');
+  assert.equal(screen.current.year,20);
+  screen.skip();
+  screen.ingest(year(20));
+  assert.equal(shown.filter(kind=>kind==='chapter').length,1);
+}
 
 for (const cadence of [30000,45000,70000,100000]) {
   let visits = 0, storms = 0;

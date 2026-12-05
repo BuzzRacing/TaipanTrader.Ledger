@@ -80,7 +80,7 @@ LINES.update({
     "e.depot_open_already": "You already keep a warehouse in {port}. One is all a captain needs in each port.",
     "e.nothing_to_sell": "No {good} here to sell, Captain. You can't sell what you haven't got.",
     "e.class_locked.flagship": "The yard builds a flagship only for a house with {n} merchantmen in its line. She only goes with the big ones, Captain.",
-    "e.flagship_have": "Your house already has her flagship. There is only one, and she's very jealous.",
+    "e.flagship_have": "Your house already commands every flagship your rank allows. Greedy, Captain.",
     "e.ship_name_taken": "A ship called {name} is already afloat, darling. Choose another name. I won't have two of her.",
     "e.trade_down_fleet": "Only your last ship can be traded down, Captain. With more than one, sell a ship instead.",
     "e.trade_down_none": "The '{name}' is worth no more than a new {junk}, Captain. There is nothing to trade down to. She's already as low as she goes.",
@@ -135,11 +135,7 @@ LINES.update({
     "l.spite": "A spiteful crew: their gunners laid for the hold, and the {goods} above all. They knew exactly where you're tender, Captain.",
     "l.cannons_lost": "Enemy shot smashed {n} of your cannon{s} off its carriage. You'll feel the lack of it, Captain.",
     "l.wrecked": "Your last ship went down. A passing clipper pulled you from the sea, dripping, and landed you in {home}. Cargo and {lost} in silver were lost. {lender} has advanced you a battered {ship}, adding {debt} to your debt.",
-    "e.contracts_off": "The Mayor offers no commissions in this game. She's keeping her favours to herself.",
-    "e.contract_none": "That offer has gone, Captain. Someone quicker took it.",
-    "e.contract_busy": "Finish the one you have first, Captain. One at a time.",
     "m.contract_taken": "Taken: {what}, by the end of {due}. It pays {fee}. Don't keep the Mayor waiting, Captain. She hates to be left wanting.",
-    "m.contract_declined": "The Mayor will find someone else for that one. She always does, Captain.",
     "l.contract_done": "Done for the Mayor: {what}. She sends {fee} and your standing in {home} rises by {rep}. You satisfied her, Captain. She won't forget it.",
     "l.contract_missed": "The time ran out on the Mayor's commission: {what}. No harm done, but no reward either. She's disappointed, Captain, not angry.",
     "e.shares_cap": "A captain may hold {cap} shares at most, all ports together. Even you can't have everyone, Captain.",
@@ -725,6 +721,7 @@ LINES.update({
     "l.jail_hostile": "{port} has no love for your house. You were marched off the wharf in irons: {months} month{s} in the {port} gaol. The warden does like you in irons.",
     "l.jail_contraband": "The contraband was enough for the warden. You go below with it: {months} month{s} in the {port} gaol. She keeps the contraband. And you.",
     "l.jail_slip": "The Mayor of {port} wanted more than her double dues. Your fleet stays at anchor and you sit {months} month{s} in her gaol. The warden will keep you company.",
+    "l.jail_mayor": "You said no to the Mayor, and she has found {port} a use for you: {months} month{s} in her gaol, with plenty of time to want her back.",
     "l.jail_debt": "The collectors want their silver and took the captain instead: {months} month{s} in debtors' prison in {port}. You'll pay one way or another, Captain.",
     "l.jail_bankrupt": "The moneylender's books are closed and so is your cell door: {months} month{s} in debtors' prison in {port} before you start again. Nothing left to take but your time, Captain.",
     "l.jail_desk": "You chose the cell over the fine: {months} month{s} in the {port} gaol. The warden is flattered you chose her.",
@@ -773,6 +770,7 @@ SPOKEN.update({
     "l.jail_hostile": "{port} has no love for your house, Captain. Into the irons with you. They suit you.",
     "l.jail_contraband": "The contraband goes in my storeroom, Captain. And you go in my cell. I'm keeping you both.",
     "l.jail_slip": "Slipping away in the dark, Captain? The Mayor asked me to keep you. Your ships stay where they are, and so do you, with me.",
+    "l.jail_mayor": "Said no to the Mayor, Captain? She asked me to keep you until you learn to say yes. I have all month to teach you.",
     "l.jail_debt": "The collectors brought you to me, Captain. Debtors' prison. You'll pay one way or another.",
     "l.jail_bankrupt": "Bankrupt, Captain. The moneylender closed your books, and I'm closing this door. Nothing left to take but your time.",
     "l.jail_desk": "A sensible choice, Captain. My cell is cheaper than her fine, and I'm flattered you chose me.",
@@ -968,6 +966,117 @@ SPOKEN.update({
     "m.remit.skimmed": "The merchant took the fee, then helped himself to more, the grabby rogue. The rest reached {home}.",
 })
 
+# Figure-free spoken versions (owner's decision, 29 Nov 2026): a line that says a sum, a quantity or a capacity
+# aloud is a fresh paid recording every time, never heard again. The screen keeps the figures; the voice drops
+# them. key -> (spoken, family spoken). voice.Planner._clip refuses any line that still carries a big figure.
+FIGURE_FREE = {
+    "e.cannon_cost": ("Cannons cost more than you're carrying. Big guns are never cheap, Captain.",
+                      "You cannot afford a cannon, Captain."),
+    "e.gift_big": ("Even the Mayor would blush at a purse that size. Leave her something to want.",
+                   "That purse is larger than the Mayor will accept."),
+    "e.gift_small": ("The Mayor will not stoop to a purse that small. She has her standards, Captain, and they are high.",
+                     "That purse is smaller than the Mayor will accept."),
+    "e.parley_cost": ("They want more than you carry. Your purse is smaller than your promises, Captain.",
+                      "They want more silver than you carry, Captain."),
+    "e.weapon_hold": ("No room in the '{name}''s hold for that. She's stuffed, Captain. Sell or store cargo first.",
+                      "No room in the '{name}''s hold for that. Sell or store cargo first."),
+    "l.band_lot": ("A dealer in {port} who owes your house a favour offers you {good} privately, well below market, for this "
+                   "visit only. Just between the two of you, Captain.",
+                   "A dealer in {port} who owes your house a favour offers you {good} privately, below market, for this "
+                   "visit only."),
+    "l.bankrupt": ("{lender} has declared you bankrupt. Your ships, cargo, warehouses and holdings are hers, and your debt "
+                   "is cleared. She's stripped you bare, Captain, then set you up again in {home} with a sound {ship} and a "
+                   "little silver. Your name has suffered there.",
+                   "{lender} has declared you bankrupt. Your ships, cargo, warehouses and holdings are hers, and your debt "
+                   "is cleared. She has set you up again in {home} with a sound {ship} and a little silver."),
+    "l.contract_done": ("The Mayor's commission is done. She sends your fee, and your standing in {home} rises. You "
+                        "satisfied her, Captain. She won't forget it.",
+                        "The Mayor's commission is done. She sends your fee, and your standing in {home} rises."),
+    "l.estate_sold": ("You sold your {stage} in {home} back. Fewer rooms, fewer secrets, Captain.",
+                      "You sold your {stage} in {home} back."),
+    "l.idle_wages": ("Some of this month's wages carried an empty hold. Lovely ships, Captain, but they're paid to carry.",
+                     "Some of this month's wages carried an empty hold, Captain."),
+    "l.prize_left": ("There was no room aboard for the rest of their cargo. Your eyes are bigger than your hold, Captain.",
+                     "There was no room aboard for the rest of their cargo."),
+    "l.ransomed": ("The last of them paid to be let go, in silver and {goods}. You're very persuasive, Captain.",
+                   "The last of them paid to be let go, in silver and {goods}."),
+    "l.shares_returned": ("New rule for port shares: a captain holds only the shares earned by promotion. The extra ones, in "
+                          "{ports}, were handed back for what you paid. You had your hands in too many pockets, Captain.",
+                          "New rule for port shares: a captain holds only the shares earned by promotion. The extra ones, in "
+                          "{ports}, were handed back for what you paid."),
+    "l.slip_fine": ("Caught slipping out of {port}: the Mayor fined you, and your standing there fell. Caught with your "
+                    "boots in your hand, Captain.",
+                    "Caught slipping out of {port}: the Mayor fined you, and your standing there fell."),
+    "l.tier_buyout": ("The old dealers in {port} closed out your {closed} and paid you for the lot. The cheap and cheerful "
+                      "stay behind, Captain. {opened} are on the market now, and they are not shy about the price.",
+                      "The old dealers in {port} closed out your {closed} and paid you for the lot. {opened} are on the "
+                      "market now."),
+    "l.tier_off": ("The luxury dealers have packed up and left the market, Captain. They bought your {cargo} first, and "
+                   "paid for the lot. Such fine things deserve a proper send-off.",
+                   "The luxury dealers have left the market, Captain. They bought your {cargo} first, and paid for the lot."),
+    "m.bought_lot": ("Bought {good} from the private lot. Discreetly done, Captain.",
+                     "Bought {good} from the private lot."),
+    "m.cannon_sold": ("Sold a cannon off the '{name}'. You'll miss the big one, Captain.",
+                      "Sold a cannon off the '{name}'."),
+    "m.cannons_filled": ("Every mount filled, Captain. Fully loaded.", "Every gun mount filled, Captain."),
+    "l.revenge.robbery": ("Friends of the Mayor caught you in an alley and left you lighter. It was clearly arranged.",
+                          "Friends of the Mayor caught you in an alley and left you lighter. It was clearly arranged."),
+    "l.revenge.standing": ("The Mayor has not forgiven your refusal, Captain, and the whole city has heard about it.",
+                           "The Mayor has not forgiven your refusal, Captain, and the whole city has heard about it."),
+    "l.dilemma_done": ("Delivered, darling. The silver is yours, and you earned it.",
+                       "Delivered, Captain. The silver is yours, and well earned."),
+    "l.revenge.fire": ("A fire broke out in your {port} warehouse, Captain. It was clearly set, and not by an admirer.",
+                       "A fire broke out in your {port} warehouse, Captain. It was clearly set."),
+    "l.revenge.loan": ("The moneylender wants her silver at once, Captain. Someone got her all worked up.",
+                       "The moneylender wants her silver at once, Captain. It was clearly arranged."),
+    "l.revenge.shakedown": ("The harbour office has fattened your next sailing bill, darling. It is clearly done on purpose.",
+                            "The harbour office has raised your next sailing bill, Captain. It is clearly done on purpose."),
+    "l.revenge.shipyard": ("Every shipwright has raised the price of a good servicing, Captain. Only yours.",
+                           "Every shipwright has raised the price of repairs, Captain. Only yours."),
+    "l.revenge.guns": ("Her officers carried off some of your guns, Captain. They took their time handling them.",
+                       "Her officers carried off some of your guns, Captain. It was clearly arranged."),
+    "m.contract_taken": ("Commission taken. Don't keep the Mayor waiting, Captain. She hates to be left wanting.",
+                         "Commission taken. Don't keep the Mayor waiting, Captain."),
+    "m.depot_expanded": ("Your {port} warehouse is bigger now. Bigger is better, Captain.",
+                         "Your {port} warehouse is bigger now."),
+    "m.depot_opened": ("Opened a warehouse in {port}. Plenty of room to spread out, Captain.",
+                       "Opened a warehouse in {port}."),
+    "m.depot_sold": ("Sold your {port} warehouse back, for half of what you put into it. Most captains get far less back "
+                     "for what they put in, darling.",
+                     "Sold your {port} warehouse back, for half of what you put into it."),
+    "m.estate": ("The {stage} in {home} is yours, and your standing there rises. Lovely big rooms, Captain. Fill them.",
+                 "The {stage} in {home} is yours, and your standing there rises."),
+    "m.estate_sold": ("You sold the {stage} in {home} back, and your standing there slips. The whole town watched you "
+                      "move out, Captain.",
+                      "You sold the {stage} in {home} back, and your standing there slips."),
+    "m.gun_sold": ("Sold a gun off the '{name}'. A little lighter in the hand, Captain.", "Sold a gun off the '{name}'."),
+    "m.shares_bought": ("Bought {n} share{s} in {port}, and a little off your tax here. {port} feels a little more yours "
+                        "tonight, Captain.",
+                        "Bought {n} share{s} in {port}, and a little off your tax here."),
+    "m.shares_sold": ("Sold {n} share{s} in {port} back. Parting is such sweet profit, Captain.",
+                      "Sold {n} share{s} in {port} back."),
+    "m.traded_down": ("The yard takes the {old} '{name}' and hands you a sound {junk}, with silver to spare. She keeps "
+                      "her name. Smaller, Captain, but she'll still get you there.",
+                      "The yard takes the {old} '{name}' and hands you a sound {junk}, with silver to spare. She keeps "
+                      "her name."),
+    "n.wh_robbed": ("Thieves broke into the warehouse of {name} of {firm} in {port} and made off with a pile of cargo. "
+                    "Somebody's been very naughty behind closed doors!",
+                    "Thieves broke into the warehouse of {name} of {firm} in {port} and made off with a pile of cargo."),
+}
+SPOKEN.update({k: v[0] for k, v in FIGURE_FREE.items()})
+# Lines whose spoken version above already drops the figures, but whose family wording still said them.
+FAMILY_FIGURE_FREE = {
+    "l.dues": "You paid the Mayor of {port} her harbour dues.",
+    "l.dues_short": "You paid the Mayor of {port} what you could in harbour dues. The rest went on your debt.",
+    "l.dues_bank": "You paid the Mayor of {port} her harbour dues. Your silver fell short, so the bank paid the rest.",
+    "m.remit.safe": "The merchant took the fee, and the rest reached {home} safely.",
+    "m.remit.skimmed": "The merchant took the fee, then helped himself to more. The rest reached {home}.",
+    "m.remit.robbed": "The merchant took the fee, then was robbed on the road. Only the rest reached {home}.",
+    "l.band_tip": "Their parting gift: {goods} is fetching a good price in {where}.",
+    "l.wh_rent_debt": "The warehouse rent came due. With no silver aboard or in the bank, it went on your debt.",
+}
+FAMILY_FIGURE_FREE.update({k: v[1] for k, v in FIGURE_FREE.items()})
+
 
 # ------------------------------------------------------------------------------------------------- apply --
 ORIGINAL = {}   # key -> the wording a line had before this module rewrote it
@@ -992,6 +1101,7 @@ def apply_say(say, say_family):
         if key in say:
             say_family.setdefault(key, say[key])
         say[key] = spoken
+    say_family.update(FAMILY_FIGURE_FREE)
 
 
 def family_gift_say(family):

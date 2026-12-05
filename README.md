@@ -28,7 +28,7 @@ The bottom-left Captain portrait opens **Options**: a brass-and-lacquer desk wit
 | `Launch_HarborBoard.bat` | Opens the big-screen harbor board |
 | `Stop_TaipanTrader.bat` | Saves and stops the server |
 | `New_Game.bat` | Archives the current game and starts a fresh one |
-| `Launch_Admin.bat` | Opens the Admin command center |
+| `Launch_Admin.bat` | Opens the admin (the Harbour Master's Office) |
 
 Needs Python 3.8 or newer. Nothing else to install: the server uses only the standard library.
 
@@ -52,31 +52,31 @@ Session continuity (21 November 2026): Study B approved and implemented locally.
 
 ## Admin
 
-**Launch_Admin.bat** opens the command center at `http://localhost:8765/admin`. Nothing changes until you press **Save & apply**; then every open player screen and harbor board updates at once, mid-game included.
+**Launch_Admin.bat** opens the admin, the Harbour Master's Office, at `http://localhost:8775/admin`. Rule and look changes wait for **Save & apply**; then every open player screen and harbor board updates at once, mid-game included. Pages that save as you go say so at the top right.
 
-| Page | What you control |
+The top rail shows the game's state and has a button for each main screen (Captain, Board, Table, Dashboard). The side menu has seven rooms, **Find a setting** (press `/`) searches every page and rule, and **Dispatches** lists what is waiting on you.
+
+| Room | Pages |
 |---|---|
-| Scene Theatre | Plays the opening, a finished game's finale, any sea battle, Port Authority desk, storm, jail story, promotion, Legend, robbery, Mayor's commission, standing move or share earned on the real game screen, with a list of its lines. See Scene Theatre below. |
-| Live Game | The game in progress with nothing hidden: every house's silver, debt, fleet and cargo; every price in every port; weather and bans. Start, end the turn, finish, start a new game, restore an earlier one, post news, correct a player's money or position. |
-| Brand | Game title, tagline, currency symbol, and the names of the moneylender, pirate lord, bank and winner's title. |
-| Look & Style | Every colour, the four fonts (game title, name headers, general text, special text), the web fonts to download, text size, corner roundness, the eight house colours and your own CSS, with a live preview. |
-| Graphics | Logo, tab icon, backgrounds, a painted chart to replace the drawn coastlines, and a picture for each cargo, port and ship. |
-| Art Bible | Family-friendly art direction for the 1860 China Seas, with the porcelain-blue and jade palette, typography, asset specs, AI Farm prompt studio, reusable recipes, and an approval checklist. |
-| Cast & Voices | The characters who read the game aloud: profile cards with portrait, Inworld voice, story and stats; auditions; who reads which line; the Inworld key. See Voices below. |
-| Language & Text | Every line of wording. Reword English or add whole languages. |
-| Ratings & Difficulty | Family-friendly content rating, difficulty levels, and the ranks players earn. |
-| Game Setup, Economy, Cargo, Ports, Ships, Weather & Seas, Pirates & Customs | Every rule and number in the game, and the tables of cargoes, ports, ships and seas. |
-| Backup & Access | Named presets, automatic backups of each save, export and import, reset, and the admin password. |
+| The Quarterdeck | The Watch (end the month, post news, who is ready), Houses, Price Book, Weather Glass, Session (game length, finish, start again). Changes here are immediate. |
+| The Signal Tower | Every screen the game shows: open it, copy its address or show a QR code, see how many devices have it open, and turn on silent live miniatures. |
+| The Articles | The rules, by subject: The Voyage (including difficulty and ranks; the rating stays Family-friendly), Markets & Money, Cargo & Ports, Fleet & Shipyard, Sea & Storms, Pirates, The Law, Town & Fortune (including Legends), Balance Lab. |
+| The Company | Cast (characters, who reads what, how often, the voice service), Leading Roles, Voice Library, Voice Clips, Script (wording and languages), Dialogue Banks, Scene Theatre, Dialogue Results. |
+| The Chart Room | Name, Look & Style, Picture Slots, Media Library (with Most used), Art Bible (family-friendly, porcelain blue and jade), Content Coverage (with Art gaps). |
+| The Log Room | Captains, Captain's Report, Certificates, Earlier Games. |
+| The Shipwright | Backup & Access (presets, backups, export, import, reset, password), Server & Records. |
+
+The floor plan is in `web/office.js`: rule groups from `config.py` are placed on pages by title, and a new group appears on the page that owns its section.
 
 The Admin page needs no password on the computer running the game. Other devices cannot open it until you set a password under Backup & Access (or with `python server.py --admin-password WORD`); they then sign in at `http://<address>:8765/admin`.
 
 Settings live in the `config` folder, uploaded images in `web/uploads`, games in `saves`, records in `journal`, spoken lines in `cache/voice`. Delete `config` to return to the defaults.
 
-The admin header has its own **Graphics > Main artwork > Command Center banner** slot, linked to **Media Library > Brand > Command Center banner**. Upload or pick a replacement in Graphics and press **Save & apply**. It previews in the header while editing. Use a wide panorama with dark, quiet space on the left; the header crops the center strip. The bundled harbor painting is `web/assets/ceremony-harbor.png`. Files placed in `web/media/brand/admin_masthead_bg/` can be imported with **Scan folders**, then selected in Graphics.
+**Picture Slots > Main artwork** still lists the old **Command Center banner** slot, which the new admin no longer shows. Each room's keeper picture is `web/assets/branding/admin-persona-<room>-v01.webp` (Crimson Ledger's keepers; Taipan Trader can paint its own).
 
 ## Scene Theatre
 
-**Command Center > Game > Scene Theatre** checks a story without playing the game. Pick the scene, press **Set the stage**, then **Play scene**:
+**Admin > The Company > Scene Theatre** checks a story without playing the game. Pick the scene, press **Set the stage**, then **Play scene**:
 
 | Scene | Choices |
 |---|---|
@@ -101,7 +101,7 @@ Implementation: `theatre.py` (scenes, built by `jail.py`, `legend.py`, `storm.py
 
 ## Captain's Report
 
-Everything that happens is written down, so any game can be reviewed afterwards and any problem traced. Open **Admin > Captain's Report**.
+Everything that happens is written down, so any game can be reviewed afterwards and any problem traced. Open **Admin > The Log Room > Captain's Report**.
 
 - **Live console.** The game in progress as it happens. Click a line for its full details.
 - **Review a game.** Any recorded game, month by month, with filters by kind of event, player and text, and a "Problems only" switch.
@@ -161,8 +161,8 @@ Storm Story continuity (22 November 2026): the approved battered treatment is im
 
 The game's lines are read aloud by a cast of ten characters through [Inworld](https://inworld.ai) text-to-speech: the first mate reads the captain's log, the bosun calls the battles and storms, Elder Brother Wu answers about loans, the comprador about trades, the crier reads the news on the harbor board, and so on.
 
-- **The key.** The server uses the Base64 API key from the Inworld dashboard. If the `INWORLD_API_KEY` environment variable is set on this computer (as it is for GrumpyRobot and Sector Says What), nothing more is needed. Otherwise paste the key under Admin > Cast & Voices; it is saved in `config/voice_key.json`, which is never uploaded to GitHub. Player screens never see the key.
-- **Cost.** A line is sent to Inworld only the first time a screen plays it, then kept in `cache/voice/` for good and replayed from there for free; nothing is pruned. `cache/voice/index.jsonl` lists what every clip says and who says it. Lines with amounts in them ("Bought 60 Rice for $951.") are spoken as a short version without the numbers ("Bought Rice."), so they sound the same every time and are paid for once; the screen still shows the full line. The spoken versions are in `cast.py` (`SAY`) and can be edited per line under Cast & Voices > Who reads what. Changing a voice or speed simply makes fresh lines; "Clear saved clips" on the Cast & Voices page moves them to `cache/voice_cleared/` rather than deleting them.
+- **The key.** The server uses the Base64 API key from the Inworld dashboard. If the `INWORLD_API_KEY` environment variable is set on this computer (as it is for GrumpyRobot and Sector Says What), nothing more is needed. Otherwise paste the key under Admin > Cast > Voice service; it is saved in `config/voice_key.json`, which is never uploaded to GitHub. Player screens never see the key.
+- **Cost.** A line is sent to Inworld only the first time a screen plays it, then kept in `cache/voice/` for good and replayed from there for free; nothing is pruned. `cache/voice/index.jsonl` lists what every clip says and who says it. Lines with amounts in them ("Bought 60 Rice for $951.") are spoken as a short version without the numbers ("Bought Rice."), so they sound the same every time and are paid for once; the screen still shows the full line. The spoken versions are in `cast.py` (`SAY`) and can be edited per line under Cast > Who reads what. Changing a voice or speed simply makes fresh lines; "Clear saved clips" under Cast > Voice service moves them to `cache/voice_cleared/` rather than deleting them.
 - **Each character** has a portrait, an Inworld voice (any system voice, or your own cloned and designed voices), speaking speed, a delivery note (followed by the full TTS-2 model only), and a made-up profile: story, catchphrase, quirk, weakness, secret and four stats. Each card also has a portrait prompt for your image generator, written to the Art Bible.
 - **Who reads what.** Every line of the captain's log, news, confirmations and rule messages can be given to any character or kept silent.
 - **The house voice.** Every character talks the way Madam Shek Yu-lan does at sea: sexy, funny and full of innuendo, each in her own voice. The rule and the rewritten lines are in `house_voice.py` (`HOUSE_STYLE`); write every new spoken line to it. The wording each line replaced is now its family-friendly wording, so the family switch still gives clean lines (and their old clips). New wording is recorded fresh the first time each line is heard. Only the full TTS-2 model follows delivery notes; on TTS-2 Flash the words carry the style.
@@ -244,7 +244,7 @@ One turn is one month. Everyone does their port business at the same time: trade
 | `stats.py` | The Tally Book's numbers: works out a player's voyage and career from the journal, with the fair-play rules. Never writes anything. |
 | `replay.py` | Plays a recorded month again from the journal and checks it comes out the same. `python replay.py --list` shows the recorded games. |
 | `journal/` | Created on first run: one folder per game under `games/`, one server log per day under `server/`. Not uploaded to GitHub. |
-| `web/` | Player screen (`index.html`, `player.js`, the Port Authority desk in `customs.js` and `customs.css`), Tally Book (`stats.html`, `stats.js`, `stats.css`), harbor board (`board.html`, `board.js`), admin (`admin.html`, `admin.js`), chart and styles. |
+| `web/` | Player screen (`index.html`, `player.js`, the Port Authority desk in `customs.js` and `customs.css`), Tally Book (`stats.html`, `stats.js`, `stats.css`), harbor board (`board.html`, `board.js`), admin (`admin.html`, `admin.js`, its floor plan in `office.js` and `office.css`, `company.css` and `workshops.css` for particular pages), chart and styles. |
 | `fonts.py` | Downloads the Google Fonts named under Look & Style into `web/fonts/` once, in the background, so every screen gets them from the game with no internet. Run `python fonts.py` to fetch them by hand. |
 | `web/fonts/` | The downloaded fonts. Copy it with the folder so a Pi without internet has them. |
 | `config/` | Created on first save: `settings.json`, `lang/`, `presets/`, `backups/`. |

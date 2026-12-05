@@ -21,6 +21,8 @@
     rulesDraft: null, timers: {},
     // Videos use one source picture.
     vid: { open: false, src: "", motion: "", preset: "idle", count: 2, tags: "" },
+    // The grid draws PAGE tiles at a time. A change of filter or sort (pageKey) starts again; reveal is an item that must be drawn.
+    limit: 0, pageKey: "", reveal: "",
   };
   const $ = id => document.getElementById(id);
   const e = s => esc(s);
@@ -82,17 +84,33 @@
     if (hit) return hit[0];
     return /heavy iron keys/.test(m) ? "keys" : "custom";
   }
-  const motionLabel = k => MOTIONS[k] ? MOTIONS[k][0].replace(/\s*\(.*\)$/, "") : k === "keys" ? "Keys (old Jailer)" : k === "custom" ? "Own words" : String(k).replace(/[-_]/g, " ");
-  const motionSel = cur => {
+  const PAGE = 100;
+  /* Held subjects (media.HELD): parked pictures. Shown only when that subject is picked, and left out of every
+     count, coverage grid and recipe. */
+  const heldSub = (kind, subject) => ((M.lib && M.lib.held) || []).includes(kind + ":" + subject);
+  const parked = i => heldSub(i.kind, i.subject) && !(M.kind === i.kind && M.subject === i.subject);
+  const counted = () => items().filter(i => !heldSub(i.kind, i.subject));
+  const motionLabel = k => MOTIONS[k] ? MOTIONS[k][0].replace(/\s*\(.*\)$/, "") : k === "keys" ? "Keys (old Jailer)" : k === "custom" ? "Own words" : k === "persona" ? "From Cast" : String(k).replace(/[-_]/g, " ");
+  const motionSel = (cur, persona) => {
     const opts = grp => Object.entries(MOTIONS).filter(([, v]) => v[2] === grp).map(([k, v]) => `<option value="${k}"${k === cur ? " selected" : ""}>${e(v[0])}</option>`).join("");
-    return `<optgroup label="Everyday (clean)">${opts("clean")}</optgroup><option value="own"${cur === "own" ? " selected" : ""}>My own words</option>`;
+    return `${persona ? `<option value="persona"${cur === "persona" ? " selected" : ""}>From Cast</option>` : ""}<optgroup label="Everyday (clean)">${opts("clean")}</optgroup><option value="own"${cur === "own" ? " selected" : ""}>My own words</option>`;
   };
+  async function previewMotion(subject) {
+    const source = M.vid.src;
+    const res = await api("cast/prompt", { character: subject, selection: { motion: true } });
+    if (source !== M.vid.src || M.vid.preset !== "persona") return;
+    M.vid.motion = res.prompt || "";
+    const box = $("mlvidmotion");
+    if (box) box.value = M.vid.motion;
+  }
   function openVideo(id) {
     const i = byId(id);
     if (!i || i.type !== "image" || !i.enabled) return;
     M.vid.open = true; M.vid.src = id;
     M.drawer = { open: true, mode: "vid", src: id };
-    if (!M.vid.motion) M.vid.motion = MOTIONS[M.vid.preset][1];
+    const looks = i.kind === "persona" && (CFG.characters[i.subject] || {}).look;
+    if (looks?.motion) { M.vid.preset = "persona"; M.vid.motion = ""; previewMotion(i.subject); }
+    else if (M.vid.preset === "persona" || !M.vid.motion) { M.vid.preset = "idle"; M.vid.motion = MOTIONS.idle[1]; }
     if (!M.vid.tags && i.tags.some(t => t.includes("jail"))) M.vid.tags = "jail warden";
   }
 
@@ -108,11 +126,11 @@
         <b>${e(kinds()[src.kind].one)} · ${e(subjectName(src.kind, src.subject))}</b> with the picture's roles, marked "needs review".</p>
       <div class="ml-vid-pics"><figure class="ml-vid-pic"><img src="${e(src.url)}" alt=""></figure></div>
       <div class="ml-gen-grid">
-        <label>Movement<select data-mlvidf="preset">${motionSel(M.vid.preset)}</select></label>
+        <label>Movement<select data-mlvidf="preset">${motionSel(M.vid.preset, src.kind === "persona" && CFG.characters[src.subject]?.look?.motion)}</select></label>
         <label>Takes<input type="number" min="1" max="4" value="${M.vid.count}" data-mlvidf="count"></label>
         <label class="ml-grow">Tags<input type="text" value="${e(M.vid.tags)}" data-mlvidf="tags" placeholder="jail warden, night"></label>
       </div>
-      <textarea rows="4" class="code" data-mlvidf="motion" id="mlvidmotion">${e(M.vid.motion)}</textarea>
+      <textarea rows="4" class="code" data-mlvidf="motion" id="mlvidmotion" ${M.vid.preset === "persona" ? "readonly" : ""}>${e(M.vid.motion)}</textarea>
       <div class="row"><button type="button" class="primary" data-mlvidgo="1">Make ${n} clip${n === 1 ? "" : "s"}</button>
         <button type="button" class="link" data-mlvidclose="1">close</button>
         <span class="help">${running.length ? `${running.length} video job${running.length === 1 ? "" : "s"} in the queue.` : ""}</span></div>
@@ -261,7 +279,7 @@
   function filtered() {
     const q = M.q.trim().toLowerCase();
     return items().filter(i => {
-      if (!inFind(i)) return false;
+      if (!inFind(i) || parked(i)) return false;
       if (M.kind && i.kind !== M.kind) return false;
       if (M.subject && i.subject !== M.subject) return false;
       // A role also takes in its moods and variants (Anthony, 19 Nov 2026): "mayor" picks up mayor_congrats and
@@ -313,7 +331,7 @@
   async function fetchLibrary(quiet) {
     const res = await api("media/library");
     if (!res.ok) { if (!quiet) toast(res.error || "Could not read the media library.", true); return; }
-    M.lib = res; useLib(res);
+    M.lib = res; useLib(res); OF.useWallpapers(res);
     M.jobs = res.jobs || [];
     M.queue = res.queue || M.queue;
     if (res.recipes) M.recipes = res.recipes;
@@ -322,7 +340,7 @@
     const want = byId(new URLSearchParams(location.search).get("item"));
     if (want) {
       M.kind = want.kind; M.subject = ""; M.role = ""; M.port = ""; M.job = ""; M.type = ""; M.nsfw = ""; M.review = false; M.tag = ""; M.motion = ""; M.q = ""; M.cov = false;
-      M.sel = new Set([want.id]); M.last = want.id;
+      M.sel = new Set([want.id]); M.last = M.reveal = want.id;
       history.replaceState(null, "", location.pathname + location.hash);
     }
     if (!M.rulesDraft) M.rulesDraft = { rules: clone(res.rules), options: clone(res.options) };
@@ -344,6 +362,7 @@
     if (section !== "media") return;
     const y = window.scrollY;
     const m = document.getElementById("main");
+    if (subtab === "used" && m.querySelector("iframe.ml-used")) return;      // redrawing would reload it
     const focus = document.activeElement && document.activeElement.id;
     m.innerHTML = render();
     window.scrollTo(0, y);
@@ -372,7 +391,7 @@
   }
 
   /* ---- Gallery 2: filter rail, view toggle, chips ---- */
-  const scopeItems = () => items().filter(i => inFind(i) && (!M.kind || i.kind === M.kind) && (!M.subject || i.subject === M.subject));
+  const scopeItems = () => items().filter(i => inFind(i) && !parked(i) && (!M.kind || i.kind === M.kind) && (!M.subject || i.subject === M.subject));
 
 
   function findBox() {
@@ -393,7 +412,7 @@
   function rail() {
     const all = items();
     const kindBtns = KIND_ORDER.filter(k => kinds()[k]).map(k =>
-      `<button type="button" data-mlkind="${k}" class="${M.kind === k ? "on" : ""}"><span>${e(kinds()[k].label)}</span><i>${all.filter(i => i.kind === k).length}</i></button>`).join("");
+      `<button type="button" data-mlkind="${k}" class="${M.kind === k ? "on" : ""}"><span>${e(kinds()[k].label)}</span><i>${all.filter(i => i.kind === k && !heldSub(i.kind, i.subject)).length}</i></button>`).join("");
     const subs = M.kind ? subjectsFor(M.kind) : [];
     const subBtns = subs.map(([k, n]) => `<button type="button" data-mlsubject="${M.subject === k ? "" : e(k)}" class="${M.subject === k ? "on" : ""}"><span>${e(n)}</span><i>${all.filter(i => i.kind === M.kind && i.subject === k).length}</i></button>`).join("");
     const K = kinds()[M.kind];
@@ -612,8 +631,8 @@
     let grid;
     if (!K) grid = `<p class="help">Pick a kind in the rail (Personas, Ports, Scenes…) to see its subject × role grid.</p>`;
     else {
-      const subs = subjectsFor(kind), roles = K.roles;
-      const pics = items().filter(i => i.kind === kind && i.type === "image" && !i.missing);
+      const subs = subjectsFor(kind).filter(([s]) => !heldSub(kind, s)), roles = K.roles;
+      const pics = counted().filter(i => i.kind === kind && i.type === "image" && !i.missing);
       const cell = (s, r, list) => {
         const n = list.length;
         const cls = n === 0 ? "c0" : n < 2 ? "c1" : "c2";
@@ -656,7 +675,7 @@
 
   function recTargets(r) {
     const K = kinds()[r.kind]; if (!K) return [];
-    const subs = r.subjects.length ? r.subjects : subjectsFor(r.kind).map(x => x[0]);
+    const subs = r.subjects.length ? r.subjects : subjectsFor(r.kind).map(x => x[0]).filter(s => !heldSub(r.kind, s));
     const roles = r.by === "role" ? (r.roles.length ? r.roles : K.roles.map(x => x[0])) : [""];
     const out = [];
     subs.forEach(s => roles.forEach(role => {
@@ -1112,15 +1131,35 @@
       <button type="button" class="link" data-mlbulk="none">clear selection</button></div>`;
   }
 
+  function grid(list) {
+    const key = JSON.stringify([M.kind, M.subject, M.role, M.port, M.job, M.type, M.nsfw, M.review, M.tag, M.motion, M.q, M.sort]);
+    if (key !== M.pageKey) { M.pageKey = key; M.limit = PAGE; }
+    if (M.reveal) {
+      const at = list.findIndex(i => i.id === M.reveal);
+      if (at >= M.limit) M.limit = Math.ceil((at + 1) / PAGE) * PAGE;
+      M.reveal = "";
+    }
+    const left = list.length - M.limit;
+    const tiles = list.slice(0, M.limit).map(tile).join("") || `<p class="muted ml-empty">Nothing matches. Clear a filter, upload, or press + New to generate.</p>`;
+    return tiles + (left > 0 ? `<div class="ml-more"><button type="button" data-mlshowmore="1">Show ${Math.min(PAGE, left)} more</button><span class="muted">${M.limit} of ${list.length} shown</span></div>` : "");
+  }
+
   function render() {
     if (!M.lib) {
       if (!M.loading) setTimeout(() => load(), 0);
       return head("Media Library", "Loading the library…");
     }
+    const folders = [["media", "Library"], ["media/used", "Usage"]].map(([to, label]) =>
+      `<a href="#${to}" data-vtab="${to}" class="ftab${(to === "media/used") === (subtab === "used") ? " on" : ""}">${label}</a>`).join("");
+    if (subtab === "used") {
+      document.body.classList.remove("ml-active", "ml-navmin");
+      return head("Media Library", "How often the game has shown each picture and clip. Click one to open it in the library.", "", { tabs: folders }) +
+        `<iframe class="ml-used" src="/pictures?embed=1" title="Picture and video use"></iframe>`;
+    }
     document.body.classList.add("ml-active");
     document.body.classList.toggle("ml-navmin", M.navMin);
     const c = M.lib.counts, list = filtered();
-    return head("Media Library", "") +
+    return head("Media Library", "", `<span class="famchip on" title="Taipan Trader is always family-friendly">Family-friendly <b>ON</b></span>`, { tabs: folders }) +
       `<div class="ml-stats"><span><b>${c.total}</b> items</span><span><b>${c.video}</b> video</span>
         ${c.review ? `<button type="button" class="link ml-stat-review" data-mlreviewall="1" title="Show every item that needs review"><b>${c.review}</b> need review</button>` : `<span><b>0</b> need review</span>`}<span><b>${fmtBytes(c.bytes)}</b> on disk</span>
         <span class="ml-showing">showing <b>${list.length}</b></span></div>
@@ -1130,7 +1169,7 @@
           ${toolbar()}${chips()}${uploadBar()}${abPanel()}${rulesPanel()}${bulk()}
           ${recipesPanel()}${M.cov ? coverage() : ""}
           <div class="ml-body${M.sel.size === 1 ? " with-detail" : ""}${CFG.content.rating === "family" ? " ml-family" : ""}"${M.cov ? " hidden" : ""}>
-            <div class="ml-grid d-${M.density}">${list.map(tile).join("") || `<p class="muted ml-empty">Nothing matches. Clear a filter, upload, or press + New to generate.</p>`}</div>
+            <div class="ml-grid d-${M.density}">${grid(list)}</div>
             ${detail()}</div>
         </div>
         ${drawer()}
@@ -1193,7 +1232,7 @@
         if (section !== "media") return;
         const res = await api("media/jobs");
         if (!res.ok) return;
-        const sig = () => JSON.stringify(M.jobs.map(j => [j.id, j.done, j.status]));
+        const sig = () => JSON.stringify(M.jobs.map(j => [j.id, j.done, j.status, j.error]));
         const before = sig(), pill = JSON.stringify([M.jobs.map(j => [j.id, j.pos, j.eta_s, j.progress, j.status]), M.queue]);
         M.jobs = res.jobs; M.queue = res.queue || M.queue;
         if (sig() !== before) await load(true);
@@ -1322,8 +1361,9 @@
       const motion = (($("mlvidmotion") || {}).value || M.vid.motion).trim();
       const src = byId(M.vid.src);
       if (!src) return toast("That picture is no longer in the library.", true);
-      const mk = MOTIONS[M.vid.preset] && motion === MOTIONS[M.vid.preset][1] ? M.vid.preset : "custom";
-      const body = { id: src.id, motion, count: M.vid.count, tags: [M.vid.tags, "motion-" + mk].filter(Boolean).join(", ") };
+      const fromCast = M.vid.preset === "persona";
+      const mk = fromCast || (MOTIONS[M.vid.preset] && motion === MOTIONS[M.vid.preset][1]) ? M.vid.preset : "custom";
+      const body = { id: src.id, motion, persona_motion: fromCast, count: M.vid.count, tags: [M.vid.tags, "motion-" + mk].filter(Boolean).join(", ") };
       el.disabled = true;
       const res = await api("media/video", body);
       el.disabled = false;
@@ -1386,6 +1426,8 @@
       return load(true);
     }
     if (d.mlgenreset) { M.gen.forKey = ""; return redraw(); }
+    if (d.mlshowmore) { M.limit += PAGE; return redraw(); }
+    if (d.mlcast) return SeaTraderCast.openImagePrompts(d.mlcast);
     if (d.mlgo) {
       const [kind, subject] = d.mlgo.split("|");
       const prompt = ($("mlgenprompt") || {}).value || M.gen.prompt;
@@ -1582,7 +1624,12 @@
     if (d.mlpickq) { M.pickQ = el.value; clearTimeout(M.timers.p); M.timers.p = setTimeout(redraw, 200); return; }
     if (d.mlvidf) {
       const k = d.mlvidf;
-      if (k === "preset") { M.vid.preset = el.value; if (MOTIONS[el.value]) M.vid.motion = MOTIONS[el.value][1]; return redraw(); }
+      if (k === "preset") {
+        M.vid.preset = el.value;
+        if (el.value === "persona") { M.vid.motion = ""; previewMotion(byId(M.vid.src).subject); }
+        else if (MOTIONS[el.value]) M.vid.motion = MOTIONS[el.value][1];
+        return redraw();
+      }
       if (k === "count") { M.vid.count = Math.max(1, Math.min(4, parseInt(el.value, 10) || 1)); if (ev.type === "change") redraw(); return; }
       if (k === "motion") { M.vid.motion = el.value; if (M.vid.preset !== "own" && MOTIONS[M.vid.preset] && el.value !== MOTIONS[M.vid.preset][1]) M.vid.preset = "own"; return; }
       M.vid[k] = el.value;
@@ -1670,7 +1717,7 @@
   async function refresh() {
     const res = await api("media/library");
     if (!res.ok) throw new Error(res.error || "Could not read the media library.");
-    M.lib = res; useLib(res); M.jobs = res.jobs || []; M.queue = res.queue || M.queue;
+    M.lib = res; useLib(res); OF.useWallpapers(res); M.jobs = res.jobs || []; M.queue = res.queue || M.queue;
     if (res.recipes) M.recipes = res.recipes;
     if (!M.rulesDraft) M.rulesDraft = { rules: clone(res.rules), options: clone(res.options) };
   }
@@ -1728,12 +1775,15 @@
       if (r) { M.kind = r.kind; M.rec = { open: true, draft: clone(r), busy: false, prog: "" }; }
     }
     const it = want.item && byId(want.item);
-    if (it) { M.kind = it.kind; M.sel.add(it.id); M.last = it.id; }
+    if (it) { M.kind = it.kind; M.sel.add(it.id); M.last = M.reveal = it.id; }
   }
 
   window.SeaTraderMedia = {
     render, recPlan, recPrompts, gaps, fill, twins, queueTwins, fresh, paintFresh, show, _state: M,   // recPlan and recPrompts are read by tests/tax_weather_recipe_test.cjs
     enter() { if (M.lib) load(true); },
+    // The Voyage page's family switch: Taipan Trader is always family-friendly, so it stays on.
+    async setFamily(family) { if (!family) toast("Taipan Trader is always family-friendly.", true); return !!family; },
+    openItem(id) { show({ item: id }); go("media"); },     // from the Most used tab
     leave() { document.body.classList.remove("ml-active", "ml-navmin"); if (M.poll) { clearInterval(M.poll); M.poll = null; } },
   };
 })();

@@ -60,6 +60,8 @@ label.ml-up input { display: none; }
 @media (max-width: 1100px) { .ml-body.with-detail { grid-template-columns: 1fr; } }
 .ml-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(21rem, 1fr)); gap: .8rem; }
 .ml-empty { grid-column: 1 / -1; }
+.ml-more { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; gap: .4rem; padding: 1rem 0 2rem; }
+.ml-more button { font-size: 1.15rem; padding: .7rem 2.4rem; }
 .ml-tile { border: 1px solid var(--line); border-radius: 7px; background: var(--panel); overflow: hidden; cursor: pointer; outline: none; }
 .ml-tile:hover, .ml-tile:focus-visible { border-color: var(--brass); }
 .ml-tile.on { border-color: var(--brass); box-shadow: 0 0 0 2px var(--brass); }
@@ -291,6 +293,8 @@ body.ml-active.ml-navmin .ml-navtab { top: calc(var(--top-height) + .6rem); }
 .ml-d-wide .ml-dbody .ml-vid-pic img, .ml-d-full .ml-dbody .ml-vid-pic img { max-height: 24rem; }
 .ml-dback { position: fixed; inset: 0; z-index: 59; width: auto; padding: 0; border: 0; border-radius: 0; background: rgba(8, 5, 3, .72); cursor: default; }
 .ml-d-full { position: fixed; inset: 2.5vh 0; margin: 0 auto; width: min(84rem, 96vw); max-height: none; z-index: 60; box-shadow: 0 18px 60px rgba(0, 0, 0, .8); }
+/* #shell is its own stacking layer below the masthead, so it has to rise as a whole while the popup is open */
+body.ml-active #shell:has(.ml-d-full) { z-index: 30; }
 .ml-d-full .ml-dbody { padding: 1rem 1.2rem; }
 .ml-d-full .ml-dgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .ml-d-full .ml-prompt-box { min-height: 55vh; font-size: .95rem; }
@@ -322,4 +326,12 @@ body.ml-active.ml-navmin .ml-navtab { top: calc(var(--top-height) + .6rem); }
 .ml-find label { display: block; margin: 0 0 .4rem; font-size: .72rem; color: var(--muted); }
 .ml-find select { margin-top: .15rem; }
 .ml-find .help { margin: .2rem 0 0; font-size: .7rem; }
+.ml-persona-prompts { margin-top: 1.2rem; }
+.ml-persona-prompts details { margin: .9rem 0; }
+.ml-persona-prompts summary { cursor: pointer; color: var(--brass); margin-bottom: .75rem; }
+.ml-persona-prompts label { display: flex; flex-direction: column; gap: .35rem; margin-bottom: .9rem; }
+.ml-persona-prompts textarea { width: 100%; resize: vertical; min-height: 4.5rem; }
+.ml-persona-prompts small { color: var(--muted); font-size: .8rem; }
+.ml-persona-prompts .ml-check { flex-direction: row; align-items: center; }
+.ml-prompt-prop { padding: .8rem; border: 1px solid var(--line); border-radius: 6px; margin-bottom: .8rem; }
 .ml-where { display: block; opacity: .8; font-weight: 600; }

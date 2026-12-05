@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Command Center</title>
+<title>Harbour Master's Office</title>
 <link rel="icon" id="favicon" href="/assets/branding/taipan-trader-mark.svg">
-<link rel="stylesheet" href="/admin.css?v=taipan-20261129pose">
-<link rel="stylesheet" href="/media-admin.css?v=taipan-20261127genpose">
+<link rel="stylesheet" href="/admin.css?v=20261204persona">
+<link rel="stylesheet" href="/media-admin.css?v=20261204persona-prompts">
 <link rel="stylesheet" href="/captains.css?v=cp2">
 <link rel="stylesheet" href="/voice-library.css?v=20261120voices2">
 <link rel="stylesheet" href="/voice-clips.css?v=20261121clips1">
@@ -20,25 +20,32 @@
 <link rel="stylesheet" href="/attention.css?v=20261128inbox2">
 <link rel="stylesheet" href="/coverage-admin.css?v=20261128cover5">
 <link rel="stylesheet" href="/balance-lab.css?v=20261128lab1">
-<link rel="stylesheet" href="/taipan-admin.css?v=9">
+<link rel="stylesheet" href="/office.css?v=20261129drawer">
+<link rel="stylesheet" href="/company.css?v=20261129often2">
+<link rel="stylesheet" href="/workshops.css?v=20261129rest5">
+<link rel="stylesheet" href="/taipan-admin.css?v=11">
 </head>
 <body>
+<div id="backdrop" aria-hidden="true"></div>
+<div id="keepercredit" aria-hidden="true"></div>
 <header id="top">
-  <div class="masthead">
-    <a class="brand" href="#live" data-nav="live" title="Go to Live Game">
-      <img class="brand-emblem" id="gmark" src="/assets/branding/taipan-trader-mark.svg" alt="" width="64" height="64">
-      <span class="brand-copy">
-        <span class="brand-kicker">Maritime operations · 1860</span>
-        <img class="brand-logo" id="glogo" alt="Taipan Trader" hidden>
-        <b id="gname"></b>
-        <span class="brand-subtitle">Command Center</span>
-      </span>
-    </a>
-  </div>
-  <div class="rail">
-    <button type="button" id="status" data-nav="live" aria-label="Live game status, open Live Game"><span class="st-phase">Connecting…</span></button>
+  <a class="r-brand" href="#live" data-nav="live" title="Go to The Watch">
+    <img id="gmark" src="/assets/branding/taipan-trader-mark.svg" alt="" width="42" height="42">
+    <span><b id="gname"></b><small>Harbour Master's Office</small></span>
+  </a>
+  <button type="button" id="status" data-nav="live" aria-label="Live game status, open The Watch"><span class="gauge"><small>The game</small><b class="st-phase">Connecting…</b></span></button>
+  <nav class="r-screens" aria-label="Open a game screen">
+    <small>Screens</small>
+    <a class="plate" href="/" target="_blank" rel="noopener" title="Captain's Deck: the player screen"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/></svg>Captain</a>
+    <a class="plate" href="/board" target="_blank" rel="noopener" title="Harbor Board: the shared TV"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4" width="19" height="13" rx="1.5"/><path d="M8 21h8M12 17v4"/></svg>Board</a>
+    <a class="plate" href="/table" target="_blank" rel="noopener" title="Harbor View: the table"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg>Table</a>
+    <a class="plate" href="/dashboard" target="_blank" rel="noopener" title="Dashboard: second screen"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 9h18M9 9v11M13 13h5M13 16h3"/></svg>Dashboard</a>
+    <a class="plate dark" href="#screens" data-nav="screens" title="The Signal Tower: every screen">All</a>
+  </nav>
+  <div class="r-end">
+    <a id="dispatches" href="#attention" data-nav="attention" title="Needs Attention"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17c1-2 1-4 1-7a5 5 0 0 1 10 0c0 3 0 5 1 7zM4 17h16M10.5 20h3M12 3v2"/></svg><span>Dispatches</span><b id="dispcount" hidden></b></a>
     <div class="actions" id="savebar">
-      <span id="saved" class="muted">All changes saved</span>
+      <span id="saved">All saved</span>
       <span id="dirty" hidden></span>
       <button type="button" id="discard" hidden>Discard</button>
       <button type="button" id="save" class="primary" hidden title="Save &amp; apply (Ctrl+S)">Save &amp; apply</button>
@@ -46,7 +53,11 @@
   </div>
 </header>
 <div id="shell">
-  <nav id="nav" aria-label="Command center sections"></nav>
+  <nav id="nav" aria-label="Admin rooms">
+    <div class="find"><input type="search" id="find" placeholder="Find a setting…  ( / )" autocomplete="off" aria-label="Find a setting or page"><div id="findlist" hidden></div></div>
+    <div id="rooms"></div>
+    <div id="roompages"></div>
+  </nav>
   <main id="main"><p class="muted">Loading…</p></main>
 </div>
 <div id="toast" role="status" aria-live="polite"></div>
@@ -59,26 +70,29 @@
   </form>
 </div>
 <script src="/ranks.js?v=20261119ranks"></script>
-<script src="/media.js?v=20261128feel"></script>
+<script src="/media.js?v=20261129mayors"></script>
 <script src="/wordmark.js?v=20261118text1"></script>
-<script src="/art-bible.js?v=taipan2-20261118brand1"></script>
-<script src="/cast.js?v=taipan2-20261129pose"></script>
-<script src="/voice-library.js?v=taipan-mixed1-20261121clips1"></script>
-<script src="/voice-clips.js?v=taipan-20261128inbox"></script>
-<script src="/banks-admin.js?v=20261122banks3"></script>
+<script src="/art-bible.js?v=taipan-20261204persona"></script>
+<script src="/cast.js?v=taipan-20261204resetprompt"></script>
+<script src="/voice-library.js?v=taipan-20261129company1"></script>
+<script src="/voice-clips.js?v=taipan-20261129company1"></script>
+<script src="/banks-admin.js?v=taipan-20261129office5"></script>
 <script src="/chart.js?v=20261127results"></script>
 <script src="/dialogue-charts.js?v=20261127faces4"></script>
-<script src="/dialogue-report.js?v=20261128inbox3"></script>
-<script src="/captains.js?v=20261119ranks"></script>
-<script src="/report.js?v=20261123review"></script>
-<script src="/certificate.js?v=taipan-blue2-20261128switch"></script>
-<script src="/certificate-studio.js?v=taipan-mixed1-20261121studio"></script>
-<script src="/media-admin.js?v=taipan-clean4-20261129look"></script>
-<script src="/graphics-admin.js?v=taipan-standins1-20261118chartroom1"></script>
-<script src="/attention.js?v=20261128clean"></script>
-<script src="/coverage-admin.js?v=20261128cover5"></script>
-<script src="/theatre-admin.js?v=20261128theatre6"></script>
+<script src="/dialogue-report.js?v=taipan-20261129often2"></script>
+<script src="/captains.js?v=taipan-20261129office5"></script>
+<script src="/report.js?v=taipan-20261204replay"></script>
+<script src="/certificate.js?v=taipan-20261128switch"></script>
+<script src="/certificate-studio.js?v=taipan-20261129rest5"></script>
+<script src="/media-admin.js?v=taipan-20261204persona-prompts"></script>
+<script src="/graphics-admin.js?v=taipan-20261129office5"></script>
+<script src="/attention.js?v=taipan-20261129dupes"></script>
+<script src="/coverage-admin.js?v=taipan-20261129dupes"></script>
+<script src="/theatre-admin.js?v=taipan-20261129dil"></script>
 <script src="/balance-lab.js?v=20261128lab1"></script>
-<script src="/admin.js?v=taipan3-20261128decknav"></script>
+<script src="/office.js?v=taipan-20261204wallpapers"></script>
+<script src="/qr.js?v=taipan-20261129tower"></script>
+<script src="/signal-tower.js?v=taipan-20261129often2"></script>
+<script src="/admin.js?v=taipan-20261129rest5"></script>
 </body>
 </html>

@@ -117,7 +117,7 @@ def test_a_play_is_counted_from_the_clip_a_screen_was_given():
     assert not usage.heard("one", "0" * 24)             # not a clip the game planned
     assert usage.report(KEY)["heard"] == 2 and usage.report(KEY)["heard_last"]
     # A scene passes no key: the clip is recognised by the words the engine filled in.
-    plain = plan._clip(text, "lender")
+    plain = plan._clip(engine.tx(KEY, amount="a purse", rate="6", home="Hong Kong"), "lender")   # no sum: voice.FIGURE
     assert usage.heard("three", plain["u"].split("/")[-1][:-4])
     assert usage.report(KEY)["heard"] == 3
 

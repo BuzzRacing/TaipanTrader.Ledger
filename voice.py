@@ -36,6 +36,8 @@ from collections import OrderedDict
 
 import cast
 import house_voice
+import mandarin_text
+import receipt_ration
 import usage
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -186,7 +188,14 @@ PRONOUNCE = [
 ]
 
 
+# Pinyin (mandarin_text.SAID_AS) goes to the voice as characters tagged Mandarin, Inworld's way of switching
+# language mid-sentence, so the tones are right. The screen keeps the pinyin.
+_PINYIN = re.compile(r"\b(?:{})\b".format("|".join(sorted(map(re.escape, mandarin_text.SAID_AS), key=len, reverse=True))),
+                     re.I)
+
+
 def _pronounce(t):
+    t = _PINYIN.sub(lambda m: '<lang lang="zh-CN">{}</lang>'.format(mandarin_text.SAID_AS[m.group(0).lower()]), t)
     for pattern, ipa in PRONOUNCE:
         t = pattern.sub(lambda m, ipa=ipa: ipa if not m.group(0).lower().endswith("s") else ipa[:-1] + "z/", t)
     return t
@@ -562,6 +571,8 @@ LOG_RANK = {
 JAIL_RANK = {"l.jail_contraband": 90, "l.jail_debt": 90, "l.jail_desk": 90, "l.jail_hostile": 90,
              "l.jail_slip": 90, "l.jail_standing": 90, "l.jail_bankrupt": 90, "l.jail_release": 60}
 _MONEY = re.compile(r"\$\s?([\d,]+)")
+# A figure the voice never says: silver, or a number of three digits or more (the game's years, 1860-1879, are fine).
+FIGURE = re.compile(r"\$\s?\d|\d,\d{3}|(?<![\d,.])(?!18[67]\d(?!\d))\d{3,}")
 
 
 def _biggest_sum(text):
@@ -670,13 +681,12 @@ class Planner:
         return text
 
     def port_voice(self, role, port):
-        """The cast key of this port's own woman for a role (cast.PORT_VOICES: the Mayor, the Market keeper for
-        the comprador, the Ship master for the shipwright) when she has a voice, else None: the shared cast
-        member's voice is used. The clip still names the role as its speaker (c) and adds her as v, so the
+        """The key of this port's own woman for a role (cast.PORT_VOICES: her Mayor, and her Ship master for the
+        shipwright) when her face card has a voice, else None: the shared cast member's voice is used. The clip still names the role as its speaker (c) and adds her as v, so the
         stage keeps her port's picture and shows her name (web/deck.js, web/player.js stageFace)."""
         prefix = getattr(cast, "PORT_VOICES", {}).get(role)
         cid = prefix + str(port) if prefix and port else ""
-        ch = (self.cfg.get("characters") or {}).get(cid) if cid else None
+        ch = cast.character(self.cfg, cid) if cid else None
         return cid if ch and ch.get("voice_id") else None
 
     def mayor_voice(self, port):
@@ -702,12 +712,16 @@ class Planner:
         asked = str(text or "")              # before the player's name goes in: what usage.py recognises
         text = addressed(text)               # "Captain" becomes the player's name, for players who have one
         ch = self.cfg["characters"].get(cast.played_by(self.cfg, cid))   # a Brand role speaks as whoever is cast
-        own = self.cfg["characters"].get(voice) if voice else None
+        own = cast.character(self.cfg, voice) if voice else None
         if own and own.get("voice_id"):
             ch = own
         else:
             voice = None
         if not ch or not ch.get("voice_id") or not speech_text(text):
+            return None
+        if FIGURE.search(text):
+            # A sum or a big count makes every recording a one-off, paid for and never heard again (29 Nov 2026).
+            _log("INFO", "Line shown, not voiced: it still says a figure aloud", key=key or "", text=text[:160])
             return None
         if key:
             import banks
@@ -779,8 +793,12 @@ class Planner:
         texts = list(texts or [])[:limit] if limit else list(texts or [])
         return [self.line(t, kind, port, officer) for t in texts]
 
-    def msg(self, text, port=None, officer=None):
+    def msg(self, text, port=None, officer=None, visit=None):
+        """visit: (game id, captain id, month, port) for a receipt of the player's own action, so it is
+        rationed (receipt_ration.py); None reads it."""
         if not self.ready():
+            return None
+        if visit and not receipt_ration.allow(self.cfg, self.text, self.matcher.key(text), visit):
             return None
         return self.line(text, "msg", port, officer)
 
@@ -890,7 +908,8 @@ class Planner:
             most = LOG_MAX
         ranked = []
         for i, (text, key, fields) in enumerate(shown):
-            rank = LOG_RANK.get(key, 10) if key else 0
+            # A banked line (l.robbed.8) ranks as its bank (l.robbed).
+            rank = LOG_RANK.get(key, LOG_RANK.get(receipt_ration.bank_of(key), 10)) if key else 0
             if key and key.startswith("l.jail_"):
                 rank = max(rank, JAIL_RANK.get(key, 10))
             if rank < VOICE_FLOOR or (key in ROUTINE_LOG and not v.get("read_routine_log")):

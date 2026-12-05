@@ -2,6 +2,7 @@
 
 Run from the project folder:  python -m pytest tests/jail_test.py
 """
+import math
 import os
 import random
 import sys
@@ -10,6 +11,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import config  # noqa: E402
 import engine  # noqa: E402
 import jail  # noqa: E402
+import jail_text  # noqa: E402
 from engine import Game, GOODS, PORTS  # noqa: E402
 
 
@@ -41,6 +43,13 @@ def new_game(seed=1, cash=5000, cargo=None):
     p["basis"] = {k: GOODS[k]["base"] for k in p["cargo"]}
     p["cash"] = cash
     return g, p
+
+
+def test_jail_month_bank_has_twenty_new_spicy_clean_pairs():
+    keys = ["jail.month.{}".format(i) for i in range(8, 28)]
+    assert all(jail_text.EN.get(key) for key in keys)
+    assert all(jail_text.FAMILY.get(key) for key in keys)
+    assert all(jail_text.EN[key] != jail_text.FAMILY[key] for key in keys)
 
 
 def teardown_function(_fn):
@@ -191,6 +200,31 @@ def test_the_release_card_reports_the_seizure_and_what_the_crew_hid():
         key = voice.Matcher(engine.TEXT).match(sc["line"])[0]
         assert key.startswith("l.hid_customs.") and cast.LINE_DEFAULTS[key] == "bosun"
         assert cast.SAY[key] and cast.SAY_FAMILY[key] and "{" not in cast.SAY[key]
+        return
+    raise AssertionError("never made port")
+
+
+def test_a_contraband_fine_reaches_the_bank():
+    setup(contraband__seize_chance=1.0, contraband__seize_banned=1.0, contraband__seize_rep_relief=0.0,
+          contraband__fine_share=0.2, jail__contraband_chance=0.0, jail__plea=False, hide__enabled=False,
+          bank__bank_rate=0.0, bank__tiered=False)
+    for seed in range(30):
+        g, p = new_game(seed=seed, cash=0)
+        dest = next((k for k in PORTS if k != p["port"] and g.at_risk(k)), None)
+        if not dest:
+            continue
+        good = g.at_risk(dest)[0]
+        p["cargo"], p["basis"] = {good: 50}, {good: GOODS[good]["base"]}
+        p["bank"], p["debt"] = 10 ** 7, 0.0
+        events = []
+        g.on_event = events.append
+        sail_to(g, p, dest)
+        if p["port"] != dest:
+            continue
+        e = next(e for e in events if e["type"] == "seized")
+        assert e["fine"] == int(math.ceil(0.2 * engine.normal_price(good) * 50)) > 0
+        assert p["books"]["game"]["fines"] == -e["fine"]
+        assert p["cash"] == 0 and p["bank"] < 10 ** 7 and p["debt"] == 0
         return
     raise AssertionError("never made port")
 

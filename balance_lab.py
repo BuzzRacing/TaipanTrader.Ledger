@@ -47,6 +47,8 @@ def play(cfg, seed, years=10, n_players=4):
     """
     engine.configure(copy.deepcopy(cfg))
     game = Game(seed=seed)
+    # Several of the engine's side dice are seeded from game_id, which is otherwise clock + random.
+    game.s["game_id"] = "lab-{}".format(seed)
     events = []
     game.on_event = events.append
     classes = balance_bots.BOTS

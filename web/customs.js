@@ -47,7 +47,7 @@ const Customs = (() => {
   const srcOf = h => { const m = /src="([^"]+)"/.exec(h || ""); return m ? m[1].replace(/&amp;/g, "&") : ""; };
 
   const cu = () => (S && S.me && S.me.customs) || null;
-  const key = c => c.port + ":" + S.turn + ":" + c.officer;
+  const key = c => S.game_id + ":" + c.port + ":" + S.turn + ":" + c.officer;
   /* The coin on her desk when tax is paid: once per visit, whether the ruling shows or the receipt flashes. */
   const coin = k => { if (typeof SeaAudio !== "undefined") SeaAudio.playOnce("cx:" + k + ":coin", "desk.coin"); };
 
@@ -491,6 +491,7 @@ const Customs = (() => {
         render();
         return true;
       case "cx_declare": {
+        if (c.status !== "declare") return true;
         const sealed = c.lines.filter(ln => sealedOn(c, ln.good)).map(ln => ln.good);
         const choice = payOf();
         if (!choice && sealed.length < c.lines.length) return true;          // pick a button first
@@ -553,7 +554,12 @@ const Customs = (() => {
     // but where the Registrar meets the house (officer "taxlady") she reads her welcome and her tip.
     if (c.home_free && c.officer !== "taxlady") return;
     const plans = S.voice.customs, plan = plans[0];
-    plans.forEach(pl => { if (pl && pl.u && !warmed.includes(pl.u)) { warmed += " " + pl.u; fetch(pl.u).catch(() => {}); } });
+    // Only the welcome, and only on a screen that will read it: a fetched clip is a paid one (29 Nov 2026). The tip
+    // after it is fetched by voice.js near the end of the welcome, so a tip bumped by the first receipt costs nothing.
+    if (plan && plan.u && !warmed.includes(plan.u) && Voice.enabled() && !Voice.muted()) {
+      warmed += " " + plan.u;
+      fetch(plan.u).catch(() => {});
+    }
     // A welcome has no desk on screen: she speaks over the Port screen once the log is closed and no
     // fight, storm or jail card is up (the stage shows her and her words while she does).
     if (c.status === "welcome" ? (document.querySelector(".captains-log") || otherScreenUp()) : !document.querySelector(".cx-desk")) return;
@@ -610,6 +616,7 @@ const Customs = (() => {
   }
 
   async function release(c) {
+    if (closing === key(c) || c.status === "declare") return;
     const k = closing = key(c);
     clearTimeout(holdTimer);
     const veil = document.querySelector(".cx-veil");
@@ -617,13 +624,19 @@ const Customs = (() => {
       veil.classList.add("cx-out");          // customs.css cxOut: a plain fade to the Port screen
       await new Promise(r => setTimeout(r, FADE_MS));
     }
-    const res = await post("/api/act", { token, type: "customs_done" });   // silent: no toast, no cue
+    const current = cu();
+    if (!current || key(current) !== k || current.status !== c.status) return;
+    const res = await post("/api/act", { token, type: "customs_done", action_version: S.action_version });
     if (res && res.ok) {
       ui.tab = "port"; ui.tally = false; ui.ledger = false;
       render();
     } else {
       if (veil) veil.classList.remove("cx-out");
-      setTimeout(() => { if (closing === k) closing = ""; }, 2500);     // try again on a later redraw
+      setTimeout(() => {
+        if (closing !== k) return;
+        closing = ""; holdKey = "";
+        auto();
+      }, 2500);
     }
   }
 

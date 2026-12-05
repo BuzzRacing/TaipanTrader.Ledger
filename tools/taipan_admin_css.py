@@ -13,7 +13,8 @@ import re
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WEB = os.path.join(ROOT, "web")
 SOURCES = ["admin.css", "media-admin.css", "captains.css", "voice-library.css", "voice-clips.css",
-           "banks-admin.css", "certificate-studio.css"]
+           "banks-admin.css", "certificate-studio.css", "dialogue-report.css", "theatre-admin.css", "attention.css",
+           "coverage-admin.css", "balance-lab.css", "office.css", "company.css", "workshops.css"]
 OUT = os.path.join(WEB, "taipan-admin.css")
 
 HEX = re.compile(r"#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b")

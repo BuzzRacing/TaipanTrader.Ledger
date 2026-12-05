@@ -90,7 +90,7 @@ EN = {
     "e.class_locked.escort": "The yard sells escorts only to a house with a full line of {n} merchantmen.",
     "e.class_locked.cargo": "The yard sells cargo ships only to a house with a full line of {n} merchantmen.",
     "e.class_locked.flagship": "The yard builds a flagship only for a house with {n} merchantmen in its line.",
-    "e.flagship_have": "Your house already has her flagship. There is only one.",
+    "e.flagship_have": "Your house already commands every flagship your rank allows.",
     "e.ship_name_taken": "A ship called {name} is already afloat. Choose another name.",
     "e.last_trader": "That is your last merchantman. Keep one to carry your flag.",
     "e.ship_cost": "A {ship} costs {price}.",
@@ -799,8 +799,8 @@ EN = {
     "agent.pay": "Pay tribute of {cost}",
     "contract.title": "The Mayor's commissions",
     "contract.what": "taking the Mayor's commissions",
-    "contract.info": "The Mayor of {home} hands out work to the houses she trusts: one yearly goal and one short contract at a time. Done in time, she pays in silver and standing. Missed, it costs you nothing but the chance.",
-    "contract.info_away": "Commissions from the Mayor of {home}. New ones are offered when you are home.",
+    "contract.info": "Now and then the Mayor of {home} puts a dilemma to you: one cargo, two buyers and a deadline. Declining has a price.",
+    "contract.info_away": "Jobs from the Mayor of {home}. She finds you when you are home.",
     "contract.slot.year": "Yearly goal",
     "contract.slot.short": "Contract",
     "contract.delivery": "Sell {qty} {good} in {port}",
@@ -817,7 +817,6 @@ EN = {
     "l.goal_protect": "The Mayor's thanks: the pirate lord's protection now runs {months} months.",
     "l.tax_holiday_over": "Your tax holiday is over. The Port Authority is waiting.",
     "contract.reward": "Pays {fee} and +{rep} standing in {home}",
-    "contract.offered": "On offer",
     "contract.buy.aboard": "Cargo for it is already aboard.",
     "contract.buy.port": "Buy {n} in {port}: about {cost}.",
     "contract.buy.usual": "{n} still to buy: about {cost} at the usual price.",
@@ -828,16 +827,8 @@ EN = {
     "contract.mark.market": "For the Mayor: sell {n} more {good} in {port} by the end of {date}.",
     "contract.mark.here": "For the Mayor: sell {n} more {good} here by the end of {date}.",
     "contract.mark.tag": "Mayor",
-    "contract.accept": "Take it",
-    "contract.decline": "Not now",
-    "contract.none": "Nothing on offer just now. The Mayor will have work for you next month.",
     "contract.tally": "Done {done} \u00b7 missed {missed} \u00b7 earned {silver}",
-    "contract.home_only": "Offers are made at home in {home}.",
-    "e.contracts_off": "The Mayor offers no commissions in this game.",
-    "e.contract_none": "That offer has gone.",
-    "e.contract_busy": "Finish the one you have first.",
     "m.contract_taken": "Taken: {what}, by the end of {due}. It pays {fee}.",
-    "m.contract_declined": "The Mayor will find someone else for that one.",
     "l.contract_done": "Done for the Mayor: {what}. She sends {fee} and your standing in {home} rises by {rep}.",
     "l.contract_missed": "The time ran out on the Mayor's commission: {what}. No harm done, but no reward either.",
     "port.pl.contracts": "Paid by the Mayor for commissions",
@@ -886,10 +877,10 @@ EN = {
     "estate.none": "A house of your own in {home}: three stages, built in turn. Each raises your standing here and keeps the streets around you safer. It counts in your net worth at what you paid.",
     "estate.have": "Your {stage} stands in {home}. It cuts the chance of being robbed ashore here by {rob}%.",
     "estate.next": "Build the {stage} for {cost}: +{rep} standing in {home}, robbery ashore here cut by {rob}%.",
-    "estate.perk_have": " Its bank pays {bank}% more a month on your deposits{where}, and harbour dues in {home} are {dues}% lower.",
+    "estate.perk_have": " Its bank pays {bank}% more a month on the first {cap} of your deposits{where}, and harbour dues in {home} are {dues}% lower.",
     "estate.perk_where_home": " when the month ends at home",
     "estate.perk_dock": " Its own dock takes {repair}% off repairs in {home}, and Admiral Li Yue asks {protect}% less for her protection.",
-    "estate.perk_next": " It also adds {bank}% to the bank's monthly interest and takes {dues}% off harbour dues in {home}.",
+    "estate.perk_next": " It also adds {bank}% to monthly interest on the first {cap} of your deposits and takes {dues}% off harbour dues in {home}.",
     "estate.done": "The Palace is the finest house in {home}. There is nothing grander to build.",
     "estate.build": "Build the {stage} for {cost}",
     "e.estate_off": "The great house is not offered in this game.",
@@ -918,7 +909,7 @@ EN = {
     "class.escort": "Escorts", "class.escort_sub": "Guns only. They sail in the van and take the enemy's fire.",
     "class.cargo": "Cargo ships", "class.cargo_sub": "Hold only. They sail in the rear, behind the escorts.",
     "class.flagship": "Flagship",
-    "class.flagship_sub": "One per house, outside the limits. Pirates think twice, and she always goes down last.",
+    "class.flagship_sub": "One per house; two from Tai-Pan of the China Seas. Pirates think twice, and she always goes down last.",
     "class.count": "{n} of {max}",
     "class.locked": "Opens with {n} merchantmen",
     "class.none": "None in the fleet yet.",
@@ -1321,6 +1312,9 @@ EN = {
     "l.registrar_tip.8": "Everyone's talking about {where}, Captain, but only I know the figure: {goods}, {price}. Written down this month.",
     "l.registrar_tip.9": "I keep a second column for my favourite captains, Captain. In it: {goods}, {price}, {where}, this month.",
     "l.registrar_logged": "The Registrar's book, home in {port}: {goods} fetched {price} in {where} this month. Noted for Best on Set sail.",
+    "registrar.route.buy": "Registrar's route: buy {goods} here and look to sell in {where}. Prices can change before you arrive.",
+    "registrar.route.carry": "Registrar's route: take the {goods} in your hold to {where}. Prices can change before you arrive.",
+    "ui.action_stale": "The game has moved on, Captain. Try again once the screen refreshes.",
     # Her hot tip (engine _registrar_hot): a boom she knows is coming, in a cargo that is cheap in the
     # house's home port just now. No figures, so the same words are shown and spoken.
     "l.registrar_hot.0": "Spectacles up, Captain. {goods} is about to go through the roof in {where}, {when}. It's cheap here. Buy all you can carry and sail.",
@@ -2618,6 +2612,16 @@ FAMILY.update({
 import spice_text as _spice_text  # noqa: E402
 EN.update(_spice_text.EN)
 FAMILY.update(_spice_text.FAMILY)
+
+# Banks for the lines that had only one wording (single_text.py, 29 Nov 2026).
+import single_text as _single_text  # noqa: E402
+EN.update(_single_text.EN)
+FAMILY.update(_single_text.FAMILY)
+
+# Mandarin for the Chinese cast (mandarin_text.py, 29 Nov 2026).
+import mandarin_text as _mandarin_text  # noqa: E402
+EN.update(_mandarin_text.EN)
+FAMILY.update(_mandarin_text.FAMILY)
 
 # The house voice (19 Nov 2026): every spoken line in Madam Shek Yu-lan's style (house_voice.py). The
 # wording it replaces becomes the family-friendly wording. Keep this after every other EN/FAMILY update.

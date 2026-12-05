@@ -47,7 +47,7 @@ assert [c for c, _ in coverage.COLUMNS] == list(bosun["cells"]), "every row has 
 assert row(empty, "ports", PORT)["cells"]["required"]["level"] == "critical"
 assert row(empty, "events", "storm")["cells"]["required"]["level"] == "critical"
 assert row(empty, "events", "typhoon")["cells"]["required"]["level"] == "optional"     # any picture will do
-assert row(empty, "events", "holding_nsfw")["cells"]["clean"]["level"] == "na"
+assert not [r for r in empty["groups"][2]["rows"] if r["subject"] == "holding_nsfw"], "held pictures are not audited"
 
 # Only an adult portrait: fine with NSFW on, nothing to show while family-friendly.
 r = row(run([pic("persona", "bosun", ["portrait"], nsfw=True)]), "personas", "bosun")

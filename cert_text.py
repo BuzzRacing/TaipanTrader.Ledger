@@ -164,8 +164,10 @@ SPEAKERS = ("bosun", "pirate", "agent", "lender", "officer", "taxlady", "gamemas
 SAY_KEYS = [k for k in EN if k.startswith("cert.say.")]
 
 
-def bank(who, mood):
+def bank(who, mood, text=None):
     """The line keys for one speaker and mood ("good" or "bad"), in order."""
     who = "officer" if str(who).startswith("officer_") else who
     prefix = "cert.say.{}.{}.".format(who, "bad" if mood == "bad" else "good")
-    return sorted((k for k in SAY_KEYS if k.startswith(prefix)), key=lambda k: int(k.rsplit(".", 1)[1]))
+    wording = EN if text is None else text
+    return sorted((k for k, line in wording.items() if k.startswith(prefix) and k[len(prefix):].isdigit() and line and line.strip()),
+                  key=lambda k: int(k[len(prefix):]))

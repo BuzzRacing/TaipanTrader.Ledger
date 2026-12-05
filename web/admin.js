@@ -13,43 +13,20 @@ let LANGS_SAVED = "";
 let LIVE = null;         // latest live game state
 let liveHold = 0;        // do not redraw the live page while someone is typing in it
 const openManifests = new Set();
-function sectionFromHash() {
-  if (location.hash.startsWith("#ab-")) return "artbible";
-  return location.hash.slice(1).split("/")[0] || "live";
-}
+const sectionFromHash = () => OF.parse(location.hash)[0];
 let section = sectionFromHash();
+let subtab = OF.parse(location.hash)[1];    // the folder tab open on a settings page
 let errors = [];
 let polling = false;
 const FIELD = {}, COL = {};
-const lv = { code: "en", q: new URLSearchParams(location.search).get("wording") || "",   // Scene Theatre's line list links here
+const LINES_PER_PAGE = 50;
+const lv = { page: 0, code: "en", q: new URLSearchParams(location.search).get("wording") || "",   // Scene Theatre's line list links here
   group: "", changed: false, family: true };   // Taipan Trader: clean wording only
 
-const NAV = [
-  ["Game", [["live", "Live Game"], ["captains", "Captains"], ["report", "Captain's Report"], ["certificate", "Certificate Studio"], ["theatre", "Scene Theatre"]]],
-  ["Identity", [["brand", "Brand"], ["theme", "Look & Style"], ["graphics", "Graphics"], ["artbible", "Art Bible"], ["media", "Media Library"], ["coverage", "Content Coverage"], ["clips", "Voices"], ["language", "Language & Text"]]],
-  ["Rules", [["ratings", "Ratings & Difficulty"], ["game", "Game Setup"], ["economy", "Economy"], ["goods", "Cargo"],
-             ["ports", "Ports"], ["ships", "Ships"], ["weather", "Weather & Seas"], ["danger", "Pirates & Customs"],
-             ["balance", "Balance Lab"]]],
-  ["System", [["backup", "Backup & Access"]]],
-];
-/* Voices is one nav entry with four tabs. Each tab is still its own section (clips, voices, dreport, cast). */
-const VOICE_TABS = [["clips", "Clips"], ["voices", "Voice Library"], ["dreport", "Dialogue Results"], ["cast", "Cast & Voices"]];
-const navOn = id => id === section || (id === "clips" && VOICE_TABS.some(([t]) => t === section)) || (id === "language" && section === "banks");
-const deckForSection = () => NAV.find(([, items]) => items.some(([id]) => navOn(id)));
-const currentDeck = () => (deckForSection()?.[0] || "Game").toLowerCase();
-/* Language & Text has two tabs: the wording table and the Dialogue Banks (web/banks-admin.js). */
-const LANG_TABS = [["language", "Wording"], ["banks", "Dialogue Banks"]];
-function langTabs(active) {
-  return `<nav class="vtabs" aria-label="Language and Text">${LANG_TABS.map(([id, label]) =>
-    `<button type="button" class="vtab${id === active ? " on" : ""}" data-vtab="${id}"${id === active ? ' aria-current="page"' : ""}>${label}${
-      CFG && id === "language" && sectionChanged(id) ? '<i aria-label="Unsaved changes"></i>' : ""}</button>`).join("")}</nav>`;
-}
-function voiceTabs(active) {
-  return `<nav class="vtabs" aria-label="Voices">${VOICE_TABS.map(([id, label]) =>
-    `<button type="button" class="vtab${id === active ? " on" : ""}" data-vtab="${id}"${id === active ? ' aria-current="page"' : ""}>${label}${
-      CFG && id === "cast" && sectionChanged(id) ? '<i aria-label="Unsaved changes"></i>' : ""}</button>`).join("")}</nav>`;
-}
-let openNavGroup = deckForSection()?.[0];
+/* Rooms, pages and the side menu live in office.js. Voice and wording pages are listed there, so they need no tabs. */
+const drawNav = () => OF.drawNav();
+const langTabs = () => "";
+const voiceTabs = () => "";
 
 /* ------------------------------------------------------------- basics -- */
 function esc(s) {
@@ -110,9 +87,10 @@ $("#loginform").addEventListener("submit", async e => {
 const isDirty = () => JSON.stringify(CFG) !== SAVED || JSON.stringify(LANGS) !== LANGS_SAVED;
 function refreshDirty() {
   const d = isDirty();
-  const changed = d ? NAV.flatMap(([, items]) => items).filter(([id]) => sectionChanged(id)).map(([, label]) => label) : [];
+  const changed = d ? OF.ROOMS.flatMap(r => r.pages).filter(([id]) => OF.pageChanged(id)).map(([, label]) => label) : [];
   $("#top").classList.toggle("dirty", d);
   $("#saved").hidden = d;
+  $("#saved").textContent = OF.SELF_SAVING.includes(section) ? "Saved as you go" : "All saved";
   $("#dirty").hidden = !d;
   $("#dirty").textContent = changed.length === 1 ? "Unsaved: " + changed[0]
     : (changed.length || 1) + " pages unsaved";
@@ -121,22 +99,14 @@ function refreshDirty() {
   $("#save").hidden = !d;
   $("#save").disabled = !d;
   brandMark();
-  drawNav();
+  OF.drawNav();
 }
 /* Header emblem and browser tab icon follow Graphics > Browser icon (the Art Bible's brass mark). */
 function brandMark() {
-  const banner = CFG?.graphics?.admin_masthead_bg || "";
-  $(".masthead").style.backgroundImage = banner ? `linear-gradient(105deg, #0b161dd9, #163e3944), url(${JSON.stringify(banner)})` : "";
   const url = (CFG && CFG.graphics && CFG.graphics.favicon) || "/assets/branding/taipan-trader-mark.svg";
   if ($("#gmark").getAttribute("src") !== url) $("#gmark").src = url;
   if ($("#favicon").getAttribute("href") !== url) $("#favicon").href = url;
-  const logo = CFG?.graphics?.logo || "";
-  const name = [CFG.brand.title_a, CFG.brand.title_b].filter(Boolean).join(" ");
-  $("#glogo").hidden = true;
-  $("#gname").hidden = false;
-  $("#gmark").hidden = false;
-  $("#glogo").alt = name;
-  if (logo && $("#glogo").getAttribute("src") !== logo) $("#glogo").src = logo;
+  $("#gname").textContent = [CFG.brand.title_a, CFG.brand.title_b].filter(Boolean).join(" ");
 }
 window.addEventListener("keydown", e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); if (!$("#save").disabled && !$("#save").hidden) $("#save").click(); }
@@ -148,7 +118,7 @@ function sectionChanged(id) {
   if (id === "language") return JSON.stringify(LANGS) !== LANGS_SAVED || !same(CFG.language, saved.language);
   if (id === "graphics") return !same(CFG.graphics, saved.graphics);
   if (id === "cast") return SeaTraderCast.sectionChanged(saved);
-  if (id === "clips" || id === "voices") return SeaTraderCast.sectionChanged(saved);
+  if (id === "clips" || id === "voices") return false;
   const sec = A.sections.find(s => s.id === id);
   if (!sec) return false;
   return sectionPaths(sec).some(p => !same(get(CFG, p), get(saved, p)));
@@ -161,91 +131,40 @@ function sectionPaths(sec) {
   return out;
 }
 
-function drawNav() {
-  const nav = $("#nav");
-  const focused = nav.contains(document.activeElement) ? document.activeElement : null;
-  const [deck, items] = deckForSection() || [];
-  const current = [...VOICE_TABS, ...LANG_TABS].find(([id]) => id === section)?.[1]
-    || items?.find(([id]) => navOn(id))?.[1] || (section === "attention" ? "Needs Attention" : "Live Game");
-  const waiting = SeaTraderAttention.count();
-  const inbox = `<a href="#attention" data-nav="attention" class="na-nav${section === "attention" ? " on" : ""}"${section === "attention" ? ' aria-current="page"' : ""}>
-    <span>Needs Attention</span>${waiting ? `<span class="na-badge">${waiting}</span>` : ""}</a>`;
-  nav.innerHTML = `<div class="nav-location"><span>${esc(deck || "Command Center")}</span><strong>${esc(current)}</strong></div>` + inbox + NAV.map(([title, items]) => {
-    const groupId = "nav-group-" + title.toLowerCase();
-    const open = openNavGroup === title;
-    const active = items.some(([id]) => navOn(id));
-    return `<section class="nav-group${open ? " open" : ""}${active ? " active" : ""}" data-deck="${title.toLowerCase()}">
-      <button type="button" class="nav-section-toggle" data-nav-group="${title}" aria-expanded="${open}" aria-controls="${groupId}">
-        <strong>${title}</strong>
-        <span class="nav-section-chevron" aria-hidden="true"></span>
-      </button>
-      <div class="nav-options" id="${groupId}"${open ? "" : " hidden"}>${items.map(([id, label]) =>
-        `<a href="#${id}" data-nav="${id}" class="nav-option${navOn(id) ? " on" : ""}"${navOn(id) ? ' aria-current="page"' : ""}>
-          <span>${label}</span>${CFG && sectionChanged(id) ? '<i aria-label="Unsaved changes"></i>' : ""}
-        </a>`).join("")}</div>
-    </section>`;
-  }).join("");
-  const key = focused?.dataset.nav || focused?.dataset.navGroup;
-  if (key) {
-    const attr = focused.dataset.nav ? "data-nav" : "data-nav-group";
-    $(`[${attr}="${CSS.escape(key)}"]`, nav)?.focus({ preventScroll: true });
-  }
-}
-
-function revealNavLocation() {
-  const nav = $("#nav");
-  const current = $('[aria-current="page"]', nav);
-  if (!current?.getClientRects().length || nav.scrollHeight <= nav.clientHeight) return;
-  const bounds = current.getBoundingClientRect();
-  const top = $(".nav-location", nav).getBoundingClientRect().bottom + 4;
-  const bottom = nav.getBoundingClientRect().bottom - 4;
-  if (bounds.top < top) nav.scrollTop += bounds.top - top;
-  else if (bounds.bottom > bottom) nav.scrollTop += bounds.bottom - bottom;
-}
+const LEAVE = { cast: () => SeaTraderCast, voices: () => SeaTraderVoices, clips: () => SeaTraderClips, dreport: () => SeaTraderDialogue,
+  banks: () => SeaTraderBanks, captains: () => SeaTraderCaptains, report: () => SeaTraderReport, certificate: () => SeaTraderCertStudio,
+  media: () => SeaTraderMedia, graphics: () => SeaTraderGraphics, balance: () => SeaTraderBalanceLab, screens: () => SeaTraderTower };
 main.addEventListener("click", e => {
   const t = e.target.closest("[data-vtab]");
-  if (t && CFG) go(t.dataset.vtab);
+  if (!t || !CFG || e.metaKey || e.ctrlKey || e.shiftKey) return;
+  e.preventDefault();
+  go(t.dataset.vtab);
 });
 $("#nav").addEventListener("click", e => {
-  const toggle = e.target.closest("[data-nav-group]");
-  if (toggle) {
-    const title = toggle.dataset.navGroup;
-    openNavGroup = openNavGroup === title ? undefined : title;
-    drawNav();
-    return;
-  }
   const a = e.target.closest("[data-nav]");
   if (!a || !CFG || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   e.preventDefault();
   go(a.dataset.nav);
 });
-function go(id) {
-  if (section === "cast" && id !== "cast") SeaTraderCast.leave();
-  if (section === "voices" && id !== "voices") SeaTraderVoices.leave();
-  if (section === "clips" && id !== "clips") SeaTraderClips.leave();
-  if (section === "dreport" && id !== "dreport") SeaTraderDialogue.leave();
-  if (section === "banks" && id !== "banks") SeaTraderBanks.leave();
-  if (section === "captains" && id !== "captains") SeaTraderCaptains.leave();
-  if (section === "report" && id !== "report") SeaTraderReport.leave();
-  if (section === "certificate" && id !== "certificate") SeaTraderCertStudio.leave();
-  if (section === "media" && id !== "media") SeaTraderMedia.leave();
-  if (section === "graphics" && id !== "graphics") SeaTraderGraphics.leave();
-  if (section === "balance" && id !== "balance") SeaTraderBalanceLab.leave();
+function go(to) {
+  const [id, tab] = OF.parse(to);
+  if (section !== id && LEAVE[section]) LEAVE[section]().leave();
   if (id === "graphics") SeaTraderGraphics.enter();
-  if (sectionFromHash() !== id) history.pushState(null, "", "#" + id);
+  const hash = "#" + id + (tab ? "/" + tab : "");
+  if (location.hash !== hash) history.pushState(null, "", hash);
+  if (section !== id || subtab !== tab) OF.resetShow();
   section = id;
-  openNavGroup = deckForSection()?.[0];
+  subtab = tab;
   liveHold = 0;
   draw();
+  refreshDirty();
   window.scrollTo(0, 0);
-  revealNavLocation();
 }
 window.addEventListener("hashchange", () => {
-  const id = sectionFromHash();
-  if (!CFG || id === section) return;
-  const known = id === "attention" || [...VOICE_TABS, ...LANG_TABS, ...NAV.flatMap(([, items]) => items)].some(([key]) => key === id);
-  if (!known) return;
-  go(id);
+  const [id, tab] = OF.parse(location.hash);
+  if (!CFG || (id === section && (tab === subtab || id === "theatre"))) return;
+  if (!OF.known(id)) return;
+  go(location.hash.startsWith("#ab-") ? "artbible" : location.hash.slice(1));
   if (location.hash.startsWith("#ab-")) document.getElementById(location.hash.slice(1))?.scrollIntoView();
 });
 $("#top").addEventListener("click", e => {
@@ -281,10 +200,9 @@ async function boot() {
   });
   const gameName = [CFG.brand.title_a, CFG.brand.title_b].filter(Boolean).join(" ");
   $("#gname").textContent = gameName;
-  document.title = gameName + " · Command Center";
+  document.title = gameName + " · Harbour Master's Office";
   draw();
   refreshDirty();
-  revealNavLocation();
   if (location.hash.startsWith("#ab-")) document.getElementById(location.hash.slice(1))?.scrollIntoView();
   if (section !== "attention") SeaTraderAttention.load();     // fills the menu badge (the page loads itself)
   if (!polling) { polling = true; pollLive(); }
@@ -379,16 +297,8 @@ const showDefault = (spec, v) => spec.type === "pct" ? fmtPct(v) + "%"
   : Array.isArray(v) ? (spec.type === "lines" ? v.length + " lines" : v.join(", "))
   : spec.type === "bool" ? (v ? "on" : "off") : String(v).slice(0, 60);
 
-function fieldHtml(f) {
-  const v = get(CFG, f.path), d = get(A.defaults, f.path);
-  const wide = ["code", "lines", "colorlist"].includes(f.type);
-  return `<div class="f${wide ? " wide" : ""}${same(v, d) ? "" : " mod"}" data-f="${f.path}">
-    <label><span>${esc(f.label)}</span><button type="button" class="reset" data-reset="${f.path}" title="Back to the default: ${esc(showDefault(f, d))}">default</button></label>
-    ${control(f, v, `data-path="${f.path}"`)}${f.help ? `<small>${esc(f.help)}</small>` : ""}</div>`;
-}
-
 function groupHtml(g) {
-  return `<section class="card"><h2>${esc(g.title)}</h2><div class="fields${g.cols === 3 ? " c3" : ""}">${g.fields.map(fieldHtml).join("")}</div></section>`;
+  return `<section class="card ledgercard"><h2>${esc(g.title)}</h2>${g.fields.map(OF.row).join("")}</section>`;
 }
 
 function blankRow(tb) {
@@ -486,54 +396,39 @@ function forbidHtml(m) {
     <div class="scroll"><table class="matrix"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div></section>`;
 }
 
-function schemaSection(sec) {
-  const groups = (sec.groups || []).map(groupHtml).join("");
-  const tables = (sec.tables || []).map(tableHtml).join("") + (sec.matrix ? matrixHtml(sec.matrix) : "");
-  const extra = sec.id === "theme" ? `<section class="card"><div class="head"><h2>Preview</h2>
+/* Look & Style keeps its own layout: the settings with the live preview beside them. */
+function themeSection() {
+  const sec = A.sections.find(s => s.id === "theme");
+  const preview = `<aside class="theme-aside"><section class="card"><div class="head"><h2>Preview</h2>
       <span><a href="/" target="_blank">Open player screen</a> · <a href="/board" target="_blank">Open harbor board</a></span></div>
       <p class="help">Colours, fonts and corners show here as you change them. Nothing reaches the players until you save.</p>
-      <iframe class="preview" id="preview" src="/" title="Player screen preview"></iframe></section>` : "";
-  const reset = `<button type="button" class="link confirm" data-resetsec="${sec.id}">reset this page to defaults</button>`;
-  const body = ["ratings", "brand", "theme", "game", "economy", "danger"].includes(sec.id) ? groups + tables : tables + groups;
-  const cover = { theme: "identity", danger: "rules" }[sec.id];
-  return head(sec.title, sec.intro, reset, cover) + `<div class="deck-folios">${body}${extra}</div>`;
+      <iframe class="preview" id="preview" src="/" title="Player screen preview"></iframe></section></aside>`;
+  const reset = `<button type="button" class="link confirm" data-resetsec="theme">reset this page to defaults</button>`;
+  return head("Look & Style", sec.intro, reset) + `<div class="theme-split"><div>${(sec.groups || []).map(groupHtml).join("")}${(sec.tables || []).map(tableHtml).join("")}</div>${preview}</div>`;
 }
 
-const DECK_PERSONAS = {
-  game: { name: "Mrs. Evelyn Marlowe", role: "Registrar of the Merchant Houses" },
-  identity: { name: "Mademoiselle Céleste Vautrin", role: "Bookkeeper of the House" },
-  // Taipan Trader: the Customs Inspector and the Master Shipwright are men here, so their pages keep a plain heading.
-};
-
-function personaCredit(persona) {
-  return `<p class="deck-persona"><strong>${esc(persona.name)}</strong><span>${esc(persona.role)}</span></p>`;
-}
-
-function head(title, intro, right, deck) {
-  const persona = DECK_PERSONAS[deck];
-  const heading = persona ? `<header class="deck-header" data-deck="${deck}">
-    <div class="deck-header-art" aria-hidden="true"></div>
-    <div class="deck-header-copy"><h1>${esc(title)}</h1><p class="intro">${esc(intro || "")}</p>
-      ${right ? `<div class="deck-header-actions">${right}</div>` : ""}</div>
-    ${personaCredit(persona)}
-    </header>` : `<div class="head"><h1>${esc(title)}</h1>${right || ""}</div><p class="intro">${esc(intro || "")}</p>`;
-  return heading +
-    (errors.length ? `<section class="card errors"><h2>Not saved: these need fixing</h2><ul>${errors.map(e => "<li>" + esc(e) + "</li>").join("")}</ul></section>` : "");
-}
+const head = (title, intro, right, more) => OF.head(title, intro, right, more);
 
 /* ---------------------------------------------------------------- draw -- */
 function draw() {
-  drawNav();
+  OF.drawNav();
   if (!CFG) return;
-  const sec = A.sections.find(s => s.id === section);
-  if (sec) main.innerHTML = schemaSection(sec);
-  else if (section === "graphics") main.innerHTML = SeaTraderGraphics.render();
+  const page = () => {
+    if (OF.isLedger(section)) return OF.ledger(section);
+    if (section === "theme") return themeSection();
+    if (OF.LIVE_PAGES.includes(section)) return liveSection();
+    return null;
+  };
+  const html = page();
+  const modules = { graphics: SeaTraderGraphics, cast: SeaTraderCast };
+  if (html != null) main.innerHTML = html;
+  else if (section === "screens") main.innerHTML = SeaTraderTower.render();
+  else if (modules[section]) main.innerHTML = modules[section].render();
   else if (section === "attention") { main.innerHTML = SeaTraderAttention.render(); SeaTraderAttention.enter(); }
   else if (section === "artbible") {
     main.innerHTML = SeaTraderArtBible.render(CFG);
     SeaTraderArtBible.hydrate();
   }
-  else if (section === "cast") main.innerHTML = SeaTraderCast.render();
   else if (section === "clips") { main.innerHTML = SeaTraderClips.render(); SeaTraderClips.enter(); }
   else if (section === "voices") { main.innerHTML = SeaTraderVoices.render(); SeaTraderVoices.enter(); }
   else if (section === "dreport") { main.innerHTML = SeaTraderDialogue.render(); SeaTraderDialogue.enter(); }
@@ -547,8 +442,7 @@ function draw() {
   else if (section === "balance") { main.innerHTML = SeaTraderBalanceLab.render(); SeaTraderBalanceLab.enter(); }
   else if (section === "language") main.innerHTML = languageSection();
   else if (section === "backup") main.innerHTML = backupSection();
-  else { section = "live"; main.innerHTML = liveSection(); }
-  $("#shell").dataset.deck = currentDeck();
+  else { section = "live"; subtab = ""; main.innerHTML = liveSection(); OF.drawNav(); }
   if (section === "theme") { const f = $("#preview"); if (f) f.addEventListener("load", previewTheme); }
 }
 
@@ -567,6 +461,12 @@ function previewTheme() {
 /* Admin > Graphics lives in graphics-admin.js (SeaTraderGraphics): large pictures, each linked to the
    Media Library item it comes from, with its history and the newer pictures waiting for that slot. */
 
+/* folder tabs for a page this file draws: [["", "Wording"], ["setup", "Languages"]] */
+const pageFolders = (page, list) => ({ tabs: list.map(([id, label]) => {
+  const on = (subtab || "") === id, to = page + (id ? "/" + id : "");
+  return `<a href="#${to}" data-vtab="${to}" class="ftab${on ? " on" : ""}"${on ? ' aria-current="page"' : ""}>${label}</a>`;
+}).join("") });
+
 /* ------------------------------------------------------------ language -- */
 function languageSection() {
   const L = LANGS[lv.code];
@@ -583,15 +483,19 @@ function languageSection() {
     }
     return true;
   });
-  const rows = keys.map(k => {
+  const pages = Math.max(1, Math.ceil(keys.length / LINES_PER_PAGE));
+  lv.page = Math.min(lv.page, pages - 1);
+  const rows = keys.slice(lv.page * LINES_PER_PAGE, (lv.page + 1) * LINES_PER_PAGE).map(k => {
     const base = lv.family ? (lv.code === "en" && A.family[k] != null ? A.family[k] : (L.strings[k] || A.strings[k])) : A.strings[k];
     return `<tr class="${L[part][k] ? "mod" : ""}"><td class="k mono">${esc(k)}</td><td class="d">${esc(base)}</td>
       <td><textarea rows="1" data-lang="${esc(k)}" placeholder="${esc(base)}">${esc(L[part][k] || "")}</textarea></td></tr>`;
   }).join("") || '<tr><td colspan="3" class="muted">Nothing matches.</td></tr>';
   const langOpts = sel => Object.keys(LANGS).map(c => `<option value="${c}" ${c === sel ? "selected" : ""}>${esc(LANGS[c].name)} (${c})</option>`).join("");
-  return head("Language & Text", "Every line the game shows. Reword English to taste, or add a whole new language. " +
-      "Leave a box empty to keep the wording shown beside it. The game runs in one language for everyone.") +
-    langTabs("language") + `<section class="card"><h2>Languages</h2><div class="fields">
+  const setup = subtab === "setup";
+  const top = head("Script", setup ? "The game runs in one language for everyone."
+    : "Every line the game shows. Reword it to taste; leave a box empty to keep the wording beside it.", "",
+    pageFolders("language", [["", "Wording"], ["setup", "Languages"]]));
+  const languages = `<section class="card"><h2>Languages</h2><div class="fields">
         <div class="f"><label><span>Language the game uses</span></label><select data-langactive="1">${langOpts(CFG.language.active)}</select></div>
         <div class="f"><label><span>Language you are editing</span></label><select data-langedit="1">${langOpts(lv.code)}</select></div>
         <div class="f"><label><span>Its name</span></label><input type="text" data-langname="1" value="${esc(L.name)}" maxlength="40"></div>
@@ -601,15 +505,19 @@ function languageSection() {
         <button type="button" data-langadd="1">Add language</button>
         ${lv.code !== "en" ? '<button type="button" class="danger confirm" data-langdel="1">Delete this language</button>' : ""}</div>
       <p class="help">Words in {braces} are filled in by the game; keep them as they are. These work in every line:
-        <code>{lender}</code> <code>{pirate}</code> <code>{bank}</code> <code>{winner}</code> <code>{home}</code> <code>{title}</code> <code>{contraband}</code> <code>{Contraband}</code>.</p></section>
-    <section class="card"><div class="row" style="margin:0 0 .7rem">
+        <code>{lender}</code> <code>{pirate}</code> <code>{bank}</code> <code>{winner}</code> <code>{home}</code> <code>{title}</code> <code>{contraband}</code> <code>{Contraband}</code>.</p></section>`;
+  if (setup) return top + languages;
+  return top + `<p class="lang-note">Editing <b>${esc(L.name)}</b>. Words in {braces} are filled in by the game; keep them as they are.</p>
+    <section class="card lang-filters"><div class="row">
         <input type="search" data-langq="1" placeholder="Search wording or key…" value="${esc(lv.q)}" style="flex:1 1 16rem">
         <select data-langgroup="1"><option value="">All parts of the game</option>${A.string_groups.map(g => `<option value="${g[0]}" ${g[0] === lv.group ? "selected" : ""}>${esc(g[1])}</option>`).join("")}</select>
         <label><input type="checkbox" data-langchanged="1" ${lv.changed ? "checked" : ""}> only lines I changed</label>
         <label><input type="checkbox" data-langfamily="1" ${lv.family ? "checked" : ""}> family-friendly wording</label></div>
       ${lv.family ? '<p class="help">These lines replace the usual ones while the content rating is family-friendly (Ratings & Difficulty).</p>' : ""}
       <div class="scroll"><table class="lang"><thead><tr><th>Key</th><th>${lv.family ? "Wording used" : "English"}</th><th>Your wording${lv.code === "en" ? "" : " in " + esc(L.name)}</th></tr></thead>
-      <tbody id="langrows">${rows}</tbody></table></div><p class="muted small">${keys.length} of ${Object.keys(A.strings).length} lines shown.</p></section>`;
+      <tbody id="langrows">${rows}</tbody></table></div><div class="row pager"><button type="button" data-langpage="-1" ${lv.page ? "" : "disabled"}>‹ Earlier lines</button>
+      <span>Page ${lv.page + 1} of ${pages} · ${keys.length} of ${Object.keys(A.strings).length} lines match</span>
+      <button type="button" data-langpage="1" ${lv.page < pages - 1 ? "" : "disabled"}>Later lines ›</button></div></section>`;
 }
 
 /* -------------------------------------------------------------- backup -- */
@@ -619,35 +527,48 @@ function backupSection() {
       ${kind === "preset" ? `<button type="button" class="danger confirm" data-presetdel="${esc(p.name)}">Delete</button>` : ""}</td></tr>`).join("") + "</tbody></table>"
     : '<p class="muted">None yet.</p>';
   const host = A.join_url.replace(/^https?:\/\//, "");
-  return head("Backup & Access", "Save or restore settings and manage admin access.", "", "system") +
-    `<div class="deck-folios"><section class="card"><h2>Presets</h2><p class="help">A preset is a named copy of every setting (not languages or images). Loading one fills the editor; nothing changes until you save.</p>
+  const part = ["move", "access"].includes(subtab) ? subtab : "";
+  const cards = {};
+  cards[""] = `<section class="card"><h2>Presets</h2><p class="help">A preset is a named copy of every setting (not languages or images). Loading one fills the editor; nothing changes until you save.</p>
       <div class="row"><input type="text" id="presetname" placeholder="Preset name, e.g. Family night" maxlength="40"><button type="button" data-presetsave="1">Save current settings as a preset</button></div>
       <div style="margin-top:.7rem">${list(A.presets, "preset")}</div></section>
-    <section class="card"><h2>Automatic backups</h2><p class="help">Each save keeps the settings it replaced. The newest 30 are kept in config/backups.</p>${list(A.backups.slice(0, 12), "backup")}</section>
-    <section class="card"><h2>Export, import and reset</h2>
+    <section class="card"><h2>Automatic backups</h2><p class="help">Each save keeps the settings it replaced. The newest 30 are kept in config/backups.</p>${list(A.backups.slice(0, 12), "backup")}</section>`;
+  cards.move = `<section class="card"><h2>Export, import and reset</h2>
       <div class="row"><a href="/api/admin/export" download="seatrader-settings.json"><button type="button">Download settings file</button></a>
         <label class="pick" style="border:1px solid var(--line);border-radius:6px;padding:.42rem .8rem;cursor:pointer;font-weight:600">Load a settings file<input type="file" accept=".json,application/json" data-import="1" hidden></label>
         <button type="button" class="danger confirm" data-resetall="1">Reset every setting to the defaults</button></div>
-      <p class="help">To move the game to another computer, copy the whole game folder: settings are in <code>config</code>, images in <code>web/uploads</code>, games in <code>saves</code>.</p></section>
-    <section class="card"><h2>Who can open this page</h2>
+      <p class="help">To move the game to another computer, copy the whole game folder: settings are in <code>config</code>, images in <code>web/uploads</code>, games in <code>saves</code>.</p></section>`;
+  cards.access = `<section class="card"><h2>Who can open this page</h2>
       <p>${A.local ? "You are on the computer running the game, which never needs a password." : "You are signed in from another device."}
         ${A.has_password ? '<b class="ok">A password is set</b>, so other devices can sign in at' : '<b class="warn">No password is set</b>, so other devices cannot open this page. Once set, they sign in at'}
         <code>http://${esc(host)}/admin</code>.</p>
       <div class="row">${A.local ? "" : '<input type="password" id="pwcur" placeholder="Current password" autocomplete="current-password">'}
         <input type="password" id="pwnew" placeholder="New password (blank removes it)" autocomplete="new-password">
-        <button type="button" data-password="1">Set password</button></div></section>
-    <section class="card"><h2>Server</h2><table><tbody>
+        <button type="button" data-password="1">Set password</button></div></section>`;
+  return head("Backup & Access", "Save or restore settings and manage admin access.", "",
+    pageFolders("backup", [["", "Presets & backups"], ["move", "Move & reset"], ["access", "Access"]])) + `<div class="deck-folios backup">${cards[part]}</div>`;
+}
+
+function serverCard() {
+  return `<section class="card"><h2>Server</h2><table><tbody>
       <tr><td class="muted">Game folder</td><td class="mono">${esc(A.server.folder)}</td></tr>
       <tr><td class="muted">Players join at</td><td class="mono">${esc(A.join_url)}</td></tr>
       <tr><td class="muted">Harbor board</td><td class="mono">${esc(A.join_url)}/board</td></tr>
-      <tr><td class="muted">Running on</td><td>${esc(A.server.system)}, Python ${esc(A.server.python)}, since ${when(A.server.started)}</td></tr></tbody></table></section></div>`;
+      <tr><td class="muted">Running on</td><td>${esc(A.server.system)}, Python ${esc(A.server.python)}, since ${when(A.server.started)}</td></tr></tbody></table>
+      <p><a href="#report" data-vtab="report">Read the server log in the Captain's Report</a></p></section>`;
 }
 
 /* ---------------------------------------------------------------- live -- */
+const LIVE_HEADS = {
+  live: ["The Watch", ""], houses: ["Houses", "Every trading house. Changes here take effect immediately."],
+  prices: ["Price Book", "Live prices, shortages, gluts and bans. Changes take effect immediately."],
+  glass: ["Weather Glass", "This month's forecast. Changes take effect immediately."],
+  session: ["Session", "Game length, finishing and starting again."],
+  games: ["Earlier Games", "Games set aside on this server."],
+};
 function liveSection() {
-  return head("Live Game", "Changes here take effect immediately.",
-    '<a href="/" target="_blank">Player screen</a><a href="/board" target="_blank">Harbor board</a>', "game") +
-    `<div class="live deck-folios">${LIVE ? liveBody() : '<p class="muted">Loading…</p>'}</div>`;
+  const [title, intro] = LIVE_HEADS[section];
+  return head(title, intro) + `<div class="live deck-folios" data-view="${section}">${LIVE ? liveBody() : '<p class="muted">Loading…</p>'}</div>`;
 }
 
 function tradingHouseLedger(players, ports, goods) {
@@ -724,41 +645,67 @@ function marketLedger({ prices, shocks, crackdown }, ports, goods) {
     </div></section>`;
 }
 
+const SCREEN_LINKS = [["/", "Captain's Deck", "Players' phones", "captain"], ["/board", "Harbor Board", "The shared TV", "board"],
+  ["/table", "Harbor View", "The table", "table"], ["/dashboard", "Dashboard", "Second screen", "dashboard"]];
+
+function watchBody(L, ports) {
+  const waiting = L.players.filter(p => p.present && !p.ready);
+  const aboard = L.players.filter(p => p.present).length, ready = L.players.filter(p => p.present && p.ready).length;
+  let order;
+  if (L.start_at) order = '<div class="ready"><b>Casting off</b><span>The opening is under way.</span></div>';
+  else if (L.phase === "port") order = `<div class="ready"><b>${ready} of ${aboard}</b><span>${aboard === 1 ? "house" : "houses"} aboard ready to sail.${waiting.length
+      ? "<br>Waiting for " + waiting.map(p => `<strong>${esc(p.firm)}</strong> at ${esc(ports[p.port]?.name || p.port)}`).join(", ") + "." : ""}</span></div>
+    <div class="row"><button type="button" class="primary bell turn-action" data-g="force">End the month now</button><span class="muted">Ends the turn for everyone, ready or not.</span></div>`;
+  else if (L.phase === "lobby") order = `<div class="ready"><b>In the lobby</b><span>${aboard} aboard. Players join at <strong>${esc(L.join_url)}</strong></span></div>
+    <div class="row"><button type="button" class="primary bell turn-action" data-g="start">Cue the opening</button></div>`;
+  else order = '<div class="ready"><b>Voyage over</b><span>Start a new game from the Session tab.</span></div><div class="row"><a class="btn brass" href="#session" data-vtab="session">Go to Session</a></div>';
+  const rows = L.players.map(p => `<tr><th scope="row"><i class="chip" style="background:${CFG.theme.player_colors[p.color % 8]}"></i><b>${esc(p.firm)}</b><small>${esc(p.name)}</small></th>
+      <td>${esc(ports[p.port]?.name || p.port)}</td><td class="n">${money(p.cash)}</td><td class="n">${money(p.debt)}</td><td class="n house-worth">${money(p.worth)}</td>
+      <td><i class="lamp ${!p.present ? "off" : p.ready ? "" : "red"}"></i>${!p.present ? "Away" : p.ready ? "Ready" : "In port"}</td></tr>`).join("");
+  const wx = Object.keys(L.weather).map(r => `<li><span>${esc((CFG.regions[r] || {}).name || r)}</span><b>${esc(weatherNames()[L.weather[r]] || "")}</b></li>`).join("");
+  return `<div class="watch-top"><section class="card orders deck-controls"><h2>Sailing orders</h2>${order}
+      <div class="row newsrow"><input type="text" id="gnews" aria-label="Harbor news" placeholder="Harbor news to every screen…" maxlength="240"><button type="button" data-g="news">Post news</button></div></section></div>
+    <section class="card"><h2>On the screens</h2><div class="screenrow">${SCREEN_LINKS.map(([url, name, who, art]) =>
+      `<a href="${url}" target="_blank" rel="noopener"><span class="spic ${art}"><b>Open</b></span><strong>${name}</strong><small>${who}</small></a>`).join("")}</div></section>
+    <div class="watch-low"><section class="card"><h2>Trading houses</h2>${rows ? `<div class="scroll"><table class="watchtable"><thead><tr><th>House</th><th>Port</th><th class="n">Silver</th><th class="n">Debt</th><th class="n">Net worth</th><th>Orders</th></tr></thead><tbody>${rows}</tbody></table></div>
+        <p><a href="#houses" data-vtab="houses">Manifests and adjustments</a></p>` : '<p class="muted">Nobody has joined yet.</p>'}</section>
+      <div><section class="card"><h2>Weather glass</h2><ul class="wxlist">${wx}</ul><p><a href="#glass" data-vtab="glass">Change the forecast</a></p></section>
+        <section class="card"><h2>On the wire</h2><ul class="news">${L.news.map(n => "<li>" + esc(n) + "</li>").join("") || "<li>Quiet in port.</li>"}</ul></section></div></div>`;
+}
+
+const weatherNames = () => [0, 1, 2, 3].map(i => (LANGS[CFG.language.active] && LANGS[CFG.language.active].strings["wx." + i]) || A.strings["wx." + i]);
+
 function liveBody() {
   const L = LIVE, ports = CFG.ports, goods = CFG.goods;
-  const phase = L.start_at ? "Opening in progress"
-    : { lobby: "Lobby, waiting to start", port: "In progress", ended: "Finished" }[L.phase] || L.phase;
-  const stats = [["Status", phase], ["Date", L.date], ["Months left", L.turns_left], ["Length", L.years + " years"],
-                 ["Players", L.players.filter(p => p.present).length + " of " + L.players.length + " connected"]]
-    .map(s => `<div class="stat"><span>${s[0]}</span><b>${esc(s[1])}</b></div>`).join("");
-  const turnButton = L.phase === "port" ? '<button type="button" class="primary turn-action" data-g="force">End the turn now</button>'
-    : L.phase === "lobby" && !L.start_at ? '<button type="button" class="primary turn-action" data-g="start">Cue opening</button>' : "";
-  const controls = `<section class="card deck-controls"><h2>Controls</h2>
-    <div class="live-control-grid">
-      <section><h3>Turn &amp; game length</h3><div class="row">
-        ${turnButton}<span class="unit"><input type="number" id="gyears" aria-label="Game length in years" min="1" max="100" value="${L.years}"><i>years</i></span>
-        <button type="button" data-g="years">Set length</button>
-      </div><p class="muted">Players join at <b>${esc(L.join_url)}</b></p></section>
-      <section><h3><label for="gnews">Harbor news</label></h3><div class="row">
-        <input type="text" id="gnews" placeholder="Message to every screen" maxlength="240"><button type="button" data-g="news">Post news</button>
-      </div></section>
-    </div>
-    <div class="live-session-actions"><h3>Game session</h3><div class="row">
-      ${L.phase === "port" ? '<button type="button" class="danger confirm" data-g="finish">Finish the game now</button>' : ""}
-      <button type="button" class="danger confirm" data-g="new">Start a new game</button>
-    </div></div></section>`;
-  const wxNames = [0, 1, 2, 3].map(i => (LANGS[CFG.language.active] && LANGS[CFG.language.active].strings["wx." + i]) || A.strings["wx." + i]);
-  const weather = Object.keys(L.weather).map(r => `<div class="f"><label><span>${esc((CFG.regions[r] || {}).name || r)}</span></label>
-      <select data-wx="${esc(r)}">${wxNames.map((n, i) => `<option value="${i}" ${i === L.weather[r] ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></div>`).join("");
-  const saves = L.saves.length ? "<table><tbody>" + L.saves.slice(0, 10).map(s => `<tr><td class="mono">${esc(s.name)}</td><td class="muted">${when(s.time)}</td>
-      <td class="n"><button type="button" class="confirm" data-g="load_save" data-name="${esc(s.name)}">Restore this game</button></td></tr>`).join("") + "</tbody></table>"
-    : '<p class="muted">No earlier games yet.</p>';
-  return `<div class="stats">${stats}</div>${controls}
-    ${tradingHouseLedger(L.players, ports, goods)}
-    ${marketLedger(L, ports, goods)}
-    <section class="card"><h2>Forecast for this month</h2><div class="fields c3">${weather}</div></section>
-    <section class="card"><h2>News</h2><ul class="news">${L.news.map(n => "<li>" + esc(n) + "</li>").join("")}</ul></section>
-    <section class="card"><h2>Earlier games</h2><p class="help">Restoring one sets the current game aside in the saves folder first.</p>${saves}</section>`;
+  const view = section;
+  if (view === "houses") return tradingHouseLedger(L.players, ports, goods);
+  if (view === "prices") return marketLedger(L, ports, goods);
+  if (view === "glass") {
+    const names = weatherNames();
+    return `<section class="card"><h2>Forecast for this month</h2><div class="fields c3">${Object.keys(L.weather).map(r => `<div class="f"><label><span>${esc((CFG.regions[r] || {}).name || r)}</span></label>
+      <select data-wx="${esc(r)}">${names.map((n, i) => `<option value="${i}" ${i === L.weather[r] ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></div>`).join("")}</div></section>`;
+  }
+  if (view === "games") {
+    const saves = L.saves.length ? "<div class='scroll'><table><tbody>" + L.saves.map(s => `<tr><td class="mono">${esc(s.name)}</td><td class="muted">${when(s.time)}</td>
+        <td class="n"><button type="button" class="confirm" data-g="load_save" data-name="${esc(s.name)}">Restore this game</button></td></tr>`).join("") + "</tbody></table></div>"
+      : '<p class="muted">No earlier games yet.</p>';
+    return `<section class="card"><h2>Saved games</h2><p class="help">Restoring one sets the current game aside in the saves folder first.</p>${saves}
+      <p><a href="#report" data-vtab="report">Review a game month by month</a> · <a href="/chronicle" target="_blank" rel="noopener">Open the Voyage Chronicle</a></p></section>`;
+  }
+  if (view === "session") {
+    const phase = L.start_at ? "Opening in progress" : { lobby: "Lobby, waiting to start", port: "In progress", ended: "Finished" }[L.phase] || L.phase;
+    const stats = [["Status", phase], ["Date", L.date], ["Months left", L.turns_left], ["Length", L.years + " years"],
+      ["Players", L.players.filter(p => p.present).length + " of " + L.players.length + " connected"]]
+      .map(s => `<div class="stat"><span>${s[0]}</span><b>${esc(s[1])}</b></div>`).join("");
+    return `<div class="stats">${stats}</div><section class="card deck-controls"><h2>Game length</h2><div class="row">
+        <span class="unit"><input type="number" id="gyears" aria-label="Game length in years" min="1" max="100" value="${L.years}"><i>years</i></span>
+        <button type="button" data-g="years">Set length</button></div><p class="muted">Players join at <b>${esc(L.join_url)}</b></p></section>
+      <section class="card danger-zone"><h2>Finish or start again</h2><div class="row">
+        ${L.phase === "port" ? '<button type="button" class="danger confirm" data-g="finish">Finish the game now</button>' : ""}
+        <button type="button" class="danger confirm" data-g="new">Start a new game</button></div>
+        <p><a href="#games" data-vtab="games">Earlier games</a></p></section>`;
+  }
+  return watchBody(L, ports);
 }
 
 function refreshLiveBody(live) {
@@ -776,6 +723,8 @@ function refreshLiveBody(live) {
   if (marketFocused) $(".market-scroll", live)?.focus({ preventScroll: true });
 }
 
+const gauge = (label, value, cls) => `<span class="gauge ${cls || ""}"><small>${label}</small><b>${value}</b></span>`;
+
 async function pollLive() {
   const res = await api("state");
   if (res.ok) {
@@ -784,18 +733,20 @@ async function pollLive() {
     const phase = res.start_at ? "Opening"
       : { lobby: "Lobby", port: "In progress", ended: "Finished" }[res.phase] || res.phase;
     $("#status").dataset.phase = res.phase;
-    $("#status").innerHTML = `<span class="st-phase">${esc(phase)}</span>` +
-      (res.phase === "lobby" ? "" : `<span class="st-item"><b>${esc(res.date)}</b></span><span class="st-item"><b>${esc(res.turns_left)}</b> months left</span>`) +
-      `<span class="st-item${on < res.players.length ? " warn" : ""}"><b>${on}</b>/${res.players.length} players connected</span>`;
+    const total = Math.max(1, res.years * 12), gone = Math.max(0, Math.min(100, (1 - res.turns_left / total) * 100));
+    $("#status").innerHTML = gauge("The game", `<i class="lamp${res.phase === "ended" ? " off" : ""}"></i><span class="st-phase">${esc(phase === "In progress" ? "Under way" : phase)}</span>`) +
+      (res.phase === "lobby" ? "" : gauge("Date", esc(res.date)) + gauge("Months left", `${esc(res.turns_left)} <small>of ${total}</small><span class="glass"><i style="width:${gone}%"></i></span>`, "hide-s")) +
+      gauge("Houses aboard", `${res.players.slice(0, 8).map(p => `<i class="lamp${p.present ? "" : " off"}"></i>`).join("")} ${on} of ${res.players.length}`, "hide-s");
+    if (section === "screens") SeaTraderTower.update();
     const focused = document.activeElement;
     const editing = focused?.matches("input, select, textarea, .deck-controls button, .house-adjustments button") && main.contains(focused);
     const live = $(".live", main);
-    if (live && section === "live" && Date.now() > liveHold && !editing && !$("[data-armed]", main)) {
+    if (live && live.dataset.view === section && Date.now() > liveHold && !editing && !$("[data-armed]", main)) {
       refreshLiveBody(live);
     }
   } else {
     $("#status").dataset.phase = "offline";
-    $("#status").innerHTML = '<span class="st-phase">Server offline</span><span class="st-item">retrying…</span>';
+    $("#status").innerHTML = gauge("The game", '<i class="lamp red"></i><span class="st-phase">Server offline, retrying…</span>');
   }
   setTimeout(pollLive, 2500);
 }
@@ -811,14 +762,14 @@ async function game(op, extra) {
   if (st.ok) {
     LIVE = st;
     const live = $(".live", main);
-    if (section === "live" && live) refreshLiveBody(live);
+    if (live && live.dataset.view === section) refreshLiveBody(live);
   }
 }
 
 /* -------------------------------------------------------------- events -- */
 function edited(e) {
   const el = e.target, d = el.dataset;
-  if (section === "live") { liveHold = Date.now() + 20000; return; }
+  if (OF.LIVE_PAGES.includes(section)) { liveHold = Date.now() + 20000; return; }
   if (section === "report") return;
   if (d.path) {
     const spec = FIELD[d.path];
@@ -850,7 +801,7 @@ function edited(e) {
     el.classList.toggle("bad", !ok);
     if (!ok) return;
     if (raw === "" || n === 1) delete row.mods[d.c]; else row.mods[d.c] = n;
-    el.parentNode.className = raw === "" || n === 1 ? "" : n < 1 ? "lo" : "hi";
+    el.closest("td").className = raw === "" || n === 1 ? "" : n < 1 ? "lo" : "hi";
   } else if (d.fb) {
     const row = get(CFG, d.fb)[d.r];
     const list = (row.forbidden || []).filter(x => x !== d.c);
@@ -866,6 +817,7 @@ function edited(e) {
     LANGS[lv.code].name = el.value;
   } else if (d.langq) {
     lv.q = el.value;
+    lv.page = 0;
     const pos = el.selectionStart;
     main.innerHTML = languageSection();
     const q = $("[data-langq]"); q.focus(); q.setSelectionRange(pos, pos);
@@ -889,9 +841,9 @@ main.addEventListener("change", async e => {
     return edited({ target: input });
   }
   if (d.langedit) { lv.code = el.value; return draw(); }
-  if (d.langgroup) { lv.group = el.value; return draw(); }
-  if (d.langchanged) { lv.changed = el.checked; return draw(); }
-  if (d.langfamily) { lv.family = el.checked; return draw(); }
+  if (d.langgroup) { lv.group = el.value; lv.page = 0; return draw(); }
+  if (d.langchanged) { lv.changed = el.checked; lv.page = 0; return draw(); }
+  if (d.langfamily) { lv.family = el.checked; lv.page = 0; return draw(); }
   if (d.up && el.files[0]) {
     const file = el.files[0];
     if (file.size > 8 * 1024 * 1024) return toast("That image is larger than 8 MB.", true);
@@ -938,6 +890,11 @@ main.addEventListener("click", async e => {
     refreshDirty();
     return draw();
   }
+  if (d.resettab) {
+    OF.tabPaths().forEach(p => set(CFG, p, clone(get(A.defaults, p))));
+    refreshDirty();
+    return draw();
+  }
   if (d.resetsec) {
     const sec = A.sections.find(s => s.id === d.resetsec);
     sectionPaths(sec).forEach(p => set(CFG, p, clone(get(A.defaults, p))));
@@ -966,6 +923,7 @@ main.addEventListener("click", async e => {
     return draw();
   }
   if (d.clear) { set(CFG, d.clear, ""); if (d.clear.split(".").length === 3) delete get(CFG, d.clear.split(".").slice(0, 2).join("."))[d.clear.split(".")[2]]; refreshDirty(); return draw(); }
+  if (d.langpage) { lv.page += Number(d.langpage); draw(); return window.scrollTo(0, 0); }
   if (d.langadd) {
     const code = $("#newlangcode").value.trim().toLowerCase(), name = $("#newlangname").value.trim();
     if (!/^[a-z]{2,3}(-[a-z0-9]{2,8})?$/.test(code)) return toast("Use a short code such as es, de or pt-br.", true);
@@ -1061,4 +1019,5 @@ $("#discard").addEventListener("click", () => {
   toast("Changes discarded.");
 });
 
+OF.wire();
 boot();

@@ -1,0 +1,137 @@
+#app #hv-legend {
+  position: absolute;
+  inset: 81px 21px 96px;
+  z-index: 11;
+  grid-template-rows: auto minmax(min-content, 1fr);
+  padding: 55px 6% 45px 0;
+  --brass-hi: color-mix(in srgb, var(--deck-brass) 70%, #fff3cf);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .75s ease, visibility 0s linear .75s;
+  pointer-events: none;
+}
+
+#app[data-scene=legend] #hv-legend {
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 0s;
+  pointer-events: auto;
+}
+
+#app #hv-legend::after { display: none; }
+#hv-legend .lg-hero .figure {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 20%;
+  filter: saturate(.8) brightness(.8);
+}
+#hv-legend .lg-line { font-size: clamp(24px, calc(var(--w) * .022), 44px); }
+#hv-legend .hv-legend-speaker {
+  margin: 0 0 18px;
+  color: var(--brass-hi);
+  font: 22px var(--special, Georgia, serif);
+}
+#app[data-scene=legend] :is(.hv-board, #hv-persona, #hv-counterpart, .hv-story),
+#app[data-scene=robbery] :is(.hv-board, #hv-harbor) { visibility: hidden; }
+#app[data-scene=robbery] .hv-backdrop.on { opacity: 1; }
+
+#app.at-harbour .hv-backdrop.on { opacity: 1; }
+#app.at-harbour :is(.hv-board, .hv-campaign-caption) { visibility: hidden; }
+#app.at-harbour .hv-light {
+  background: linear-gradient(90deg, #100705b8, transparent 56%),
+              linear-gradient(0deg, #080503ec, transparent 36%);
+}
+#app.port-ledger-stage .hv-story { display: none; }
+#app.port-ledger-stage:not(.is-harbour) .hv-board { visibility: hidden; }
+
+#app .hv-context { font-family: var(--special); letter-spacing: .09em; }
+#app #hv-location {
+  font: 700 24px/1.15 var(--serif);
+  text-transform: none;
+  letter-spacing: .02em;
+}
+#app #hv-chart-base .painted-chart .port .port-name,
+#app.travel-chart .hv-destination-label {
+  font-family: var(--title);
+  font-weight: 400;
+}
+#app .hv-battle-result h2,
+#app[data-scene=chapter] .hv-story h1 {
+  font-family: var(--serif);
+  font-weight: 700;
+}
+#app #hv-sky .chart-weather-label text { font-family: var(--special); }
+#app #hv-sky .chart-weather-label .chart-weather-region { font-family: var(--sans); }
+#app .hv-story blockquote { font-family: var(--sans); }
+#app[data-scene=news] .hv-story h1 { font-family: var(--special); font-weight: 700; }
+#app .hv-ledger, #app .hv-story .facts small, #app .hv-port-ledger-balances,
+#app .hv-port-ledger-rows > span, #app .hv-controls button {
+  font-family: var(--sans);
+}
+#app .hv-ledger .house, #app .hv-speaker, #app .hv-port-ledger h1 {
+  font-family: var(--serif);
+  font-variant: normal;
+  letter-spacing: .015em;
+}
+#app .hv-ledger .worth { font-size: 21px; }
+
+#app .hv-frame {
+  border-color: var(--deck-brass);
+  outline-color: color-mix(in srgb, var(--deck-brass) 70%, var(--deck-ivory));
+}
+#app :is(.hv-context, .hv-ledger) {
+  background: var(--table-lacquer);
+  border-color: var(--deck-brass);
+  color: var(--deck-ivory);
+}
+#app :is(#hv-date, #hv-location, #hv-phase, .hv-ledger .house, .hv-ledger .worth) {
+  color: var(--deck-ivory);
+}
+#app .hv-controls {
+  background: var(--deck-night);
+  border-color: color-mix(in srgb, var(--deck-brass) 55%, transparent);
+}
+#app #hv-sky :is(.sea-wx, .chart-weather-label text) { font-family: var(--special); }
+#app #hv-sky :is(.sea-name, .chart-weather-label .chart-weather-region) { font-family: var(--sans); }
+#app .hv-chart .rose text { font-family: var(--special); }
+
+#app .hv-controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: auto;
+  min-width: 0;
+  padding-inline: 11px;
+  white-space: nowrap;
+}
+#app .hv-controls button::before { content: none; }
+#app .hv-controls { opacity: .7; }
+#app .hv-controls:is(:hover, :focus-within) { opacity: 1; }
+
+@media (max-aspect-ratio: 3/2) {
+  #app #hv-legend {
+    display: flex;
+    flex-direction: column;
+    padding: 0 32px 32px;
+    gap: 24px;
+  }
+  #app #hv-legend .lg-hero {
+    position: relative !important;
+    inset: auto;
+    width: auto;
+    flex: 0 0 46%;
+    height: auto;
+    min-height: 0;
+    margin: 0 -32px;
+  }
+  #app #hv-legend .lg-hero figcaption { bottom: 20px; }
+  #app #hv-legend :is(.lg-top, .lg-mid) { padding: 0 !important; }
+  #app #hv-legend .lg-line { font-size: 27px; }
+  #app #hv-location { font-size: 20px; }
+  #app .hv-controls { left: 34px; right: 34px; flex-wrap: wrap; justify-content: flex-end; }
+  #app .hv-controls button { padding-inline: 7px; }
+}

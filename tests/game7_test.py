@@ -95,31 +95,13 @@ def test_saved_settings_move_to_the_new_market_and_ranks_once():
 
 
 # ---- 2. ranks ----
-def test_hong_master_sits_at_250_million_for_ten_years():
+def test_hong_master_sits_at_the_end_of_the_ten_year_curve():
     setup()
-    assert engine.rank_thresholds(10)[-3:] == [40_000_000, 100_000_000, 250_000_000]
-    assert engine.rank_for(249_000_000, 10) == "Merchant Lord"
+    assert engine.rank_thresholds(10)[-3:] == [375_000_000, 1_000_000_000, 3_500_000_000]
+    assert engine.rank_for(3_499_000_000, 10) == "Merchant Lord"
 
 
 # ---- 3. commissions ----
-def test_a_commission_fits_one_hold_for_a_fair_fee():
-    setup()
-    g, p = new_game()
-    p["bank"] = 400_000_000
-    hold = g.capacity(p)
-    seen = 0
-    for turn in range(1, 60):
-        g.s["turn"] = turn
-        for slot in ("short", "year"):
-            offer = g._new_offer(p, slot)
-            if not offer or offer["kind"] == "standing":
-                continue
-            seen += 1
-            assert offer["qty"] <= max(hold, engine.R["contracts"]["min_qty"]), offer
-            assert offer["fee"] <= engine.R["contracts"]["fee_cap_share"] * offer["qty"] * engine.normal_price(offer["good"]) + 100, offer
-    assert seen > 10
-
-
 # ---- 4. the great house ----
 def test_mansion_and_palace_have_a_dock_and_li_yues_ear():
     setup()

@@ -205,11 +205,6 @@ OVERRIDES = {
     "m.withdrew.10": "Withdrew {amount}. Yours on demand, Captain. I do enjoy a polite request.",
     "m.withdrew.11": "Withdrew {amount}. Ta-ta, shiny wee coins! Be brave! Come home plumper!",
     "m.withdrew.16": "Withdrew {amount}. You took that so fast I nearly lost my fingers behind the grille.",
-    "l.mayor_commission.2": "I sent for you, Captain, because something very important has come across my desk. I want it in capable hands. Yours will do beautifully.",
-    "l.mayor_commission.4": "Captain, I find myself in need, and I don't admit that to just anyone. Sit down and hear what I need done.",
-    "l.mayor_commission.5": "Help me, Captain. My own captains promised plenty and turned back halfway. I want one who can finish the voyage.",
-    "l.mayor_commission.6": "I've a shortage in my storehouses that only a well-laden captain can put right. Say you'll help me, and I'll pay you handsomely.",
-    "l.mayor_commission.12": "My harbour is in a tight spot, Captain, and so, frankly, are my accounts. Come and help us both.",
     "m.gift.warm.10": "{amount} for the coffers of {port}; standing +{gain}. How thoughtful. I was just thinking about the harbour wall.",
     "m.promote_top.12": "All {firm} ever wanted was to lead the coast. You've managed it, {rank}.",
     "legend.frame.teller_drowned.2": "The bell will finish its swing soon. Listen closely, Captain.",
@@ -229,6 +224,17 @@ OVERRIDES = {
     "chron.say.night.never.0": "You never reached quite those heights again, Captain. Sit down. I have tea and a fair rate.",
     "chron.say.guns.rough.0": "We didn't win them all, Captain, but by thunder we went out with a bang. We'll work on your aim.",
     "chron.say.close.alone.1": "Home at last. One house on my register, and nobody to outshine it.",
+}
+
+
+# Spoken versions of overridden lines that carry a sum or a count: the voice never says a figure (29 Nov 2026).
+SAY = {
+    "l.plea_offer": "That's a heavy fine, Captain. Pay it all, or pay less and sit in the gaol a while. Your choice.",
+    "m.bought.1": "{good}, all yours. A captain who knows what to buy. Refreshing.",
+    "m.bought.sandalwood.2": "Bought {good}. Mind the scent on your coat, Captain. It lingers for weeks.",
+    "m.bought.ginseng.0": "{good} bought. Old root, gnarled and precious, Captain.",
+    "m.sold.jade.1": "Sold your {good}. Somewhere a mandarin is about to look very grand, Captain.",
+    "m.sold.pearls.2": "Sold your {good}. They'll be the talk of some very grand dinner tonight, Captain.",
 }
 
 

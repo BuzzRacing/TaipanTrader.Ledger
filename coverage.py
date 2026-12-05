@@ -82,9 +82,8 @@ SCENE_MUST = {
     "title": ["event"], "loading": ["event"],
     "table_cloth": ["background"],
 }
-# Where an adult look is expected. Events have none (and "Holding NSFW" has no clean one).
+# Where an adult look is expected: nowhere in Taipan Trader.
 ADULT_ROLES = {"persona": [], "port": []}
-ADULT_ONLY_SCENES = frozenset({"holding_nsfw"})
 
 # The written story bank (banks.py owner) behind an event's row.
 EVENT_STORY = {"storm": "story:storm", "battle": "story:battle", "legend": "story:legend", "robbery": "story:rob",
@@ -162,7 +161,7 @@ def _cell(gaps, have, na=False):
     return {"level": level, "have": have, "gaps": gaps}
 
 
-def _row(kind, subject, label, items, must, nice, adult_roles, clean_na=False):
+def _row(kind, subject, label, items, must, nice, adult_roles):
     clean = [i for i in items if not media.hidden_now(i, True, frozenset(), frozenset())]
     required, family, adult = [], [], []
 
@@ -176,7 +175,7 @@ def _row(kind, subject, label, items, must, nice, adult_roles, clean_na=False):
                 gap(required, "optional", role, "No {}: another picture stands in.".format(what))
             else:
                 gap(required, "critical", role, "No {}: nothing to show.".format(what))
-        if clean_na or not (_pool(items, role) or _stand_in(items, kind)):
+        if not (_pool(items, role) or _stand_in(items, kind)):
             continue                                    # nothing at all is the required column's gap, not this one's
         if not (_pool(clean, role) or _stand_in(clean, kind)):
             gap(family, "critical", role, "No clean {}: family-friendly shows nothing.".format(what))
@@ -186,14 +185,14 @@ def _row(kind, subject, label, items, must, nice, adult_roles, clean_na=False):
         what = _name(kind, role)
         if not _pool(items, role):
             gap(required, "optional", role, "No {}.".format(what))
-        elif not clean_na and not _pool(clean, role):
+        elif not _pool(clean, role):
             gap(family, "optional", role, "No clean {}.".format(what))
     for role in adult_roles:
         if _pool(items, role) and not any(i["nsfw"] for i in _pool(items, role)):
             gap(adult, "optional", role, "No adult {}.".format(_name(kind, role)))
     return {"kind": kind, "subject": subject, "label": label,
             "cells": {"required": _cell(required, len(items)),
-                      "clean": _cell(family, len(clean), na=clean_na)}}
+                      "clean": _cell(family, len(clean))}}
 
 
 def _n(n, one, many):
@@ -275,11 +274,12 @@ def _lines_by_owner(cfg, banks_list):
 def _sound(cfg):
     """The live answers of the three pages this audit borrows from."""
     import banks
+    import cast
     import config
     import engine
     import voiceclips
     import voicelib
-    return (voicelib.check_cast(cfg.get("characters")), voiceclips.view(cfg, engine.TEXT)["personas"],
+    return (voicelib.check_cast(cast.everyone(cfg)), voiceclips.view(cfg, engine.TEXT)["personas"],
             banks.view(cfg, config.load_lang("en"))["banks"])
 
 
@@ -458,9 +458,10 @@ def build(cfg, lib=None, exists=_on_disk, sound=None, signs=None, harbours=None)
                                      wording=_wording_cell(spoken.get(key, []), True))
     events = []
     for key, label in names["scene"]:
+        if ("scene", key) in media.HELD:
+            continue                                    # parked pictures: not part of the game, nothing to audit
         must = SCENE_MUST.get(key, [])
-        events.append(_row("scene", key, label, by.get(("scene", key), []), must, [] if must else [ANY], [],
-                           clean_na=key in ADULT_ONLY_SCENES))
+        events.append(_row("scene", key, label, by.get(("scene", key), []), must, [] if must else [ANY], []))
         events[-1]["cells"].update(voice=dict(NA), clips=dict(NA), wording=dict(NA))
     for key, label in EXTRA_EVENTS:
         events.append({"kind": "scene", "subject": key, "label": label,

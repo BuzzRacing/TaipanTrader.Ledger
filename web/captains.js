@@ -111,7 +111,7 @@
         </div></article>`;
     }).join("");
     const pr = D().prompts;
-    return `<section class="card"><div class="head"><h2>Captains</h2>
+    return head("Captains", "") + `<section class="card"><div class="head"><h2>Saved captains</h2>
         <div class="row"><input type="search" data-cpq="1" placeholder="Search name, PIN or House…" value="${e(st.q)}">
         <button type="button" class="primary" data-cpnew="1">New Captain</button></div></div>
         <p class="help">Every player picks their Captain on the join screen and types the PIN. The PIN is the Captain's

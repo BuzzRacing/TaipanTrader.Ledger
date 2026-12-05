@@ -7,7 +7,14 @@ speak over their pictures, so each matches the voice heard.
 This is the one place they are written. Each can be edited on their card under Admin > Cast & Voices; the saved
 profile is cfg["port_faces"][port][role]. Every picture of them (Media Gallery, recipes, picture tools) is composed
 here. Pictures of them are filed under Ports, with the role as the picture's use and the tag TAG.
+
+The Ship master speaks (Dec 2026, from Crimson Ledger): in their port they read the shipwright's lines over their
+own pictures, in their own Inworld voice (voice_id, delivery below). Clear the voice and the shipwright speaks there
+instead. The Mayor is a full member of the cast (mayor_cast.py, built from the Mayors written here): her entry here
+is made from her cast card.
 """
+import re
+
 ROLES = (("keeper", "Market keeper"), ("shipmaster", "Ship master"), ("mayor", "Mayor"), ("taxlady", "Tax lady"))
 # (key, label, help)
 FIELDS = (
@@ -482,22 +489,124 @@ def compose(face, port_name, action="", wide=False):
     return head + (", " + doing if doing else "") + tail
 
 
-def clean(cfg):
+# The roles that speak, and what their cards hold besides the profile.
+SPEAKS = ("shipmaster",)
+VOICE_FIELDS = ("voice_id", "delivery")
+VOICE_RE = re.compile(r"^[\w.:\-/]{0,120}$")
+_TITLES = {"mayor": "Mayor of {} & Keeper of the Harbour Watch", "shipmaster": "Ship Master of {} & Master of the Slips"}
+_RATES = {"mayor": 0.94, "shipmaster": 1.0}
+# Their colour on the screens while they speak; a port added in Admin takes the plain one.
+_COLORS = {
+    "mayor": {"hongkong": "#b8862b", "shanghai": "#5f86a8", "foochow": "#4e7a52", "nagasaki": "#7a4e86",
+              "manila": "#a8452f", "saigon": "#8a5a7a", "bangkok": "#c79a2e", "singapore": "#9a3f2a",
+              "batavia": "#6a7f3a", "calcutta": "#5a4a8a"},
+    "shipmaster": {"hongkong": "#4a6f8a", "shanghai": "#3f6a94", "foochow": "#3f7a6a", "nagasaki": "#4f5f86",
+                   "manila": "#3a7a80", "saigon": "#4a5a90", "bangkok": "#3a8a7a", "singapore": "#3f6f7f",
+                   "batavia": "#527a94", "calcutta": "#4a4f8a"},
+}
+# The Ship masters' voices: male Inworld voices the Taipan cast already uses.
+_YARD = "low, blunt and sure, a yard boss who has launched more hulls than you have sailed"
+_SHIP_VOICES = {
+    "hongkong": ("Ronald", "deep, calm and unhurried, a big man who hums while he works"),
+    "shanghai": ("Clive", "measured and exact, a Bombay-trained shipwright who listens to timber"),
+    "nagasaki": ("Satoshi", "short, dry and unimpressed, a craftsman who would rather be planing"),
+    "manila": ("Alex", "bright and cocky, a retired racer who still sails too fast"),
+    "saigon": ("Desmond", "warm and booming, a caulker who laughs at his own jokes"),
+    "bangkok": ("Boonleng", "quick and reckless, a young builder who tests every mast by climbing it"),
+    "singapore": ("Mark", "quiet and grave, an old sea captain who never hurries a launch"),
+    "batavia": ("Dennis", "gruff and grumbling, a Dutch yard boss with a soft heart"),
+    "calcutta": ("Timothy", _YARD),
+    "foochow": ("Ming", "gravelly and plain-spoken, a strong old builder of junks"),
+}
+for _port, (_v, _d) in _SHIP_VOICES.items():
+    if _port in FACES:
+        FACES[_port]["shipmaster"].update(voice_id=_v, delivery=_d)
+
+
+def _keys(role):
+    return [k for k, _l, _h in FIELDS] + (list(VOICE_FIELDS) if role in SPEAKS else [])
+
+
+def carry_over(card, face, port):
+    """A Mayor's new cast card takes whatever was written on her old Port faces entry in place of the shipped words."""
+    face = face if isinstance(face, dict) else {}
+    shipped = FACES.get(port, {}).get("mayor", BLANK["mayor"])
+    for key, field in (("name", "name"), ("story", "bio"), ("quirk", "quirk")):
+        if face.get(key) and face[key] != shipped.get(key):
+            card[field] = face[key]
+    for key, field in (("dress", "clean"), ("light", "light")):
+        if face.get(key) and face[key] != shipped.get(key):
+            card["look"][field] = face[key]
+
+
+def _from_card(card, default):
+    """The Mayor's profile as the screens and picture prompts read it, from her cast card. A part of the card still
+    worded as shipped keeps the shipped profile wording."""
+    import mayor_cast                       # it reads FACES, so not at the top
+    look, port = card.get("look") or {}, card.get("home_port") or ""
+    was = mayor_cast.sheet("mayor_" + port) if mayor_cast.port_of("mayor_" + port) else {}
+    shipped = mayor_cast.MAYORS.get("mayor_" + port) or {}
+    out = {k: default.get(k, "") for k, _l, _h in FIELDS}
+    for key, field in (("name", "name"), ("story", "bio"), ("quirk", "quirk")):
+        if card.get(field) and card[field] != shipped.get(field):
+            out[key] = card[field]
+    if (look.get("heritage"), look.get("face"), card.get("age")) != (was.get("heritage"), was.get("face"), was.get("age")):
+        out["who"] = "{} of {}".format(look.get("heritage") or "woman", card.get("age"))
+        out["hair"] = look.get("face") or ""
+    if look.get("clean") and look["clean"] != was.get("clean"):
+        out["dress"] = look["clean"]
+    if look.get("light") and look["light"] != was.get("light"):
+        out["light"] = look["light"]
+    return out
+
+
+def clean(cfg, errors=None):
     """Tidies cfg["port_faces"] in place: every port in the game has all four people, each with every field. A saved
     entry with no name field predates the profiles (looks only, with women as keepers and ship masters): it takes the
-    shipped profile."""
+    shipped profile. A port's Mayor with a cast card (mayor_<port>) is made from that card."""
     saved = cfg.get("port_faces") if isinstance(cfg.get("port_faces"), dict) else {}
     out = {}
     for port in cfg.get("ports") or {}:
         mine = saved.get(port) if isinstance(saved.get(port), dict) else {}
         out[port] = {}
-        for role, _label in ROLES:
+        for role, label in ROLES:
+            default = FACES.get(port, {}).get(role, BLANK[role])
+            card = (cfg.get("characters") or {}).get("mayor_" + port) if role == "mayor" else None
+            if card:
+                out[port][role] = {k: " ".join(str(v).split())[:MAX] for k, v in _from_card(card, default).items()}
+                continue
             face = mine.get(role)
             face = face if isinstance(face, dict) and "name" in face else {}
-            default = FACES.get(port, {}).get(role, BLANK[role])
             out[port][role] = {k: " ".join(str(face[k] if k in face else default.get(k, "")).split())[:MAX]
-                               for k, _l, _h in FIELDS}
+                               for k in _keys(role)}
+            if role in SPEAKS and not VOICE_RE.match(out[port][role]["voice_id"]):
+                if errors is not None:
+                    errors.append("Port people / {} of {}: the voice ID has characters Inworld does not use".format(label, port))
+                out[port][role]["voice_id"] = ""
     cfg["port_faces"] = out
+
+
+def speaker(cfg, cid):
+    """The cast entry of a port's own Ship master ("shipmaster_<port>"), made from their card, or None: not one of
+    them, or their voice has been cleared."""
+    role, _sep, port = str(cid or "").partition("_")
+    if role not in SPEAKS:
+        return None
+    face = ((cfg.get("port_faces") or {}).get(port) or {}).get(role) or {}
+    if not face.get("voice_id"):
+        return None
+    where = ((cfg.get("ports") or {}).get(port) or {}).get("name") or port
+    return {"name": face.get("name") or "{} of {}".format(dict(ROLES)[role], where),
+            "title": _TITLES[role].format(where), "voice_id": face["voice_id"], "speaking_rate": _RATES[role],
+            "delivery": face.get("delivery") or "", "color": _COLORS[role].get(port, "#75664f"),
+            "brand_link": "", "portrait": "", "portrait_video": "", "home_port": port}
+
+
+def speakers(cfg):
+    """{cast key: entry} for every port person who has a voice."""
+    found = ((role + "_" + port, speaker(cfg, role + "_" + port))
+             for port in cfg.get("port_faces") or {} for role in SPEAKS)
+    return {cid: c for cid, c in found if c}
 
 
 def profiles(cfg):

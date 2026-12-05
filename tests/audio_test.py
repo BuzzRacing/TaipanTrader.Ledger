@@ -102,7 +102,7 @@ if os.path.isfile(server):
             bad("server.py TYPES has no %s entry" % ext)
 
 # Every video on the game screens stays muted: all sound goes through the mixer.
-video_tag = re.compile(r"<video\b[^>]*>", re.S)
+video_tag = re.compile(r"<video\b(?:=>|[^>])*>", re.S)     # "=>" inside a ${...} is not the tag's end
 for name in sorted(os.listdir(WEB)):
     if not name.endswith((".js", ".html")):
         continue

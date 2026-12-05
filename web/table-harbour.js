@@ -58,7 +58,8 @@ const TableHarbour = {
     const eased = t * t * (3 - 2 * t);
     const from = layout.anchors[action.from], to = layout.anchors[action.to];
     return {x: from[0] + (to[0] - from[0]) * eased,
-      y: from[1] + (to[1] - from[1]) * eased - Math.sin(t * Math.PI) * 18,
+      y: from[1] + (to[1] - from[1]) * eased + (action.bend == null ?
+        -Math.sin(t * Math.PI) * 18 : action.bend * 4 * eased * (1 - eased)),
       progress: t, opacity: reduced || t >= 1 ? 0 : Math.min(1, t * 10)};
   },
   markup(plan, art, escape, portName) {
@@ -69,36 +70,48 @@ const TableHarbour = {
     const markers = [...labels].map(([name, label]) => {
       const [x, y] = layout.anchors[name];
       const labelPosition = name === 'dock' ? 'x="80" y="30" style="text-anchor:start"' : 'y="-26"';
-      return `<g class="harbour-marker" transform="translate(${x} ${y})"><title>${escape(label)}</title><circle r="16"/>${plan.summary ? '' : `<text ${labelPosition}>${escape(label)}</text>`}</g>`;
+      return `<g class="harbour-marker" transform="translate(${x} ${y})"><title>${escape(label)}</title><circle r="16"/>${plan.summary || plan.landing ? '' : `<text ${labelPosition}>${escape(label)}</text>`}</g>`;
     }).join('');
     const moves = actions.map((action, job) => {
       const from = layout.anchors[action.from], to = layout.anchors[action.to];
+      const path = action.bend == null ? `L${to[0]} ${to[1]}` :
+        `Q${(from[0] + to[0]) / 2} ${(from[1] + to[1]) / 2 + action.bend * 2} ${to[0]} ${to[1]}`;
       const route = action.from === action.to ? '' :
-        `<path class="harbour-transfer-path" d="M${from[0]} ${from[1]}L${to[0]} ${to[1]}"/>`;
+        `<path class="harbour-transfer-path" d="M${from[0]} ${from[1]}${path}"/>`;
       const tokens = Array.from({length: ['launch','inspection'].includes(action.kind) ? 1 : 4}, (_, index) => {
         const prop = action.kind === 'silver' ? '<ellipse class="harbour-silver" rx="9" ry="5"/>' :
           action.kind === 'repair' ? '<path class="harbour-spark" d="M-10 0H10M0 -10V10M-7 -7L7 7M7 -7L-7 7"/>' :
+          action.kind === 'orders' ? '<path class="harbour-signal" d="M-12 -8L13 0L-12 8L-7 0Z"/>' :
+          plan.landing && action.kind === 'launch' && plan.profile ?
+            `<image href="${escape(plan.profile)}" x="-44" y="-56" width="88" height="59"/>` :
           ['launch','inspection'].includes(action.kind) ? `<g transform="scale(.6)">${boat}</g>` :
           '<rect class="harbour-crate" x="-10" y="-9" width="20" height="18"/><path class="harbour-crate-band" d="M-10 -9L10 9M10 -9L-10 9"/>';
         return `<g class="harbour-prop" data-job="${job}" data-index="${index}">${prop}</g>`;
       }).join('');
       return route + tokens;
     }).join('');
-    const fleet = plan.ships ? `<g class="harbour-fleet" aria-label="Recorded fleet, ${plan.ships} ships">${boat}<text y="48">${plan.ships} ${plan.ships === 1 ? 'ship' : 'ships'}</text></g>` : '';
-    return `<svg viewBox="0 0 ${layout.width} ${layout.height}" role="img" aria-label="${escape(portName)} harbour"><image href="${escape(art.u)}" width="${layout.width}" height="${layout.height}"/><g class="harbour-work">${markers}${moves}${fleet}</g></svg>`;
+    const profile = plan.landing && plan.profile ?
+      `<image href="${escape(plan.profile)}" x="-102" y="-142" width="204" height="136"/>` : boat;
+    const fleet = plan.ships > 0 ? `<g class="harbour-fleet" aria-label="Recorded fleet, ${plan.ships} ships">
+      ${plan.paintedFleet ? '' : profile}<text y="${plan.landing ? 8 : 48}">${plan.landing && plan.shipLabel ? escape(plan.shipLabel) + ' · ' : ''}${plan.ships} ${plan.ships === 1 ? 'ship' : 'ships'}</text></g>` : '';
+    const painting = plan.summary ? '' : `<image href="${escape(art.u)}" width="${layout.width}" height="${layout.height}"${plan.landing ? ' class="harbour-painting" preserveAspectRatio="none"' : ''}/>`;
+    const fit = plan.landing ? 'none' : plan.summary ? 'xMidYMid slice' : 'xMidYMid meet';
+    return `<svg viewBox="0 0 ${layout.width} ${layout.height}" preserveAspectRatio="${fit}" role="img" aria-label="${escape(portName)} harbour">${painting}<g class="harbour-work">${markers}${moves}${fleet}</g></svg>`;
   },
   fit(stage, plan) {
     const bounds = stage.getBoundingClientRect();
-    const scale = Math.min(bounds.width / plan.layout.width, bounds.height / plan.layout.height);
+    const vertical = bounds.height / plan.layout.height;
+    const scale = Math.min(bounds.width / plan.layout.width, vertical);
     if (scale <= 0) return;
-    stage.querySelectorAll('text').forEach(text => { text.style.fontSize = 20 / scale + 'px'; });
+    stage.querySelectorAll('text').forEach(text => { text.style.fontSize = plan.landing ? 17 / vertical + 'px' : 20 / scale + 'px'; });
     plan.propScale = Math.max(1, .75 / scale);
   },
   animate(stage, plan, elapsed, reduced) {
     const fleet = stage.querySelector('.harbour-fleet');
     if (fleet) {
-      const action = {from: plan.arriving ? 'anchorage' : 'dock', to: 'dock'};
-      const point = this.position(action, plan.layout, elapsed, plan.duration, 0, reduced);
+      const point = plan.arriving ?
+        this.position({from: 'anchorage', to: 'dock'}, plan.layout, elapsed, plan.duration, 0, reduced) :
+        {x: plan.layout.anchors.dock[0], y: plan.layout.anchors.dock[1]};
       fleet.setAttribute('transform', `translate(${point.x} ${point.y})`);
     }
     stage.querySelectorAll('.harbour-prop').forEach(prop => {

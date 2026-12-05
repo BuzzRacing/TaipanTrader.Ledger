@@ -9,11 +9,13 @@
   // busy: the one fix that is running, {row, what, text}. note: how the last one went.
   const st = { rows: null, gaps: [], twins: null, fresh: null, errors: [], loading: null, again: false, at: 0, busy: null, stop: false, note: null };
   const e = s => esc(s);
-  const here = () => section === "attention";
+  const onGaps = () => section === "coverage" && SeaTraderCoverage.tab() === "art";
+  const here = () => section === "attention" || onGaps();       // the art gap rows and their buttons are shown there
   const GROUPS = ["Pictures", "Art gaps", "Render queue", "Voices", "Dialogue", "Rules"];
   const all = () => (st.rows || []).concat(st.gaps);
   const plural = (n, one, many) => n === 1 ? one : (many || one + "s");
-  const count = () => st.rows ? all().filter(r => !r.info).length : 0;      // information is not waiting on you
+  // information is not waiting on you, and the art gaps count once: they are one row here, listed on Content Coverage
+  const count = () => st.rows ? st.rows.filter(r => !r.info).length + (st.gaps.length ? 1 : 0) : 0;
 
   // A check asked for while one is running runs after it: the running one may predate a fix.
   async function load() {
@@ -147,6 +149,7 @@
     const errs = st.errors.length ? `<section class="card errors"><h2>Not everything was checked</h2><ul>${st.errors.map(x => `<li>${e(x)}</li>`).join("")}</ul></section>` : "";
     if (!st.rows) return top + errs + (busy ? `<p class="muted">Checking…</p>` : "");
     const groups = GROUPS.map(g => {
+      if (g === "Art gaps") return gapSummary();
       const mine = all().filter(r => r.group === g);
       return mine.length ? `<section class="card na-group"><h2>${e(g)}</h2>${mine.map(rowHtml).join("")}</section>` : "";
     }).join("");
@@ -155,9 +158,29 @@
     return top + errs + `<div class="deck-folios">${note}${groups}${clear}${busy ? `<p class="muted">Still checking…</p>` : ""}</div>`;
   }
 
+  function gapSummary() {
+    if (!st.gaps.length) return "";
+    const pictures = st.gaps.reduce((n, r) => n + r.count, 0);
+    return `<section class="card na-group"><h2>Art gaps</h2><article class="na-row"><b class="na-count">${pictures.toLocaleString("en-US")}</b>
+      <div class="na-body"><h3>${plural(pictures, "Picture")} short of a recipe's target</h3><p class="muted">Across ${st.gaps.length} ${plural(st.gaps.length, "recipe")}. Each is listed, with its queue button, on Content Coverage.</p></div>
+      <div class="na-actions"><a class="btn brass" href="#coverage/art" data-vtab="coverage/art">Open art gaps</a></div></article></section>`;
+  }
+
+  // The art gap rows, for the Content Coverage page's "Art gaps" tab.
+  function gapsHtml() {
+    const busy = !!st.loading;
+    const errs = st.errors.length ? `<section class="card errors"><h2>Not everything was checked</h2><ul>${st.errors.map(x => `<li>${e(x)}</li>`).join("")}</ul></section>` : "";
+    const note = st.note ? `<p class="na-note${st.note.bad ? " bad" : ""}">${e(st.note.text)}</p>` : "";
+    if (!st.rows) return errs + `<p class="muted">${busy ? "Counting the gaps…" : "Not counted yet."}</p>`;
+    return errs + note + (st.gaps.length ? `<section class="card na-group"><h2>Short of a recipe's target</h2>${st.gaps.map(rowHtml).join("")}</section>`
+      : `<section class="card"><h2>No art gaps</h2><p class="muted">Every recipe has the pictures it asks for.</p></section>`) +
+      (busy ? `<p class="muted">Still counting…</p>` : "");
+  }
+
   function draw() {
     drawNav();
-    if (here()) document.getElementById("main").innerHTML = render();
+    if (onGaps()) document.getElementById("main").innerHTML = SeaTraderCoverage.render();
+    else if (here()) document.getElementById("main").innerHTML = render();
   }
 
   function open(row, item) {
@@ -184,7 +207,7 @@
   });
 
   window.SeaTraderAttention = {
-    render, count, load,
+    render, count, load, gapsHtml,
     // Opening the page checks again unless it has only just done so.
     enter() { if (!st.loading && Date.now() - st.at > 5000) { load(); draw(); } },
   };

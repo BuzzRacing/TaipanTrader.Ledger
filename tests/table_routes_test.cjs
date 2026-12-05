@@ -29,7 +29,8 @@ for(const from of keys)for(const to of keys){
   assert.ok(Math.hypot(last.x-ports[to].x,last.y-ports[to].y)<1e-6);
   const reverse=Motion.plan(network,ports,to,from);
   assert.ok(Math.abs(route.length-reverse.length)<1e-6,'reverse voyages take the same course');
-  const frame=Motion.frame(route),tx=Math.min(0,Math.max(1000-1000*frame.zoom,500-frame.cx*frame.zoom)),ty=Math.min(0,Math.max(600-600*frame.zoom,300-frame.cy*frame.zoom));
+  const frame=Motion.frame(route);
+  const {x:tx,y:ty,zoom}=Motion.chartTransform(1000,600,frame.zoom,frame.cx,frame.cy);
   const lane=Motion.intercept(route,polygons);
   if (lane) {
     safeLanes++;
@@ -38,7 +39,9 @@ for(const from of keys)for(const to of keys){
   for(let i=0;i<=Math.ceil(route.length/2);i++){
     const p=Motion.sample(route,i/Math.ceil(route.length/2));
     assert.ok(Object.values(p).every(Number.isFinite));
-    assert.ok(p.x*frame.zoom+tx>=-1e-6 && p.x*frame.zoom+tx<=1000+1e-6 && p.y*frame.zoom+ty>=-1e-6 && p.y*frame.zoom+ty<=600+1e-6,'camera includes the entire sea course');
+    assert.ok(p.x*zoom+tx>=95*zoom && p.x*zoom+tx<=1000-95*zoom &&
+      p.y*zoom+ty>=64*zoom && p.y*zoom+ty<=600-64*zoom,
+      'camera includes the entire sea course with room for ship artwork and destination markers');
     // Port markers sit inland on this deliberately coarse chart; only their short harbour approaches are exempt.
     const harbour=keys.some(key=>Math.hypot(p.x-ports[key].x,p.y-ports[key].y)<35);
     if(!harbour && polygons.some(poly=>inside(p,poly))){ failures.push(`${from} -> ${to}: land at ${p.x.toFixed(1)},${p.y.toFixed(1)} (${route.keys.join(' / ')})`);break; }

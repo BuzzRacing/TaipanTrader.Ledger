@@ -54,12 +54,35 @@ const Jail = (() => {
   }
   const hash = s => { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
   /* one line of a bank (jail.month.0, .1, ...), chosen from a seed so a redraw never changes it */
-  function bankLine(prefix, seed, vars) {
-    const keys = Object.keys(T).filter(k => k.startsWith(prefix + ".") && T[k] != null && String(T[k]).trim()).sort();
+  const hasLine = key => T[key] != null && String(T[key]).trim();
+  function bankLine(prefix, seed, vars, include = () => true) {
+    const keys = Object.keys(T).filter(k => k.startsWith(prefix + ".") && hasLine(k) && include(k)).sort();
     if (!keys.length) return "";
     return te(keys[hash(seed) % keys.length], vars);
   }
   const hasBank = prefix => Object.keys(T).some(k => k.startsWith(prefix + ".") && T[k] != null && String(T[k]).trim());
+  const WARDEN_MONTH_LINES = new Map([
+    ["hongkong", 8], ["singapore", 10], ["manila", 12], ["saigon", 14], ["nagasaki", 16],
+    ["foochow", 18], ["shanghai", 20], ["bangkok", 22], ["batavia", 24], ["calcutta", 26]
+  ]);
+  const isGeneralMonthLine = key => !/^jail\.month\.(?:[89]|1\d|2[0-7])$/.test(key);
+  function monthCaption(j, key, lastMonth, vars) {
+    const prefix = lastMonth ? "jail.month_last" : "jail.month";
+    if (D.rating === "family") {
+      // Non-English text packs can fall back to the spicy English text when they have no clean twin.
+      return bankLine(prefix, key, vars, D.lang === "en" ? undefined : isGeneralMonthLine);
+    }
+
+    const first = WARDEN_MONTH_LINES.get(j.port);
+    if (first !== undefined) {
+      const turn = (hash(j.port + "|" + j.since) + (j.served || 0)) % 2;
+      for (const index of [first + turn, first + 1 - turn]) {
+        const line = "jail.month." + index;
+        if (hasLine(line)) return te(line, vars);
+      }
+    }
+    return bankLine(prefix, key, vars, isGeneralMonthLine);
+  }
 
   /* ---- pictures ----------------------------------------------------------------------------------- */
   const clean = i => (i.g || []).includes("clean");
@@ -68,7 +91,7 @@ const Jail = (() => {
      portrait) and dealt round-robin across the moods the screen asks for, so two faces in a row are never the same
      mood or the same picture. The first mood is the screen's (the Mayor catches you angry, the warden shuts the
      irons sly, the door opens happy); `shift` turns the order so each month starts on a different mood.
-     The Mayor of a port also deals that port's own Mayor pictures (Ports > Mayor), as on the Parlour. Clips and
+     A port's own Mayor (cast "mayor_<port>") deals that port's Mayor pictures and nobody else's. Clips and
      stills are dealt together; "Images only" (Options) leaves the clips out (Media.items does that). */
   const SWAP_MS = 3500;                       // a held screen changes its speaker's face this often
   const MOODS = {
@@ -83,13 +106,18 @@ const Jail = (() => {
   const shuffle = a => { const r = a.slice(); for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; };
   const hasRole = (i, r) => Media.inRole(i, r);       // a mood counts as a role or a tag ("hungry" is only a tag)
   function faceDeck(cid, port, kind, shift, avoidId) {
+    if (/^mayor_/.test(cid)) {
+      const all = shuffle(Media.portWoman(cid, true)), bold = all.filter(i => !clean(i));
+      const out = bold.length >= 3 ? bold : all;
+      if (out.length > 1 && avoidId && out[0].id === avoidId) out.push(out.shift());
+      return out;
+    }
     // no jailer is ever happy (owner's decision, 27 Nov 2026): a warden looks hungry in that place
     const moods = MOODS[kind] || MOODS.month;
     const roles = cid.startsWith("warden_") ? moods.map(m => m === "happy" ? "hungry" : m) : moods, n = roles.length;
     const order = roles.map((_, k) => roles[(k + (shift || 0)) % n]);
     const all = Media.items("persona", cid, "", true);
     const lists = order.map(m => shuffle(all.filter(i => hasRole(i, m))));
-    if (cid === "mayor" && port) lists.unshift(shuffle(Media.items("port", port, "mayor", true).filter(i => hasRole(i, "mayor"))));
     const seen = new Set(), deck = [];
     const add = i => { if (i && !seen.has(i.id)) { seen.add(i.id); deck.push(i); } };
     for (let k = 0, more = true; more; k++) {
@@ -301,7 +329,10 @@ const Jail = (() => {
       // 1. who caught you
       if (hasBank("jail.caught." + j.charge)) {
         const said = sayOf("caught");
-        const by = (said && said.clip && said.clip.c) || j.by || "mayor";
+        // whoever is heard is shown: the port's own Mayor when she reads it, or when nothing is read at all
+        const clip = said && said.clip;
+        let by = (clip && (clip.v || clip.c)) || j.by || "mayor";
+        if (!clip && by === "mayor" && castOf("mayor_" + port).name) by = "mayor_" + port;
         beats.push(Object.assign({}, base, {
           kind: "caught", who: by, bg: sceneUrl(port), eyebrow: te("jail.caught.eyebrow", { port: name }), title: "",
           cap: bankLine("jail.caught." + j.charge, key, { port: name }), say: said, ticks: null }));
@@ -330,7 +361,7 @@ const Jail = (() => {
     beats.push(Object.assign({}, base, {
       kind: "month", who: j.warden, bg: cellUrl(port), eyebrow: te("jail.eyebrow", { port: name }),
       title: te("jail.month_of", { n, months: j.months }),
-      cap: j.dialogue?.month || bankLine(lastMonth ? "jail.month_last" : "jail.month", key, { port: name }),
+      cap: j.dialogue?.month || monthCaption(j, key, lastMonth, { port: name }),
       say: sayOf("month"),
       button: "jail_serve", label: lastMonth ? te("jail.btn_last") : te("jail.btn_serve"), last: true }));
     return beats;

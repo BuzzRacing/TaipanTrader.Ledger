@@ -369,11 +369,10 @@
     define("studio", { title: "Prompt studio preview", aspect: "16:9", size: "From composition", kicker: "Live brief", negative: neg, noAuto: true, prompt: "" });
   }
 
-  /* The cast, read-only: up to 10 random personas, straight from Cast & Voices (name, title, portrait and the live
-     portrait prompt). Nothing here is saved, generated or edited; change a persona under Cast & Voices. */
+  /* Preview the cast and open its image prompt editor. */
   const GALLERY_SIZE = 10;
   function castGallery(cfg) {
-    const all = Object.entries((cfg && cfg.characters) || {}).filter(([, v]) => v && (v.portrait || (v.portrait_prompt || "").trim()));
+    const all = Object.entries((cfg && cfg.characters) || {}).filter(([, v]) => v && (v.portrait || v.look?.home));
     const pool = all.filter(([, v]) => v.portrait);
     const list = (pool.length >= GALLERY_SIZE ? pool : all).slice();
     for (let i = list.length - 1; i > 0; i--) {   // Fisher-Yates shuffle
@@ -387,10 +386,10 @@
         : `<div style="width:100%;aspect-ratio:3/4;border-radius:8px;display:grid;place-items:center;background:rgba(255,255,255,.06)"><small>No portrait yet</small></div>`;
       return `<article class="ab-rule" style="padding:8px">${art}<h4 style="margin:8px 0 0">${e(name)}</h4>
         <small>${e(v.title || "")}${v.origin ? " · " + e(v.origin) : ""}${v.age ? " · " + e(v.age) : ""}</small>
-        <details><summary><small>Portrait prompt (live)</small></summary><p style="font-size:.8em">${e((v.portrait_prompt || "").trim() || "(No portrait prompt yet.)")}</p></details></article>`;
+        <button type="button" class="link" data-ab-cast="${e(key)}">Image Prompts</button></article>`;
     }).join("");
     return `<div class="ab-coll"><div class="ab-coll-head"><div><h3>The cast</h3>
-      <p>${list.length ? Math.min(GALLERY_SIZE, list.length) + " of " + all.length + " personas. Edit portraits and prompts in Cast &amp; Voices." : "No personas yet. Add them under Cast &amp; Voices."}</p></div>
+      <p>${list.length ? Math.min(GALLERY_SIZE, list.length) + " of " + all.length + " personas from Cast." : "No personas yet. Add them under Cast."}</p></div>
       ${all.length > GALLERY_SIZE ? `<button type="button" class="ab-copy" data-ab-shuffle="1">Show others</button>` : ""}</div>
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px">${tiles}</div></div>`;
   }
@@ -412,7 +411,8 @@
     SLOTS = {};
     defineSlots({ G, goods, ports, ships, recipeStyle, subjectList: SUBJECTS });
 
-    return `<div id="art-bible">
+    // one section is on show at a time; the strip of tabs picks it, and an #ab- address opens its section
+    return showSection(`<div id="art-bible" data-sec="ab-hero-image">
       <section class="ab-hero" style="--ab-mobile-image:url('${KEY_ART}');background-image:linear-gradient(90deg,rgba(11,22,29,.96) 0%,rgba(11,22,29,.76) 38%,rgba(11,22,29,.06) 76%),url('${KEY_ART}')">
         <div class="ab-hero-copy"><span class="ab-kicker">Taipan Trader · 1860 China Seas</span>
           <h1>Art Bible</h1>
@@ -421,10 +421,11 @@
       </section>
 
       <nav class="ab-jump" aria-label="Art Bible sections">
-        <a href="#ab-north-star">North star</a><a href="#ab-dna">Visual DNA</a><a href="#ab-people">People &amp; wardrobe</a>
+        <a href="#ab-hero-image">Overview</a><a href="#ab-north-star">North star</a><a href="#ab-dna">Visual DNA</a><a href="#ab-people">People &amp; wardrobe</a>
         <a href="#ab-surfaces">Asset specs</a><a href="#ab-library">Cargo, ports &amp; ships</a><a href="#ab-prompts">Prompt studio</a><a href="#ab-qa">QA gate</a>
       </nav>
       <div class="ab-coverage" id="ab-coverage"></div>
+      <section class="card ab-section" id="ab-hero-image" hidden></section>
 
 
       <section class="card ab-section" id="ab-north-star">
@@ -546,7 +547,7 @@
         </div>
         <div class="ab-final"><b>Fast rejection rule</b><p>If it looks like cosplay, a travel poster, a pin-up pasted onto a harbor, or a fantasy pirate from the wrong century, reject it before polishing. Expensive wrong is still wrong.</p></div>
       </section>
-    </div>`;
+    </div>`);
   }
 
   function recipe(title, text) {
@@ -619,6 +620,36 @@
     if (event.target.closest("#art-bible [data-ab-field]")) buildPrompt();
   });
 
+  function wanted() { return location.hash.startsWith("#ab-") ? location.hash.slice(1) : "ab-hero-image"; }
+  // "Cargo, ports & ships" sits inside the Asset specs section: it opens that section and goes down to its part.
+  const INSIDE = { "ab-library": "ab-surfaces" };
+  function showSection(html) {
+    const id = html.includes(`id="${wanted()}"`) ? wanted() : "ab-hero-image", section = INSIDE[id] || id;
+    return html.replace(`data-sec="ab-hero-image"`, `data-sec="${section}"`).replace(`class="card ab-section" id="${section}"`, `class="card ab-section on" id="${section}"`)
+      .replace(`<a href="#${id}">`, `<a href="#${id}" class="on" aria-current="page">`);
+  }
+  function turnTo(id) {
+    const book = document.getElementById("art-bible"), target = document.getElementById(id);
+    const section = target && target.closest(".ab-section");
+    if (!book || !section) return false;
+    book.dataset.sec = section.id;
+    book.querySelectorAll(".ab-section").forEach(el => el.classList.toggle("on", el === section));
+    book.querySelectorAll(".ab-jump a").forEach(a => {
+      const on = a.getAttribute("href") === "#" + id;
+      a.classList.toggle("on", on);
+      if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+    });
+    if (target === section) window.scrollTo(0, 0); else target.scrollIntoView();
+    return true;
+  }
+  document.addEventListener("click", event => {
+    const a = event.target.closest && event.target.closest('#art-bible a[href^="#ab-"]');
+    if (!a || !turnTo(a.getAttribute("href").slice(1))) return;
+    event.preventDefault();
+    history.replaceState(null, "", a.getAttribute("href"));
+  });
+  window.addEventListener("hashchange", () => { if (location.hash.startsWith("#ab-")) turnTo(location.hash.slice(1)); });
+
   function hydrate() {
     buildPrompt();
     refreshCoverage();
@@ -630,6 +661,8 @@
   document.addEventListener("click", event => {
     const t = event.target;
     if (!t.closest || !t.closest("#art-bible, #ab-queue")) return;
+    const castCard = t.closest("[data-ab-cast]");
+    if (castCard) return SeaTraderCast.openImagePrompts(castCard.dataset.abCast);
     if (t.closest("[data-ab-shuffle]")) {
       const box = document.getElementById("ab-cast-gallery");
       if (box && CUR) box.innerHTML = castGallery(CUR);

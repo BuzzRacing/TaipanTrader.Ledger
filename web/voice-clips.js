@@ -141,21 +141,31 @@
         return [cid, `${shown(cid)} · ${c.voice_id || "no voice"}${rateTxt(c.speaking_rate)} · ${s.clips} clips · ${s.share}%`]; });
     const voices = [...new Set(d.clips.map(c => c.voice).filter(Boolean))].sort().map(v => [v, v]);
     const groups = [...new Set(rows().map(r => r.group).filter(Boolean))].map(g => [g, g]);
-    const tab = (id, l, c) => `<button type="button" class="ck-tab${st.view === id ? " on" : ""}" data-ck-view="${id}">${l} <i>${c}</i></button>`;
-    return `<div class="ck-tabs">${tab("all", "All", n.all)}${tab("attention", "Needs attention", n.attention)}${tab("missing", "Missing", n.missing)}${tab("bin", "Bin", n.bin)}</div>
-      <section class="card ck-filters">
-        <label class="ck-wide"><span>Persona (voice · clips · share of everything spoken)</span><select data-ck-f="persona">${options(ps.concat([["?", "Not placed / shared voice"]]), f.persona, "Anyone")}</select></label>
-        <label><span>Voice</span><select data-ck-f="voice">${options(voices, f.voice, "Any voice")}</select></label>
-        <label><span>Rank</span><select data-ck-f="stars">${options([["0", "Unrated"], ["1", "1 star"], ["2", "2 stars or fewer"], ["3", "3 stars or fewer"], ["4", "4 stars or fewer"]], f.stars, "Any rank")}</select></label>
-        <label><span>State</span><select data-ck-f="status">${options([["current", "Current"], ["stale", "Out of date"], ["early", "Early recording"], ["recorded", "Recorded (not checkable)"], ["missing", "Not recorded"]], f.status, "Any state")}</select></label>
-        <label><span>Kind of line</span><select data-ck-f="group">${options(groups, f.group, "Any")}</select></label>
-        <label><span>Sort</span><select data-ck-f="sort">${options([["new", "Newest first"], ["low", "Lowest rank first"], ["persona", "By persona"], ["long", "Longest first"], ["text", "A to Z"]], f.sort, "").replace('<option value=""></option>', "")}</select></label>
-        <label class="ck-wide"><span>Search the words, line key, note or persona</span><input type="search" data-ck-f="q" value="${e(f.q)}" placeholder="e.g. hold, Yu-lan, customs"></label>
-        <label class="ck-check"><input type="checkbox" data-ck-f="redo"${f.redo ? " checked" : ""}> Redo flagged only</label>
-        <div class="ck-actions"><button type="button" data-ck-playall="1">${st.queue ? "■ Stop" : "▶ Play all shown"}</button>
+    const pick = (key, label, html) => `<label><span>${label}</span><select data-ck-f="${key}">${html}</select></label>`;
+    const extra = ["voice", "stars", "group", "redo"].filter(k => f[k]).length;
+    return `<section class="card ck-filters">
+        <div class="ck-main-filters">
+          <label class="ck-search"><span>Search the words, line key, note or persona</span><input type="search" data-ck-f="q" value="${e(f.q)}" placeholder="e.g. hold, Yu-lan, customs"></label>
+          ${pick("persona", "Persona (voice · clips · share)", options(ps.concat([["?", "Not placed / shared voice"]]), f.persona, "Anyone"))}
+          ${pick("status", "State", options([["current", "Current"], ["stale", "Out of date"], ["early", "Early recording"], ["recorded", "Recorded (not checkable)"], ["missing", "Not recorded"]], f.status, "Any state"))}
+          ${pick("sort", "Sort", options([["new", "Newest first"], ["low", "Lowest rank first"], ["persona", "By persona"], ["long", "Longest first"], ["text", "A to Z"]], f.sort, "").replace('<option value=""></option>', ""))}
+        </div>
+        <details class="ck-morefilters" ${st.more || extra ? "open" : ""}><summary>More filters${extra ? " (" + extra + " in use)" : ""}</summary>
+          <div class="ck-main-filters">
+            ${pick("voice", "Voice", options(voices, f.voice, "Any voice"))}
+            ${pick("stars", "Rank", options([["0", "Unrated"], ["1", "1 star"], ["2", "2 stars or fewer"], ["3", "3 stars or fewer"], ["4", "4 stars or fewer"]], f.stars, "Any rank"))}
+            ${pick("group", "Kind of line", options(groups, f.group, "Any"))}
+            <label class="ck-check"><input type="checkbox" data-ck-f="redo"${f.redo ? " checked" : ""}> Redo flagged only</label>
+          </div></details>
+        <div class="ck-actions"><button type="button" class="primary" data-ck-playall="1">${st.queue ? "■ Stop" : "▶ Play all shown"}</button>
           ${st.view === "bin" && n.bin ? `<button type="button" class="danger" data-ck-empty="1">Empty the bin…</button>` : ""}
           <button type="button" class="link" data-ck-clear="1">Clear filters</button></div>
       </section>`;
+  }
+  function viewTabs() {
+    const n = counts();
+    return [["all", "All"], ["attention", "Needs attention"], ["missing", "Missing"], ["bin", "Bin"]].map(([id, label]) =>
+      `<button type="button" class="ftab ck-tab${st.view === id ? " on" : ""}" data-ck-view="${id}">${label} <em>${n[id]}</em></button>`).join("");
   }
   function summary() {
     const t = st.data.totals, price = st.data.price_per_1k, cost = t.chars / 1000 * price;
@@ -198,7 +208,7 @@
         <label><span>Speed (0.5 to 1.5)</span><input type="number" min="0.5" max="1.5" step="0.01" data-ck-rate="${e(cid)}" value="${Number(c.speaking_rate || 1).toFixed(2)}"></label>
         <label><span>Delivery note</span><textarea rows="3" data-ck-delivery="${e(cid)}">${e(c.delivery || "")}</textarea></label>
         <p class="help">${unsaved ? "Unsaved. " : ""}Kept with Save &amp; apply. Clips recorded at her old settings then show as out of date.</p></details>
-      <div class="ck-links"><button type="button" data-nav-tab="voices">Voice Library</button><button type="button" data-nav-tab="cast">Cast &amp; Voices</button>
+      <div class="ck-links"><button type="button" data-nav-tab="voices">Voice Library</button><button type="button" data-nav-tab="cast">Cast</button>
         ${st.f.persona === cid ? "" : `<button type="button" data-ck-persona="${e(cid)}">Only her clips</button>`}</div>
     </div>`;
   }
@@ -223,7 +233,7 @@
       ${canEdit ? `<label class="ck-edit"><span>Wording the voice says (before recording)</span><textarea rows="4" data-ck-say="${e(id)}">${e(draft)}</textarea></label>
         <div class="ck-actions"><button type="button" data-ck-hear="${e(id)}">▶ Hear this wording</button><button type="button" data-ck-keep="${e(id)}">Keep this wording</button></div>
         <p class="help">${dirtyWording ? "Wording changed: use Save &amp; apply, then record." : "The screen text does not change; only what is spoken. Kept with Save &amp; apply."}</p>`
-        : (r.names ? `<p class="help">This line has names or amounts filled in, so its spoken version is edited in Cast &amp; Voices.</p>` : r.variant === "family" ? `<p class="help">This is the clean (Family-friendly) version of a line. It is re-recorded as written.</p>` : "")}
+        : (r.names ? `<p class="help">This line has names or amounts filled in, so its spoken version is edited on the Cast page, under Who reads what.</p>` : r.variant === "family" ? `<p class="help">This is the clean (Family-friendly) version of a line. It is re-recorded as written.</p>` : "")}
       <div class="ck-actions">${acts}</div>
       ${r.status === "missing" || r.id ? `<p class="help">Recording sends ${r.chars} characters to Inworld${r.id && !r.binned ? "; the old take goes to the bin." : "."} It uses the saved settings.</p>` : ""}
     </div>`;
@@ -233,14 +243,15 @@
     return (cid ? personaPanel(cid) : "") + (r ? clipPanel(r) : (cid ? "" : leaderboard()));
   }
 
+  document.addEventListener("toggle", ev => { if (ev.target.classList && ev.target.classList.contains("ck-morefilters")) st.more = ev.target.open; }, true);
   function render() {
     const intro = "Every saved voice clip, and every fixed line that has none yet. Rank them, hear them, change the wording, and re-record the ones that are not right. " +
       "Deleting moves a clip to the bin.";
     const tabs = typeof voiceTabs === "function" ? voiceTabs("clips") : "";
     if (!st.data && !st.loading && !st.err && !st.off) load();
-    if (st.off) return tabs + head("Voice clips", intro) + `<section class="card"><h2>Restart the game server</h2><p>This page needs the newer game server. Stop and start the game once on this machine, then come back.</p></section>`;
-    if (!st.data) return tabs + head("Voice clips", intro) + `<section class="card"><p class="${st.err ? "err" : "muted"}">${e(st.err || "Opening the saved clips…")}</p></section>`;
-    return `<div id="ckp">${tabs}${head("Voice clips", intro)}${summary()}${filters()}
+    if (st.off) return tabs + head("Voice Clips", intro) + `<section class="card"><h2>Restart the game server</h2><p>This page needs the newer game server. Stop and start the game once on this machine, then come back.</p></section>`;
+    if (!st.data) return tabs + head("Voice Clips", intro) + `<section class="card"><p class="${st.err ? "err" : "muted"}">${e(st.err || "Opening the saved clips…")}</p></section>`;
+    return `<div id="ckp">${tabs}${head("Voice Clips", intro, "", { tabs: viewTabs() })}${summary()}${filters()}
       <div class="ck-wrap"><section id="cklist" class="ck-list">${listHtml()}</section><aside id="ckpanel" class="ck-panel">${panel()}</aside></div></div>`;
   }
   function redraw() {
@@ -258,7 +269,7 @@
     st.lastSel = st.sel;
     p.innerHTML = panel();
     p.scrollTop = top;
-    const pb = $m().querySelectorAll(".ck-tab i"), n = counts();
+    const pb = $m().querySelectorAll(".ck-tab em"), n = counts();
     [n.all, n.attention, n.missing, n.bin].forEach((v, i) => { if (pb[i]) pb[i].textContent = v; });
   }
 

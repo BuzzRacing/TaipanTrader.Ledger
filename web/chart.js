@@ -55,6 +55,16 @@ const Chart = (() => {
     return `<path d="${path} Z"/>`;
   }
 
+  function overscanTexture(id, src, clip = '') {
+    return `<defs><pattern id="${id}" patternUnits="userSpaceOnUse" width="2000" height="1200">
+      <image id="${id}-tile" href="${esc(src)}" width="1000" height="600" preserveAspectRatio="none"/>
+      <use href="#${id}-tile" transform="translate(2000 0) scale(-1 1)"/>
+      <use href="#${id}-tile" transform="translate(0 1200) scale(1 -1)"/>
+      <use href="#${id}-tile" transform="translate(2000 1200) scale(-1 -1)"/>
+      </pattern></defs>
+      <rect class="chart-${id}-overscan" x="-1000" y="-600" width="3000" height="1800" fill="url(#${id})"${clip}/>`;
+  }
+
   // Same drawings as the weather icons on the sail cards.
   const WX_ICONS = [
     '<path d="M3 13c2-2 4-2 6 0s4 2 6 0 4-2 6 0M5 17c2-1.7 4-1.7 6 0s4 1.7 6 0"/>',
@@ -99,7 +109,8 @@ const Chart = (() => {
       '<filter id="intel-heat-blur" x="-100%" y="-100%" width="300%" height="300%">' +
       '<feGaussianBlur stdDeviation="18"/></filter></defs>');
     out.push('<rect class="sea" x="-1000" y="-600" width="3000" height="1800"/>');
-    if (paint) out.push(`<image href="${esc(paint.water)}" width="1000" height="600" preserveAspectRatio="none"/>`);
+    if (paint && o.overscan) out.push(overscanTexture('water', paint.water));
+    else if (paint) out.push(`<image href="${esc(paint.water)}" width="1000" height="600" preserveAspectRatio="none"/>`);
     for (let lon = 60; lon <= 160; lon += 5) {
       const x = px(lon, 0)[0];
       out.push(`<line class="grat" x1="${x}" y1="-600" x2="${x}" y2="1200"/>`);
@@ -110,10 +121,13 @@ const Chart = (() => {
     }
     if (paint) {
       const coast = LAND.map(paintedCoast).join('');
+      const clip = ' clip-path="url(#table-coast-mask)"';
+      const relief = o.overscan ? overscanTexture('relief', paint.relief, clip) :
+        `<image href="${esc(paint.relief)}" width="1000" height="600" preserveAspectRatio="none"${clip}/>`;
       out.push(`<defs><clipPath id="table-coast-mask">${coast}</clipPath></defs>` +
-        `<g class="painted-land">${coast}</g><image href="${esc(paint.relief)}" width="1000" height="600" preserveAspectRatio="none" clip-path="url(#table-coast-mask)"/>` +
+        `<g class="painted-land">${coast}</g>${relief}` +
         `<g class="painted-coast">${coast}</g>`);
-    } else if (D.graphics.chart_bg) {
+    } else if (!o.overscan && D.graphics.chart_bg) {
       out.push(`<image href="${esc(D.graphics.chart_bg)}" x="0" y="0" width="1000" height="600" preserveAspectRatio="none"/>`);
     } else {
       for (const poly of LAND) {

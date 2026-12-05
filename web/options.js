@@ -1,5 +1,5 @@
 /* Captain button > Options. Uses the player screen's state and shared media library.
-   Pages: Table settings and Sound. The x in the title bar closes it. Exit Game sits at the foot of Table settings. */
+   Pages: Sound (opens first) and Table settings. The x in the title bar closes it. Exit Game sits at the foot of Table settings. */
 "use strict";
 
 const Options = (() => {
@@ -320,7 +320,7 @@ const Options = (() => {
 
   function open() {
     if (dlg) return;
-    info = null; flip = null; pairs = []; pairIdx = 0; page = "table"; exiting = false; opener = document.activeElement;
+    info = null; flip = null; pairs = []; pairIdx = 0; page = "sound"; exiting = false; opener = document.activeElement;
     mayors = Object.entries(D.ports || {}).filter(([, p]) => p.officer && VS.cast && VS.cast[p.officer]);
     mayorIndex = Math.floor(Math.random() * mayors.length);
     dlg = document.createElement("dialog");
@@ -333,10 +333,10 @@ const Options = (() => {
       <aside class="op-companion">${personaHtml()}</aside>
       <div class="op-workspace"><aside class="op-identity">${identityHtml()}</aside>
       <div class="op-settings"><nav class="op-nav" role="tablist" aria-label="${tx("opt.eyebrow", "The Captain's Options")}">
-      ${[["table", "opt.table", "Table settings"], ["sound", "opt.sound", "Sound"]].map(([id, key, label]) => `<button type="button" role="tab" id="op-tab-${id}" aria-controls="op-panel-${id}" aria-selected="${id === page}" aria-label="${tx(key, label)}" title="${tx(key, label)}" tabindex="${id === page ? 0 : -1}" data-page="${id}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[id]}</svg></button>`).join("")}</nav>
+      ${[["sound", "opt.sound", "Sound"], ["table", "opt.table", "Table settings"]].map(([id, key, label]) => `<button type="button" role="tab" id="op-tab-${id}" aria-controls="op-panel-${id}" aria-selected="${id === page}" aria-label="${tx(key, label)}" title="${tx(key, label)}" tabindex="${id === page ? 0 : -1}" data-page="${id}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[id]}</svg></button>`).join("")}</nav>
       <div class="op-body">
-        ${section("table", tx("opt.table", "Table settings"), "")}
         ${section("sound", tx("opt.sound", "Sound"), "")}
+        ${section("table", tx("opt.table", "Table settings"), "")}
       </div></div></div>
     </div>`;
     dlg.addEventListener("click", e => { if (e.target === dlg) close(); else onClick(e); });

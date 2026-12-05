@@ -9,7 +9,7 @@
 (function () {
   "use strict";
 
-  const G = { lib: null, loading: false, poll: null, open: {}, hist: {}, size: "huge", filter: "", busy: {} };
+  const G = { lib: null, loading: false, poll: null, open: {}, hist: {}, size: "huge", filter: "", kind: "brand", busy: {} };
   try { G.size = localStorage.getItem("st-gx-size") || "huge"; } catch (x) { /* storage off */ }
 
   const e = s => esc(s);
@@ -238,7 +238,7 @@
   function render() {
     if (!G.lib) {
       if (!G.loading) setTimeout(() => load(), 0);
-      return head("Graphics", "Loading the media library…");
+      return head("Picture Slots", "Loading the media library…");
     }
     const all = slots(), infos = all.map(s => [s, info(s)]);
     const n = f => infos.filter(([, I]) => f(I)).length;
@@ -249,14 +249,17 @@
     const fbtn = (k, label, c) => `<button type="button" data-gxfilter="${k}" class="${G.filter === k ? "on" : ""}">${label}${c != null ? ` <i>${c}</i>` : ""}</button>`;
     const jobs = running();
     const sections = GROUPS.map(([kind, , title, note]) => {
+      if (!G.filter && kind !== G.kind) return "";    // one kind on screen at a time; a filter looks across all
       const list = infos.filter(([s]) => s.kind === kind).filter(show);
       if (!list.length) return "";
       return `<section class="card gx-group"><div class="head"><h2>${e(title)}</h2><button type="button" class="link" data-medialib="${kind}:">all ${e(title.toLowerCase())} in the library</button></div>
         <p class="help">${e(note)}</p><div class="gx-grid">${kind === "brand" && !G.filter ? textLogoCard() : ""}${list.map(([s]) => card(s)).join("")}</div></section>`;
     }).join("");
-    return head("Graphics", "Every picture the game shows, linked to the Media Library. Uploads and regenerated pictures are filed under the slot they belong to, " +
+    return head("Picture Slots", "Every picture the game shows, linked to the Media Library. Uploads and regenerated pictures are filed under the slot they belong to, " +
         "so each slot knows its history and which newer pictures are waiting. Pick, then Save & apply.") +
-      `<div class="gx-bar">
+      `<nav class="chips gx-kinds" aria-label="Kind of picture">${GROUPS.map(([kind, , title]) =>
+        `<button type="button" data-gxkind="${kind}" class="chipbtn${!G.filter && G.kind === kind ? " on" : ""}">${e(title)}</button>`).join("")}</nav>
+      <div class="gx-bar">
         <div class="gx-filters">${fbtn("", "All", all.length)}${fbtn("unsaved", "Unsaved", counts.unsaved)}${fbtn("fresh", "New pictures waiting", counts.fresh)}${fbtn("changed", "File changed", counts.changed)}${fbtn("unlinked", "Not linked", counts.unlinked)}${fbtn("empty", "Empty", counts.empty)}</div>
         <div class="gx-sizes"><span>Picture size</span>${sizes.map(([k, l]) => `<button type="button" data-gxsize="${k}" class="${G.size === k ? "on" : ""}">${l}</button>`).join("")}
           <button type="button" class="link" data-gxreload="1" title="Read the library again">refresh</button></div></div>
@@ -328,6 +331,7 @@
     if (d.gxnav) { ev.preventDefault(); return go(d.gxnav); }
     if (d.gxuse !== undefined) { ev.preventDefault(); return use(d.gxuse, d.url); }
     if (d.gxsize) { G.size = d.gxsize; try { localStorage.setItem("st-gx-size", G.size); } catch (x) { /* storage off */ } return redraw(); }
+    if (d.gxkind) { G.kind = d.gxkind; G.filter = ""; return redraw(); }
     if (d.gxfilter !== undefined) { G.filter = d.gxfilter; return redraw(); }
     if (d.gxreload) { G.loading = false; return load(); }
     if (d.gxhist) { G.hist[d.gxhist] = !G.hist[d.gxhist]; return redraw(); }

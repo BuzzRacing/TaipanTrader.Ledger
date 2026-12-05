@@ -172,8 +172,9 @@ check(said(voice.PLAN.msg(tx("e.cost", cost="$5", cash="$1"))) == cast.SAY["e.co
 for k, v in cast.SAY.items():
     check(all("{" + n + "}" in strings.EN[k] for n in re.findall(r"\{(\w+)\}", v)), "spoken {} uses only its own names".format(k))
 cfg["voice"]["say"] = {"m.bought": "", "m.sold": "Sold the {good}, Captain."}
-check(said(voice.PLAN.msg(tx("m.bought", qty=60, good="Rice", cost="$951"))) == tx("m.bought", qty=60, good="Rice", cost="$951"),
-      "an empty spoken version reads the line as shown")
+# (29 Nov 2026) read as shown, a line with a sum in it would be a fresh paid recording every time: it is not voiced
+check(voice.PLAN.msg(tx("m.bought", qty=60, good="Rice", cost="$951")) is None,
+      "an empty spoken version with a sum in it is shown, not voiced")
 check(said(voice.PLAN.msg(tx("m.sold", qty=1, good="Tea", gain="$70"))) == "Sold the Tea, Captain.", "Admin spoken version")
 cfg["voice"]["say"] = {}
 
