@@ -221,6 +221,10 @@ body.ml-active.ml-navmin .ml-navtab { top: calc(var(--top-height) + .6rem); }
 .ml-jobspill > button { border-radius: 999px; padding: .4rem .9rem; background: #1f1812; box-shadow: 0 4px 16px rgba(0,0,0,.5); font-size: .82rem; }
 .ml-jobspill > button.busy { border-color: var(--brass); color: var(--brass); }
 .ml-jobspop { width: 24rem; max-width: 90vw; max-height: 50vh; overflow: auto; padding: .6rem; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.6); }
+/* Opened from Needs Attention: front and centre, not tucked in the corner. */
+.ml-jobspill.front { left: 50%; right: auto; bottom: auto; top: 7rem; transform: translateX(-50%); z-index: 60; }
+.ml-jobspill.front > button { display: none; }
+.ml-jobspill.front .ml-jobspop { width: 46rem; max-width: 94vw; max-height: 70vh; padding: 1.1rem 1.3rem; font-size: 1.05rem; border: 2px solid var(--brass); box-shadow: 0 0 0 100vmax rgba(0,0,0,.6); }
 @media (max-width: 1150px) {
   .ml-shell2, .ml-shell2.withdrawer, .ml-shell2.withdrawer.norail { grid-template-columns: minmax(0, 1fr); }
   .ml-rail, .ml-drawer { position: static; max-height: none; }
