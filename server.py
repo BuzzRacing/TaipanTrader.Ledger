@@ -1954,6 +1954,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"ok": False, "error": str(e)})
             return self._send(200, {"ok": True, "prompt": prompt, "words": len(prompt.split()),
                                     "used": persona_sheet.used(look, shot, place)})
+        if what == "cast/face-prompt":   # a port person's card: their profile as typed, not yet saved
+            face = body.get("face") if isinstance(body.get("face"), dict) else {}
+            face = {k: " ".join(str(face.get(k) or "").split())[:port_faces.MAX] for k, _l, _h in port_faces.FIELDS}
+            port = str((engine.CFG["ports"].get(str(body.get("port") or "")) or {}).get("name") or "")
+            if not face["who"] or not port:
+                return self._send(200, {"ok": False, "error": "Fill in who they are first."})
+            prompt = port_faces.compose(face, port)
+            return self._send(200, {"ok": True, "prompt": prompt, "words": len(prompt.split())})
         if what == "imagegen/portrait":
             character = str(body.get("character") or "").strip().lower()
             if not re.match(r"^[a-z][a-z0-9_]{0,23}$", character):
@@ -2316,8 +2324,11 @@ class Handler(BaseHTTPRequestHandler):
                     media.identity_reference(reference_id, subject, cfg)
                 except media.MediaError as exc:
                     return self._send(200, {"ok": False, "error": str(exc)})
+            tags = media._tags(body.get("tags") or "")
+            if kind == "port" and any(port_faces.is_role(r) for r in roles) and port_faces.TAG not in tags:
+                tags.append(port_faces.TAG)
             job = media.JOBS.add(kind, subject, roles, prompt[:6000], w, h, count, nsfw,
-                                 tags=media._tags(body.get("tags") or ""), aspect=aspect,
+                                 tags=tags, aspect=aspect,
                                  replaces=str(body.get("replaces") or ""), reference_id=reference_id, cast=cast)
             if job["status"] == "failed":
                 return self._send(200, {"ok": False, "error": job["error"]})

@@ -27,6 +27,7 @@ import time
 import config as _config
 import cast as _cast
 import persona_sheet
+import port_faces
 import strings as _strings
 
 import counter
@@ -7948,6 +7949,7 @@ def static_data():
             "forecast_accuracy": R["weather"]["forecast_accuracy"],
             "brand": b, "graphics": CFG["graphics"], "colors": CFG["theme"]["player_colors"],
             "ranks": CFG["ranks"], "promotion_styles": _config.promotion_styles(),
+            "port_people": port_faces.profiles(CFG),
             "rating": CFG["content"]["rating"],
             "difficulty": MULT.get("name", ""), "yards": [p["name"] for p in PORTS.values() if p["shipyard"]],
             "tokens": TOKENS, "text": TEXT, "lang": CFG["language"]["active"]}

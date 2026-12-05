@@ -418,6 +418,7 @@ EN = {
     "deck.speech": "Voices", "deck.speech_on": "Voices are on", "deck.speech_off": "Voices are off",
     "deck.speech_none": "Voices are turned off for this game",
     "deck.options": "Options", "deck.options_soon": "Options: the voyage clock, your Captain and House, and this screen.",
+    "stage.story": "Their story", "stage.quirk": "Known for", "stage.story_close": "Close",
     "opt.eyebrow": "The Captain's Options", "opt.close": "Close",
     "opt.clock": "The Voyage Clock", "opt.month": "Month {n} of {total}",
     "opt.left": "{n} months left", "opt.left_one": "The last month of the season", "opt.ends": "The season ends {date}",

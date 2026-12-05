@@ -185,7 +185,7 @@
     const c = ((typeof CFG !== "undefined" && CFG.characters) || {})[i.subject];
     return (c && c.home_port) || "";
   }
-  // Comprador and Shipwright are voiced Personas, but what the player actually sees on screen is the per-port
+  // Comprador and Shipwright are voiced Personas, but what the player sees on screen is the per-port
   // "keeper" and "shipmaster" Port roles (web/player.js: market and fleet both show the port's own face while
   // these two speak). Their pictures were filed as two unrelated jobs, so the Port role never turned up when
   // you went looking under the Persona's own name. Folding them into the Port role's job key here is what lets
@@ -556,23 +556,28 @@
     if (kind === "port" && role) {
       const cfg = CFG.characters || {};
       const mayor = role === "mayor" || role.startsWith("mayor_");
-      const cid = mayor ? "mayor" : { keeper: "comprador", shipmaster: "shipwright", taxlady: "taxlady" }[role]
-        || (role.startsWith("taxlady_") ? CFG.ports?.[subject]?.officer : "");
+      // The port's own people (port_faces.py): their prompt from their card; a mood or moment swaps what they are doing.
+      const base = mayor ? "mayor" : role;
+      const face = ((((M.lib || {}).port_prompts) || {})[subject] || {})[base];
+      if (face) {
+        const [head, scene, tail] = face;
+        const doing = role === base ? scene
+          : role === "mayor_congrats" ? "congratulating a captain, both hands open in welcome beside a letter of commission"
+          : role === "mayor_ask" ? "earnestly asking a captain for help across a lacquered desk, both hands resting on a sealed commission with a red ribbon"
+          : ((M.lib?.promotion_styles || {})[role.slice(6)] || {}).audience || "presenting a formal commission";
+        return head + (doing ? ", " + doing : "") + tail;
+      }
+      const cid = role.startsWith("taxlady_") ? CFG.ports?.[subject]?.officer : "";
       if (cid) {
-        const person = cfg[cid]?.portrait_prompt || `A fully dressed adult ${mayor ? "mayor" : "port official"} in period clothing`;
+        const person = cfg[cid]?.portrait_prompt || "A fully dressed adult port official in period clothing";
         const action = {
-          keeper: "checking the weight of tea on brass scales in a busy trading stall",
-          shipmaster: "inspecting a timber hull on the slipway, with rope and rigging nearby",
-          taxlady: "reviewing an open ledger at the Registrar’s desk",
           taxlady_bored: "waiting patiently over the ledger",
           taxlady_curious: "studying a manifest with interest",
           taxlady_hungry: "taking particular interest in an unfamiliar cargo",
           taxlady_tax: "stamping a customs receipt",
           taxlady_buyout: "weighing a purchase offer",
           taxlady_caught: "firmly indicating a discrepancy on the manifest",
-          mayor: "reviewing port accounts with a quill and open ledger",
-          mayor_congrats: "congratulating a captain, both hands open in welcome beside a letter of commission",
-        }[role] || ((M.lib?.promotion_styles || {})[role.slice(6)] || {}).audience || "presenting a formal commission";
+        }[role] || "attending to the port's accounts";
         const identity = person.split(", romanticized")[0];
         return `${identity}, ${action}, set the scene in ${name} in 1860, waist-up composition, fully dressed, ${style}`;
       }

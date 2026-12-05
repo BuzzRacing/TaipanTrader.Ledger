@@ -173,7 +173,7 @@
   function facePics(port, role) {
     return (st.lib || []).filter(i => i.kind === "port" && i.subject === port && (i.roles || []).includes(role)
       && i.type === "image" && i.enabled !== false && !i.missing)
-      .sort((a, b) => (is34(b) - is34(a)) || shownTimes(b) - shownTimes(a) || String(b.added || "").localeCompare(String(a.added || "")));
+      .sort((a, b) => ((b.tags || []).includes("port-face") - (a.tags || []).includes("port-face")) || (is34(b) - is34(a)) || shownTimes(b) - shownTimes(a) || String(b.added || "").localeCompare(String(a.added || "")));
   }
   function facePortrait(port, role, big) {
     const pic = facePics(port, role)[0];
@@ -184,8 +184,8 @@
   function faceCard(port, role) {
     return `<article class="cv-card" data-cvface="${e(port)}|${e(role)}" style="--cv:${FACE_COLOR}" tabindex="0">
       ${facePortrait(port, role)}
-      <div class="cv-plate"><b>${e(faceName(port, role))}</b><span>Picture only</span></div>
-      <div class="cv-body"><q>${e(F()[port][role].who)}</q></div></article>`;
+      <div class="cv-plate"><b>${e(F()[port][role].name || faceName(port, role))}</b><span>${e(faceName(port, role))}</span></div>
+      <div class="cv-body"><q>${e(F()[port][role].quirk || F()[port][role].who)}</q></div></article>`;
   }
   async function loadLib() {
     st.libLoading = true;
@@ -202,7 +202,8 @@
       .filter(cid => groupOf(cid) === g && matches([cid, shown(cid), C()[cid].title, C()[cid].origin].join(" "))).map(castCard)]);
     const faces = [];
     Object.keys(F()).forEach(port => S().face_roles.forEach(([role]) => {
-      if (matches(faceName(port, role) + " " + F()[port][role].who)) faces.push(faceCard(port, role));
+      const f = F()[port][role];
+      if (matches([faceName(port, role), f.name, f.who, f.story].join(" "))) faces.push(faceCard(port, role));
     }));
     groups.push(["faces", "Port faces", faces]);
     return groups.filter(([g, , cards]) => cards.length && (!st.filter.group || st.filter.group === g)).map(([, label, cards]) =>
@@ -230,20 +231,36 @@
     if (!f) { st.face = null; return overview(); }
     if (!st.lib && !st.libLoading) loadLib();
     const n = facePics(port, role).length, was = ((S().face_defaults || {})[port] || {})[role] || null;
-    return `<div class="head"><h1>${e(faceName(port, role))}</h1><button type="button" data-cvback="1">← All characters</button></div>
-      <p class="intro">Picture only. She has no voice or lines of her own: the cast speaks over her picture while the house is in ${e(portName(port))}. Changes apply with Save &amp; apply.</p>
+    facePreview(key);
+    return `<div class="head"><h1>${e(f.name || faceName(port, role))}</h1><button type="button" data-cvback="1">← All characters</button></div>
+      <p class="intro">${e(faceName(port, role))}. No voice or lines of their own: the cast speaks over their picture while the house is in ${e(portName(port))}. Changes apply with Save &amp; apply.</p>
       <div class="cv-detail" style="--cv:${FACE_COLOR}">
         <aside>${facePortrait(port, role, true)}
-          <p class="help">${st.lib ? (n === 1 ? "1 picture" : n + " pictures") + " in the Media Gallery." : ""} Her pictures are filed under Ports, ${e(portName(port))}, with the use "${e(faceRole(role))}". Paint or pick them there.</p></aside>
-        <div class="cv-main"><section class="card"><h2>Her look</h2>
-          <p class="help">This is the one place her look is written. The Media Gallery puts her prompt together from these three pieces and adds the props and setting of her role.</p>
-          ${was ? `<p class="help"><b>Left:</b> her wording now. <b>Right:</b> the original she shipped with. Copy from it, or use "put back".</p>` : ""}
+          <p class="help">${st.lib ? (n === 1 ? "1 picture" : n + " pictures") + " in the Media Gallery." : ""} Their pictures are filed under Ports, ${e(portName(port))}, with the use "${e(faceRole(role))}". Paint or pick them there.</p></aside>
+        <div class="cv-main"><section class="card"><h2>Profile</h2>
+          <p class="help">This is the one place this person is written. Every picture of them is put together from the "Look" boxes; the prompt is shown at the bottom.</p>
+          ${was ? `<p class="help"><b>Left:</b> the wording now. <b>Right:</b> the original they shipped with. Copy from it, or use "put back".</p>` : ""}
           <div class="fields">${S().face_fields.map(([k, label, help]) => `<div class="f wide"><label><span>${e(label)}</span></label>
-            <div class="${was ? "cv-pair" : ""}"><textarea data-pf="${e(k)}" rows="2" maxlength="400">${e(f[k])}</textarea>
-              ${was ? `<div class="cv-orig"><textarea rows="2" readonly tabindex="-1" aria-label="Original wording of ${e(label)}">${e(was[k] || "")}</textarea>
+            <div class="${was ? "cv-pair" : ""}"><textarea data-pf="${e(k)}" rows="${k === "story" ? 5 : 2}" maxlength="600">${e(f[k])}</textarea>
+              ${was ? `<div class="cv-orig"><textarea rows="${k === "story" ? 5 : 2}" readonly tabindex="-1" aria-label="Original wording of ${e(label)}">${e(was[k] || "")}</textarea>
                 <button type="button" class="link" data-cvfaceorig="${e(k)}" title="Put the original wording back in the box on the left">put back</button></div>` : ""}</div>
-            ${help ? `<small>${e(help)}</small>` : ""}</div>`).join("")}</div>
+            ${help ? `<small>${e(help)}</small>` : ""}</div>`).join("")}
+            <div class="f wide"><label><span>The prompt this makes</span></label>
+              <textarea id="cvfaceprompt" rows="5" class="code" readonly></textarea><small id="cvfacenote">Putting it together…</small></div></div>
         </section></div></div>`;
+  }
+  let faceTimer = 0;
+  /* The server composes the prompt (port_faces.py) from the profile as typed. */
+  function facePreview(key) {
+    clearTimeout(faceTimer);
+    faceTimer = setTimeout(async () => {
+      const [port, role] = key.split("|"), res = await post("cast/face-prompt", { port, face: (F()[port] || {})[role] });
+      const box = document.getElementById("cvfaceprompt"), note = document.getElementById("cvfacenote");
+      if (!box || !note || st.face !== key) return;
+      box.value = res.ok ? res.prompt : "";
+      note.textContent = res.ok ? res.words + " words. The Media Gallery and the picture tools use this once saved."
+        : res.error || "Could not compose the prompt.";
+    }, 350);
   }
 
   function whoReads() {
@@ -583,7 +600,7 @@
     if (section !== "cast") return;
     const el = ev.target, d = el.dataset;
     if (el.id === "cvfilter") { st.filter.q = el.value; return relist(); }
-    if (d.pf && st.face) { const [port, role] = st.face.split("|"); F()[port][role][d.pf] = el.value; return changed(); }
+    if (d.pf && st.face) { const [port, role] = st.face.split("|"); F()[port][role][d.pf] = el.value; facePreview(st.face); return changed(); }
     if (d.cf && st.open) {
       const c = C()[st.open];
       let v = el.value;

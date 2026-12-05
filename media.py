@@ -42,6 +42,7 @@ import config
 from imagegen import adult_prompt
 import group_shot
 import persona_sheet
+import port_faces
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 WEB = os.path.join(ROOT, "web")
@@ -89,8 +90,8 @@ KINDS = {
                        ["arrival", "Arrival: the log after landing here"],
                        ["night", "Night or mood pictures"],
                        ["board", "Harbor board gallery"],
-                       ["keeper", "Market keeper: the woman behind the stalls, on the stage while the Market tab is open"],
-                       ["shipmaster", "Ship master: the woman who runs the fleet, on the stage while the Fleet tab is open"],
+                       ["keeper", "Market keeper: the trader behind the stalls, on the stage while the Market tab is open"],
+                       ["shipmaster", "Ship master: who runs the fleet, on the stage while the Fleet tab is open"],
                        ["mayor", "Mayor: the town's lady mayor who sees the ships off, on the stage and the tab while Set sail is open"],
                        ["mayor_congrats", "Mayor congratulations: arms open in gratitude, on every promotion certificate in this port (a new one each time; a rank's own Mayor picture still comes first)"],
                        ["mayor_ask", "Mayor asking for help: shown on the Mayor's Commission Notification only"],
@@ -1242,7 +1243,10 @@ def admin_view(cfg):
     # Her looks, composed from her Persona Sheet: [up to where a mood goes, the style line]. The page only joins them.
     look_prompts = {k: {look: persona_sheet.parts(k, look) for look in persona_sheet.LOOKS}
                     for k in persona_sheet.SHEETS if persona_sheet.has_home(k)}
-    return {"look_prompts": look_prompts, "role_moods": persona_sheet.ROLE_MOODS,
+    # Each port person's prompt as [who and clothes, what they are doing, the rest]: the page swaps the middle.
+    port_prompts = {port: {role: port_faces.parts(face, cfg["ports"][port]["name"]) for role, face in people.items()}
+                    for port, people in ((cfg or {}).get("port_faces") or {}).items() if port in (cfg.get("ports") or {})}
+    return {"look_prompts": look_prompts, "role_moods": persona_sheet.ROLE_MOODS, "port_prompts": port_prompts,
             "group_max": group_shot.MAX, "scene_prompts": scene_prompts, "virtual_roles": virtual_roles, "scene_notes": scene_notes, "items": items, "rules": lib["rules"], "options": lib["options"], "kinds": KINDS, "modes": MODES,
             "prompts": prompts, "promotion_styles": config.promotion_styles(),
             "subjects": subjects(cfg), "in_use": sorted(in_use), "counts": counts, "family": family(cfg),

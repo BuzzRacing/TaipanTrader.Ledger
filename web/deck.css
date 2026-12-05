@@ -464,6 +464,23 @@ body.player button.or-pay { flex: none; white-space: nowrap; }
 .stg-plate b { display: block; font: 400 clamp(1.1rem, 1.9vw, 1.5rem)/1.15 var(--serif); color: var(--deck-ivory); text-shadow: 0 2px 10px #000; }
 .stg-plate span { display: block; font: .78rem/1.3 var(--special); letter-spacing: .1em; color: var(--brass-hi); text-shadow: 0 1px 6px #000; }
 #stage.talking .stg-plate span { color: color-mix(in srgb, var(--who) 55%, var(--deck-ivory)); }
+.stg-story { margin: .4rem 0 0; padding: .25rem .7rem; min-height: 0; cursor: pointer; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--deck-brass) 70%, transparent); background: rgba(10, 7, 5, .7);
+  color: var(--deck-ivory); font: .74rem/1.4 var(--special); letter-spacing: .08em; }
+.stg-story:hover, .stg-story:focus-visible { border-color: var(--brass-hi); }
+.stg-story[hidden] { display: none; }
+.port-card { width: min(46rem, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); padding: 0; overflow: auto;
+  border: 1px solid var(--deck-brass, #a8853f); border-radius: .6rem; background: var(--deck-night, #0b1418);
+  color: var(--deck-ivory, #f2ead8); }
+.port-card[open] { display: flex; flex-wrap: wrap; }
+.port-card::backdrop { background: rgba(0, 0, 0, .7); }
+.port-card img { flex: 1 1 14rem; min-width: 0; max-height: min(28rem, 36vh); object-fit: cover; object-position: 50% 20%; }
+.port-card > div { flex: 1.3 1 18rem; padding: 1.4rem 1.6rem; }
+.port-card h2 { margin: .2rem 0 .8rem; font: 400 1.8rem/1.15 var(--serif); }
+.port-card h3 { margin: 1.1rem 0 .2rem; font: .8rem/1.3 var(--special); letter-spacing: .1em; color: var(--brass-hi); }
+.port-card p { margin: 0; font-size: 1.05rem; line-height: 1.55; }
+.port-card .eyebrow { font-size: .8rem; color: var(--brass-hi); }
+.port-card form { margin-top: 1.4rem; text-align: right; }
 .stg-sub { margin: .45rem 0 0; padding-left: .65rem; border-left: 3px solid var(--who); font: italic 1rem/1.35 var(--sans); color: var(--deck-ivory);
   text-shadow: 0 1px 8px #000; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 #stage.talking .stg-plate { animation: plateIn .5s ease-out both; }

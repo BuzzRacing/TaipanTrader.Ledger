@@ -453,6 +453,7 @@ function render() {
 function deckArt(inGame) {
   if (!inGame) { Ambient.set([]); return; }
   const g = D.graphics || {}, me = S.me;
+  if (portCard && (portCard.dataset.port !== me.port || S.phase !== "port")) closePortCard();
   let list = Media.items("scene", ["market", "voyage"], "background", true).concat(Media.items("port", me.port, "night", true));
   if (!list.length) {
     list = [g.page_bg, g.masthead_bg].concat(g.ports ? [g.ports[me.port]] : []).filter(Boolean)
@@ -470,12 +471,16 @@ function deckArt(inGame) {
   }
   // In the Mayor's Parlour the stage shows the port's Mayor.
   const woman = cxOpen ? null : mayorOpen() ? STAGE_CAST.chart : STAGE_CAST[ui.tab];
-  const womanImg = woman?.cast
+  // The port's own person (port_faces.py) when they have a picture, else the cast member who speaks the tab.
+  const own = woman && PORT_PEOPLE.includes(woman.role) ? stageWomanHtml(me.port, woman.role) : "";
+  const womanImg = own || (woman?.cast
     ? Media.html("persona", woman.cast, "portrait", "stg-img", VS.cast?.[woman.cast]?.portrait || "", { video: true, slot: "stage" })
-    : woman ? stageWomanHtml(me.port, woman.role) : "";
+    : "");
   document.getElementById("deck").classList.toggle("woman", !!womanImg);
   if (womanImg) {
-    Stage.idle(me.port + "#" + woman.role, womanImg, te(woman.title, { port: portName(me.port) }), S.date);
+    const title = te(woman.title, { port: portName(me.port) }), name = own ? portPersonName(me.port, woman.role) : "";
+    Stage.idle(me.port + "#" + woman.role, womanImg, name || title, name ? title : S.date,
+               name ? { port: me.port, role: woman.role } : null);
     return;
   }
   Stage.idle(me.port, Media.html("port", me.port, "banner", "stg-img", (g.ports || {})[me.port],
@@ -591,7 +596,8 @@ const womanPick = {};
    The Registrar (cast "taxlady") and the Port Authority officers (officer_<port>) are NOT here (23 Nov 2026):
    a port's "Tax lady" pictures are its Ledger tax collector, a different woman, so the stage used to show
    her face over the officer's or Mrs. Marlowe's voice. They show their own persona pictures (Media.speaker). */
-const PORT_SPEAKERS = { mayor: "mayor", shipwright: "shipmaster" };
+const PORT_SPEAKERS = { mayor: "mayor", shipwright: "shipmaster", comprador: "keeper" };
+const PORT_PEOPLE = ["keeper", "shipmaster", "mayor"];
 /* While the Port Authority's desk is open the stage already shows the officer (a different picture
    from the popup's): when she speaks, the stage keeps that picture and only her words go on the plate
    (deck.js Stage.talk). */
@@ -608,10 +614,50 @@ function stageFace(cid) {
   if (own) return stageWomanHtml(own[1] === "mayor" && D.ports[own[2]] ? own[2] : S.me.port, own[1]);
   return "";
 }
+/* The name of a port's own person, only while their own pictures are the ones showing (an older picture of the role
+   is somebody else). */
+function portPersonName(port, role) {
+  if (!plainWomen(port, role, true).some(isPortFace)) return "";
+  return (((D.port_people || {})[port] || {})[role] || {}).name || "";
+}
+/* The story card of a port's own person, opened from the stage plate. It closes if the house leaves the port. */
+let portCard = null;
+function closePortCard() {
+  if (portCard) portCard.close();
+}
+function openPortCard(port, role) {
+  const who = ((D.port_people || {})[port] || {})[role], name = portPersonName(port, role);
+  if (!who || !name) return;
+  closePortCard();
+  const list = womanList(port, role), it = list.find(i => i.id === womanPick[role + ":" + port + ":" + S.turn]) || list[0];
+  const pic = it ? (it.t === "video" ? it.po : it.u) : "";
+  const stage = Object.values(STAGE_CAST).find(s => s.role === role);
+  const card = document.createElement("dialog");
+  card.className = "port-card";
+  card.dataset.port = port;
+  card.setAttribute("aria-labelledby", "port-card-name");
+  card.innerHTML = `${pic ? `<img src="${esc(pic)}" alt="">` : ""}<div>
+    <p class="eyebrow">${te(stage.title, { port: portName(port) })}</p><h2 id="port-card-name">${esc(name)}</h2>
+    <p>${esc(who.story)}</p>${who.quirk ? `<h3>${te("stage.quirk")}</h3><p><em>${esc(who.quirk)}</em></p>` : ""}
+    <form method="dialog"><button>${te("stage.story_close")}</button></form></div>`;
+  card.addEventListener("click", ev => { if (ev.target === card) card.close(); });
+  card.addEventListener("close", () => { card.remove(); if (portCard === card) portCard = null; });
+  document.body.appendChild(card);
+  portCard = card;
+  card.showModal();
+  card.scrollTop = 0;   // focus lands on Close, which would scroll a tall card past the picture
+}
+/* The stage plate for a line read over a port person's picture: [their name, their title], or null. */
+function stagePerson(cid) {
+  const role = PORT_SPEAKERS[cid];
+  const name = role && S && S.me ? portPersonName(S.me.port, role) : "";
+  const stage = Object.values(STAGE_CAST).find(s => s.role === role);
+  return name ? [name, te(stage.title, { port: portName(S.me.port) }), { port: S.me.port, role }] : null;
+}
 
 const TAB_FACES = {
-  market: { cast: "comprador" },
-  fleet: { cast: "shipwright" },
+  market: { woman: "keeper", cast: "comprador" },
+  fleet: { woman: "shipmaster", cast: "shipwright" },
   port: { port: true },
   advice: { cast: "narrator" },
   tally: { cast: "bookmaker" },
@@ -625,9 +671,7 @@ function tabFaceUrl(k) {
   if (f.woman) {
     // Same list as the stage (clips included, and clips first when she has any), so the two always
     // agree on one pick; a clip shows on the tab as its poster picture.
-    const tagged = subs => womanList(subs, f.woman);
-    let list = tagged(me.port);
-    if (!list.length && f.woman !== "mayor") list = tagged(Object.keys(D.ports));   // never a stranger for the Mayor (see stageWomanHtml)
+    const list = womanList(me.port, f.woman);
     if (list.length) {
       const key = f.woman + ":" + me.port + ":" + S.turn;   // same pick as the stage, so tab and stage match
       let it = list.find(i => i.id === womanPick[key]);
@@ -660,16 +704,17 @@ function plainWomen(subs, role, video) {
     .filter(i => i.r.includes(role) && !i.r.some(r => r !== role && r.startsWith(role + "_")));
 }
 /* Her pictures and clips for a role, all taking turns ("Images only" leaves the clips out). The tab rail and the
-   stage both use this, so their shared pick (womanPick, one a month) is always in both lists. */
-function womanList(subs, role) {
-  return plainWomen(subs, role, true);
+   stage both use this, so their shared pick (womanPick, one a month) is always in both lists.
+   Pictures painted from the port person's profile (tag port-face) replace older ones of the role. The Market keeper
+   and Ship master show only those (otherwise the cast member shows); the Mayor falls back to older pictures. Nobody is
+   borrowed from another port. */
+const isPortFace = i => (i.g || []).includes("port-face");
+function womanList(port, role) {
+  const all = plainWomen(port, role, true), own = all.filter(isPortFace);
+  return own.length || role === "keeper" || role === "shipmaster" ? own : all;
 }
 function stageWomanHtml(port, role) {
-  const tagged = subs => womanList(subs, role);
-  let list = tagged(port);
-  // The Mayor is never borrowed from another port: a stranger in her chair looks nothing like the Mayor the
-  // Port tab and the news show. With no Mayor of her own the stage falls back to the port's own banner.
-  if (!list.length && role !== "mayor") list = tagged(Object.keys(D.ports));
+  const list = womanList(port, role);
   if (!list.length) return "";
   const key = role + ":" + port + ":" + S.turn;
   let it = list.find(i => i.id === womanPick[key]);
@@ -2095,7 +2140,7 @@ function favourPortrait(port) {
   const shared = plainWomen(port, "mayor", true).find(i => i.id === womanPick["mayor:" + port]);
   const sharedUrl = shared && (shared.t === "video" ? shared.po : shared.u);
   if (sharedUrl) return sharedUrl;
-  const list = plainWomen(port, "mayor", false);
+  const list = womanList(port, "mayor").filter(i => i.t === "image");
   if (!list.length) return "";
   const key = "mayor:" + port;
   let it = list.find(i => i.id === womanPick[key]);
