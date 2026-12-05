@@ -547,7 +547,8 @@ var T_FALLBACK = Object.assign(typeof T_FALLBACK !== "undefined" ? T_FALLBACK : 
     "market.cancel": "Cancel trade", "market.cancel_none": "Nothing lined up", "market.cancel_tip": "Clear every bar back to what is aboard now. Nothing is bought or sold.",
     "market.max": "Max",
     "market.max_tip_buy": "Line up buying {n} {good}: the quantity with the most expected profit, about {gain}, selling in {port}. Nothing is traded until you press Buy or Trade all cargo.",
-    "market.max_tip_sell": "Line up selling {n} {good}: the units that fetch more here than they should elsewhere, never below what you paid. Nothing is traded until you press Sell or Trade all cargo.",
+    "market.max_tip_sell": "Line up selling {n} {good}: the units that fetch more here than they should elsewhere, never below what you paid and never past the dealers' purse. Nothing is traded until you press Sell or Trade all cargo.",
+    "market.max_tip_dry": "The dealers have no silver left this month for even one {good}.",
     "market.max_tip_hold": "Keep your {good}: selling here would not beat what you paid, or what a port you know should pay.",
     "market.max_all_tip": "Line up every bar for the most expected profit with your silver and hold: sales first, then the best purchases. Nothing is traded until you press Trade all cargo.",
     "market.max_none": "No profitable trade known here.", "market.max_done": "Max profit lined up: about {gain} expected on the purchases. Check the bars, then press Trade all cargo.",
@@ -1188,12 +1189,22 @@ function peakOf(f, hi) {
   }
   return lo;
 }
+/* The most of qty units that sells without running past the dealers' purse. */
+function purseRoom(g, qty) {
+  if (!pursePast(g, qty)) return qty;
+  let lo = 0, hi = qty - 1;
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2);
+    if (pursePast(g, mid)) hi = mid - 1; else lo = mid;
+  }
+  return lo;
+}
 function maxSellQty(g, best) {
   const have = S.me.cargo[g] || 0, sellable = have - Math.min(have, (S.me.bond || {})[g] || 0);
   if (sellable <= 0) return 0;
-  const here = q => q ? quote(g, q, "sell") : 0, paid = paidFor(g) || 0;
-  return Math.min(peakOf(q => here(q) + maxSaleThere(best, have - q), sellable),
-                  peakOf(q => here(q) - paid * q, sellable));
+  const here = q => q ? quote(g, q, "sell") : 0, paid = paidFor(g) || 0, room = purseRoom(g, sellable);
+  return Math.min(peakOf(q => here(q) + maxSaleThere(best, have - q), room),
+                  peakOf(q => here(q) - paid * q, room));
 }
 function buyGain(g, best, n) {
   const have = S.me.cargo[g] || 0;
@@ -1205,7 +1216,8 @@ function maxOf(g) {
   if (sell > 0) return { side: "sell", qty: sell, at: have - sell };
   const n = best ? peakOf(q => buyGain(g, best, q), maxBuy(g)) : 0, gain = buyGain(g, best, n);
   return gain > 0 ? { side: "buy", qty: n, at: have + n, gain, best }
-                  : { side: "", qty: 0, at: have, nobuy: !have, full: !have && !!best && !maxBuy(g) };
+                  : { side: "", qty: 0, at: have, nobuy: !have, full: !have && !!best && !maxBuy(g),
+                      dry: have > (S.me.bond?.[g] || 0) && !purseRoom(g, 1) };
 }
 /* Every cargo at once: all the sales, then the purchases in small lots, each lot going to the cargo that pays
    best. Silver is sometimes the limit and hold sometimes, so it is filled both ways and the richer kept. */
@@ -1254,7 +1266,7 @@ function clearBars() {
 function maxButton(g) {
   const me = S.me, a = maxOf(g), name = esc(D.goods[g].name), n = a.qty.toLocaleString();
   const set = a.side && tradeOf(g).at === a.at, off = me.ready || !a.side || set;
-  const tip = !a.side ? te(a.full ? "market.no_room" : a.nobuy ? "market.all_no_profit_tip" : "market.max_tip_hold", { good: name })
+  const tip = !a.side ? te(a.full ? "market.no_room" : a.nobuy ? "market.all_no_profit_tip" : a.dry ? "market.max_tip_dry" : "market.max_tip_hold", { good: name })
     : a.side === "sell" ? te("market.max_tip_sell", { n, good: name })
     : te("market.max_tip_buy", { n, good: name, gain: money(Math.round(a.gain)), port: esc(portName(a.best.k)) });
   return `<button type="button" class="mk-all mk-max ${a.side}" data-act="trade_max" data-good="${g}" title="${tip}"${off ? " disabled" : ""}>
