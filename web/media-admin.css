@@ -326,4 +326,12 @@ body.ml-active #shell:has(.ml-d-full) { z-index: 30; }
 .ml-find label { display: block; margin: 0 0 .4rem; font-size: .72rem; color: var(--muted); }
 .ml-find select { margin-top: .15rem; }
 .ml-find .help { margin: .2rem 0 0; font-size: .7rem; }
+.ml-persona-prompts { margin-top: 1.2rem; }
+.ml-persona-prompts details { margin: .9rem 0; }
+.ml-persona-prompts summary { cursor: pointer; color: var(--brass); margin-bottom: .75rem; }
+.ml-persona-prompts label { display: flex; flex-direction: column; gap: .35rem; margin-bottom: .9rem; }
+.ml-persona-prompts textarea { width: 100%; resize: vertical; min-height: 4.5rem; }
+.ml-persona-prompts small { color: var(--muted); font-size: .8rem; }
+.ml-persona-prompts .ml-check { flex-direction: row; align-items: center; }
+.ml-prompt-prop { padding: .8rem; border: 1px solid var(--line); border-radius: 6px; margin-bottom: .8rem; }
 .ml-where { display: block; opacity: .8; font-weight: 600; }

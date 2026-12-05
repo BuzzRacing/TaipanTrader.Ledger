@@ -1003,13 +1003,13 @@
       "who": "gamemaster"
     },
     "battle.foe.agent.broke_off.3": {
-      "spicy": "Girls, back to the Praya. I've had expensive evenings before, but usually I've had more fun.",
+      "spicy": "Mā de. Damn it, girls, back to the Praya. I've had expensive evenings before. Generally I had more fun.",
       "clean": "Girls, back to the Praya. We've already spent enough on this fight.",
       "added": true,
       "who": ""
     },
     "battle.foe.agent.defeated.5": {
-      "spicy": "You may tell the tea house you took me cleanly. I reserve the right to tell it dirtier.",
+      "spicy": "Húndàn. You handsome bastard. Tell the tea house you took me cleanly. I reserve the right to tell it dirtier.",
       "clean": "Tell the tea house you won fairly. I'll tell them the same.",
       "added": true,
       "who": ""
@@ -1027,19 +1027,19 @@
       "who": ""
     },
     "battle.foe.agent.lost_junk.4": {
-      "spicy": "That was my favourite junk. The boys at the tea house know what happens when you break my favourite things.",
+      "spicy": "Hùnzhàng. You scoundrel. That was my favourite junk, and there are very few things I admit to playing favourites with.",
       "clean": "That was my favourite junk. I'll remember who put it out of the fight.",
       "added": true,
       "who": ""
     },
     "battle.foe.agent.lowball.3": {
-      "spicy": "I can let you through for a little silver. Don't look so hurt, darling. I'd charge more if you looked expensive.",
+      "spicy": "Don't pāi mǎpì, darling. Flattery won't get the price any lower. Try it again after you've paid.",
       "clean": "A small payment will see you through. Your cargo hardly calls for more.",
       "added": true,
       "who": ""
     },
     "battle.foe.agent.noguns.3": {
-      "spicy": "Nothing under the gunports? I do wish people would warn me before turning up completely bare.",
+      "spicy": "Bèndàn. You silly fool. Turning up bare is charming at the tea house. At sea it's a dreadful negotiating position.",
       "clean": "No guns behind those ports? Then I'd advise you to bargain.",
       "added": true,
       "who": ""
@@ -1051,7 +1051,7 @@
       "who": ""
     },
     "battle.foe.agent.paid.4": {
-      "spicy": "My scales say we're square. My girls say you owe them a wave. Best do it, darling. They're armed.",
+      "spicy": "Paid in full. If my girls call you huàidàn, darling, take it as a compliment. They do like a bad egg with good silver.",
       "clean": "My scales say we're square. My girls will let you pass.",
       "added": true,
       "who": ""
@@ -1075,7 +1075,7 @@
       "who": ""
     },
     "battle.foe.agent.reprice.4": {
-      "spicy": "Well, well. A hold that rich and you were going to let me settle for pocket money. You shameless tease.",
+      "spicy": "You huàidàn. A hold that rich and you were going to let me settle for pocket money. Bad egg. The price has gone up.",
       "clean": "Your hold is richer than you let on. My first price no longer stands.",
       "added": true,
       "who": ""
@@ -1117,13 +1117,13 @@
       "who": ""
     },
     "battle.foe.pirate.defeated.6": {
-      "spicy": "You have made me say your name twice today. Enjoy the distinction. The first time was much less polite.",
+      "spicy": "Hùnzhàng. A scoundrel who made me say your name twice. Enjoy the distinction. The first time was much less polite.",
       "clean": "You have made me remember your name today. Few earn that distinction.",
       "added": true,
       "who": ""
     },
     "battle.foe.pirate.got_away.3": {
-      "spicy": "You leave just when I begin to enjoy myself. A terrible habit, Captain. I shall remember it.",
+      "spicy": "Run, wángbādàn. You bastard. I shall remember that you left just when I began to enjoy myself.",
       "clean": "You found clear water just in time. I shall remember how you did it.",
       "added": true,
       "who": ""
@@ -1135,13 +1135,13 @@
       "who": ""
     },
     "battle.foe.pirate.lost_junk.5": {
-      "spicy": "You undid one line of my fleet, darling. Now see what happens when I loosen the rest.",
+      "spicy": "Tā mā de. That was my fucking junk. Close the line, my dears. The Captain has mistaken a good shot for permission.",
       "clean": "You broke one part of my line, Captain. The rest will close the gap.",
       "added": true,
       "who": ""
     },
     "battle.foe.pirate.noguns.3": {
-      "spicy": "I see no guns. Did you come to surrender, darling, or do you make a habit of arriving undressed?",
+      "spicy": "Èrbǎiwǔ. What sort of idiot comes to my waters without guns? Did you mean to surrender, or do you always arrive undressed?",
       "clean": "I see no guns. Your best course is to hear my terms.",
       "added": true,
       "who": ""
@@ -1159,7 +1159,7 @@
       "who": ""
     },
     "battle.foe.pirate.price.4": {
-      "spicy": "I want tribute, Captain. Close that pretty mouth long enough to think what your fleet is worth.",
+      "spicy": "Tribute, Captain. If you think guān nǐ pì shì, that it's none of my damn business, count the flags and think again.",
       "clean": "I want tribute, Captain. Consider what your fleet is worth before you answer.",
       "added": true,
       "who": ""
@@ -1171,7 +1171,7 @@
       "who": ""
     },
     "battle.foe.pirate.sank_ours.5": {
-      "spicy": "There goes one of yours. I warned you my patience was deep. The water is deeper.",
+      "spicy": "Gǔndàn. Begone. One of your ships has left the line, Captain. Consider the others before you answer me.",
       "clean": "There goes one of yours. You still have time to think of the others.",
       "added": true,
       "who": ""
@@ -1183,7 +1183,7 @@
       "who": ""
     },
     "battle.foe.pirate.spite.3": {
-      "spicy": "I asked for the cargo. You preferred to make a scene. Now we shall both have one.",
+      "spicy": "Chùsheng bùrú. Worse than a beast, Captain. Even a beast knows when to let go of what it cannot keep.",
       "clean": "I asked for the cargo. Since you refused, I shall put it out of reach.",
       "added": true,
       "who": ""
@@ -1195,7 +1195,7 @@
       "who": ""
     },
     "battle.foe.agent.sighting.6": {
-      "spicy": "Leave your spyglass up if you like, darling. I know a woman being appraised. I even know her price.",
+      "spicy": "Nǐ kàn shénme kàn? What are you staring at, darling? Leave the spyglass up. I know a woman being appraised.",
       "clean": "Leave your spyglass up, Captain. I want you to see exactly whose sails these are.",
       "added": true,
       "who": ""
@@ -1213,13 +1213,13 @@
       "who": ""
     },
     "battle.foe.pirate.sighting.7": {
-      "spicy": "I sent a peony, darling. If I wanted a polite reply I would have sent it to your mother.",
+      "spicy": "I sent a peony, darling. Chī dòufu means taking liberties. If you intend to take any in my waters, you might at least answer my invitation.",
       "clean": "I sent a peony, Captain. It was a summons. Attend to it.",
       "added": true,
       "who": ""
     },
     "battle.foe.pirate.hit_us.6": {
-      "spicy": "My dears, give the Captain a breath. I want you to hear what she calls me before the next one lands.",
+      "spicy": "Mā de. Damn it, my dears. One clean hit and you're already smiling. Give me another and I may smile with you.",
       "clean": "Hold a breath, my dears. Then put the next shot beside the last.",
       "added": true,
       "who": ""

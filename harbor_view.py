@@ -149,6 +149,47 @@ def story_rows(game, recent):
 
 VISIT_KINDS = {"buy_lot": "buy", "buy_ship": "ship", "buy_gun": "guns", "buy_cannon": "guns", "fill_cannons": "guns"}
 VISIT_ACTIONS = {"buy", "sell", "bank", "loan", "shares", "repair", "ship", "guns", "dues", "gift"} | VISIT_KINDS.keys()
+PORT_JOURNAL_ACTIONS = VISIT_ACTIONS | {"warehouse", "depot", "sail", "stay", "customs_declare", "contract_taken", "contract_done"}
+PORT_JOURNAL_LIMIT = 24
+
+
+def port_journal_entry(event):
+    kind = VISIT_KINDS.get(event["type"], event["type"])
+    action = event.get("a") or {}
+    row = {"n": event["n"], "type": kind}
+    good = event.get("good") or action.get("good")
+    if isinstance(good, str) and good in engine.GOODS:
+        row["good"] = good
+    for field in ("qty", "total", "price", "unit"):
+        value = event.get(field)
+        if type(value) in (int, float) and math.isfinite(value) and value >= 0:
+            row[field] = value
+    for field in ("cash", "bank", "debt"):
+        pair = event.get(field)
+        if isinstance(pair, list) and len(pair) == 2 and all(type(value) in (int, float) and math.isfinite(value) for value in pair):
+            row[field] = pair[:]
+    if kind == "ship":
+        ship = event.get("ship") or action.get("ship")
+        if isinstance(ship, str) and ship in engine.SHIPS:
+            row["ship"] = ship
+        if isinstance(event.get("name"), str):
+            row["name"] = event["name"]
+    if kind == "warehouse":
+        op = event.get("op") or action.get("op")
+        if op in ("store", "load"):
+            row["op"] = op
+    if kind in ("sail", "stay"):
+        dest = event.get("dest") if "dest" in event else action.get("dest")
+        if isinstance(dest, str) and dest in engine.PORTS and dest != event.get("port"):
+            row["dest"] = dest
+        orders = event.get("orders") or action.get("orders")
+        if orders in ("fight", "run"):
+            row["orders"] = orders
+    if kind in ("contract_taken", "contract_done") and isinstance(event.get("contract"), dict):
+        dest = event["contract"].get("port")
+        if isinstance(dest, str) and dest in engine.PORTS:
+            row["dest"] = dest
+    return row
 
 
 def current_visit(game, focus):
@@ -175,7 +216,7 @@ def port_visit(game, departure, recent):
                 if event["type"] == "arrived" and event.get("port") == port:
                     arrival = event.get("table_focus")
                 break
-            if event.get("port") == port and event["type"] in VISIT_ACTIONS:
+            if event.get("port") == port and event["type"] in PORT_JOURNAL_ACTIONS:
                 actions.append(event)
         return start, arrival, actions[::-1]
 
@@ -183,7 +224,9 @@ def port_visit(game, departure, recent):
     if start is None and (not recent or recent[0]["n"] > 1):
         start, arrival, actions = collect(list(journal._iter(game.s["game_id"])))
     report = {"port": port, "start": start, "end": end, "buy": {}, "sell": {}, "counts": {}, "dues": 0,
-              "bank_moves": {"deposit": 0, "withdraw": 0}}
+              "bank_moves": {"deposit": 0, "withdraw": 0}, "entry_count": len(actions),
+              "entries": [port_journal_entry(event) for event in actions[-PORT_JOURNAL_LIMIT:]]}
+    actions = [event for event in actions if event["type"] in VISIT_ACTIONS]
     for event in actions:
         kind = VISIT_KINDS.get(event["type"], event["type"])
         report["counts"][kind] = report["counts"].get(kind, 0) + 1

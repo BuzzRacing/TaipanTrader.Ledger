@@ -123,6 +123,37 @@ class HarborViewTests(unittest.TestCase):
         self.assertEqual(visit["counts"]["repair"], 1)
         self.assertEqual(visit["bank_moves"], {"deposit": 50, "withdraw": 20})
 
+    def test_visit_journal_projects_recorded_amounts_and_orders(self):
+        seat = self.game.view("p1", ["p1"])
+        port = seat["me"]["port"]
+        destination = next(key for key in engine.PORTS if key != port)
+        rows = [
+            dict(n=1, type="warehouse", pid="p1", port=port, good="tea", qty=99, op="store"),
+            dict(n=2, type="arrived", pid="p1", port=port),
+            dict(n=3, type="warehouse", pid="p1", port=port, good="tea", qty=3, op="store",
+                 a={"qty": 300, "token": "private"}),
+            dict(n=4, type="warehouse", pid="p1", port=port, a={"good": "tea", "qty": 300, "op": "load"}),
+            dict(n=5, type="buy_ship", pid="p1", port=port, ship="clipper", name="Silver Fern",
+                 cash=[1000, 100], price=900),
+            dict(n=6, type="sail", pid="p1", port=port, dest=destination, orders="run"),
+            dict(n=7, type="sail", pid="p1", port=port, dest=destination, orders="fight", cat="rejected"),
+        ]
+        with (
+            patch.object(journal, "_cur", {"gid": self.game.s["game_id"], "n": 7}),
+            patch.object(journal, "_recent", rows),
+        ):
+            visit = harbor_view.view(self.game, ["p1"], seat)["current_visit"]
+        self.assertEqual(visit["entry_count"], 4)
+        self.assertEqual(visit["entries"], [
+            {"n": 3, "type": "warehouse", "good": "tea", "qty": 3, "op": "store"},
+            {"n": 4, "type": "warehouse", "good": "tea", "op": "load"},
+            {"n": 5, "type": "ship", "ship": "clipper", "name": "Silver Fern", "cash": [1000, 100], "price": 900},
+            {"n": 6, "type": "sail", "dest": destination, "orders": "run"},
+        ])
+        rows[4]["cash"][0] = 10000
+        self.assertEqual(visit["entries"][2]["cash"], [1000, 100])
+        self.assertEqual(visit["counts"], {"ship": 1})
+
     def test_table_endpoint_resumes_after_a_disconnect(self):
         game = self.game
         gid = game.s["game_id"]

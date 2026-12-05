@@ -5,6 +5,7 @@ let tableArt = { personas: {} };
 let seaRoutes = null, currentCourse = null, courseScene = null, courseData = null, pirateLane = null;
 let chartViewport = null;
 let harbourLayouts = {ports:{}}, harbourPlan = null;
+let portLanding = null, landingFrame = null;
 const unavailableHarbourArt = new Set();
 let harbourWarning = '';
 const app = document.getElementById("app"), previous = new Map(), SVGNS = "http://www.w3.org/2000/svg";
@@ -556,10 +557,10 @@ function portVisitRows(report, completed = false) {
   return rows;
 }
 
-function portDetails(port, focus, visit) {
-  const place = D.ports[port], book = TV?.ports?.[port];
-  if (!place || !book) return '';
-  const weather = S.weather?.[place.region] ?? 0;
+function portDetails(port, focus, visit, landing = false, state = S) {
+  const place = D.ports[port], book = TV?.ports?.[port] || {};
+  if (!place || (!landing && !TV?.ports?.[port])) return '';
+  const weather = state.weather?.[place.region] ?? 0;
   const prices = Object.entries(book.prices || {}).filter(([good,price]) => D.goods[good] && Number.isFinite(price));
   const movement = ([good,price]) => {
     const base = book.base?.[good];
@@ -571,11 +572,11 @@ function portDetails(port, focus, visit) {
     const change = direction === 'flat' ? 'steady' : `${move > 0 ? '+' : ''}${Math.round(move * 100)}%`;
     return `<span class="hv-port-market-row ${direction}"><b>${esc(D.goods[good].name)}</b><strong>${esc(money(price))}</strong><em>${change}</em></span>`;
   }).join('') : '<p class="hv-port-empty">No market prices posted.</p>';
-  const players = (S.players || []).filter(player => player.port === port);
+  const players = (state.players || []).filter(player => player.port === port);
   const fleetCount = players.reduce((sum,player) => sum + (Array.isArray(player.ships) ? player.ships.length : Number(player.ships) || 0),0);
   const ownShips = Array.isArray(focus?.ships) ? focus.ships.length : Number(focus?.ships) || 0;
   const fleetNames = players.map(player => esc(player.firm || player.name || 'Trading house')).join(' · ');
-  const byId = new Map((S.players || []).map(player => [player.id,player]));
+  const byId = new Map((state.players || []).map(player => [player.id,player]));
   const holders = Object.entries(book.shares || {}).filter(([,count]) => Number.isFinite(count) && count > 0);
   const held = holders.reduce((sum,[,count]) => sum + count,0);
   const shareNames = holders.slice(0,3).map(([id,count]) => `${esc(byId.get(id)?.firm || TV.houses?.[id]?.captain || 'A house')} ${count}`).join(' · ');
@@ -585,10 +586,21 @@ function portDetails(port, focus, visit) {
     (place.bank || home) && 'Bank',
     (place.warehouse || home) && 'Warehouse'
   ].filter(Boolean);
-  const banned = S.crackdown?.includes(port);
-  const forbidden = ((S.bans?.[port] || place.forbidden || [])).filter(good => D.goods[good]).map(good => D.goods[good].name);
+  const banned = state.crackdown?.includes(port);
+  const forbidden = ((state.bans?.[port] || place.forbidden || [])).filter(good => D.goods[good]).map(good => D.goods[good].name);
   const notice = banned ? `Trade ban in force${forbidden.length ? ' · ' + forbidden.join(', ') : ''}`
     : forbidden.length ? `Restricted cargo · ${forbidden.join(', ')}` : 'Harbour trade is open';
+  if (landing) return {
+    weather: D.weather[weather] || 'Unknown',
+    services,
+    cards: `<article><h2>Market activity</h2><div class="hv-port-market">${market}</div></article>
+      <article><h2>Fleet at quay</h2><p class="pl-value">${fleetCount} ${fleetCount === 1 ? 'ship' : 'ships'}</p>
+        <p>${fleetNames || 'No houses at anchor'}</p></article>
+      <article><h2>Harbour shares</h2><p class="pl-value">${held} / ${book.total || 0} held</p>
+        <p>${shareNames || 'No shares held'}</p></article>
+      <article class="pl-notice"><h2>Port notice</h2><p>${esc(notice)}</p>
+        ${services.length ? `<p>${services.join(' · ')}</p>` : ''}</article>`
+  };
   const visitRows = portVisitRows(visit);
   return `<header class="hv-port-business-head"><div><p>PORT BUSINESS · ${esc(portName(port).toUpperCase())}</p><h1>Port Details</h1></div><b class="hv-port-open${banned ? ' is-banned' : ''}">${banned ? 'BANNED' : 'MARKET OPEN'}</b></header>
     <div class="hv-port-vitals">
@@ -938,8 +950,9 @@ function animateRoute() {
   document.querySelector('#hv-route .course-travelled').style.strokeDashoffset = 1 - progress;
 }
 
-function motionFrame() {
+function motionFrame(frameTime) {
   if (!closed) {
+    animatePortLanding(frameTime);
     if (!director.paused && !director.hidden) {
       if (harbourPlan) animateHarbour();
       else {
@@ -1275,6 +1288,141 @@ function setFigure(id, art, who, immediate = false) {
   image.src = url;
 }
 
+function landingVisit(port) {
+  if (scene?.kind === 'port-visit') return scene.report;
+  const visit = TV.current_visit;
+  if (visit?.port !== port) return null;
+  if (!scene || (scene.kind === 'arrival' && scene.sequence === 'arrival:' + visit.start)) return visit;
+  if (scene.kind === 'trade' && Number.isSafeInteger(scene.n) &&
+      scene.n > (visit.start ?? 0) && scene.n < (visit.end ?? Infinity)) return visit;
+  return null;
+}
+
+function renderPortLanding(view) {
+  const pane = document.getElementById('hv-port-landing');
+  const port = TablePortLanding.port(scene, view.state.phase, view.focus, explicitChart);
+  const layout = D.ports[port] && TablePortLanding.layout(port, harbourLayouts.ports[port]);
+  const art = layout && (layout.painting ? {u:layout.painting} :
+    Media.items('port', port, 'banner').find(item => item.id === layout.mediaId && item.t === 'image'));
+  const active = Boolean(art?.u && !unavailableHarbourArt.has(art.u));
+  pane.hidden = !active;
+  app.classList.toggle('port-landing-stage', active);
+  if (!active) {
+    portLanding = null;
+    return false;
+  }
+
+  const visit = landingVisit(port);
+  const entries = TablePortLanding.entries(visit, scene);
+  const scope = [TV.game_id, port, view.focus?.id, visit?.start, scene?.key].join(':');
+  if (portLanding?.scope !== scope) portLanding = {scope, art:art.u, elapsed:0};
+  const latest = entries.at(-1);
+  if (portLanding.latest !== latest?.n) {
+    portLanding.latest = latest?.n;
+    portLanding.pick = null;
+  }
+  const selected = entries.find(entry => String(entry.n) === portLanding.pick) || latest;
+  const family = Media.family();
+  const describe = entry => TablePortLanding.describe(entry, D, money, family,
+    price => CUR + price.toLocaleString('en-US', {maximumFractionDigits:2}));
+  const detail = describe(selected);
+  const key = String(selected?.n ?? '');
+  if (portLanding.key !== key) {
+    portLanding.key = key;
+    portLanding.elapsed = 0;
+  }
+  const focus = view.focus;
+  const state = {...view.state, players:(view.state.players || []).map(player => player.id === focus?.id ?
+    {...player, port:focus.port, ships:focus.ships ?? player.ships} : player)};
+  const intelligence = portDetails(port, focus, visit, true, state);
+  const activity = detail?.activity && {...detail.activity, label:detail.title};
+  const plan = TablePortLanding.plan(layout, scene, activity, view.focus, tableArt.fleetProfiles?.merchant, view.focus?.firm);
+  portLanding.plan = plan;
+  if (!selected && scene?.kind === 'port-visit') {
+    plan.actions = TableHarbour.plan(scene, {ports:{[port]:layout}})?.actions || [];
+  }
+  const water = document.getElementById('hv-port-water');
+  const changed = update('hv-port-water', TableHarbour.markup(plan, art, esc, portName(port)));
+  changed?.querySelector('.harbour-painting')?.addEventListener('error', () => {
+    unavailableHarbourArt.add(art.u);
+    console.warn('Harbour painting failed to load', port, art.u);
+    if (portLanding?.art === art.u) render(true);
+  }, {once:true});
+  TableHarbour.fit(water, plan);
+  TableHarbour.animate(water, plan, portLanding.elapsed, reduced());
+
+  const services = new Set(intelligence.services);
+  const markers = [['exchange','Exchange'],['bank','Bank'],['customs','Customs'],
+    ['warehouse','Warehouse'],['shipyard','Shipyard']];
+  const latestByPlace = new Map(entries.map(entry => [describe(entry).place, entry.n]));
+  update('hv-port-markers', markers.filter(([id, label]) => ['exchange','customs'].includes(id) || services.has(label))
+    .map(([id, label]) => {
+      const [x, y] = layout.anchors[id];
+      const selectedMarker = activity?.from === id || activity?.to === id;
+      const entry = latestByPlace.get(id === 'customs' ? 'Port Authority' : label);
+      const tag = entry == null ? 'span' : 'button';
+      return `<${tag} class="pl-pin${selectedMarker ? ' active' : ''}" style="left:${x / layout.width * 100}%;top:${y / layout.height * 100}%"
+        ${entry == null ? '' : `type="button" data-entry="${esc(entry)}"`}>${label}</${tag}>`;
+    }).join(''));
+  update('hv-port-heading', esc(portName(port)));
+  update('hv-port-weather', esc((port === 'hongkong' ? 'Victoria Harbour · ' : '') + intelligence.weather));
+  update('hv-port-host-name', esc(whoOf('gamemaster').name || 'Madame Anahit Sarkissian'));
+  update('hv-port-intelligence', intelligence.cards);
+
+  const activeTrade = scene?.kind === 'trade' && (selected?.n === scene.n || selected?.n === scene.key);
+  const role = detail?.who === 'officer' ? 'officer_' + port : detail?.who;
+  const liveGuest = activeTrade && view.who !== 'gamemaster';
+  const baseGuest = role || 'mayor';
+  const localRole = ({mayor:'mayor', shipwright:'shipmaster'})[baseGuest];
+  const localGuest = localRole && localRole + '_' + port;
+  const namedLocal = localGuest && whoOf(localGuest).name &&
+    Media.items('port', port, localRole).some(item => item.t === 'image');
+  const announcingArrival = scene?.kind === 'arrival' && !selected;
+  const useSceneGuest = liveGuest || announcingArrival && view.who !== 'mayor';
+  const guest = useSceneGuest ? view.who : namedLocal ? localGuest : baseGuest;
+  const guestArt = (liveGuest || announcingArrival && guest === view.who ? view.art : null) ||
+    (baseGuest.startsWith('officer_') ? customsPortrait(guest, port, {}, 'port-landing:' + scope + ':' + key) : null) ||
+    chooseArt(guest, 'speaking', 'port-landing:' + scope + ':' + key, port);
+  const name = whoOf(guest).name || whoOf(role).name || detail?.place || 'Port office';
+  setFigure('hv-port-portrait', guestArt, guest, true);
+  update('hv-port-identity', `<b>${esc(name)}</b><small>${esc(detail?.place || 'Port office')}</small>`);
+
+  const ready = !scene && view.focus?.ready;
+  const readyPort = ready && view.focus?.dest && D.ports[view.focus.dest] ? portName(view.focus.dest) : '';
+  const title = detail?.title || (ready ? readyPort ? 'Orders sealed' : 'Fleet staying in port' :
+    scene?.kind === 'port-visit' ? 'Visit summary' : scene?.kind === 'arrival' ? 'Arrival at berth' : 'At berth');
+  const value = detail?.value || (readyPort && !detail ? readyPort : '');
+  update('hv-port-receipt', `<h2>${esc(title)}</h2>${value ? `<strong>${esc(value)}</strong>` : ''}`);
+  update('hv-port-balances', detail ? detail.amounts.map(([label, value]) => fact(label,value)).join('') :
+    scene?.kind === 'port-visit' ? view.facts : portVisitRows(visit));
+
+  const spoken = (!scene || scene.kind === 'arrival' || activeTrade) && view.text;
+  update('hv-port-caption', (activity ? `<p><strong>${esc(detail.title)}</strong></p>` : '') +
+    (spoken ? `<p>${esc(spoken)}</p>` : ''));
+  const total = Math.max(entries.length, visit?.entry_count || 0);
+  update('hv-port-entry-count', total ? esc(total > entries.length ? `Last ${entries.length} of ${total}` :
+    `${total} recorded ${total === 1 ? 'event' : 'events'}`) : '');
+  update('hv-port-journal', entries.length ? entries.slice().reverse().map(entry => {
+    const row = describe(entry);
+    return `<button type="button" data-entry="${esc(entry.n)}"><span>${esc(row.title)}<small>${esc(row.place)}</small></span>
+      ${row.value ? `<strong>${esc(row.value)}</strong>` : ''}</button>`;
+  }).join('') : `<p>${portVisitRows(visit) ? 'Visit totals are shown above.' : 'No port business recorded yet.'}</p>`);
+  for (const button of pane.querySelectorAll('[data-entry]')) {
+    if (button.dataset.entry === key) button.setAttribute('aria-current','true');
+    else button.removeAttribute('aria-current');
+  }
+  document.getElementById('hv-port-replay').hidden = !plan.actions.length && !plan.arriving;
+  return true;
+}
+
+function animatePortLanding(frameTime) {
+  const delta = landingFrame === null ? 0 : Math.min(50, frameTime - landingFrame);
+  landingFrame = frameTime;
+  if (!portLanding?.plan || director.paused || director.hidden || reduced() || portLanding.elapsed >= portLanding.plan.duration) return;
+  portLanding.elapsed += delta;
+  TableHarbour.animate(document.getElementById('hv-port-water'), portLanding.plan, portLanding.elapsed, false);
+}
+
 let backdropUrl = '', backdropToken = 0, backdropSide = 0;
 function setBackdrop(url) {
   if (!url || url === backdropUrl) return;
@@ -1335,7 +1483,12 @@ function render(force = false) {
   if (!D || !S || (director.paused && !force)) return;
   app.hidden=false;
   const view = stageData(), shown = { ...view.state };
-  renderHarbour(view);
+  const landing = renderPortLanding(view);
+  if (landing) {
+    harbourPlan = null;
+    document.getElementById('hv-port-theatre').hidden = true;
+    app.classList.remove('is-harbour');
+  } else renderHarbour(view);
   const docked = !explicitChart && !scene && shown.phase === 'port' && view.focus?.port;
   if (docked) {
     view.backdrop = Media.choose('port', docked, 'banner', {strict:true, mode:'fixed'});
@@ -1353,8 +1506,8 @@ function render(force = false) {
   app.classList.toggle('port-company', portCompany);
   renderLegend(view);
   const portLedger = document.getElementById('hv-port-ledger');
-  portLedger.hidden = !portBusiness;
-  if (portBusiness) {
+  portLedger.hidden = landing || !portBusiness;
+  if (!landing && portBusiness) {
     update('hv-port-ledger',view.portLedger);
     const clerk = tableArt.harbourClerk;
     if (clerk && scene?.kind === 'port-visit') { view.art = {u:clerk}; view.who = 'gamemaster'; }
@@ -1386,6 +1539,7 @@ function render(force = false) {
   const routeLocation = scene?.kind === 'voyage' && scene.from && scene.port ?
     `${portName(scene.from)} → ${portName(scene.port)}` : view.location;
   update('hv-date', esc(shown.date)); update('hv-location', esc(routeLocation));
+  document.getElementById('hv-board').textContent = explicitChart && shown.phase === 'port' && focus?.port ? 'Port landing' : 'Sea chart';
   const phaseLabel=({voyage:'Under sail',departure:'Departure',landfall:'Making port',arrival:'Arrival','port-visit':'Port business',storm:'Storm at sea',legend:'Legend story',battle:'Sea battle','pirate-approach':'Pirate encounter','battle-aftermath':'Battle aftermath','battle-homeward':'Making port',robbery:'Robbery ashore',promotion:'Promotion',milestone:scene?.phase?.startsWith('estate')?'Estate upgrade':'Promotion',customs:'Port Authority',jail:'Detained',reckoning:'The reckoning'})[scene?.kind];
   update('hv-phase', esc(scene?.kind === 'storm-aftermath' ? 'Storm aftermath' : phaseLabel || (shown.phase === 'ended' ? 'Voyage complete' : shown.phase === 'sea' ? 'At sea' : shown.phase === 'lobby' ? 'The table is gathering' : 'In port')));
   const changed = update('hv-chart-base', Chart.svg({data:D, players:[], crackdown:shown.crackdown, hideWeather:true, hideRose:false, paint:tableArt.chartPaint, overscan:true}));
@@ -1404,7 +1558,10 @@ function render(force = false) {
   const underSail = scene?.kind === 'voyage';
   const hostArt = tableArt.personas.gamemaster?.host;
   const voyageHost = underSail && hostArt ? {u:'/assets/table/' + hostArt} : null;
-  if (portCompany) {
+  if (landing) {
+    setFigure('hv-persona', null, '', true);
+    setFigure('hv-counterpart', null, '', true);
+  } else if (portCompany) {
     const host = view.who === 'gamemaster' ? view.art :
       chooseArt('gamemaster', 'host', 'port-host:' + view.location + ':' + shown.turn);
     const guest = docked ? 'mayor' : view.who;
@@ -1554,10 +1711,22 @@ controls.addEventListener('click', e => {
     });
     document.getElementById('hv-paused').hidden = !paused; Voice.lead(!paused && !director.hidden); if (paused) stopNarration(); else render();
   } else if (id === 'hv-skip') director.skip();
-  else if (id === 'hv-board') { explicitChart = true; director.board(); }
+  else if (id === 'hv-board') {
+    if (explicitChart && S?.phase === 'port' && TV?.focus?.port) {
+      explicitChart = false;
+      render(true);
+    } else { explicitChart = true; director.board(); }
+  }
   else if (id === 'hv-linger') { director.linger = !director.linger; e.target.setAttribute('aria-pressed', String(director.linger)); }
   else if (id === 'hv-sound') { drawSound(); soundDialog.showModal(); }
   else if (id === 'hv-quit') quitView();
+});
+document.getElementById('hv-port-landing').addEventListener('click', e => {
+  const button = e.target.closest('button');
+  if (!portLanding || (!button?.dataset.entry && button?.id !== 'hv-port-replay')) return;
+  if (button.dataset.entry) portLanding.pick = button.dataset.entry;
+  portLanding.elapsed = 0;
+  render(true);
 });
 document.getElementById('hv-sound-close').addEventListener('click', () => soundDialog.close());
 soundDialog.addEventListener('input', e => { if (typeof SeaAudioPanel !== 'undefined') SeaAudioPanel.input(e); });

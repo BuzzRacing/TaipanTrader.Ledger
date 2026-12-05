@@ -242,10 +242,43 @@ const OF = (() => {
   }
   function toggleRoom(id) { openRoom = openRoom === id ? "" : id; drawNav(); }
 
+  let wallpapers = [], wallpaperRead = 0, wallpaperLoading = false;
+  function useWallpapers(lib) {
+    wallpapers = (lib.items || []).filter(i => i.kind === "scene" && i.type === "image" && i.enabled && !i.missing && !i.nsfw
+      && (i.roles || []).includes("background") && (i.tags || []).includes("admin-wallpaper"));
+    paintWallpaper();
+  }
+  function paintWallpaper() {
+    const who = document.body.dataset.keeper;
+    const pool = wallpapers.filter(i => i.subject === "admin_" + who && (i.tags || []).includes("admin-" + who));
+    const pick = pool.find(i => i.primary) || pool[0];
+    const wall = document.getElementById("backdrop");
+    if (!wall) return;
+    if (pick && /^\/(media|uploads|assets)\/[A-Za-z0-9._/-]+$/.test(pick.url)) {
+      wall.style.setProperty("--keeper-art", `url("${pick.url}")`);
+      wall.style.setProperty("--keeper-pos", "77% 12%");
+      wall.style.right = "0px";
+    } else {
+      wall.style.removeProperty("--keeper-art");
+      wall.style.removeProperty("--keeper-pos");
+      wall.style.removeProperty("right");
+    }
+  }
+  async function readWallpapers() {
+    if (wallpaperLoading || Date.now() - wallpaperRead < 5000) return;
+    wallpaperLoading = true;
+    try {
+      const res = await api("media/library");
+      if (res.ok) { wallpaperRead = Date.now(); useWallpapers(res); }
+      else console.warn("Admin wallpapers:", res.error || "Could not read the media library.");
+    } finally { wallpaperLoading = false; }
+  }
   function keeper() {
     const room = roomOf(section), who = room ? room.keeper : "game";
     document.body.dataset.keeper = who;
     document.body.dataset.page = section;
+    paintWallpaper();
+    readWallpapers();
     const credit = document.getElementById("keepercredit");
     if (credit) credit.innerHTML = `<b>${esc(KEEPERS[who][0])}</b><span>${esc(KEEPERS[who][1])}</span>`;
   }
@@ -445,6 +478,6 @@ const OF = (() => {
     document.addEventListener("click", e => { if (!e.target.closest("#nav .find")) document.getElementById("findlist").hidden = true; });
   }
 
-  return { ROOMS, LIVE_PAGES, SELF_SAVING, parse, known, roomOf, labelOf, isLedger, pageChanged, head, drawNav, ledger, tabPaths, wire, row,
+  return { ROOMS, LIVE_PAGES, SELF_SAVING, parse, known, roomOf, labelOf, isLedger, pageChanged, head, drawNav, ledger, tabPaths, wire, row, useWallpapers,
     resetShow() { show = ""; } };
 })();

@@ -440,7 +440,8 @@
         <textarea id="cvprompt" rows="10" class="code" readonly>${fresh ? e(pv.prompt) : ""}</textarea>
         <small id="cvpromptnote" class="${fresh && pv.error ? "cv-prompt-error" : ""}" aria-live="polite">${fresh ? e(pv.error || `${pv.words} words`) : "Building preview…"}</small>
         <div class="row"><button type="button" class="cv-generate" data-cvgenerate="1" ${st.generating ? "disabled" : ""}>
-          ${st.generating === cid ? "Generating…" : pick.shot === "wide" ? "Queue wallpaper" : "Generate portrait"}</button></div>
+          ${st.generating === cid ? "Generating…" : pick.shot === "wide" ? "Queue wallpaper" : "Generate portrait"}</button>
+          <button type="button" data-cvresetprompt="1" title="Return to the default portrait preview">Reset prompt</button></div>
         <p class="help">Generate uses your draft. Save &amp; apply shares your edits with the Media Library and batch tools.</p>
       </div></div></section>`;
   }
@@ -785,6 +786,13 @@
         + (set ? ". Save & apply to keep them." : "."));
     }
     if (d.cvnoimg) { C()[st.open].portrait = ""; C()[st.open].portrait_video = ""; changed(); return redraw(); }
+    if (d.cvresetprompt) {
+      st.lookPick = null;
+      pv.key = "";
+      redraw();
+      document.querySelector("[data-cvresetprompt]").focus({ preventScroll: true });
+      return;
+    }
     if (d.cvgenerate) {
       const cid = st.open, spec = selection(cid);
       st.generating = cid;

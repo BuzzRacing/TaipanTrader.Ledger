@@ -23,6 +23,10 @@ SAID_AS = {
     "chī dòufu": "吃豆腐",           # eat tofu: take flirty liberties
     "nǐ kàn shénme kàn": "你看什么看",   # what are you staring at?
     "guān nǐ pì shì": "关你屁事",    # none of your damn business
+    "mā de": "妈的",               # damn it
+    "tā mā de": "他妈的",          # stronger expletive
+    "hùnzhàng": "混账",            # scoundrel
+    "chùsheng bùrú": "畜生不如",    # worse than a beast
 }
 
 

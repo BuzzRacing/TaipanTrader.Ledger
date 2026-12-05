@@ -407,7 +407,7 @@
   async function fetchLibrary(quiet) {
     const res = await api("media/library");
     if (!res.ok) { if (!quiet) toast(res.error || "Could not read the media library.", true); return; }
-    M.lib = res; useLib(res);
+    M.lib = res; useLib(res); OF.useWallpapers(res);
     M.jobs = res.jobs || [];
     M.queue = res.queue || M.queue;
     if (res.recipes) M.recipes = res.recipes;
@@ -660,7 +660,40 @@
   }
   function generatorSelection() {
     const g = M.gen;
-    return g.look ? stockSelection(g.look, g.mood, g.aspect) : null;
+    return g.look ? { ...stockSelection(g.look, g.own?.trim() || g.mood, g.aspect),
+      mode: M.lib.family ? "family" : g.mode, place: g.place || "", draft: g.draft } : null;
+  }
+  function resetPersonaDraft() {
+    const g = M.gen, c = CFG.characters[g.subject];
+    g.draft = g.kind === "persona" && c?.look ? clone({ age: c.age, look: c.look }) : null;
+    g.mode = M.lib.family || g.look === "clean" ? "family" : "historical";
+    g.place = ""; g.own = "";
+  }
+  function personaPromptFields() {
+    const g = M.gen, schema = A.cast;
+    if (!g.draft || !schema?.look_fields) return "";
+    const field = ([key, label, , help]) => `<label>${e(label)}<textarea rows="2" data-mlsheet="${e(key)}" maxlength="${key === "sultry" ? 1200 : 600}">${e(g.draft.look[key] || "")}</textarea>${help ? `<small>${e(help)}</small>` : ""}</label>`;
+    const props = g.draft.look.props || [];
+    const options = (rows, current) => rows.map(([key, label]) => `<option value="${e(key)}"${key === current ? " selected" : ""}>${e(label)}</option>`).join("");
+    return `<section class="ml-persona-prompts"><h3>Image Prompts</h3>
+      <p class="help">${e(subjectName("persona", g.subject))}'s Cast details. Changes here apply to this image request. Use Edit Image Prompts for permanent changes.</p>
+      ${g.look ? `<div class="ml-dgrid">
+        <label>Mode<select data-mlgenf="mode"${M.lib.family ? " disabled" : ""}>${options([["family", "Family-friendly"], ["historical", "Historical"]], g.mode)}</select></label>
+        <label>Mood<select data-mlgenf="mood">${options([["", "Usual expression"], ...(schema.moods || []).map(k => [k, k.replace(/_/g, " ")])], g.mood)}</select></label>
+        <label class="wide">Scene<textarea rows="2" maxlength="600" data-mlgenf="place">${e(g.place)}</textarea></label>
+        <label class="wide">Custom mood<input maxlength="200" data-mlgenf="own" value="${e(g.own)}" placeholder="Replaces the selected mood"></label>
+      </div>` : '<p class="help">Choose a Cast look to build a prompt from these details.</p>'}
+      <details open><summary>Persona &amp; style</summary>${schema.look_fields.filter(f => ["heritage", "face", "home", "expression", "style", "light"].includes(f[0])).map(field).join("")}</details>
+      <details open><summary>Props</summary>${props.map((p, i) => `<div class="ml-prompt-prop">
+        <label>Object<input data-mlprop="${i}" data-mlpropf="name" maxlength="160" value="${e(p.name)}"></label>
+        <label>Placement<select data-mlprop="${i}" data-mlpropf="placement">${options(Object.entries(schema.prop_placements), p.placement)}</select></label>
+        <label class="ml-check"><input type="checkbox" data-mlprop="${i}" data-mlpropf="away"${p.away ? " checked" : ""}> Include away from home</label>
+        <button type="button" class="link" data-mlpropremove="${i}">Remove object</button></div>`).join("")}
+        <button type="button" data-mlpropadd="1"${props.length >= schema.max_props ? " disabled" : ""}>+ Add object</button></details>
+      <details open><summary>Wardrobe</summary>${schema.look_fields.filter(f => f[0] === (g.mode === "family" ? "clean" : g.look)).map(field).join("")}</details>
+      <details><summary>Pose, wide scenes &amp; clips</summary>${schema.look_fields.filter(f => !["heritage", "face", "home", "expression", "style", "light", ...schema.looks].includes(f[0])).map(field).join("")}</details>
+      <button type="button" class="link" data-mlcast="${e(g.subject)}">Edit Image Prompts</button>
+    </section>`;
   }
   function refreshStock() {
     const selection = generatorSelection(), g = M.gen, subject = g.subject;
@@ -671,7 +704,7 @@
     api("cast/prompt", { character: subject, selection }).then(res => {
       if (g.preview !== request) return;
       request.prompt = res.prompt || "";
-      request.note = res.ok ? "From the saved Cast card" : (res.error || "Could not build the prompt.");
+      request.note = res.ok ? "From this persona's image details" : (res.error || "Could not build the prompt.");
       const box = $("mlgenprompt"), note = $("mlstocknote");
       if (g.look && box && note) { box.value = request.prompt; note.textContent = request.note; }
     });
@@ -1083,6 +1116,7 @@
       M.gen.prompt = defaultPrompt(kind, subject); M.gen.aspect = ASPECT_FOR[kind] || "3:4";
       M.gen.roles = K.default_role ? [K.default_role] : []; M.gen.tags = "";
     }
+    resetPersonaDraft();
     M.vid.open = false; M.gen.twin = false;
     M.drawer = { open: true, mode: "gen", src: it ? it.id : "" };
   }
@@ -1096,6 +1130,7 @@
     if (g.forKey !== key) {
       Object.assign(g, { kind, subject, forKey: key, prompt: defaultPrompt(kind, subject), aspect: ASPECT_FOR[kind] || "3:4",
         roles: K.default_role ? [K.default_role] : [], look: kind === "persona" ? stockLook(subject) : "", mood: "", preview: null });
+      resetPersonaDraft();
     }
     const aspects = Object.keys((M.lib && M.lib.aspects) || { "3:4": 1 });
     const q = M.pickQ.trim().toLowerCase();
@@ -1128,6 +1163,7 @@
         <label class="wide">Tags<input type="text" value="${e(g.tags)}" data-mlgenf="tags" placeholder="night, rain, close-up"></label>
       </div>
       ${K.roles.length ? `<details class="ml-rolesbox"${g.roles.length ? "" : " open"}><summary>Roles <small>${g.roles.length ? g.roles.map(r => e(roleName(kind, r))).join(", ") : "any"}</small></summary><div class="ml-roles">${K.roles.map(([k, n]) => `<label class="ml-check"><input type="checkbox" data-mlgenrole="${k}"${g.roles.includes(k) ? " checked" : ""}> ${e(n)}</label>`).join("")}</div></details>` : ""}
+      ${kind === "persona" ? personaPromptFields() : ""}
       ${src && src.type === "image" && src.seed != null ? abBox(src) : ""}
       </div><div class="ml-dright">
       <textarea rows="9" class="code ml-prompt-box" data-mlgenf="prompt" id="mlgenprompt" placeholder="Describe the picture…" ${g.look ? "readonly" : ""}>${e(g.look ? g.preview?.prompt : g.prompt)}</textarea>
@@ -1258,6 +1294,7 @@
         ${!i.reviewed ? `<button type="button" data-mlset="reviewed" data-v="1">Mark reviewed</button>` : ""}
       </div>
       <div class="ml-fields">
+        ${i.kind === "scene" && /^admin_(game|signal|rules|company|identity|log|system)$/.test(i.subject) ? `<p class="help">Admin wallpaper: use <b>Make primary</b> to choose this room's background. Keep the <b>background</b> role and tags <code>admin-wallpaper, admin-${e(i.subject.slice(6))}</code>. Use a family-friendly image. Switching it off restores another eligible picture or the original artwork.</p>` : ""}
         <label>Kind<select data-mlfield="kind">${KIND_ORDER.map(k => `<option value="${k}"${k === i.kind ? " selected" : ""}>${e(kinds()[k].one)}</option>`).join("")}</select></label>
         <label>${e(K.one || "Subject")}${free && !subs.length
           ? `<input type="text" data-mlfield="subject" value="${e(i.subject)}" placeholder="lower_case_key">`
@@ -1475,6 +1512,13 @@
       return;
     }
     if (d.mlcast) return SeaTraderCast.openImagePrompts(d.mlcast);
+    if (d.mlpropadd || d.mlpropremove !== undefined) {
+      const props = M.gen.draft?.look.props;
+      if (!props) return;
+      if (d.mlpropadd && props.length < A.cast.max_props) props.push({ name: "", placement: "held", away: false });
+      else if (d.mlpropremove !== undefined) props.splice(Number(d.mlpropremove), 1);
+      return redraw();
+    }
     if (d.mlrec !== undefined) { ev.preventDefault(); return recClick(el); }
     if (d.mlcov !== undefined) {
       const [sub, role] = d.mlcov.split("|"), kind = M.kind, rs = roleStart(kind, sub, role);
@@ -1506,6 +1550,7 @@
       const src = byId(M.drawer.src), g = M.gen;
       g.look = d.mlstart === "stock" && g.kind === "persona" ? stockLook(g.subject) : "";
       g.mood = ""; g.preview = null;
+      resetPersonaDraft();
       if (d.mlstart === "blank") g.prompt = "";
       else if (d.mlstart === "stock") g.prompt = defaultPrompt(g.kind, g.subject);
       else if (src) g.prompt = src.prompt || "";
@@ -1745,6 +1790,13 @@
   function onInput(ev) {
     if (section !== "media") return;
     const el = ev.target, d = el.dataset;
+    if (d.mlsheet || d.mlpropf) {
+      if (!M.gen.draft) return;
+      if (d.mlsheet) M.gen.draft.look[d.mlsheet] = el.value;
+      else M.gen.draft.look.props[Number(d.mlprop)][d.mlpropf] = el.type === "checkbox" ? el.checked : el.value;
+      refreshStock();
+      return;
+    }
     if (d.mlfind) {
       M[d.mlfind] = el.value; M.kind = ""; M.subject = ""; M.tag = ""; M.sel.clear();
       if (d.mlfind === "port" && M.job && !items().some(i => portOf(i) === M.port && jobOf(i).includes(M.job))) M.job = "";
@@ -1769,8 +1821,11 @@
       if (k === "look") {
         if (!el.value && M.gen.look) M.gen.prompt = M.gen.preview?.prompt || "";
         M.gen.look = el.value; M.gen.preview = null;
+        if (el.value) M.gen.mode = M.lib.family || el.value === "clean" ? "family" : "historical";
         return redraw();
       }
+      if (["mode", "mood"].includes(k)) { M.gen[k] = el.value; return redraw(); }
+      if (["place", "own"].includes(k)) { M.gen[k] = el.value; refreshStock(); return; }
       if (k === "aspect" && M.gen.look) { M.gen.aspect = el.value; return redraw(); }
       M.gen[k] = el.type === "checkbox" ? el.checked : k === "count" ? Math.max(1, Math.min(8, parseInt(el.value, 10) || 1)) : el.value;
       if (k === "count" && ev.type === "change") redraw();
@@ -1921,7 +1976,7 @@
   async function refresh() {
     const res = await api("media/library");
     if (!res.ok) throw new Error(res.error || "Could not read the media library.");
-    M.lib = res; useLib(res); M.jobs = res.jobs || []; M.queue = res.queue || M.queue;
+    M.lib = res; useLib(res); OF.useWallpapers(res); M.jobs = res.jobs || []; M.queue = res.queue || M.queue;
     if (res.recipes) M.recipes = res.recipes;
     if (!M.rulesDraft) M.rulesDraft = { rules: clone(res.rules), options: clone(res.options) };
   }

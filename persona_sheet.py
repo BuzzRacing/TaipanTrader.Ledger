@@ -41,7 +41,7 @@ STYLE = {
         "sultry": ", romanticized 1860 China Seas glamour photograph, sultry pin-up styling, caught mid-movement, shallow depth of field, glossy highlights on bare skin, 3:4 portrait, explicit nudity, Playboy styling, sexy, erotic, sensual, kinky, mature",
         "boudoir": ", romanticized 1860 China Seas glamour photograph, intimate boudoir styling with clever cover, natural skin with a soft sheen, confident direct gaze, hands in frame, 3:4 portrait, explicit nudity, Playboy styling, sexy, erotic, sensual, kinky, mature",
         "topless": ", romanticized 1860 China Seas glamour photograph, completely topless, bold magazine-centerfold styling, natural skin with a soft sheen, confident direct gaze, hands in frame, 3:4 portrait, explicit nudity, Playboy styling, sexy, erotic, sensual, kinky, mature",
-        "nude": ", romanticized 1860 China Seas glamour photograph, completely naked, bold vintage-centerfold styling, tasteful and playful, explicit nudity, Playboy styling, sexy, erotic, sensual, kinky, mature, artful composition, natural skin with a soft sheen, confident direct gaze, 3:4 portrait",
+        "nude": ", romanticized 1860 China Seas glamour photograph, completely naked, bold vintage-centerfold styling, tasteful and playful, explicit nudity, Playboy styling, sexy, erotic, sensual, kinky, mature, artful composition, natural skin with a soft sheen, confident direct gaze, 3:4 portrait, the photo is taken from the ground level looking up in up-skirt style so we can see her mons pubis, low angle, upskirt, up-skirt, kinky, naked, mons pubis, pubic hair, vagina",
         "clean": ", romanticized 1860 China Seas photograph, elegant fully dressed styling, high necklines, natural skin, confident direct gaze, hands in frame, 3:4 portrait",
     },
     "wide": {
@@ -71,7 +71,21 @@ MOODS = {
     "dangerous_idea": "eyes narrowed in playful concentration, gently biting the inside of her lip as a clearly ill-advised idea takes shape",
     "soft_spot": "her confident expression briefly giving way to unexpected tenderness, gaze lowered before returning warmly to the viewer",
     "no_regrets": "hair slightly tousled and smile completely unrepentant, holding the viewer's gaze with calm, satisfied confidence",
-    "your_move": "resting her chin on interlaced fingers, watching the viewer with patient amusement as if waiting for them to make the next move"
+    "your_move": "resting her chin on interlaced fingers, watching the viewer with patient amusement as if waiting for them to make the next move",
+    "hard_bargain": "sliding the offered coins back with two fingers, chin tipped down and a patient half-smile inviting a better offer",
+    "cargo_appraisal": "rubbing a pinch of saffron between thumb and forefinger, eyes narrowed in concentration before a flicker of approval gives her away",
+    "false_manifest": "looking up over the edge of a cargo manifest, one finger planted on a suspicious line and her smile turning politely dangerous",
+    "windfall": "staring down at a ledger with both brows raised, pressing her knuckles to her lips as a delighted grin breaks through",
+    "bad_debt": "turning an empty coin purse upside down, jaw set, giving the viewer the flat, expectant stare of someone who remembers the exact sum",
+    "sealed_deal": "reaching across the table to shake on a bargain, shoulders finally easing into a broad, satisfied smile",
+    "customs_bluff": "holding out her papers with an impeccably polite smile, a muscle jumping in her jaw as she waits for them to be accepted",
+    "dockside_rumor": "pausing with her cup halfway to her lips, eyes cutting sideways as she catches a whispered name at the next table",
+    "bad_wind": "squinting up at a slack sail, lips pressed into a thin line as she taps her fingertips against the rail",
+    "ship_on_the_horizon": "lowering a brass spyglass just enough to glance toward the crew, her easy smile fading as her grip tightens",
+    "storm_grin": "braced against the rail with wet hair across one cheek, grinning into the spray with equal parts fear and exhilaration",
+    "landfall": "leaning over the bow at first light, eyes fixed on the distant coastline as a tired, disbelieving smile spreads across her face",
+    "captains_share": "pushing the largest share of the silver toward the crew, watching their faces with a small, fiercely proud smile",
+    "port_of_call": "lifting her cup in a quiet toast as the harbor lights come into view, shoulders dropping and a familiar warmth returning to her face"
 }
 
 # Moods that are also picture roles: a "happy" picture is filed under the role happy.
@@ -92,6 +106,7 @@ ROLE_MOODS = {
     "determined": "chin level, gaze fixed straight ahead, lips set, shoulders squared",
     "relieved": "eyes closed, shoulders dropped, one hand flat against her chest and a soft smile on her lips",
 }
+
 
 # Body wording that is swapped out of the clean look so a modest costume stays modest.
 CLEAN_SOFTEN = ((" with an imposing bosom", " with an imposing presence"),)

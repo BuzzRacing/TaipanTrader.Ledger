@@ -34,6 +34,7 @@
 #app .hv-result-columns span { align-items: baseline; }
 #app .hv-result-columns b { font-variant-numeric: tabular-nums; }
 #app .milestone-paper h2 { text-wrap: balance; overflow-wrap: anywhere; }
+#app.customs-stage :is(.hv-caption, .hv-details) { bottom: 170px; }
 
 @media (min-aspect-ratio:151/100) {
   #app[data-scene=voyage] .hv-context {
@@ -64,6 +65,7 @@
   #app .hv-ledger span + span:not(.worth) { padding-inline-start: 12px; }
   #app .hv-controls { left: 34px; right: 34px; bottom: 101px; justify-content: center; }
   #app .hv-controls button { padding-inline: 9px; }
+  #app.customs-stage :is(.hv-caption, .hv-details) { bottom: 175px; }
   #app .hv-battle-result h2 { font-size: 34px; }
   #app .hv-result-columns { gap: 14px; }
   #app .hv-result-columns h3 { font-size: 23px; }

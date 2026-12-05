@@ -147,7 +147,10 @@ KINDS = {
                   "roles": [["reference", "Style reference only: never shown in play"]], "default_role": "reference"},
     "other": {"label": "Unsorted", "one": "Unsorted", "subjects": "free", "roles": [], "default_role": ""},
 }
-SCENES = [["holding_nsfw", "Holding NSFW"], ["title", "Title & lobby"], ["loading", "Loading / holding screen"], ["storm", "Storm"],
+ADMIN_WALLPAPERS = [["game", "The Quarterdeck"], ["signal", "The Signal Tower"],
+                    ["rules", "The Articles"], ["company", "The Company"],
+                    ["identity", "The Chart Room"], ["log", "The Log Room"], ["system", "The Shipwright"]]
+SCENES = [["admin_" + key, "Admin wallpaper: " + label] for key, label in ADMIN_WALLPAPERS] + [["holding_nsfw", "Holding NSFW"], ["title", "Title & lobby"], ["loading", "Loading / holding screen"], ["storm", "Storm"],
           ["typhoon", "Typhoon"], ["battle", "Sea battle"], ["pirates", "Pirates sighted"],
           ["seafight_pirates", "Sea battle: pirate junks"], ["seafight_lord", "Sea battle: war junks"],
           ["seafight_flagship", "Sea battle: the flagship"],

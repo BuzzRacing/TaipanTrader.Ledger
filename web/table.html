@@ -21,6 +21,7 @@
 <link rel="stylesheet" href="/legend.css?v=20261204epic">
 <link rel="stylesheet" href="/table-cutscenes.css?v=20261204theme2">
 <link rel="stylesheet" href="/table-polish.css?v=20261204review1">
+<link rel="stylesheet" href="/table-port-landing.css?v=20261204portlanding1">
 </head>
 
 <body class="board harbor-view">
@@ -40,6 +41,34 @@
 <div id="hv-harbor" class="hv-harbor" aria-hidden="true" hidden></div>
 <section id="hv-port-theatre" class="hv-port-theatre" aria-label="Harbour activity" hidden></section>
 <section id="hv-port-ledger" class="hv-port-ledger" aria-label="Port business ledger" hidden></section>
+<section id="hv-port-landing" aria-labelledby="hv-port-heading" hidden>
+  <div class="pl-main">
+    <section class="pl-map" aria-labelledby="hv-port-heading">
+      <div id="hv-port-water" class="pl-water"></div>
+      <div id="hv-port-markers" class="pl-markers"></div>
+      <figure class="pl-host">
+        <img src="/assets/table/harbour-anahit-v1.webp" alt="">
+        <figcaption><small>Gamemaster</small><b id="hv-port-host-name"></b></figcaption>
+      </figure>
+      <header class="pl-heading">
+        <p class="pl-kicker">In port</p><h1 id="hv-port-heading"></h1><p id="hv-port-weather"></p>
+      </header>
+      <div id="hv-port-caption" class="pl-caption" role="status"></div>
+    </section>
+    <section id="hv-port-intelligence" class="pl-intelligence" aria-label="Port intelligence"></section>
+  </div>
+  <aside class="pl-ledger" aria-label="Visit ledger">
+    <div class="pl-active">
+      <div id="hv-port-identity" class="pl-identity"></div>
+      <div id="hv-port-portrait" class="pl-portrait"></div>
+      <div id="hv-port-receipt" class="pl-receipt" aria-live="polite"></div>
+    </div>
+    <div id="hv-port-balances" class="pl-balances"></div>
+    <header class="pl-journal-head"><h2>Visit journal</h2><span id="hv-port-entry-count"></span></header>
+    <div id="hv-port-journal" class="pl-journal"></div>
+    <button id="hv-port-replay" class="pl-replay" type="button" hidden>Replay activity</button>
+  </aside>
+</section>
 <section id="hv-persona" class="hv-persona" aria-label="Storyteller"></section>
 <section id="hv-counterpart" class="hv-persona hv-counterpart" aria-label="Other speaker"></section>
 <section id="hv-story" class="hv-story" aria-live="polite" aria-atomic="true"></section>
@@ -76,7 +105,8 @@
 <script src="/table-director.js?v=20261204timing1"></script>
 <script src="/table-motion.js?v=20261204undersail1"></script>
 <script src="/table-details.js?v=20261127weather1"></script>
-<script src="/table-harbour.js?v=20261204glamour2"></script>
-<script src="/table.js?v=20261204portcompany1"></script>
+<script src="/table-harbour.js?v=20261204portlanding1"></script>
+<script src="/table-port-landing.js?v=20261204portlanding1"></script>
+<script src="/table.js?v=20261204portlanding1"></script>
 </body>
 </html>

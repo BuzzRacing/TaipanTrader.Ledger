@@ -5186,6 +5186,7 @@ class Game:
                 del p["cargo"][g]
             wh[g] = wh.get(g, 0) + q
             self._tally(p, "wh", q)
+            self._detail = {"good": g, "qty": q, "op": "store"}
             return tx("m.stored", qty=q, good=GOODS[g]["name"])
         q = min(q, wh.get(g, 0), self.capacity(p) - self.used(p))
         if q <= 0:
@@ -5196,6 +5197,7 @@ class Game:
         rot.add(p, g, q)                          # stored cargo comes out fresh: warehouses do not age it
         p["cargo"][g] = p["cargo"].get(g, 0) + q
         self._tally(p, "wh", q)
+        self._detail = {"good": g, "qty": q, "op": "load"}
         return tx("m.loaded", qty=q, good=GOODS[g]["name"])
 
     def _act_buy_ship(self, p, a):
