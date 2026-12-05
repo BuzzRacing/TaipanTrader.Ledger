@@ -1,5 +1,5 @@
-"""The flagship (late game, 19 Nov 2026): one per house, outside the class limits, a big hold and heavy
-guns, pirates think twice, she always sinks last, and a sunk one can be bought again at full price."""
+"""The flagship (late game, 19 Nov 2026): one per house and two from Tai-Pan of the China Seas, outside
+the class limits, with a big hold and heavy guns; she deters pirates, sinks last, and can be replaced."""
 import pytest
 
 import config
@@ -60,6 +60,24 @@ def test_name_must_be_free(house):
         game.act(p["id"], {"type": "buy_ship", "ship": "flagship", "name": taken})
 
 
+def test_tai_pan_of_the_china_seas_may_command_a_second_flagship(house):
+    game, p = house
+    p["cash"] = 10_000_000
+    p["rank_id"] = "taipan"
+    game.act(p["id"], {"type": "buy_ship", "ship": "flagship", "name": "Crimson Empress"})
+    with pytest.raises(engine.GameError):
+        game.act(p["id"], {"type": "buy_ship", "ship": "flagship", "name": "Jade Empress"})
+
+    p["rank_id"] = "tai_pan_china_seas"
+    game.act(p["id"], {"type": "buy_ship", "ship": "flagship", "name": "Jade Empress"})
+    assert game.fleet_classes(p)["flagship"] == {"n": 2, "max": 2, "unlock": 0, "open": True}
+
+    p["rank_id"] = "merchant_lord"
+    assert game.fleet_classes(p)["flagship"]["max"] == 2
+    with pytest.raises(engine.GameError):
+        game.act(p["id"], {"type": "buy_ship", "ship": "flagship", "name": "Golden Empress"})
+
+
 def test_pirates_think_twice(house):
     game, p = house
     assert game.flag_deter(p) == 1.0
@@ -78,6 +96,21 @@ def test_she_sinks_last(house):
     flag["hull"] = -5
     game._flag_floor(p, flag)
     assert flag["hull"] == -5                     # nothing else afloat: she goes down
+
+
+def test_two_flagships_do_not_keep_each_other_afloat(house):
+    game, p = house
+    first = game._new_ship("flagship", name="Iron Lotus")
+    second = game._new_ship("flagship", name="Jade Lotus")
+    p["ships"].extend((first, second))
+    first["hull"] = -5
+    game._flag_floor(p, first)
+    assert first["hull"] == 1                     # the junk still protects both flagships
+
+    p["ships"][0]["hull"] = 0
+    first["hull"] = -5
+    game._flag_floor(p, first)
+    assert first["hull"] == -5                    # the other flagship cannot make her immortal
 
 
 def test_she_sinks_last_in_a_real_fight(house):

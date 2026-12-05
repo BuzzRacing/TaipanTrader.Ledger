@@ -1,0 +1,118 @@
+.hv-table.customs-stage{
+  --customs-ink:#160c09;
+  --customs-oxblood:#541d1b;
+  --customs-gold:#e1b867;
+  --customs-paper:#f3dca5;
+}
+
+.hv-table.customs-stage .hv-backdrop{
+  opacity:.48;
+  filter:saturate(.72) contrast(1.08);
+  transform:scale(1.035);
+}
+.hv-table.customs-stage .hv-light{
+  background:
+    radial-gradient(ellipse at 15% 36%,#c57d2d2b,transparent 35%),
+    linear-gradient(90deg,#0b0705b8 0,#100a0780 31%,#07141180 48%,#030807c7 100%),
+    linear-gradient(0deg,#050302f5 0,transparent 31%);
+}
+
+/* The harbour painting remains the atmospheric backdrop. The playable geography and officer
+   carry the foreground, matching the Table's voyage compositions instead of duplicating the woman. */
+#app.customs-stage.is-harbour .hv-port-theatre{display:none}
+#app.customs-stage.is-harbour .hv-board{
+  display:block;left:auto;right:32px;top:96px;width:64%;height:calc(var(--h) - 236px);z-index:4;
+}
+#app.customs-stage .hv-board-edge{
+  height:100%;padding:13px;border:2px solid #efca82;border-radius:10px;
+  background:linear-gradient(145deg,#d7a558,#633516 38%,#b97832 70%,#e6bc71);
+  box-shadow:0 0 0 2px #3a1c0e,0 0 0 4px #d9aa5a99,0 20px 48px #000c,inset 0 0 0 3px #4b260f;
+}
+#app.customs-stage .hv-chart{height:100%;aspect-ratio:auto;border-radius:3px}
+#app.customs-stage .hv-chart-fittings{inset:-7px}
+#app.customs-stage .hv-chart-fittings i{width:82px}
+#app.customs-stage #hv-world{filter:saturate(.83) brightness(.82)}
+#app.customs-stage #hv-chart-base .port{opacity:.18}
+#app.customs-stage #hv-chart-base .port.shot-port{opacity:1}
+
+#app.customs-stage.is-harbour #hv-persona{
+  display:block;left:0;right:auto;top:82px;width:39%;height:calc(var(--h) - 198px);z-index:7;
+}
+#app.customs-stage #hv-persona .figure{
+  object-position:center bottom;
+  -webkit-mask-image:linear-gradient(90deg,#000 0,#000 70%,transparent 100%),linear-gradient(0deg,transparent 0,#000 15%);
+  mask-image:linear-gradient(90deg,#000 0,#000 70%,transparent 100%),linear-gradient(0deg,transparent 0,#000 15%);
+  mask-composite:intersect;
+  filter:drop-shadow(14px 18px 24px #000c) saturate(.96) contrast(1.03);
+}
+
+/* One semantic story region, visually resolved into the officer's plaque and the declaration docket. */
+#app.customs-stage .hv-story{display:contents}
+#app.customs-stage .hv-caption{
+  position:absolute;left:38px;bottom:132px;width:31%;z-index:10;padding:18px 22px 20px;
+  background:linear-gradient(105deg,#351713f2,#160c09e8);
+  border:1px solid var(--customs-gold);outline:1px solid #7c4a27;outline-offset:4px;
+  box-shadow:0 18px 36px #000b,inset 0 1px #ffe7ad24;
+}
+#app.customs-stage .hv-caption::after{
+  content:'';position:absolute;left:20px;right:20px;bottom:7px;height:1px;
+  background:linear-gradient(90deg,transparent,var(--customs-gold),transparent);
+}
+#app.customs-stage .hv-caption .eyebrow{
+  margin:0 0 6px;color:#e6c47f;font:600 15px/1.2 var(--special,Georgia,serif);letter-spacing:.16em;
+}
+#app.customs-stage .hv-caption h1{
+  margin:0 0 8px;color:#fff1cb;font:400 34px/1.08 var(--serif,Georgia,serif);text-shadow:0 2px 6px #000;
+}
+#app.customs-stage .hv-caption blockquote{
+  margin:0;color:#fff7e3;font:italic 22px/1.32 var(--serif,Georgia,serif);text-wrap:balance;
+}
+
+#app.customs-stage .hv-details{
+  position:absolute;right:53px;bottom:148px;width:56%;z-index:9;padding:39px 24px 18px;box-sizing:border-box;
+  background:
+    linear-gradient(90deg,transparent,#e7bb6d70 9%,#e7bb6d70 91%,transparent) top/100% 1px no-repeat,
+    radial-gradient(ellipse at 14% 0,#7e3226,#391714 62%,#25100e 100%);
+  border:3px double #dfb36b;outline:1px solid #5c341f;outline-offset:3px;
+  box-shadow:inset 0 0 0 3px #1b0b08,0 16px 34px #000b;
+}
+#app.customs-stage .hv-details::before{
+  content:'CAPTAIN\2019S DECLARATION';position:absolute;top:12px;left:24px;color:#f8dda4;
+  font:600 16px/1 var(--special,Georgia,serif);letter-spacing:.18em;
+}
+#app.customs-stage .hv-details::after{
+  content:'CUSTOMS HOUSE';position:absolute;top:12px;right:24px;color:#d6ad69;
+  font:13px/1 var(--special,Georgia,serif);letter-spacing:.12em;
+}
+#app.customs-stage .hv-details .facts{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin:0;padding:0;border:0;
+}
+#app.customs-stage .hv-details .facts>span{padding:4px 15px 8px;border-left:1px solid #d4a76255;min-width:0}
+#app.customs-stage .hv-details .facts>span:first-child{border-left:0;padding-left:0}
+#app.customs-stage .hv-details .facts small{
+  display:block;color:#d7b57b;font:14px/1.2 var(--sans,Georgia,serif);letter-spacing:.06em;text-transform:uppercase;
+}
+#app.customs-stage .hv-details .facts b{
+  display:block;margin-top:5px;color:#fff0c9;font:600 22px/1.1 var(--serif,Georgia,serif);overflow-wrap:anywhere;
+}
+#app.customs-stage .hv-cargo-panel{
+  display:grid;grid-template-columns:78px 1fr;gap:15px;align-items:center;margin:13px 0 0;padding:11px 13px;
+  border-top:1px solid #d9aa625f;background:linear-gradient(90deg,#0e2820b8,transparent);
+}
+#app.customs-stage .hv-cargo-panel img{width:78px;height:54px;object-fit:cover;border:1px solid #d6b16c;box-shadow:0 4px 10px #0007}
+#app.customs-stage .hv-cargo-panel small{display:block;color:#d9ba83;font-size:14px;letter-spacing:.1em;text-transform:uppercase}
+#app.customs-stage .hv-cargo-panel strong{display:block;margin-top:3px;color:#fff1cf;font:19px/1.25 var(--serif,Georgia,serif)}
+
+@media(max-aspect-ratio:3/2){
+  #app.customs-stage.is-harbour .hv-board{left:32px;right:32px;top:96px;width:auto;height:46%}
+  #app.customs-stage.is-harbour #hv-persona{top:31%;width:56%;height:48%}
+  #app.customs-stage .hv-caption{left:34px;bottom:133px;width:43%;padding:14px 17px}
+  #app.customs-stage .hv-caption h1{font-size:27px}
+  #app.customs-stage .hv-caption blockquote{font-size:18px}
+  #app.customs-stage .hv-details{right:34px;bottom:145px;width:48%;padding:35px 16px 14px}
+  #app.customs-stage .hv-details .facts{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #app.customs-stage .hv-details .facts>span:nth-child(3){border-left:0}
+  #app.customs-stage .hv-details .facts b{font-size:18px}
+  #app.customs-stage .hv-cargo-panel{grid-template-columns:58px 1fr}
+  #app.customs-stage .hv-cargo-panel img{width:58px;height:46px}
+}

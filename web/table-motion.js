@@ -5,7 +5,16 @@ const TableMotion = {
     const scale=Math.min(Math.max(1,width)/1000,Math.max(1,height)/600);
     return {width:1000*scale,height:600*scale,left:(width-1000*scale)/2,top:(height-600*scale)/2};
   },
-  fleetTag(fleet, size, chart, obstacles, leaders, previous, blend) {
+  chartTransform(viewWidth, viewHeight, zoom, cx, cy) {
+    zoom = Math.max(zoom, viewWidth / 3000, viewHeight / 1800);
+    const marginX = (viewWidth - 1000) / 2, marginY = (viewHeight - 600) / 2;
+    return {
+      zoom,
+      x: Math.min(1000 * zoom - marginX, Math.max(1000 + marginX - 2000 * zoom, 500 - cx * zoom)),
+      y: Math.min(600 * zoom - marginY, Math.max(600 + marginY - 1200 * zoom, 300 - cy * zoom)),
+    };
+  },
+  fleetTag(fleet, size, chart, obstacles, leaders, previous, blend, sharedAnchor = false) {
     const center = r => ({x:(r.left+r.right)/2,y:(r.top+r.bottom)/2});
     const overlaps = (a,b) => a.left < b.right+5 && a.right > b.left-5 && a.top < b.bottom+5 && a.bottom > b.top-5;
     const edge = (box, toward) => {
@@ -30,14 +39,19 @@ const TableMotion = {
       const box={left,top,right:left+w,bottom:top+h};
       if ([fleet,...obstacles].some(r=>overlaps(box,r))) return null;
       const a=edge(box,center(fleet)), b=edge(fleet,center(box));
-      if (obstacles.some(r=>crossesBox(a,b,r)) || leaders.some(l=>crosses(a,b,l.a,l.b)||crossesBox(l.a,l.b,box))) return null;
+      if (obstacles.some(r => {
+        const atAnchor = sharedAnchor && b.x >= r.left && b.x <= r.right && b.y >= r.top && b.y <= r.bottom;
+        return !atAnchor && crossesBox(a,b,r);
+      }) || leaders.some(l=>crosses(a,b,l.a,l.b)||crossesBox(l.a,l.b,box))) return null;
       return {box,a,b};
     };
-    const {x,y}=center(fleet), gap=26;
-    const above=fleet.top-h-gap, below=fleet.bottom+gap;
+    const {x,y}=center(fleet);
     const offsets=[0,-w*.7,w*.7];
-    const candidates=[...offsets.map(dx=>[x-w/2+dx,above]),
-      [fleet.left-w-gap,y-h/2],[fleet.right+gap,y-h/2],...offsets.map(dx=>[x-w/2+dx,below])];
+    const candidates = (sharedAnchor ? [26,74,130] : [26]).flatMap(gap => [
+      ...offsets.map(dx=>[x-w/2+dx,fleet.top-h-gap]),
+      [fleet.left-w-gap,y-h/2], [fleet.right+gap,y-h/2],
+      ...offsets.map(dx=>[x-w/2+dx,fleet.bottom+gap]),
+    ]);
     let fallback=null;
     for (const [left,top] of candidates) {
       const target=place(left,top);
@@ -111,10 +125,13 @@ const TableMotion = {
     const stops=points.map((p,i)=> { if(i) length+=Math.hypot(p.x-points[i-1].x,p.y-points[i-1].y);return length; });
     return {points,stops,length,path:points.map((p,i)=>`${i?'L':'M'}${p.x} ${p.y}`).join(' ')};
   },
-  frame(course) {
+  frame(course, viewport) {
     const xs=course.points.map(p=>p.x),ys=course.points.map(p=>p.y);
     const left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...ys),bottom=Math.max(...ys);
-    return {cx:(left+right)/2,cy:(top+bottom)/2,zoom:Math.max(1,Math.min(2,1000/(right-left+200),600/(bottom-top+130)))};
+    const zoom = viewport
+      ? Math.min(2, viewport.viewWidth / (right-left+190), viewport.viewHeight / (bottom-top+160))
+      : Math.min(1.65,1000/(right-left+400),600/(bottom-top+240));
+    return {cx:(left+right)/2,cy:(top+bottom)/2,zoom};
   },
   shot(kind, course, port) {
     return {
@@ -132,9 +149,26 @@ const TableMotion = {
       return {x:(index%columns-(inRow-1)/2)*spacing,y:(row-(rows-1)/2)*42};
     });
   },
+  fleetRepresentatives(ships, classes, minimum = 1) {
+    const ordered = [...ships].sort((a,b) => Number(this.isFlagship(b, classes)) - Number(this.isFlagship(a, classes)));
+    const byRole = new Set(), byClass = new Set();
+    const distinctRoles = [], distinctClasses = [], repeats = [];
+    for (const ship of ordered) {
+      const role = this.isFlagship(ship, classes) ? 'flagship' : classes[ship.type]?.role || 'trader';
+      if (!byRole.has(role)) distinctRoles.push(ship);
+      else if (!byClass.has(ship.type)) distinctClasses.push(ship);
+      else repeats.push(ship);
+      byRole.add(role);
+      byClass.add(ship.type);
+    }
+    return [...distinctRoles, ...distinctClasses, ...repeats].slice(0, Math.max(minimum, Math.ceil(ships.length / 4)));
+  },
+  isFlagship(ship, classes) {
+    return ship.type === 'flagship' || classes[ship.type]?.role === 'flagship';
+  },
   singleFile(course, distance, count) {
-    const gap = Math.min(38,course.length*.19);
-    return Array.from({length:Math.min(count,3)},(_,index)=>{
+    const gap = Math.min(50, course.length * .19, course.length * .8 / Math.max(1, count - 1));
+    return Array.from({length:count},(_,index)=>{
       const back = distance-index*gap;
       return back < 0 ? null : this.sample(course,back/course.length);
     });
@@ -183,9 +217,9 @@ const TableMotion = {
     const point=this.sample(course,progress);
     const enter=this.progress(progress*100,22), leave=this.progress((progress-.78)*100,22);
     const wide=shot.overview;
-    const tracking={cx:mix(wide.cx,point.x,enter),cy:mix(wide.cy,point.y,enter),zoom:mix(wide.zoom,2.25,enter)};
+    const tracking={cx:mix(wide.cx,point.x,enter),cy:mix(wide.cy,point.y,enter),zoom:mix(wide.zoom,1.7,enter)};
     const destination=course.points[course.points.length-1];
-    return {cx:mix(tracking.cx,destination.x,leave),cy:mix(tracking.cy,destination.y,leave),zoom:mix(tracking.zoom,1.55,leave)};
+    return {cx:mix(tracking.cx,destination.x,leave),cy:mix(tracking.cy,destination.y,leave),zoom:mix(tracking.zoom,1.35,leave)};
   },
   focusRight(shot, course, reduced = false) {
     // Compose a sailing shot at its midpoint so captions never swap sides in flight.

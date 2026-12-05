@@ -12,4 +12,11 @@ for page in ("/admin", "/admin?item=m1#media", "/admin.css?v=1", "/media-admin.c
 for page in ("/", "/board", "/table", "/dashboard", "/stats", "/manual", "/deck.css", "/?from=/admin"):
     assert not picture_use.looking(HOST + page), page
 assert not picture_use.looking("") and not picture_use.looking(None) and not picture_use.looking("http://[bad")
+picture_use._data = {"since": 1, "files": {"/media/a.webp": {"n": 3, "first": 1, "last": 2}}}
+picture_use._library = lambda: {u: {"id": u, "url": u, "tags": ["t"], "enabled": False}
+                                for u in ("/media/a.webp", "/media/b.webp")}
+assert [r["url"] for r in picture_use.report(0)["top"]] == ["/media/a.webp"]
+r = picture_use.report(0, unseen=True)
+assert [(x["url"], x["n"]) for x in r["top"]] == [("/media/a.webp", 3), ("/media/b.webp", 0)], r
+assert r["distinct"] == 1 and r["top"][1]["tags"] == ["t"] and r["top"][1]["enabled"] is False
 print("picture use tests passed")

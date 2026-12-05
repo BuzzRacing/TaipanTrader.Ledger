@@ -38,10 +38,12 @@ import shutil
 import threading
 import time
 
+import cast
 import config
 from imagegen import adult_prompt
 import group_shot
 import persona_sheet
+import port_faces
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 WEB = os.path.join(ROOT, "web")
@@ -89,8 +91,8 @@ KINDS = {
                        ["arrival", "Arrival: the log after landing here"],
                        ["night", "Night or mood pictures"],
                        ["board", "Harbor board gallery"],
-                       ["keeper", "Market keeper: the woman behind the stalls, on the stage while the Market tab is open"],
-                       ["shipmaster", "Ship master: the woman who runs the fleet, on the stage while the Fleet tab is open"],
+                       ["keeper", "Market keeper: the trader behind the stalls, on the stage while the Market tab is open"],
+                       ["shipmaster", "Ship master: who runs the fleet, on the stage while the Fleet tab is open"],
                        ["mayor", "Mayor: the town's lady mayor who sees the ships off, on the stage and the tab while Set sail is open"],
                        ["mayor_congrats", "Mayor congratulations: arms open in gratitude, on every promotion certificate in this port (a new one each time; a rank's own Mayor picture still comes first)"],
                        ["mayor_ask", "Mayor asking for help: shown on the Mayor's Commission Notification only"],
@@ -147,7 +149,10 @@ KINDS = {
                   "roles": [["reference", "Style reference only: never shown in play"]], "default_role": "reference"},
     "other": {"label": "Unsorted", "one": "Unsorted", "subjects": "free", "roles": [], "default_role": ""},
 }
-SCENES = [["holding_nsfw", "Holding NSFW"], ["title", "Title & lobby"], ["loading", "Loading / holding screen"], ["storm", "Storm"],
+ADMIN_WALLPAPERS = [["game", "The Quarterdeck"], ["signal", "The Signal Tower"],
+                    ["rules", "The Articles"], ["company", "The Company"],
+                    ["identity", "The Chart Room"], ["log", "The Log Room"], ["system", "The Shipwright"]]
+SCENES = [["admin_" + key, "Admin wallpaper: " + label] for key, label in ADMIN_WALLPAPERS] + [["holding_nsfw", "Holding NSFW"], ["title", "Title & lobby"], ["loading", "Loading / holding screen"], ["storm", "Storm"],
           ["typhoon", "Typhoon"], ["battle", "Sea battle"], ["pirates", "Pirates sighted"],
           ["seafight_pirates", "Sea battle: pirate junks"], ["seafight_lord", "Sea battle: war junks"],
           ["seafight_flagship", "Sea battle: the flagship"],
@@ -1050,6 +1055,15 @@ def family(cfg):
     return True
 
 
+# Parked pictures (29 Nov 2026, Anthony): kept in the library and nowhere else. Never sent to a screen or served to
+# one, and left out of every count, gap, review queue and report. No clean version is wanted.
+HELD = frozenset({("scene", "holding_nsfw")})
+
+
+def is_held(it):
+    return (it.get("kind"), it.get("subject")) in HELD
+
+
 def is_family_pic(it):
     """A cargo picture filed with the "family" role: a family-friendly stand-in for that cargo."""
     return it.get("kind") == "cargo" and "family" in (it.get("roles") or [])
@@ -1086,13 +1100,15 @@ def hidden_now(it, fam, have_family, have_nsfw):
 
 def blocked_urls(cfg):
     """Files that must not be shown right now (NSFW, and cargo pictures of a cargo's other name, while
-    family-friendly is on)."""
-    if not family(cfg):
-        return frozenset()
+    family-friendly is on), and held pictures always."""
     lib = load(cfg)
+    fam = family(cfg)
     have_family, have_nsfw = _family_rules(lib, cfg)
-    shown = {i["url"] for i in lib["items"] if not hidden_now(i, True, have_family, have_nsfw)}
-    return frozenset(i["url"] for i in lib["items"] if hidden_now(i, True, have_family, have_nsfw) and i["url"] not in shown)
+
+    def hide(i):
+        return is_held(i) or (fam and hidden_now(i, True, have_family, have_nsfw))
+    shown = {i["url"] for i in lib["items"] if not hide(i)}
+    return frozenset(i["url"] for i in lib["items"] if hide(i) and i["url"] not in shown)
 
 
 def is_blocked(url, cfg):
@@ -1121,7 +1137,7 @@ def public(cfg):
         return _public_cache[key]
     items = {}
     for it in lib["items"]:
-        if not it["enabled"] or it["kind"] in ("reference", "other") or not it["subject"]:
+        if not it["enabled"] or it["kind"] in ("reference", "other") or not it["subject"] or is_held(it):
             continue
         if hidden_now(it, fam, have_family, have_nsfw) or not _exists(it["url"]):
             continue
@@ -1130,6 +1146,8 @@ def public(cfg):
         roles = [] if is_family_pic(it) else it["roles"]
         entry = {"id": it["id"], "u": it["url"], "t": it["type"], "r": roles, "w": it["weight"],
                  "p": it["primary"], "g": it["tags"]}
+        if it["nsfw"]:
+            entry["nsfw"] = True
         if it["type"] == "video" and it.get("from_item"):
             entry["from"] = it["from_item"]
         if it.get("cast"):                       # who is in a group shot, for the Chronicle's billing line
@@ -1171,9 +1189,9 @@ def safe_url(url, kind, subject, cfg, role=None):
     for it in lib["items"]:
         if it["kind"] != kind or it["subject"] != subject or not it["enabled"] or it["type"] != "image":
             continue
-        if hidden_now(it, True, have_family, have_nsfw) or not _exists(it["url"]):
+        if is_held(it) or hidden_now(it, True, have_family, have_nsfw) or not _exists(it["url"]):
             continue
-        score = (is_family_pic(it) or role in it["roles"] or not it["roles"], it["primary"], it["weight"])
+        score =(is_family_pic(it) or role in it["roles"] or not it["roles"], it["primary"], it["weight"])
         if best is None or score > best[0]:
             best = (score, it["url"])
     return best[1] if best else ""
@@ -1215,12 +1233,14 @@ def admin_view(cfg):
             continue
         d = dict(it)
         d["missing"] = not _exists(it["url"])
+        d["held"] = is_held(it)
         items.append(d)
     in_use = {u for u, *_ in _config_refs(cfg)}
-    counts = {"total": len(items),
-              "video": sum(1 for i in items if i["type"] == "video"),
-              "review": sum(1 for i in items if not i["reviewed"] and i["enabled"]),
-              "bytes": sum(i["bytes"] for i in items)}
+    live = [i for i in items if not i["held"]]
+    counts = {"total": len(live),
+              "video": sum(1 for i in live if i["type"] == "video"),
+              "review": sum(1 for i in live if not i["reviewed"] and i["enabled"]),
+              "bytes": sum(i["bytes"] for i in live), "held": len(items) - len(live)}
     try:
         import captains                       # base prompts for Captains and Houses (Admin > Captains)
         prompts = captains.base_prompts()
@@ -1242,12 +1262,17 @@ def admin_view(cfg):
     # Her looks, composed from her Persona Sheet: [up to where a mood goes, the style line]. The page only joins them.
     look_prompts = {k: {look: persona_sheet.parts(k, look) for look in persona_sheet.LOOKS}
                     for k in persona_sheet.SHEETS if persona_sheet.has_home(k)}
-    return {"look_prompts": look_prompts, "role_moods": persona_sheet.ROLE_MOODS,
+    # Each port person's prompt as [who and clothes, what they are doing, the rest]: the page swaps the middle.
+    port_prompts = {port: {role: port_faces.parts(face, cfg["ports"][port]["name"]) for role, face in people.items()}
+                    for port, people in ((cfg or {}).get("port_faces") or {}).items() if port in (cfg.get("ports") or {})}
+    return {"look_prompts": look_prompts, "role_moods": persona_sheet.ROLE_MOODS, "port_prompts": port_prompts,
+            "persona_looks": {key: ["clean"] for key, sheet in cast.sheets(cfg).items() if sheet.get("home")},
+            "portrait_look": "clean",
             "group_max": group_shot.MAX, "scene_prompts": scene_prompts, "virtual_roles": virtual_roles, "scene_notes": scene_notes, "items": items, "rules": lib["rules"], "options": lib["options"], "kinds": KINDS, "modes": MODES,
             "prompts": prompts, "promotion_styles": config.promotion_styles(),
             "subjects": subjects(cfg), "in_use": sorted(in_use), "counts": counts, "family": family(cfg),
             "rule_defaults": RULE_DEFAULTS, "slots": slot_status(cfg), "stand_ins": sorted(STAND_INS),
-            "nsfw_words": NSFW_WORDS.pattern}
+            "nsfw_words": NSFW_WORDS.pattern, "held": sorted(":".join(k) for k in HELD)}
 
 
 # ------------------------------------------------------------ generation --
@@ -1711,8 +1736,27 @@ class Jobs:
                             urls = group_shot.reference_urls(config.load(), load()["items"], job["cast"])
                             fixed["refs"] = [path_for(u) for u in urls]
                         t0 = job["item_started"] = time.time()
-                        data, seed = self.render(job["prompt"], "seatrader/{}-{}".format(job["kind"], job["subject"] or "item"),
-                                                 job["width"], job["height"], job["negative"], **fixed)
+                        for attempt in range(3):
+                            try:
+                                data, seed = self.render(job["prompt"], "seatrader/{}-{}".format(job["kind"], job["subject"] or "item"),
+                                                         job["width"], job["height"], job["negative"], **fixed)
+                                break
+                            except Exception as e:
+                                if not getattr(e, "retryable", False) or attempt == 2:
+                                    raise
+                                delay = 5 * (attempt + 1)
+                                job["error"] = "No image worker available. Retrying in {} seconds.".format(delay)
+                                self._save()
+                                if self.log:
+                                    self.log("WARN", "Media library: {}".format(job["error"]))
+                                for _ in range(delay):
+                                    if job["status"] == "cancelling":
+                                        break
+                                    time.sleep(1)
+                                if job["status"] == "cancelling":
+                                    break
+                        if job["status"] == "cancelling":
+                            break
                         self._note("picture", time.time() - t0)
                         data, ext = compact_picture(data)
                         it = add_bytes(data, ext, job["kind"], job["subject"], job["roles"], job["tags"], False,
@@ -1722,12 +1766,16 @@ class Jobs:
                                               {"cast": job["cast"]} if job.get("cast") else None))
                         job["items"].append(it["id"])
                         job["done"] += 1
+                        if not job["failed"]:
+                            job.pop("error", None)
                         if self.log:
                             self.log("INFO", "Media library: generated {} for {}/{} (seed {})".format(
                                 it["url"], job["kind"], job["subject"], seed))
                     except Exception as e:      # the farm being down must not stop the queue
                         job["failed"] += 1
                         job["error"] = str(e)[:300]
+                        if getattr(e, "retryable", False):
+                            job["error"] = "No image worker available after three attempts. Existing artwork remains in use."
                         if self.log:
                             self.log("ERROR", "Media library: generation failed for {}/{}: {}".format(
                                 job["kind"], job["subject"], e))

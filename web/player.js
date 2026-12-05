@@ -35,10 +35,23 @@ async function post(path, body) {
   }
 }
 
+const freshStateActions = new Set(["customs_declare", "customs_buyback", "repair",
+  "recall", "lay_up", "sell_ship", "buy_ship", "buy_gun", "buy_cannon", "fill_cannons",
+  "sell_gun", "sell_cannon", "sail", "sea"]);
+let awaitActionVersion = null;
+
 async function act(type, extra) {
   if (ui.busy) return;
+  const version = freshStateActions.has(type) ? S?.action_version : undefined;
+  if (version && awaitActionVersion?.[0] === version[0] && version[1] < awaitActionVersion[1]) return;
+  if (deskPending() && (type === "sail" || type === "sea")) {
+    ui.tab = "port";
+    render();
+    return false;
+  }
   ui.busy = true;
-  const res = await post("/api/act", Object.assign({ token, type }, extra || {}));
+  const res = await post("/api/act", Object.assign({ token, type, action_version: version }, extra || {}));
+  if (res.ok && version) awaitActionVersion = res.action_version;
   ui.busy = false;
   // Her ruling is on the desk card itself; a toast over it covered the Continue button (and printed the declared sum).
   if (!(res.ok && type === "customs_declare")) toast(res.ok ? res.msg : res.error, !res.ok);
@@ -453,6 +466,7 @@ function render() {
 function deckArt(inGame) {
   if (!inGame) { Ambient.set([]); return; }
   const g = D.graphics || {}, me = S.me;
+  if (portCard && (portCard.dataset.port !== me.port || S.phase !== "port")) closePortCard();
   let list = Media.items("scene", ["market", "voyage"], "background", true).concat(Media.items("port", me.port, "night", true));
   if (!list.length) {
     list = [g.page_bg, g.masthead_bg].concat(g.ports ? [g.ports[me.port]] : []).filter(Boolean)
@@ -470,12 +484,16 @@ function deckArt(inGame) {
   }
   // In the Mayor's Parlour the stage shows the port's Mayor.
   const woman = cxOpen ? null : mayorOpen() ? STAGE_CAST.chart : STAGE_CAST[ui.tab];
-  const womanImg = woman?.cast
+  // The port's own person (port_faces.py) when they have a picture, else the cast member who speaks the tab.
+  const own = woman && PORT_PEOPLE.includes(woman.role) ? stageWomanHtml(me.port, woman.role) : "";
+  const womanImg = own || (woman?.cast
     ? Media.html("persona", woman.cast, "portrait", "stg-img", VS.cast?.[woman.cast]?.portrait || "", { video: true, slot: "stage" })
-    : woman ? stageWomanHtml(me.port, woman.role) : "";
+    : "");
   document.getElementById("deck").classList.toggle("woman", !!womanImg);
   if (womanImg) {
-    Stage.idle(me.port + "#" + woman.role, womanImg, te(woman.title, { port: portName(me.port) }), S.date);
+    const title = te(woman.title, { port: portName(me.port) }), name = own ? portPersonName(me.port, woman.role) : "";
+    Stage.idle(me.port + "#" + woman.role, womanImg, name || title, name ? title : S.date,
+               name ? { port: me.port, role: woman.role } : null);
     return;
   }
   Stage.idle(me.port, Media.html("port", me.port, "banner", "stg-img", (g.ports || {})[me.port],
@@ -591,7 +609,10 @@ const womanPick = {};
    The Registrar (cast "taxlady") and the Port Authority officers (officer_<port>) are NOT here (23 Nov 2026):
    a port's "Tax lady" pictures are its Ledger tax collector, a different woman, so the stage used to show
    her face over the officer's or Mrs. Marlowe's voice. They show their own persona pictures (Media.speaker). */
-const PORT_SPEAKERS = { mayor: "mayor", shipwright: "shipmaster" };
+// The Mayor and the shipwright usually speak as the port's own Mayor (mayor_<port>) or Ship master (shipmaster_<port>),
+// who have voices; these cover a port whose Mayor or Ship master has none.
+const PORT_SPEAKERS = { mayor: "mayor", shipwright: "shipmaster", comprador: "keeper" };
+const PORT_PEOPLE = ["keeper", "shipmaster", "mayor"];
 /* While the Port Authority's desk is open the stage already shows the officer (a different picture
    from the popup's): when she speaks, the stage keeps that picture and only her words go on the plate
    (deck.js Stage.talk). */
@@ -601,17 +622,63 @@ function stageKeepsPort(cid) {
 function stageFace(cid) {
   if (!S || !S.me) return "";
   if (PORT_SPEAKERS[cid]) return stageWomanHtml(S.me.port, PORT_SPEAKERS[cid]);
-  // A port's own Mayor, Market keeper or Ship master (cast keys mayor_<port>, keeper_<port>, shipmaster_<port>):
-  // her pictures are that port's, filed under Ports. A Mayor's line can come from another port (a fine, word of
-  // your standing there); the keeper and the ship master are always the ones of the port the house is in.
-  const own = /^(mayor|keeper|shipmaster)_(.+)$/.exec(cid || "");
-  if (own) return stageWomanHtml(own[1] === "mayor" && D.ports[own[2]] ? own[2] : S.me.port, own[1]);
+  // A port's own Mayor or Ship master (cast keys mayor_<port>, shipmaster_<port>): her pictures are that port's,
+  // filed under Ports. A Mayor's line can come from another port (a fine, word of your standing there). The shared
+  // Mayor and Tang Wai-lin show their own persona pictures, like anyone else.
+  const own = /^(mayor|shipmaster)_(.+)$/.exec(cid || "");
+  if (own) return stageWomanHtml(D.ports[own[2]] ? own[2] : S.me.port, own[1]);
+  // An officer with no picture of her own at all (no persona media, no profile portrait) borrows her own
+  // port's Tax lady pictures, as her desk does (customs.js herPictures); anyone else shows her own.
+  if (/^officer_/.test(cid || "") && (D.ports[S.me.port] || {}).officer === cid
+      && !Media.has("persona", cid, "", { video: true, strict: true }) && !((VS.cast || {})[cid] || {}).portrait) {
+    return stageWomanHtml(S.me.port, "taxlady");
+  }
   return "";
+}
+/* The name of a port's own person, only while their own pictures are the ones showing (an older picture of the role
+   is somebody else). */
+function portPersonName(port, role) {
+  if (!plainWomen(port, role, true).some(isPortFace)) return "";
+  return (((D.port_people || {})[port] || {})[role] || {}).name || "";
+}
+/* The story card of a port's own person, opened from the stage plate. It closes if the house leaves the port. */
+let portCard = null;
+function closePortCard() {
+  if (portCard) portCard.close();
+}
+function openPortCard(port, role) {
+  const who = ((D.port_people || {})[port] || {})[role], name = portPersonName(port, role);
+  if (!who || !name) return;
+  closePortCard();
+  const list = womanList(port, role), it = list.find(i => i.id === womanPick[role + ":" + port + ":" + S.turn]) || list[0];
+  const pic = it ? (it.t === "video" ? it.po : it.u) : "";
+  const stage = Object.values(STAGE_CAST).find(s => s.role === role);
+  const card = document.createElement("dialog");
+  card.className = "port-card";
+  card.dataset.port = port;
+  card.setAttribute("aria-labelledby", "port-card-name");
+  card.innerHTML = `${pic ? `<img src="${esc(pic)}" alt="">` : ""}<div>
+    <p class="eyebrow">${te(stage.title, { port: portName(port) })}</p><h2 id="port-card-name">${esc(name)}</h2>
+    <p>${esc(who.story)}</p>${who.quirk ? `<h3>${te("stage.quirk")}</h3><p><em>${esc(who.quirk)}</em></p>` : ""}
+    <form method="dialog"><button>${te("stage.story_close")}</button></form></div>`;
+  card.addEventListener("click", ev => { if (ev.target === card) card.close(); });
+  card.addEventListener("close", () => { card.remove(); if (portCard === card) portCard = null; });
+  document.body.appendChild(card);
+  portCard = card;
+  card.showModal();
+  card.scrollTop = 0;   // focus lands on Close, which would scroll a tall card past the picture
+}
+/* The stage plate for a line read over a port person's picture: [their name, their title], or null. */
+function stagePerson(cid) {
+  const role = PORT_SPEAKERS[cid];
+  const name = role && S && S.me ? portPersonName(S.me.port, role) : "";
+  const stage = Object.values(STAGE_CAST).find(s => s.role === role);
+  return name ? [name, te(stage.title, { port: portName(S.me.port) }), { port: S.me.port, role }] : null;
 }
 
 const TAB_FACES = {
-  market: { cast: "comprador" },
-  fleet: { cast: "shipwright" },
+  market: { woman: "keeper", cast: "comprador" },
+  fleet: { woman: "shipmaster", cast: "shipwright" },
   port: { port: true },
   advice: { cast: "narrator" },
   tally: { cast: "bookmaker" },
@@ -625,9 +692,7 @@ function tabFaceUrl(k) {
   if (f.woman) {
     // Same list as the stage (clips included, and clips first when she has any), so the two always
     // agree on one pick; a clip shows on the tab as its poster picture.
-    const tagged = subs => womanList(subs, f.woman);
-    let list = tagged(me.port);
-    if (!list.length && f.woman !== "mayor") list = tagged(Object.keys(D.ports));   // never a stranger for the Mayor (see stageWomanHtml)
+    const list = womanList(me.port, f.woman);
     if (list.length) {
       const key = f.woman + ":" + me.port + ":" + S.turn;   // same pick as the stage, so tab and stage match
       let it = list.find(i => i.id === womanPick[key]);
@@ -660,16 +725,20 @@ function plainWomen(subs, role, video) {
     .filter(i => i.r.includes(role) && !i.r.some(r => r !== role && r.startsWith(role + "_")));
 }
 /* Her pictures and clips for a role, all taking turns ("Images only" leaves the clips out). The tab rail and the
-   stage both use this, so their shared pick (womanPick, one a month) is always in both lists. */
-function womanList(subs, role) {
-  return plainWomen(subs, role, true);
+   stage both use this, so their shared pick (womanPick, one a month) is always in both lists.
+   Pictures painted from the port person's profile (tag port-face) replace older ones of the role. The Market keeper
+   and Ship master show only those (otherwise the cast member shows); the Mayor falls back to older pictures. Nobody is
+   borrowed from another port. */
+const isPortFace = i => (i.g || []).includes("port-face");
+function womanList(port, role) {
+  const all = plainWomen(port, role, true), own = all.filter(isPortFace);
+  return own.length || role === "keeper" || role === "shipmaster" ? own : all;
 }
+/* Women with a name and a voice of their own in each port: never shown from another port. */
+var NAMED_WOMEN = ["mayor", "shipmaster"];
 function stageWomanHtml(port, role) {
-  const tagged = subs => womanList(subs, role);
-  let list = tagged(port);
-  // The Mayor is never borrowed from another port: a stranger in her chair looks nothing like the Mayor the
-  // Port tab and the news show. With no Mayor of her own the stage falls back to the port's own banner.
-  if (!list.length && role !== "mayor") list = tagged(Object.keys(D.ports));
+  // A Mayor is a cast member: pictures filed under her own persona are hers too.
+  const list = role === "mayor" ? womanList(port, role).concat(Media.items("persona", "mayor_" + port, "", true)) : womanList(port, role);
   if (!list.length) return "";
   const key = role + ":" + port + ":" + S.turn;
   let it = list.find(i => i.id === womanPick[key]);
@@ -1089,7 +1158,7 @@ function breakEvenQty(g) {
   const b = bestSaleElsewhere(g);
   if (!b) return { n: 0, best: null };
   const mid = S.me.prices[g], kq = D.impact / D.goods[g].depth;
-  const r = b.net / (mid * (1 + S.me.spread));
+  const r = b.net / (mid * (1 + S.me.spread) * (S.me.gouge || 1));
   return { n: r <= 1 || !(kq > 0) ? 0 : Math.max(0, Math.floor((Math.sqrt(r) - 1) / kq)), best: b };
 }
 
@@ -1495,7 +1564,7 @@ function marketRow(g) {
   return `<tr data-good="${g}" class="${tr.side}${rowHeat(g, tr)}${held}"${hot ? ' data-hot="1"' : ""}>
     <td class="mk-ico" data-act="pulse_pin" data-good="${g}" title="${tip}">${Media.html("cargo", g, "icon", "gicon", D.graphics.goods[g])}</td>
     <td class="mk-name" data-act="pulse_pin" data-good="${g}" title="${tip}"><b>${esc(good.name)}</b>${tag}${jobTag}${hotTag}${rotTag(g, tr)}</td>
-    <td class="n mk-num"><b class="mk-price">${money(me.prices[g])}</b><span class="mk-have">${haveHtml(tr)}</span>${tr.sealed ? `<small class="mk-sealed">${te("market.sealed", { n: tr.sealed.toLocaleString() })}</small>` : ""}${paidHtml(g)}${rotHtml(g)}</td>
+    <td class="n mk-num"><b class="mk-price">${money(me.prices[g])}</b>${me.gouge > 1 ? `<small class="mk-gouge">${te("market.gouge_price", { price: money(me.prices[g] * me.gouge) })}</small>` : ""}<span class="mk-have">${haveHtml(tr)}</span>${tr.sealed ? `<small class="mk-sealed">${te("market.sealed", { n: tr.sealed.toLocaleString() })}</small>` : ""}${paidHtml(g)}${rotHtml(g)}</td>
     <td class="mk-bar"><div class="mk-barwrap"><input type="range" class="mk-range${rotting(g, tr) ? " rotting" : ""}" id="in_t_${g}" data-k="t_${g}" data-good="${g}" min="0" max="${tr.max}" step="1"
       value="${tr.at}" style="${tradeBarStyle(g, tr)}" ${tr.max && !me.ready ? "" : "disabled"} aria-label="${esc(good.name)}"${tr.sealed ? ` title="${te("market.sealed_block", { n: tr.sealed.toLocaleString(), good: good.name, port: portName(me.port) })}"` : ""}><span class="mk-flagslot">${rotFlag(g, tr)}</span></div></td>
     <td class="mk-do">${tradeButton(g, tr)}</td>
@@ -1781,11 +1850,12 @@ function clearanceLedger() {
     standing: ln => te(ln.amount < 0 ? "dues.standing_off_sub" : "dues.standing_on_sub", { n: ln.basis, rate: share(ln.rate) }),
     debt: ln => te("dues.debt_sub", { n: money(ln.basis), rate: share(ln.rate) }),
     house: ln => te("dues.house_sub", { rate: share(ln.rate) }),
+    shakedown: ln => te("dues.shakedown_sub", { mult: ln.rate, least: money(ln.least || 0) }),
     profit: ln => te("dues.profit_sub", { n: money(ln.basis), rate: share(ln.rate), month: share(ln.month || 0), free: money(ln.free || 0) }),
   };
   const label = ln => ln.key === "standing" ? te(ln.amount < 0 ? "dues.standing_off" : "dues.standing_on") : te("dues." + ln.key);
   const amt = ln => ln.amount < 0 ? "−" + money(-ln.amount) : money(ln.amount);
-  const cls = ln => ln.key === "standing" ? (ln.amount < 0 ? " credit" : " surcharge") : ln.key === "debt" || ln.key === "house" ? " credit" : "";
+  const cls = ln => ln.key === "standing" ? (ln.amount < 0 ? " credit" : " surcharge") : ln.key === "debt" || ln.key === "house" ? " credit" : ln.key === "shakedown" ? " surcharge" : "";
   const rows = bill.lines.map(ln => `<div class="cl-row${cls(ln)}"><span><b>${label(ln)}</b><small>${subs[ln.key] ? subs[ln.key](ln) : ""}</small></span><strong>${amt(ln)}</strong></div>`).join("");
   const level = bill.level == null ? 1 : bill.level;
   const levelKey = level < 0.95 ? "dues.level_lo" : level > 1.05 ? "dues.level_hi" : "dues.level";
@@ -1824,12 +1894,12 @@ function bankInterestOn(bank) {
   let left = Math.max(0, bank), low = 0, total = 0;
   for (const tier of S.bank_tiers || D.bank_tiers || [{ to: null, rate: D.bank_rate || 0 }]) {
     const part = tier.to == null ? left : Math.min(left, Math.max(0, tier.to - low));
-    total += part * Math.max(0, tier.rate + extra);
+    total += part * Math.max(0, tier.rate);
     left -= part;
     if (tier.to != null) low = tier.to;
     if (left <= 0) break;
   }
-  return total;
+  return total + extra * Math.min(Math.max(0, bank), es.bank_bonus_cap || 0);
 }
 const signed = n => (n > 0 ? "+" : "") + money(n);
 const tone = n => n > 0.5 ? "up" : n < -0.5 ? "down" : "";
@@ -2095,7 +2165,7 @@ function favourPortrait(port) {
   const shared = plainWomen(port, "mayor", true).find(i => i.id === womanPick["mayor:" + port]);
   const sharedUrl = shared && (shared.t === "video" ? shared.po : shared.u);
   if (sharedUrl) return sharedUrl;
-  const list = plainWomen(port, "mayor", false);
+  const list = womanList(port, "mayor").filter(i => i.t === "image");
   if (!list.length) return "";
   const key = "mayor:" + port;
   let it = list.find(i => i.id === womanPick[key]);
@@ -2245,8 +2315,7 @@ function bankRestHtml(cls) {
 
 /* The Port Authority's desk is open for this house (customs.js): its declaration, or her ruling not yet closed. */
 function deskPending() {
-  const c = S.me && S.me.customs;
-  return !!c && (c.status === "declare" || c.status === "verdict");
+  return !!S?.me?.customs;
 }
 
 /* What is worth doing in this port, most useful first. Each item can jump to the tab that does it. */
@@ -2256,6 +2325,15 @@ function portTodo() {
   const go = (tab, label) => btn(label + arrow, "tab", `data-tab="${tab}"`, "pt-go");
   const goView = (v) => btn(te("port.view." + v) + arrow, "port_view", `data-v="${v}"`, "pt-go");
   const goLedger = spread => btn(te("tab.acct") + arrow, "acct_open", `data-v="${spread}"`, "pt-go");
+  if (!deskPending() && !me.ready) {
+    for (const [port, goods] of Object.entries(me.tips || {})) {
+      for (const [good, tip] of Object.entries(goods)) {
+        if (!tip.route || tip.turn !== S.turn || tip.origin !== me.port || !D.goods[good] || !D.ports[port]) continue;
+        items.push(["ok", te("registrar.route." + tip.route, { goods: esc(D.goods[good].name), where: esc(portName(port)) }),
+          btn(te("tab.chart") + arrow, "route_tip", `data-port="${esc(port)}"`, "pt-go")]);
+      }
+    }
+  }
   if (me.ready) items.push(["ok", te(me.dest ? "port.todo.sailing" : "port.todo.staying", { port: esc(portName(me.dest || me.port)) }), go("chart", te("tab.chart"))]);
   // Cargo that sells here for more than it cost.
   const sells = deskPending() ? [] : Object.keys(me.cargo || {}).map(g => {      // no sale hints before the declaration
@@ -2658,7 +2736,7 @@ function portServiceCards() {
   const mo = n => n + (n === 1 ? " month" : " months");
   let out = "";
   const cm = me.commissions;
-  const live = !!cm && (cm.active.length > 0 || (home && Object.keys(cm.offers).length > 0));
+  const live = !!cm && cm.active.length > 0;
   if (live) out += commissionsCard(me, true);
   if (home || me.bank_here) {
     const br = bankRest();
@@ -2794,45 +2872,44 @@ function marketJobs() {
 }
 
 function commissionsCard(me, live) {
-  const cm = me.commissions, home = portName(myHome()), locked = me.ready;
-  const one = (k, offer) => {
+  const cm = me.commissions, home = portName(myHome());
+  const one = k => {
     const cargo = k.kind !== "standing";
     const prog = cargo ? te("contract.progress_cargo", { now: k.now.toLocaleString(), total: k.qty.toLocaleString() })
       : te("contract.progress_standing", { now: k.now, total: k.target });
     const share = cargo ? k.now / Math.max(1, k.qty) : Math.max(0, Math.min(1, k.now / Math.max(1, k.target)));
-    const acts = offer && cm.home
-      ? `<div class="pt-actions">${btn(te("contract.accept"), "contract", `data-op="accept" data-slot="${k.slot}"`, "primary", locked)}
-          ${btn(te("contract.decline"), "contract", `data-op="decline" data-slot="${k.slot}"`, "pt-go", locked)}</div>` : "";
-    return `<div class="pt-commission${offer ? " offer" : ""}">
-      <p class="pt-commission-head"><b>${te("contract.slot." + k.slot)}</b>${offer ? `<span class="tag">${te("contract.offered")}</span>` : ""}</p>
+    // A dilemma's standing is earned where it is delivered (rep_there) as well as, for some, at home (rep).
+    const gains = [[k.rep_there, k.port], [k.rep, myHome()]].filter(g => k.slot === "dilemma" && g[0])
+      .map(g => te("mcn.gain", { n: Math.round(g[0]), port: portName(g[1]) }));
+    const reward = k.slot === "dilemma" ? [te("mcn.pays") + " " + money(k.fee)].concat(gains).join(" · ")
+      : te("contract.reward", { fee: money(k.fee), rep: Math.round(k.rep), home });
+    return `<div class="pt-commission">
+      <p class="pt-commission-head"><b>${te("contract.slot." + k.slot)}</b></p>
       <p class="pt-commission-what">${esc(k.text)}</p>
-      ${offer ? "" : `<div class="pt-commission-bar"><i style="width:${Math.round(100 * share)}%"></i></div><small>${prog}</small>`}
-      <small>${te("contract.due", { date: k.due_date, months: k.months })} · ${te("contract.reward", { fee: money(k.fee), rep: Math.round(k.rep), home })}</small>
+      <div class="pt-commission-bar"><i style="width:${Math.round(100 * share)}%"></i></div><small>${prog}</small>
+      <small>${te("contract.due", { date: k.due_date, months: k.months })} · ${reward}</small>
       ${k.perk_text ? `<small class="pt-commission-perk"><b>${esc(k.perk_text)}</b></small>` : ""}
-      ${jobBuy(k)}
-      ${acts}</div>`;
+      ${jobBuy(k)}</div>`;
   };
-  const active = cm.active.map(k => one(k, false)).join("");
-  const offers = cm.home ? Object.values(cm.offers).map(k => one(k, true)).join("") : "";
-  const empty = !active && !offers ? `<p class="muted">${cm.home ? te("contract.none") : te("contract.home_only", { home })}</p>` : "";
+  const active = cm.active.map(one).join("");
   const tl = cm.tally || {};
   const tally = (tl.done || tl.missed) ? `<p class="muted">${te("contract.tally", { done: tl.done || 0, missed: tl.missed || 0, silver: money(tl.silver || 0) })}</p>` : "";
   // Live and above the bank, the card stays compact: the explanation is left for the quiet card.
   const info = live ? "" : cm.home ? te("contract.info", { home }) : te("contract.info_away", { home });
-  return serviceCard("mayor_work", te("contract.title"), info, active + offers + empty + tally);
+  return serviceCard("mayor_work", te("contract.title"), info, active + tally);
 }
 
 function estateCard(me) {
   const es = me.estate, home = portName(myHome()), locked = me.ready;
   const nxt = es.next ? es.stages[es.next - 1] : null;
   const perk = es.stage && (es.bank_bonus || es.dues_cut)
-    ? te("estate.perk_have", { bank: pct(es.bank_bonus, 2), home, dues: pct(es.dues_cut, 0), where: es.bank_anywhere ? "" : te("estate.perk_where_home") })
+    ? te("estate.perk_have", { bank: pct(es.bank_bonus, 2), cap: money(es.bank_bonus_cap || 0), home, dues: pct(es.dues_cut, 0), where: es.bank_anywhere ? "" : te("estate.perk_where_home") })
       + (es.repair_cut || es.protect_cut ? te("estate.perk_dock", { repair: pct(es.repair_cut, 0), protect: pct(es.protect_cut, 0), home }) : "") : "";
   const info = es.stage ? te("estate.have", { stage: es.title, home, rob: pct(es.rob_cut, 0) }) + perk : te("estate.none", { home });
   const plan = `<ol class="pt-estate-path">${es.stages.map(st =>
     `<li class="${st.stage <= es.stage ? "built" : ""}${st.stage === es.next ? " next" : ""}"><b>${esc(st.title)}</b> <span>${money(st.cost)}</span></li>`).join("")}</ol>`;
   const body = nxt
-    ? `<div class="pt-estate-sell"><p>${te("estate.next", { stage: nxt.title, cost: money(nxt.cost), rep: Math.round(nxt.rep), home, rob: pct(nxt.rob, 0) })}${nxt.bank || nxt.dues ? te("estate.perk_next", { bank: pct(nxt.bank, 2), dues: pct(nxt.dues, 0), home }) : ""}${nxt.repair || nxt.protect ? te("estate.perk_dock", { repair: pct(nxt.repair, 0), protect: pct(nxt.protect, 0), home }) : ""}</p>
+    ? `<div class="pt-estate-sell"><p>${te("estate.next", { stage: nxt.title, cost: money(nxt.cost), rep: Math.round(nxt.rep), home, rob: pct(nxt.rob, 0) })}${nxt.bank || nxt.dues ? te("estate.perk_next", { bank: pct(nxt.bank, 2), cap: money(es.bank_bonus_cap || 0), dues: pct(nxt.dues, 0), home }) : ""}${nxt.repair || nxt.protect ? te("estate.perk_dock", { repair: pct(nxt.repair, 0), protect: pct(nxt.protect, 0), home }) : ""}</p>
        <div class="pt-actions">${btn(te("estate.build", { stage: nxt.title, cost: money(nxt.cost) }), "estate", "", "primary", locked || nxt.cost > me.cash)}</div></div>`
     : `<p>${te("estate.done", { home })}</p>`;
   const sell = es.sell
@@ -2902,7 +2979,7 @@ function shipCard(s, i, yard) {
   const me = S.me, spec = D.ships[s.type], p = Math.round(100 * s.hull / spec.hull), role = roleOf(s.type);
   const free = s.free != null ? s.free : spec.slots - s.guns - cannonSlots() * (s.cannons || 0);
   const fix = s.repair
-    ? btn(te("fleet.repair", { cost: money(s.repair) }), "repair", `data-i="${i}"`, "fl-btn")
+    ? btn(te("fleet.repair", { cost: money(s.repair) }), "repair", `data-i="${i}"`, "fl-btn", me.ready || s.can_repair === false)
     : s.needs_yard ? `<span class="fl-ok" title="${esc(te("port.shipyard_need"))}">${te("port.shipyard_need")}</span>`
     : `<span class="fl-ok">${te("fleet.seaworthy")}</span>`;
   const traders = me.ships.filter(x => roleOf(x.type) === "trader").length;
@@ -2948,7 +3025,7 @@ function yardRow(k) {
   const me = S.me, s = D.ships[k], c = classInfo(roleOf(k));
   // A Hostile or Cool yard charges more (reputation swings): me.band.yard_mult, 1 elsewhere.
   const ym = (me.band && me.band.yard_mult) || 1, price = Math.round(s.price * ym);
-  const cant = me.cash < price || c.n >= c.max || !c.open;
+  const cant = me.ready || me.cash < price || c.n >= c.max || !c.open;
   // The flagship is named by her house as she is bought (blank: one from the name list).
   const flagName = roleOf(k) === "flagship" && !cant
     ? `<input type="text" class="yd-flagname" data-k="flagname" maxlength="28" value="${esc(ui.vals.flagname || "")}" placeholder="${te("yard.flag_name")}" aria-label="${te("yard.flag_name")}">` : "";
@@ -3058,7 +3135,7 @@ function fleetTab() {
       <header class="mk-head"><h2>${te("fleet.title")}</h2>
         <span class="muted" title="${esc(t("fleet.info"))}">${te("fleet.info_short")}</span>
         <span class="mk-hold">${te("fleet.count", { n: me.ships.length, max: maxAll })}</span>${screen}${bill}
-        ${totalRepair ? btn(te("fleet.repair_all", { cost: money(totalRepair) }), "repair", 'data-i="all"', "fl-btn primary") : ""}
+        ${totalRepair ? btn(te("fleet.repair_all", { cost: money(totalRepair) }), "repair", 'data-i="all"', "fl-btn primary", me.ready || !me.ships.some(s => s.repair && s.can_repair !== false)) : ""}
         ${(fp => fp.n ? btn(te("fleet.fill_all"), "fill", `data-i="all" title="${esc(t("fleet.fill_all_tip", { n: fp.n, cost: money(fp.cost) }))}"`, "fl-btn primary") : "")(fillPlan("all"))}</header>
       ${groups}${laidUpCard()}</section>
     <section class="card fl yd">
@@ -3531,6 +3608,9 @@ app.addEventListener("click", async e => {
     case "counter_pay": await act("counter", { tip: d.tip }); render(); counterHello(); return;
     case "counter_market": ui.tab = "market"; ui.tally = false; Pulse.pin(d.good); return render();
     case "counter_sail": ui.tab = "chart"; ui.tally = false; if (!S.me.ready && D.ports[d.port]) ui.dest = d.port; return render();
+    case "route_tip":
+      if (deskPending() || S.me.ready || !D.ports[d.port]) return;
+      ui.tab = "chart"; ui.tally = false; ui.dest = d.port; return render();
     case "pulse_pin": Pulse.pin(d.good); return render();
     case "pulse_free": Pulse.free(); return render();
     case "tally": ui.tally = !ui.tally; ui.ledger = false; ui.meOpen = false; return render();
@@ -3644,7 +3724,6 @@ app.addEventListener("click", async e => {
     case "depot": return act("depot", { op: d.op });
     case "shares": return act("shares", { op: d.op, n: 1 });
     case "estate": return act("estate", d.op ? { op: d.op } : {});
-    case "contract": return act("contract", { op: d.op, slot: d.slot });
     case "sell_all": return act("sell", { good: d.good, src: "all" });
     case "gun": return act("buy_gun", { index: +d.i });
     case "cannon": return act("buy_cannon", { index: +d.i });

@@ -1,0 +1,207 @@
+body.harbor-view{
+  background:var(--board-bg);
+  color:var(--board-ink);
+  font:var(--base-size)/1.4 var(--sans);
+}
+.hv-table{
+  --glamour-gold:var(--highlight);
+  --table-lacquer:linear-gradient(155deg,var(--deck-lacquer),var(--deck-night));
+  background:radial-gradient(ellipse at 50% -10%,#a8662528,transparent 52%),repeating-linear-gradient(91deg,#26150e 0 94px,#160b08 95px 99px,#321b11 100px 198px);
+}
+.hv-table::before{
+  content:'';position:absolute;inset:0;z-index:1;pointer-events:none;
+  background:linear-gradient(90deg,#070302a8,transparent 14%,transparent 86%,#070302a8),radial-gradient(ellipse at 50% 45%,transparent 48%,#0804038f 100%);
+}
+.hv-table.is-scene-changing::after{
+  content:'';position:absolute;inset:76px 22px 94px;z-index:24;pointer-events:none;
+  background:#080403;animation:table-scene-bridge .65s cubic-bezier(.22,1,.36,1) both;
+}
+@keyframes table-scene-bridge{from{opacity:.36}to{opacity:0}}
+@media(prefers-reduced-motion:reduce){.hv-table.is-scene-changing::after{display:none}}
+.hv-table .hv-frame{inset:10px;border:2px solid #d69c48;outline:1px solid #f6d58a;outline-offset:5px;box-shadow:inset 0 0 0 3px #130905,inset 0 0 0 5px #8b5626,0 0 22px #000}
+.hv-frame i{width:68px;height:68px;background:linear-gradient(var(--glamour-gold),var(--glamour-gold)) 8px 8px/58px 2px,linear-gradient(var(--glamour-gold),var(--glamour-gold)) 8px 8px/2px 58px;background-repeat:no-repeat;filter:drop-shadow(0 2px 2px #000)}
+.hv-frame i::before,.hv-frame i::after{border-color:#e6b965;box-shadow:inset 0 0 0 1px #5d3519,0 2px 4px #000b}
+.hv-table .hv-context{
+  left:34px;right:34px;top:22px;height:54px;padding:0 28px;border:1px solid #b97b39;border-inline:0;
+  background:linear-gradient(90deg,transparent,#2c120ef2 8%,#3c1b14f5 50%,#2c120ef2 92%,transparent),linear-gradient(#f5cf8422,transparent 48%);
+  box-shadow:inset 0 1px #f7d38b44,0 8px 20px #0007;color:#ffe2a8;font-size:20px;letter-spacing:.14em;
+}
+.hv-table .hv-context::before,.hv-table .hv-context::after{content:'❧';position:absolute;top:50%;color:#d59a45;font-size:20px;letter-spacing:0;transform:translateY(-50%)}
+.hv-table .hv-context::before{left:5px}
+.hv-table .hv-context::after{right:5px;transform:translateY(-50%) scaleX(-1)}
+#hv-location{font-size:23px;font-weight:600;color:#ffe6b6}
+#hv-phase{font-size:16px;letter-spacing:.16em;color:#f4c977}
+.hv-table .hv-ledger{
+  left:30px;right:30px;bottom:24px;height:68px;padding:0 25px;border:1px solid #b87837;border-inline:0;
+  background:linear-gradient(90deg,transparent,#25100df5 5%,#32150ff8 50%,#25100df5 95%,transparent),linear-gradient(#f4c87918,transparent 48%);
+  box-shadow:inset 0 1px #f5cc7d38,0 -10px 24px #0008;color:#f5ddae;
+}
+.hv-ledger .crest{width:48px;height:48px;filter:drop-shadow(0 2px 4px #000)}
+.hv-ledger .house{font-size:28px;letter-spacing:.035em;color:#ffe1a2}
+.hv-ledger .worth{font-size:24px;color:#ffd889}
+.hv-ledger span + span:not(.worth){border-color:#d59a4a88}
+.hv-table .hv-controls{right:45px;bottom:101px;gap:6px;padding:5px;border:1px solid #b57d4070;border-radius:22px;background:#160b08c7;box-shadow:0 8px 18px #0007;backdrop-filter:blur(8px)}
+.hv-table .hv-controls button{min-height:34px;padding:5px 12px;border:0;border-radius:var(--radius);background:transparent;color:var(--deck-ivory);font:600 var(--base-size)/1.2 var(--sans)}
+.hv-table .hv-controls button:hover,.hv-table .hv-controls button[aria-pressed=true]{background:var(--teak-2);color:var(--on-dark)}
+
+#app .hv-controls:has(#audio-enable:not([hidden])){opacity:1}
+#app .hv-controls:has(#audio-enable:not([hidden])) #mute{display:none}
+#app #audio-enable{position:static;inset:auto;box-shadow:none;background:#58371f;color:#fff0cd}
+
+#app.has-campaign-key .hv-board-edge{height:calc(100% - var(--key-height, 54px))}
+#app .hv-campaign-caption{
+  inset:auto 0 0;min-height:42px;display:flex;align-items:center;flex-wrap:wrap;gap:6px 19px;
+  box-sizing:border-box;padding:8px 13px;background:var(--table-lacquer);
+  border:1px solid var(--deck-brass);color:var(--deck-ivory);font:var(--base-size)/1.2 var(--sans);
+}
+.hv-campaign-caption strong{color:#ffdc94;letter-spacing:.05em}
+.hv-campaign-caption span{display:inline-flex;align-items:center;gap:7px}
+.hv-campaign-caption span::before{content:'';width:12px;height:12px;box-sizing:border-box;flex:none}
+.hv-campaign-caption .key-visit::before{border:2px solid #abd2b5;border-radius:50%}
+.hv-campaign-caption .key-route::before{height:2px;background:#e4c98e}
+.hv-campaign-caption .key-contract::before{border:1px solid #ffe7aa;border-radius:50%;background:#b68125}
+.hv-campaign-caption .key-favoured::before{background:#70c6a3;clip-path:polygon(0 0,100% 0,72% 38%,100% 68%,18% 68%,18% 100%,0 100%)}
+.hv-campaign-caption .key-estate::before{background:#d6b368;clip-path:polygon(0 42%,50% 0,100% 42%,100% 100%,0 100%)}
+
+#app:is([data-scene=host],[data-scene=chapter],[data-scene=news]) #hv-sky .weather-front{display:none}
+#app:is([data-scene=host],[data-scene=chapter]) #hv-sky .plaque{fill:#102c26;stroke:#d4ac64;stroke-width:.7;opacity:.92}
+#app:is([data-scene=host],[data-scene=chapter]) #hv-sky :is(.sea-wx,.sea-name){fill:#ffe8bb;stroke:none;opacity:1}
+#app[data-scene=news] #hv-sky{visibility:hidden}
+#app.has-campaign-key .campaign-lane{opacity:.35;stroke-dasharray:5 4}
+#app.has-campaign-key .campaign-visit circle{opacity:.48}
+
+@media (min-aspect-ratio:151/100){
+  #app:is([data-scene=host],[data-scene=news]) #hv-persona{
+    left:32px;width:calc(var(--w)*.228);overflow:hidden;border:1px solid #9c683b;border-radius:5px;
+    background:#20120e;box-shadow:0 12px 30px #0009;
+  }
+  #app:is([data-scene=host],[data-scene=news]) #hv-persona .figure{
+    object-fit:cover;object-position:center 18%;mask-image:none;
+  }
+  #app:is([data-scene=host],[data-scene=news]) .hv-story{
+    left:43px;bottom:153px;width:calc(var(--w)*.213);box-sizing:border-box;
+    padding:14px 17px 17px;border:1px solid var(--deck-brass);border-radius:var(--radius);
+    background:var(--table-lacquer);box-shadow:0 6px 20px #000a;
+  }
+  #app:is([data-scene=host],[data-scene=news]) .hv-speaker{
+    display:block;margin:0 0 8px;padding:0 0 8px;border:0;border-bottom:1px solid #c598545e;
+    background:none;color:#f4ce86;font:600 19px/1.2 var(--serif,Georgia,serif);
+  }
+  #app:is([data-scene=host],[data-scene=news]) .hv-story blockquote{font:22px/1.35 var(--sans,Georgia,serif)}
+  #app[data-scene=news] .hv-story h1{font-size:27px;color:#ffebbb}
+}
+
+@media (min-aspect-ratio:151/100){
+  #app.travel-chart .hv-backdrop.on{opacity:.54}
+  #app.travel-chart .hv-light{z-index:2;background:linear-gradient(90deg,#10070433 0,#10070408 23%,#06100b66 27%,transparent 48%),linear-gradient(0deg,#070403d6 0,transparent 23%)}
+  #app.travel-chart .hv-board{left:auto;right:32px;top:91px;width:calc(var(--w,1920px)*.727);height:calc(var(--h,1080px) - 216px);filter:drop-shadow(0 22px 30px #000b)}
+  #app.travel-chart .hv-board-edge{
+    height:100%;padding:15px;border:2px solid #edc276;border-radius:9px;
+    background:linear-gradient(135deg,#f0cb83 0,#83501f 12%,#c58b3c 27%,#5f3518 51%,#d9a24f 76%,#6d3d1b 100%);
+    box-shadow:0 0 0 2px #3a1e10,0 0 0 5px #b87934,inset 0 0 0 3px #4b2813,inset 0 0 0 5px #e0ad5e,0 20px 42px #000c;
+  }
+  #app.travel-chart .hv-chart{height:100%;aspect-ratio:auto;border-radius:4px;box-shadow:inset 0 0 75px #06130fa6,0 0 0 1px #2e1a0e,0 0 0 3px #e1aa5b}
+  #app.travel-chart .hv-chart::after{box-shadow:inset 0 0 58px #04100b90,inset 0 0 0 1px #ffe0a755}
+  #app.travel-chart .hv-chart-fittings{inset:-5px}
+  #app.travel-chart .hv-chart-fittings i{width:86px;filter:drop-shadow(0 3px 3px #160a05)}
+  #app.travel-chart #hv-persona{
+    display:block;left:18px;right:auto;top:91px;width:calc(var(--w,1920px)*.265);height:calc(var(--h,1080px) - 216px);overflow:hidden;
+    border:1px solid #a96b32;border-radius:5px 0 0 5px;background:#170b08;box-shadow:inset 0 0 0 1px #edc27942,0 20px 35px #000a;
+  }
+  #app.travel-chart #hv-persona::before{
+    content:'';position:absolute;inset:0;z-index:2;pointer-events:none;
+    background:linear-gradient(90deg,transparent 68%,#160b08e6 100%),linear-gradient(0deg,#120805ed 0,transparent 24%),radial-gradient(ellipse at 42% 24%,transparent 38%,#170b0738 100%);
+    box-shadow:inset 0 0 35px #0008;
+  }
+  #app.travel-chart #hv-persona .figure{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 22%;filter:saturate(.94) contrast(1.04) brightness(.91);-webkit-mask-image:none;mask-image:none}
+  #app.travel-chart .hv-story{
+    left:39px;right:auto;bottom:126px;width:calc(var(--w,1920px)*.225);min-height:112px;padding:31px 17px 17px;border:1px solid #ce9048;border-radius:4px;
+    background:linear-gradient(135deg,#5a211aed,#2a100df4 72%),linear-gradient(#f2c87920,transparent);box-shadow:inset 0 0 0 2px #170907,0 10px 24px #000b;backdrop-filter:blur(8px);
+  }
+  #app.travel-chart .hv-story::before{display:block;content:'VOYAGE CONDITIONS';left:15px;right:15px;top:9px;height:auto;background:none;color:#e7bc75;font:600 14px var(--special,Georgia,serif);letter-spacing:.16em}
+  #app.travel-chart .hv-speaker{position:absolute;left:50%;top:-42px;transform:translateX(-50%);margin:0;white-space:nowrap}
+  #app.travel-chart .hv-caption{display:none}
+  #app.travel-chart .hv-details{position:relative;z-index:1}
+  #app.travel-chart .hv-story .facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin:0;padding:0;border:0}
+  #app.travel-chart .hv-story .facts span{min-width:0;padding:0 11px;border-inline-start:1px solid #d7a1585c}
+  #app.travel-chart .hv-story .facts span:first-child{padding-left:0;border:0}
+  #app.travel-chart .hv-story .facts span:last-child{padding-right:0}
+  #app.travel-chart .hv-story .facts small{display:block;min-height:32px;color:#d4b992;font-size:13px;line-height:1.15;text-transform:uppercase;letter-spacing:.06em}
+  #app.travel-chart .hv-story .facts b{display:block;margin-top:7px;color:#fff0cc;font:600 22px/1.05 var(--serif,Georgia,serif);overflow-wrap:anywhere}
+  #app.travel-chart .hv-map-note{display:none}
+  #app.travel-chart .hv-fleet-label{padding:7px 14px;border-color:#815022;background:linear-gradient(#ffe5af,#cf9b50);box-shadow:inset 0 0 0 1px #fff0c4,0 5px 12px #061613b8;font-size:20px}
+  #app.travel-chart .hv-destination-label{padding:6px 13px;background:#ffe7b5;border-color:#a46b2c;box-shadow:0 4px 10px #0715119c;font-size:20px;font-weight:700}
+  #app.travel-chart #hv-route .course{stroke:#ffd66f;stroke-width:3.2;opacity:.95;filter:drop-shadow(0 1px 2px #142720)}
+  #app.travel-chart #hv-route .course-travelled{stroke:#ffe398;stroke-width:4;filter:drop-shadow(0 0 4px #f0b641b8)}
+}
+
+@media (max-aspect-ratio:3/2){
+  #app.has-campaign-key{--key-height:72px}
+  #app .hv-campaign-caption{min-height:60px;gap:4px 12px;font-size:15px}
+  .hv-table .hv-context::before,.hv-table .hv-context::after{display:none}
+  .hv-table .hv-context{left:24px;right:24px;padding-inline:15px;font-size:17px}
+  #hv-location{font-size:19px}
+  .hv-table .hv-ledger{left:24px;right:24px}
+  .hv-ledger .house{font-size:23px}
+  .hv-ledger .worth{font-size:20px}
+}
+
+@media (max-width:600px){
+  #app .hv-controls{left:32px;right:32px;justify-content:center;flex-wrap:wrap;row-gap:2px;bottom:97px}
+}
+
+#app[data-scene=voyage]{
+  --voyage-gold:color-mix(in srgb,var(--deck-brass) 70%,#fff3cf);
+  background:var(--deck-night);
+}
+#app[data-scene=voyage] :is(.hv-context,.hv-ledger,.hv-speaker){
+  color:var(--deck-ivory);border-color:var(--deck-brass);
+  background:linear-gradient(var(--deck-lacquer),var(--deck-night));
+}
+#app[data-scene=voyage] :is(#hv-location,.hv-ledger .house,.hv-speaker,.hv-fleet-label strong,.hv-destination-label,.port-name){font-family:var(--serif)}
+#app[data-scene=voyage] :is(#hv-date,#hv-phase,.hv-voyage-narrator,.facts small){font-family:var(--special);color:var(--voyage-gold)}
+#app[data-scene=voyage] :is(.hv-ledger .worth,.facts b,.hv-controls button){font-family:var(--sans)}
+#app[data-scene=voyage] .painted-chart .port .label-bg{fill:var(--deck-ivory);stroke:var(--deck-brass)}
+#app[data-scene=voyage] .painted-chart .port .port-name{fill:var(--deck-night)}
+#app[data-scene=voyage] :is(.hv-fleet-label,.hv-destination-label){
+  color:var(--deck-night);border-color:var(--deck-brass);border-radius:var(--radius);
+  background:linear-gradient(var(--deck-ivory),var(--voyage-gold));
+}
+#app[data-scene=voyage] #hv-route .course{stroke:var(--voyage-gold);stroke-width:2.8;stroke-dasharray:6 5}
+#app[data-scene=voyage] #hv-route .course-travelled{stroke:var(--voyage-gold);stroke-width:3.8}
+#app[data-scene=voyage] .course-arrows{fill:var(--voyage-gold);stroke:var(--deck-night);stroke-width:1;paint-order:stroke}
+#app[data-scene=voyage] .profile-wake{stroke:var(--deck-ivory);stroke-width:2;opacity:.9}
+#app[data-scene=voyage] .hv-caption{display:block}
+#app[data-scene=voyage] .hv-story blockquote{font:400 20px/1.3 var(--sans);color:var(--deck-ivory)}
+#app[data-scene=voyage] .hv-voyage-narrator{margin:3px 0 0;font-size:14px;text-align:right}
+
+@media (min-aspect-ratio:151/100){
+  #app[data-scene=voyage]{--portrait-rail:calc(var(--w)*.224)}
+  #app[data-scene=voyage] .hv-context{top:16px;height:48px;gap:16px;padding-left:calc(var(--portrait-rail) - 20px)}
+  #app[data-scene=voyage] #hv-location{order:-1;flex:none}
+  #app[data-scene=voyage] #hv-phase{margin-left:auto}
+  #app[data-scene=voyage] .hv-board{
+    left:var(--portrait-rail);right:24px;top:76px;width:auto;height:calc(var(--h) - 176px);transition:none;
+  }
+  #app[data-scene=voyage] .hv-board-edge{
+    padding:10px;border-color:var(--voyage-gold);
+    background:linear-gradient(135deg,var(--voyage-gold),var(--deck-leather),var(--deck-brass),var(--deck-leather));
+  }
+  #app[data-scene=voyage] #hv-persona{
+    left:17px;top:76px;width:calc(var(--portrait-rail) - 17px);height:calc(var(--h) - 176px);
+    border-color:var(--deck-brass);background:var(--deck-lacquer);transition:none;
+  }
+  #app[data-scene=voyage] #hv-persona .figure{margin:0;object-position:center top}
+  #app[data-scene=voyage] .hv-story{
+    left:25px;bottom:108px;width:calc(var(--portrait-rail) - 39px);min-height:0;padding:12px 14px;
+    border-color:var(--deck-brass);border-radius:var(--radius);
+    background:linear-gradient(transparent,color-mix(in srgb,var(--deck-night) 93%,transparent) 24%);
+  }
+  #app[data-scene=voyage] .hv-story::before{display:none}
+  #app[data-scene=voyage] .hv-speaker{position:static;transform:none;margin:0 auto 8px;white-space:normal;padding:4px 10px}
+  #app[data-scene=voyage] .hv-story .facts{margin-top:8px;padding-top:6px;border-top:1px solid var(--deck-brass)}
+  #app[data-scene=voyage] .hv-story .facts small{min-height:0;font-size:14px;letter-spacing:0}
+  #app[data-scene=voyage] .hv-story .facts b{margin-top:3px;font-size:17px;color:var(--deck-ivory)}
+  #app[data-scene=voyage] .hv-ledger{padding-right:660px}
+  #app[data-scene=voyage] .hv-controls{bottom:37px;background:var(--deck-night);border-color:var(--deck-brass)}
+}

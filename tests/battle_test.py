@@ -229,9 +229,10 @@ def test_protection_running_out_is_warned():
     p["protect"] = engine.R["liyuen"]["renew_at"] + 1
     p["log"] = []
     sail(g, present=["p1"])
-    warn = engine.tx("l.protect_low", months=p["protect"], s="" if p["protect"] == 1 else "s",
-                     home=PORTS[engine.home_of(p)]["name"])
-    assert p["protect"] == engine.R["liyuen"]["renew_at"] and warn in p["log"], p["log"]
+    # The warning is drawn from the l.protect_low bank (single_text.py), so match its plain receipt.
+    head = "Your arrangement with {} runs out in {} month{}.".format(
+        engine.TOKENS["pirate"], p["protect"], "" if p["protect"] == 1 else "s")
+    assert p["protect"] == engine.R["liyuen"]["renew_at"] and any(head in line for line in p["log"]), p["log"]
 
 
 def test_retreat():

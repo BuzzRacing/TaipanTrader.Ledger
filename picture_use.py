@@ -5,7 +5,8 @@ question "which picture has been used the most?" has an answer.
 
   record(path)   called by server.py for every GET of an image or clip
   looking(ref)   True when an Admin page asked for it: that is you looking, not the game showing it
-  report(n)      the busiest pictures, most used first, with what the Media Library knows of each
+  report(n)      the busiest pictures, most used first, with what the Media Library knows of each;
+                 unseen=True adds the library items never fetched (n = 0)
   python picture_use.py [N]    prints the report (reads journal/picture_use.json)
 
 Counts live in journal/picture_use.json: {"since": <epoch>, "files": {url: {"n": count, "first": t, "last": t}}}.
@@ -111,10 +112,12 @@ def _library():
         return {}
 
 
-def report(n=20):
+def report(n=20, unseen=False):
     """The n most-fetched pictures and clips (n <= 0: all of them):
-    [{url, n, first, last, type, id, added, poster, title, kind, subject, roles, nsfw}].
-    id is the Media Library item ("" when the file is not in the library); poster is the picture a clip was made from."""
+    [{url, n, first, last, type, id, added, poster, title, kind, subject, roles, tags, nsfw, enabled, reviewed}].
+    id is the Media Library item ("" when the file is not in the library); poster is the picture a clip was made from.
+    unseen adds, after the counted ones, every library item with no fetches (n, first and last all 0);
+    total and distinct still describe the counted files only."""
     with _lock:
         d = _load()
         rows = sorted(d["files"].items(), key=lambda kv: -kv[1]["n"])
@@ -124,6 +127,9 @@ def report(n=20):
     if int(n) > 0:
         rows = rows[:int(n)]
     lib = _library()
+    if unseen:
+        counted = {url for url, _ in rows}
+        rows += [(url, {"n": 0, "first": 0, "last": 0}) for url in lib if url not in counted and counts_path(url)]
     by_id = {i.get("id"): i for i in lib.values()}
     out = []
     for url, e in rows:
@@ -133,7 +139,8 @@ def report(n=20):
                     "type": "video" if video else "image", "id": it.get("id", ""), "added": it.get("added", ""),
                     "poster": by_id.get(it.get("from_item"), {}).get("url", "") if video else "",
                     "title": it.get("title", ""), "kind": it.get("kind", ""), "subject": it.get("subject", ""),
-                    "roles": it.get("roles", []), "nsfw": bool(it.get("nsfw"))})
+                    "roles": it.get("roles", []), "tags": it.get("tags", []), "nsfw": bool(it.get("nsfw")),
+                    "enabled": bool(it.get("enabled", True)), "reviewed": bool(it.get("reviewed", True))})
     return {"since": since, "total": total, "distinct": distinct, "top": out}
 
 

@@ -62,6 +62,7 @@ const Standing = (() => {
   const portName = k => (D.ports && D.ports[k] && D.ports[k].name) || k;
   const tl = (key, fb, vars) => (T[key] == null ? esc(t(fb, vars)) : te(key, vars));
   const castOf = cid => (typeof VS !== "undefined" && VS && VS.cast && VS.cast[cid]) || {};
+  const mayorOf = port => (castOf("mayor_" + port).name ? castOf("mayor_" + port) : castOf("mayor"));
   const heat = i => (typeof standingHeat === "function" ? standingHeat(i) : "var(--deck-brass)");
   const bandWord = i => te("stat.standing_" + BANDS[i]);
 
@@ -94,7 +95,7 @@ const Standing = (() => {
       || Media.pickFace(tagged("mayor"), "mayor")
       || Media.choose("port", port, "mayor", { strict: true, slot: "band" });
     if (pick) return pick;
-    const portrait = castOf("mayor").portrait;
+    const portrait = mayorOf(port).portrait;
     return portrait ? { t: "image", u: portrait, id: "cast-portrait" } : null;
   }
 
@@ -121,7 +122,7 @@ const Standing = (() => {
     const rose = m.to > m.from, port = portName(m.port), band = BANDS[m.to];
     const art = mayorArt(m.port, rose, m.to);
     const mayorLabel = te("fleet.promotion_mayor", { port });
-    const who = castOf("mayor");
+    const who = mayorOf(m.port);
     screen = document.createElement("div");
     screen.id = "standing-screen";
     screen.className = "st-screen " + (rose ? "rose" : "fell") + " to-" + band + (art ? "" : " nopic");

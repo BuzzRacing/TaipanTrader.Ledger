@@ -9,7 +9,10 @@
   // open: the cell being read, {group, subject, col}. waiving: the gap (its role) whose note is being written.
   const st = { data: null, err: "", loading: false, at: 0, all: false, open: null, waiving: "", busy: false, note: "" };
   const e = s => esc(s);
-  const here = () => section === "coverage";
+  const here = () => section === "coverage" && tab() === "matrix";
+  const tab = () => subtab === "art" ? "art" : "matrix";
+  const folders = () => [["coverage", "matrix", "What is missing"], ["coverage/art", "art", "Art gaps"]].map(([to, id, label]) =>
+    `<a href="#${to}" data-vtab="${to}" class="ftab${tab() === id ? " on" : ""}">${label}</a>`).join("");
   const WORD = { critical: "Critical", optional: "Optional", ok: "Covered", na: "Not needed" };
   const ART = ["required", "clean", "adult"];
   const FIX = { voice: ["voices", "Open the Voice Library"], clips: ["clips", "Open Clips"], wording: ["banks", "Open Dialogue Banks"] };
@@ -84,9 +87,11 @@
   }
 
   function render() {
+    if (tab() === "art") return head("Content Coverage", "Pictures each recipe still asks for. Queueing paints them on the AI farm.",
+      `<button type="button" data-na-refresh="1">Check again</button>`, { tabs: folders() }) + SeaTraderAttention.gapsHtml();
     const busy = st.loading;
     const top = head("Content Coverage", "Every port, persona and event against what it needs. Gaps are counted, not pictured.",
-      `<button type="button" data-cc-refresh="1"${busy ? " disabled" : ""}>${busy ? "Checking…" : "Check again"}</button>`, "identity");
+      `<button type="button" data-cc-refresh="1"${busy ? " disabled" : ""}>${busy ? "Checking…" : "Check again"}</button>`, { tabs: folders() });
     if (!st.data) return top + `<section class="card">${st.err ? `<p class="cc-err">${e(st.err)}</p>` : '<p class="muted">Running the audit…</p>'}</section>`;
     const t = st.data.totals;
     const stray = st.data.unclassified.length ? `<section class="card errors"><h2>Roles the audit does not know yet</h2>
@@ -156,8 +161,8 @@
   });
 
   window.SeaTraderCoverage = {
-    render,
+    render, tab,
     // admin.js calls enter() on every draw of this section: the audit runs on arriving, then only when asked.
-    enter() { if (!st.data && !st.loading && !st.err) load(); },
+    enter() { if (tab() === "art") SeaTraderAttention.enter(); else if (!st.data && !st.loading && !st.err) load(); },
   };
 })();

@@ -207,14 +207,16 @@ def test_warehouse_robbery():
     keep = b["whrob_chance"], b["mug_chance"]
     b["whrob_chance"], b["mug_chance"] = 1.0, 0.0
     try:
-        news = []
+        news, before = [], len(p["log"])
         game._rob_warehouses(p, news, b, game.rng)
     finally:
         b["whrob_chance"], b["mug_chance"] = keep
     tea, silk = p["depots"]["shanghai"]["goods"].get("tea", 0), p["wh"].get("silk", 0)
     assert 400 * (1 - b["whrob_max"]) - 1 <= tea < 400 and 200 * (1 - b["whrob_max"]) - 1 <= silk < 200
     assert len(news) == 2 and any("Shanghai" in n for n in news)
-    assert sum("warehouse" in line for line in p["log"]) >= 2
+    # Magpie's own lines (l.wh_robbed.N) say "godown" or "stock", so look for one new line per port robbed.
+    new = p["log"][before:]
+    assert any("Shanghai" in line for line in new) and any("Hong Kong" in line for line in new), new
     assert p["books"]["cur"]["wh_robbed"] < 0
 
 

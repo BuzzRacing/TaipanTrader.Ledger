@@ -27,7 +27,7 @@ def test_commission_on_return_and_acknowledgment_survives_reload(captain_game, m
     pid = captain["id"]
     captain["port"] = "shanghai"
     starting_rank = captain["rank_id"]
-    captain["cash"] = 240000
+    captain["cash"] = 12_000_000
     game.act(pid, {"type": "unsail"})
     away = game.view(pid)["me"]
     assert away["rank_id"] == starting_rank
@@ -59,26 +59,26 @@ def test_commission_on_return_and_acknowledgment_survives_reload(captain_game, m
 def test_recheck_after_arrival_settlement(captain_game):
     game, captain = captain_game
     pid = captain["id"]
-    captain["cash"] = 240000
+    captain["cash"] = 12_000_000
     captain["customs"] = {"port": captain["home"], "status": "verdict"}
     game.act(pid, {"type": "unsail"})
     assert not captain.get("promotions")
 
-    captain["cash"] = 55000
+    captain["cash"] = 3_000_000
     game.act(pid, {"type": "customs_done"})
     assert game.view(pid)["me"]["promotion"]["rank_id"] == "merchant"
 
 
 def test_commission_keeps_award_figures_when_captain_changes(captain_game):
     game, captain = captain_game
-    captain["cash"] = 55000
+    captain["cash"] = 3_000_000
     game._check_promotions()
     award = copy.deepcopy(captain["promotions"][0])
     assert award["record"]["worth"] == int(game.worth(captain))
     assert award["record"]["ships"] == len(captain["ships"])
     assert award["record"]["next"]["id"] == "senior_merchant"
     assert award["record"]["ranks"][3]["id"] == "merchant"
-    captain["cash"] = 2000000
+    captain["cash"] = 10 ** 11                   # past Hong Master, the top of the ladder, in a game of any length
     captain["name"] = "Changed name"
     game.s["turn"] += 3
     game._check_promotions()
@@ -91,7 +91,7 @@ def test_a_rank_passed_while_away_is_still_awarded_without_ceremony(captain_game
     game, captain = captain_game
     events = []
     game.on_event = events.append
-    captain["cash"] = 240000                    # Clerk's worth has passed Trader and Merchant: Senior Merchant
+    captain["cash"] = 12_000_000               # Clerk's worth has passed Trader and Merchant: Senior Merchant
     game._check_promotions()
     assert captain["rank_id"] == "senior_merchant"
     assert [a["rank_id"] for a in captain["promotions"]] == ["senior_merchant"]      # one ceremony, the highest
@@ -142,14 +142,14 @@ def test_rank_styles_and_portrait_roles_cover_every_commission():
     for rank in config.defaults()["ranks"][1:]:
         assert rank["id"] in styles
         assert "mayor_" + rank["id"] in roles
-    assert len({tuple(styles[r][k] for k in ("tone", "paper", "metal")) for r in styles if r != "debtor"}) == 6
+    assert len({tuple(styles[r][k] for k in ("tone", "paper", "metal")) for r in styles if r != "debtor"}) == len(styles) - 1     # every rank its own look
 
 
 def test_server_adds_only_the_captains_award_history_without_mutating_save(captain_game, monkeypatch):
     import server
 
     game, captain = captain_game
-    captain["cash"] = 55000
+    captain["cash"] = 3_000_000
     game._check_promotions()
     original = copy.deepcopy(captain["promotions"][0])
     history = {"voyages": 3, "ports": 2, "won": 0, "best": None}
@@ -165,3 +165,19 @@ def test_server_adds_only_the_captains_award_history_without_mutating_save(capta
     assert view["me"]["promotion"]["achievements"] == history
     assert calls == [(game.s["game_id"], captain["id"], original["id"])]
     assert captain["promotions"][0] == original
+
+
+def test_the_final_bell_awards_the_rank_earned_away_from_home(captain_game):
+    game, captain = captain_game
+    events = []
+    game.on_event = events.append
+    captain["port"] = "shanghai"
+    captain["cash"] = 12_000_000
+    game._finish()
+    assert captain["rank_id"] == "senior_merchant"
+    assert captain["promotions"][-1]["port"] == captain["home"]
+    over = next(e for e in events if e["type"] == "game_over")
+    assert over["standings"][0]["rank"] == "Senior Merchant"
+    award = captain["promotions"][-1]
+    game.act(captain["id"], {"type": "promotion_ack", "id": award["id"]})
+    assert game.view(captain["id"])["me"]["promotion"] is None

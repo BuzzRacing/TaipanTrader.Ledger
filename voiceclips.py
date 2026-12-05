@@ -148,7 +148,7 @@ def _key_of(patterns, said):
 def _speakers(cfg):
     """voice id -> [character ids] for characters that have a voice."""
     by = {}
-    for cid, c in cfg["characters"].items():
+    for cid, c in cast.everyone(cfg).items():
         vid = (c.get("voice_id") or "").strip()
         if vid:
             by.setdefault(vid, []).append(cid)
@@ -176,7 +176,7 @@ def _reads(key):
 
 
 def _params_for(cfg, cid, said):
-    ch = cfg["characters"].get(cid) or {}
+    ch = cast.character(cfg, cid) or {}
     return voice._params(said, ch, cfg["voice"])
 
 
@@ -202,7 +202,7 @@ def view(cfg, text):
     store = load()
     rows = index_rows()
     pats = _patterns(cfg, text)
-    chars = cfg["characters"]
+    chars = cast.everyone(cfg)
     by_voice = _speakers(cfg)
     groups = cast.SPOKEN_GROUPS
     clips, covered_keys = [], set()
@@ -436,7 +436,7 @@ def record(cfg, text, cid="", key=""):
             tokens = bool(re.search(r"\{\w+\}", cast.spoken_template(cfg, text, k)))
             kind = "now"
         owner = _owner(cfg, k, old, _speakers(cfg)) if k else ""
-        if old.get("who") in cfg["characters"]:
+        if cast.character(cfg, old.get("who")):
             owner = old["who"]
         if not owner:
             by = _speakers(cfg).get(old.get("voice_id") or "", [])

@@ -52,7 +52,7 @@ class _Sheets(Mapping):
 
 # who is the identity with the adult anchor still to fill in. Every wardrobe name holds the clean wording.
 LOOKS = _Sheets(lambda s: dict(
-    who="{adult} " + "{} (age {}), {}".format(s["heritage"], s["age"], s["home"]),
+    who="{adult} " + "{} (age {}), {}".format(s["heritage"], s["age"], ", ".join(filter(None, (s["home"], s.get("expression"))))),
     sultry=s["clean"], sultry_v1=s["clean"], boudoir=s["clean"], topless=s["clean"],
     nude=s["clean"], clean=s["clean"], light=s["light"], pose=s.get("pose", ""), motion=s["motion"]))
 MASTER = _Sheets(lambda s: s["wide"])
@@ -91,7 +91,7 @@ def build_master(key, tier="clean", mood=None, saved=None):
 
 def motion(key):
     """The Wan 2.2 movement line for the picture (movement only; the look comes from the picture)."""
-    return ps.SHEETS[key]["motion"]
+    return ps.movement(key)
 
 
 def main():

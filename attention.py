@@ -43,8 +43,13 @@ def _pic(subjects, it):
             "img": it["url"] if it["type"] == "image" and media._exists(it["url"]) else ""}
 
 
+def _live(cfg):
+    """The library without held pictures (media.HELD): nothing about them ever needs you."""
+    return [i for i in media.load(cfg)["items"] if not media.is_held(i)]
+
+
 def _pictures(cfg):
-    items = media.load(cfg)["items"]
+    items = _live(cfg)
     subjects = media.subjects(cfg)
     rows = []
     newest = sorted(items, key=lambda i: str(i.get("added") or ""), reverse=True)
@@ -92,7 +97,7 @@ def _pictures(cfg):
 def _use(cfg):
     """Rows from the picture counter (picture_use.py, the /pictures page)."""
     report = picture_use.report(0)
-    items = media.load(cfg)["items"]
+    items = _live(cfg)
     subjects = media.subjects(cfg)
     rows = []
 
@@ -181,7 +186,7 @@ def _dialogue(cfg):
 
 def _queue(cfg):
     subjects = media.subjects(cfg)
-    jobs = media.JOBS.list()
+    jobs = [j for j in media.JOBS.list() if not media.is_held(j)]
     rows = []
     failed = [j for j in jobs if media.is_failed(j)]
     if failed:

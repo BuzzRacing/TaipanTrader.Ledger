@@ -24,7 +24,7 @@ Sets (the .bat that runs each is in brackets):
     seafights     a second angle on every sea-battle moment, and the flagship  [Queue_Battle_Second_Set.bat]
     table         top-down ships, the player-mat fabric and the Table host     [Queue_Table_Pictures.bat]
     ports         each port's arrival, night and board pictures                [Queue_Port_Pictures.bat]
-    portpeople    each port's market keeper, ship master, Mayor and officer    [Queue_Port_Persona_Fill.bat]
+    portpeople    each port's market keeper, ship master, Mayor and tax lady   [Queue_Port_Persona_Fill.bat]
     promotions    the Mayor congratulating a captain, in every port            [Queue_Mayor_Promotion_Pairs.bat]
     fleet         every ship class under sail and in battle                    [Queue_Fleet_Pictures.bat]
     scenes        the background behind every game moment (storm, market...)   [Queue_Scene_Pictures.bat]
@@ -73,6 +73,7 @@ sys.path.insert(0, ROOT)
 sys.path.insert(0, HERE)
 import cast  # noqa: E402
 import persona_prompts_v2 as pp  # noqa: E402
+import port_faces  # noqa: E402
 import theme_guard  # noqa: E402
 
 SERVER = "http://taipantrader.ledger"
@@ -649,6 +650,7 @@ class World:
             self.online = False
         if not self.online:
             self.kinds, self.aspects = {}, {}
+            port_faces.clean(self.cfg)
         self.cast = self.cfg.get("characters") or {k: dict(v) for k, v in cast.CHARACTERS.items()}
         self.ports = [p for p in (self.cfg.get("ports") or PORTS) if p in PORTS]
 
@@ -822,13 +824,12 @@ def s_certificate(w, a):
         name, view = PORTS[p]
         out.append(job("backdrop " + p, "port", p, ["night"], "A wide painted harbour view of " + view + CERT_TAIL,
                        "16:9", a.count or 1, "tp-cert-backdrop", "certificate, wallpaper, master-shot, cert-backdrop"))
-        if "mayor" in w.cast:
-            scene = ("standing at the great window of the harbour office at dusk, seen from the knees up, the whole port "
-                     "of {} and its fleet glittering far below, a sealed certificate of the voyage with a red wax seal "
-                     "held in one hand, the gold chain of office worn over a dignified formal gown, a proud warm smile"
-                     .format(name))
-            out.append(job("mayor " + p, "port", p, ["mayor"], FRAME["left"] + wide(w, "mayor", scene), "16:9",
-                           a.count or 1, "tp-cert-left", "certificate, wallpaper, master-shot, cert-left"))
+        scene = ("standing at the great window of the harbour office at dusk, seen from the knees up, the whole port "
+                 "of {} and its fleet glittering far below, a sealed certificate of the voyage with a red wax seal "
+                 "held in one hand, a gold chain of office, a proud warm smile".format(name))
+        out.append(job("mayor " + p, "port", p, ["mayor"],
+                       FRAME["left"] + port_faces.compose(face_of(w, p, "mayor"), name, scene, wide=True), "16:9",
+                       a.count or 1, "tp-face-cert-left", "certificate, wallpaper, master-shot, cert-left"))
     who = keys(w, a, CERT_STORY + ["officer_" + p for p in ports(w, a)])
     for k in who:
         out.append(job(k + " certificate", "persona", k, ["wallpaper"], FRAME["right"] + wide(w, k), "16:9",
@@ -928,31 +929,33 @@ def s_ports(w, a):
     return out
 
 
-PORT_PEOPLE = {
-    "keeper": ("comprador", "checking the weight of tea on brass scales in a busy trading stall"),
-    "shipmaster": ("shipwright", "inspecting a timber hull on the slipway, with rope and rigging close by"),
-    "mayor": ("mayor", "reviewing the port accounts with a quill and an open ledger"),
-    "taxlady": (None, "reviewing an open ledger at the customs desk"),
-}
+# What the port's own people (port_faces.py) are doing: "" is the scene written on their card.
+PORT_PEOPLE = {"keeper": "", "shipmaster": "", "mayor": "", "taxlady": ""}
+
+
+def face_of(w, port, role):
+    face = ((w.cfg.get("port_faces") or {}).get(port) or {}).get(role) or {}
+    if "name" not in face:
+        raise SystemExit("The game at {} has no port profiles yet. Run Deploy_To_Pi.bat first, then run this again. "
+                         "Nothing was queued.".format(w.server))
+    return face
 
 
 def s_portpeople(w, a, roles=None):
     out = []
     for p in ports(w, a):
         name = PORTS[p][0]
-        for role, (who, action) in (roles or PORT_PEOPLE).items():
-            key = who or (w.cfg.get("ports") or {}).get(p, {}).get("officer") or "officer_" + p
-            if key not in w.cast:
-                continue
-            out.append(job("{} {} ({})".format(p, role, key), "port", p, [role],
-                           person(w, key, action + ", in " + name + " in 1860"), "3:4", a.count or 1,
-                           "tp-people-" + role, "port-people"))
+        for role, action in (roles or PORT_PEOPLE).items():
+            face = face_of(w, p, "mayor" if role.startswith("mayor_") else role)
+            out.append(job("{} {} ({})".format(p, role, face["name"]), "port", p, [role],
+                           port_faces.compose(face, name, action), "3:4", a.count or 1, "tp-face-" + role,
+                           "port-people, " + port_faces.TAG))
     return out
 
 
 def s_promotions(w, a):
-    return s_portpeople(w, a, {"mayor_congrats": ("mayor", "congratulating a captain on a hard-won promotion, both "
-                                                  "hands open in welcome beside a sealed letter of commission")})
+    return s_portpeople(w, a, {"mayor_congrats": "congratulating a captain on a hard-won promotion, both hands open in "
+                                                 "welcome beside a sealed letter of commission"})
 
 
 def s_fleet(w, a):
@@ -1101,8 +1104,8 @@ def s_chronicle(w, a):
 
 
 def s_commission(w, a):
-    return s_portpeople(w, a, {"mayor_ask": ("mayor", "earnestly asking a captain for help across a lacquered desk, "
-                                                      "both hands resting on a sealed commission with a red ribbon")})
+    return s_portpeople(w, a, {"mayor_ask": "earnestly asking a captain for help across a lacquered desk, both hands "
+                                            "resting on a sealed commission with a red ribbon"})
 
 
 def s_rot(w, a):

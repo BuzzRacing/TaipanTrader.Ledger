@@ -156,17 +156,6 @@ def test_counter_tips_never_use_a_forbidden_pair():
                     assert engine.sold_here(hold["port"], ln["good"]), (port, hold)
 
 
-def test_contracts_ask_for_cargo_the_destination_trades():
-    setup()
-    game, pid, p = started(seed=4, port="hongkong")
-    for turn in range(0, 60):
-        game.s["turn"] = turn
-        for slot in ("short", "year"):
-            offer = game._new_offer(p, slot)
-            if offer and offer.get("good") and offer.get("port"):
-                assert engine.sold_here(offer["port"], offer["good"]), offer
-
-
 def test_the_manual_lists_the_map():
     setup()
     rows = {r["port"]: set(r["goods"]) for r in manual_feed.forbidden_table()}

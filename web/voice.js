@@ -16,6 +16,9 @@ const Voice = (() => {
   const GAP_MS = 260;           // pause between lines
   const RENEW_MS = 2000;        // "still talking" to the server while a line plays
   const STALL_MS = 15000;       // no progress for this long: give the line up
+  // A clip is paid for when it is first fetched, not when it plays (29 Nov 2026): the next line is fetched only this
+  // close to the end of the current one, so a log closed or a receipt replaced mid-line costs nothing.
+  const AHEAD_S = 3;
   // Brief dialogue (Options > This screen, 20 Nov 2026): of each batch of aloud lines, only the first few are read; the
   // rest stay on screen as text. Receipts and confirmations (group "msg") stay silent. Battles, the jail, promotions and
   // greetings that open a desk are read in full.
@@ -24,6 +27,7 @@ const Voice = (() => {
   const SID = "s" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
   const tableScreen = document.body.classList.contains("harbor-view");
   let leading = true;
+  const peek = /[?&]peek=1\b/.test(location.search);      // a miniature on the Signal Tower: silent
 
   const brief = () => store(KEY_BRIEF) === "1";
   let cast = {}, enabled = false, muted = store("seatrader_mute") === "1";
@@ -64,11 +68,12 @@ const Voice = (() => {
     muteBtn.setAttribute("aria-label", off ? (mixed ? "Sound off" : "Voices off") : (mixed ? "Sound on" : "Voices on"));
   }
   function show(item) {
-    const c = cast[item.c];
+    const who = item.v || item.c;          // item.v: the port's own woman whose voice reads the line
+    const c = cast[who];
     if (!c) { speaking.hidden = true; return; }
     speaking.style.setProperty("--who", c.color || "#b08a2e");
     // A picture (or clip) from the Media Library, picked fresh for every line; else the profile picture.
-    const lib = typeof Media !== "undefined" ? Media.speaker(item.c, "sp-art", item.m) : "";
+    const lib = typeof Media !== "undefined" ? Media.speaker(who, "sp-art", item.m) : "";
     const prof = typeof Media !== "undefined" ? Media.fallback(c, "sp-art") : (c.portrait ? `<img class="sp-art" src="${esc(c.portrait)}" alt="">` : "");
     const art = lib || prof || `<i>${esc(monogram(c.name))}</i>`;
     const card = typeof Media !== "undefined" && Media.options().speaker_card !== "badge" && (lib || prof);
@@ -85,6 +90,7 @@ const Voice = (() => {
 
   /* ---- the turn, shared with the other screens through the server ---- */
   async function floor(op, item) {
+    if (peek) return { granted: false };
     if (!floorOk && Date.now() < floorRetryAt) return { granted: true };
     const body = { id: SID, op, role: tableScreen ? "table" : "player" };
     if (op === "table") body.channels = leading && typeof SeaAudio !== "undefined" && SeaAudio.running()
@@ -104,7 +110,7 @@ const Voice = (() => {
   function freeFloor() { holding = false; floor("free"); if (mixed) SeaAudio.duck("voice", false); }
   function clipId(u) { const m = /\/voice\/([^/?#]+)\.mp3/.exec(String(u || "")); return m ? m[1] : String(u || ""); }
   window.addEventListener("pagehide", () => {
-    if (!navigator.sendBeacon) return;
+    if (!navigator.sendBeacon || peek) return;
     try { navigator.sendBeacon("/api/voice/floor", JSON.stringify({ id: SID, op: "free" })); } catch (e) { /* closing anyway */ }
     if (tableScreen) navigator.sendBeacon("/api/voice/floor", JSON.stringify({ id: SID, op: "leave_table", role: "table" }));
   });
@@ -150,11 +156,12 @@ const Voice = (() => {
     player.src = item.u;
     show(item);
     onChange(item);
-    if (next()) fetch(next().u).catch(() => {});     // have the next line ready
     cur.renew = setInterval(() => floor("renew"), RENEW_MS);
     cur.watch = setInterval(() => {
       if (!cur || cur.n !== n) return;
-      const t = player.currentTime || 0;
+      const t = player.currentTime || 0, left = (player.duration || Infinity) - t;
+      const ahead = next();
+      if (ahead && left <= AHEAD_S && cur.fetched !== ahead.u) { cur.fetched = ahead.u; fetch(ahead.u).catch(() => {}); }
       if (t !== cur.pos) { cur.pos = t; cur.moved = Date.now(); return; }
       if (!player.paused && Date.now() - cur.moved > STALL_MS) { player.pause(); finish(n); }
     }, 1000);
@@ -250,7 +257,7 @@ const Voice = (() => {
     /* Settings from /api/info. */
     setup(v) {
       v = v || {};
-      enabled = !!v.enabled;
+      enabled = !!v.enabled && !peek;
       cast = v.cast || {};
       if (!enabled) stop();
       drawMute();

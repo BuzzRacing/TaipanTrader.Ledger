@@ -11,6 +11,7 @@ sys.path.insert(0, ROOT)
 import banks         # noqa: E402
 import cast          # noqa: E402
 import config        # noqa: E402
+import mandarin_text  # noqa: E402
 import spice_text    # noqa: E402
 import strings       # noqa: E402
 import voice         # noqa: E402
@@ -29,7 +30,7 @@ def old_rows(stem):
 def test_banks_run_without_gaps():
     for stem in set(spice_text.STEMS.values()):
         new = sorted((k for k, s in spice_text.STEMS.items() if s == stem), key=lambda k: int(k.rsplit(".", 1)[1]))
-        rows = banks._stem_rows(stem)
+        rows = [k for k in banks._stem_rows(stem) if k not in mandarin_text.EN]   # added after the spice
         assert rows[-len(new):] == new, stem
         assert len(rows) <= banks.MAX_BANK, stem
 

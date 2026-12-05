@@ -189,6 +189,7 @@ class _House:
         self.dues = {"paid": 0, "count": 0, "owed": 0, "slipped": 0, "slip_saved": 0, "caught": 0}
         self.tips = []          # hot tips and price tips from the Registrar and the port officers
         self.promotions = []    # commissions from the Mayor
+        self.completed_contracts = {}
         self.loans = {"borrowed": 0, "repaid": 0, "deposited": 0, "withdrawn": 0}
         self.jail = {"arrests": 0, "months": 0, "drunk": 0, "spoiled_value": 0}
 
@@ -500,6 +501,9 @@ def _walk(events, ps, extra=None):
             continue
         if cat == "finance" and typ == "contract_done" and isinstance(e.get("contract"), dict):
             h.line("contracts", int(e["contract"].get("fee") or 0), h.home)
+            port = e["contract"].get("port")
+            if isinstance(port, str) and port in engine.PORTS:
+                h.completed_contracts[port] = h.completed_contracts.get(port, 0) + 1
             continue
         if cat == "market" and typ == "counter_tip":
             h.line("tips", -int(e.get("fee") or 0), e.get("port"))
@@ -1017,7 +1021,8 @@ def _house_summary(h, ps_row, prices_by_turn, reveal, goods, ports, months_total
         "markets": _markets(h, prices_by_turn, reveal, goods, ports),
         "takers": _takers(h), "desk": _desk_summary(h), "dues": dict(h.dues), "loans": dict(h.loans),
         "tips": _tips_scored(h, last["turn"] if last else 0), "windfalls": _windfalls_for(h, windfalls, reveal),
-        "promotions": h.promotions, "fleet": h.ships_now, "home": h.home, "jail": dict(h.jail),
+        "promotions": h.promotions, "completed_contracts": dict(h.completed_contracts),
+        "fleet": h.ships_now, "home": h.home, "jail": dict(h.jail),
         "books": books,
     }
 
@@ -1124,7 +1129,7 @@ def _voyage(gid, pid, running, meta, game):
         if reveal:
             r = _house_summary(houses[p["id"]], p, prices_by_turn, True, goods, ports, months_total)
             for k in ("trades", "markets", "legs", "heat_port_month", "rep", "tips", "windfalls", "desk", "takers",
-                      "books", "fleet"):
+                      "books", "fleet", "completed_contracts"):
                 r.pop(k, None)
             rivals.append(r)
         else:

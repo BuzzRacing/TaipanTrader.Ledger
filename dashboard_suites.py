@@ -239,10 +239,10 @@ def bank_slices(game, p):
     great house's bonus. The interests add up to engine.Game.bank_interest(p, extra=house_bank_bonus(p))."""
     extra = game.house_bank_bonus(p)
     left, low, out = max(0.0, float(p["bank"])), 0.0, []
-    for top, rate in game.bank_tiers():
+    for top, rate in game.bank_interest_tiers(extra):
         part = left if top is None else min(left, max(0.0, top - low))
-        out.append({"to": None if top is None else _int(top), "rate": round(max(0.0, rate + extra), 6),
-                    "amount": _int(part), "interest": part * max(0.0, rate + extra)})
+        out.append({"to": None if top is None else _int(top), "rate": round(max(0.0, rate), 6),
+                    "amount": _int(part), "interest": part * max(0.0, rate)})
         left -= part
         if top is not None:
             low = top

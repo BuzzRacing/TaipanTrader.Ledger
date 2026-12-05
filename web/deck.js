@@ -103,18 +103,24 @@ const Stage = (() => {
   el.id = "stage";
   el.innerHTML = `<div class="stg-layer stg-idle"></div><div class="stg-layer stg-talk"></div>
     <div class="stg-frame"></div>
-    <div class="stg-plate"><b></b><span></span><p class="stg-sub"></p></div>
+    <div class="stg-plate"><b></b><span></span><button type="button" class="stg-story" hidden></button><p class="stg-sub"></p></div>
     <em class="stg-wave" aria-hidden="true"><s></s><s></s><s></s><s></s><s></s></em>`;
   const idleLayer = el.querySelector(".stg-idle"), talkLayer = el.querySelector(".stg-talk");
   const nameEl = el.querySelector(".stg-plate b"), roleEl = el.querySelector(".stg-plate span");
-  const subEl = el.querySelector(".stg-sub");
+  const subEl = el.querySelector(".stg-sub"), storyEl = el.querySelector(".stg-story");
+  let storyOf = null;
+  storyEl.addEventListener("click", () => { if (storyOf) openPortCard(storyOf.port, storyOf.role); });
   let idleKey = "", idleInfo = { name: "", note: "" }, talking = false, hideTimer = null, cast = {};
 
   function monogram(name) {
     return String(name || "?").replace(/[“”"']/g, "").split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join("").toUpperCase();
   }
 
-  function plate(name, role, sub) {
+  /* person: {port, role} when the plate names a port's own person, whose story can then be opened. */
+  function plate(name, role, sub, person) {
+    storyOf = person || null;
+    storyEl.hidden = !storyOf;
+    if (storyOf) storyEl.textContent = t("stage.story");
     nameEl.textContent = name || "";
     roleEl.textContent = role || "";
     subEl.textContent = sub || "";
@@ -135,13 +141,13 @@ const Stage = (() => {
     },
     setCast(c) { cast = c || {}; },
     /* What to show between lines: the port the house is in. */
-    idle(port, html, name, note) {
+    idle(port, html, name, note, person) {
       if (port !== idleKey) {
         idleKey = port;
         idleLayer.innerHTML = html || "";
       }
-      idleInfo = { name, note };
-      if (!talking) plate(name, note, "");
+      idleInfo = { name, note, person };
+      if (!talking) plate(name, note, "", person);
     },
     /* item: a voice line {c, text, m} as it starts, or null when it ends. */
     talk(item) {
@@ -151,7 +157,7 @@ const Stage = (() => {
         hideTimer = setTimeout(() => {
           talking = false;
           el.classList.remove("talking");
-          plate(idleInfo.name, idleInfo.note, "");
+          plate(idleInfo.name, idleInfo.note, "", idleInfo.person);
           playAll(idleLayer);
           setTimeout(() => { if (!talking) talkLayer.querySelectorAll("video").forEach(v => v.pause()); }, 900);
         }, 900);
@@ -171,11 +177,13 @@ const Stage = (() => {
       }
       // A speaker can have a picture of her own in this port (stageFace in player.js: the Mayor, the Tax collector).
       const own = typeof stageFace === "function" ? stageFace(item.v || item.c) : "";
-      const lib = own || (typeof Media !== "undefined" ? Media.speaker(item.c, "stg-img", item.m) : "");
+      const lib = own || (typeof Media !== "undefined" ? Media.speaker(item.v || item.c, "stg-img", item.m) : "");
       talkLayer.innerHTML = lib || (c.portrait ? `<img class="stg-img" src="${esc(c.portrait)}" alt="">`
                                                : `<i class="stg-mono">${esc(monogram(c.name))}</i>`);
       el.style.setProperty("--who", c.color || "var(--deck-brass)");
-      plate(c.name, c.title, item.text || "");
+      // Over a port person's picture the plate names them, not the cast member whose voice reads.
+      const who = own && typeof stagePerson === "function" ? stagePerson(item.v || item.c) : null;
+      plate(who ? who[0] : c.name, who ? who[1] : c.title, item.text || "", who && who[2]);
       talking = true;
       el.classList.remove("talking");
       void el.offsetWidth;

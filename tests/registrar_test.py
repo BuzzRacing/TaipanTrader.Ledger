@@ -58,7 +58,8 @@ def test_she_meets_a_house_in_its_own_home_port():
         tip = v["tip"]
         assert tip and tip["port"] != home and tip["good"] in GOODS
         assert tip["price"] == int(round(game.s["prices"][tip["port"]][tip["good"]]))
-        assert p["tips"][tip["port"]][tip["good"]] == {"turn": game.s["turn"], "price": tip["price"]}
+        assert p["tips"][tip["port"]][tip["good"]] == {
+            "turn": game.s["turn"], "price": tip["price"], "origin": home, "route": tip["route"]}
         assert any(PORTS[tip["port"]]["name"] in line and GOODS[tip["good"]]["name"] in line for line in p["log"])
         assert game.view(p["id"])["me"]["tips"][tip["port"]][tip["good"]]["price"] == tip["price"]
 
@@ -86,24 +87,25 @@ def test_empty_hold_still_tipped():
     assert p["customs"]["tip"]
 
 
-def test_she_favours_cargo_held_and_ports_not_seen():
+def test_she_favours_profitable_held_cargo_and_stale_ports():
     setup()
     fresh = {k: {"turn": 0, "prices": {}} for k in PORTS if k not in ("singapore", "calcutta")}
-    for seed in range(25):
-        _, p = anchor(cargo=(("silk", 10),), known=fresh, seed=seed)
-        tip = p["customs"]["tip"]
-        assert tip["good"] == "silk" and tip["port"] == "calcutta", tip
+    game, p = anchor(cargo=(("silk", 10),), known=fresh)
+    p["tips"] = {}
+    game.s["prices"]["singapore"]["silk"] = 100
+    game.s["prices"]["calcutta"]["silk"] = 1500
+    game.s["prices"]["manila"]["silk"] = 3000
+    tip = game._registrar_tip(p)
+    assert (tip["good"], tip["port"], tip["route"]) == ("silk", "calcutta", "carry")
 
 
-def test_every_price_fresh_gives_the_oldest():
+def test_no_tip_when_every_destination_would_lose_money():
     setup(stale_months=6)
     game, p = anchor(cargo=(("silk", 10),))          # silk sells in every port (Manila forbids tea)
     game.s["turn"] = 10
-    p["known"] = {k: {"turn": 9, "prices": {}} for k in PORTS if k != "singapore"}
-    p["known"]["manila"]["turn"] = 7
-    p["tips"], p["log"] = {}, []
-    game._open_customs(p)
-    assert p["customs"]["tip"]["port"] == "manila"
+    for prices in game.s["prices"].values():
+        prices.update(dict.fromkeys(prices, 1))
+    assert game._registrar_tip(p) is None
 
 
 def test_switch_off_and_any_cargo():

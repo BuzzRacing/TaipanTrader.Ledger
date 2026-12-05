@@ -18,7 +18,12 @@ import jail_cast
 import jail_text
 import legend_cast
 import legend_text
+import mayor_cast
 import persona_sheet as _ps
+import port_faces
+import mandarin_text
+import receipt_ration
+import single_text
 import strings
 import table_chatter
 import robbery_text
@@ -413,12 +418,14 @@ _OFFICERS = {
 _OFFICERS.update(jail_cast.WARDENS)
 # The Legends (legend.py, 20 Nov 2026): the three storytellers and each Legend's own characters (legend_cast.py).
 _OFFICERS.update(legend_cast.TELLERS)
-# RETIRED (23 Nov 2026): the thirty extra port women (mayor_<port>, keeper_<port>, shipmaster_<port>) were a
-# second Mayor, Market keeper and Ship master on top of the shared Mayor, Lau Siu-wah and Tang Wai-lun, who
-# already speak for every port. They are no longer in the cast; config.validate drops them from a saved cast.
+# RETIRED (23 Nov 2026): the extra Market keepers and Ship masters (keeper_<port>, shipmaster_<port>). Lau
+# Siu-wah reads every trade and the Ship masters are on the Port faces cards; config.validate drops these from a
+# saved cast.
 _PORT_KEYS = ("hongkong", "shanghai", "nagasaki", "manila", "foochow", "saigon", "bangkok", "singapore",
               "batavia", "calcutta")
-RETIRED = tuple(_p + "_" + _k for _p in ("mayor", "keeper", "shipmaster") for _k in _PORT_KEYS)
+RETIRED = tuple(_p + "_" + _k for _p in _PORT_KEYS for _k in ("keeper", "shipmaster"))
+# The ten port Mayors (mayor_cast.py), full members of the cast since 29 Nov 2026.
+_OFFICERS.update(mayor_cast.MAYORS)
 for _cid, _o in _OFFICERS.items():
     _o["brand_link"], _o["portrait"], _o["portrait_video"] = "", "", ""
     _o["portrait_prompt"] = _o.pop("prompt")
@@ -428,7 +435,10 @@ MEN = frozenset({"bosun", "banker", "comprador", "shipwright", "customs", "crier
                  "officer_singapore", "officer_nagasaki", "officer_shanghai", "officer_bangkok", "officer_calcutta",
                  "warden_hongkong", "warden_manila", "warden_foochow", "warden_batavia", "warden_calcutta"})
 # Added after games were already saved: config.validate adds these to a saved cast once.
-SEEDED = list(_OFFICERS) + ["bookkeeper", "gamemaster", "thieves"]
+SEEDED = [_c for _c in _OFFICERS if _c not in mayor_cast.MAYORS] + ["bookkeeper", "gamemaster", "thieves"]
+# The Mayors have a mark of their own: a saved cast may list them as already added from before they were retired,
+# and they must still come back once.
+SEEDED_MAYORS = ("port_mayors_3", tuple(mayor_cast.MAYORS))
 for _c in CHARACTERS.values():
     _c["portrait_prompt"] = _c["portrait_prompt"].format(adult=_ADULT, style=_STYLE)
 
@@ -460,15 +470,18 @@ def tier_prompt(cid, tier, mood=None, saved=None):
 for _cid, _c in CHARACTERS.items():
     _c["look"] = _ps.tidy(None, _ps.DEFAULTS.get(_cid))
     _c["look_version"] = 2
+for _cid in mayor_cast.MAYORS:
+    CHARACTERS[_cid]["look"] = _ps.tidy(mayor_cast.sheet(_cid))
 _OLD_IDENTITY = re.compile(r"^" + _ADULT + r" (.+?) \(age \d+\), (.+)$")
 
 
 # The groups the Admin cast list is shown in. A character added in Admin, in none of these, is listed under "other".
 GROUPS = (("crew", "Crew and company"), ("house", "The House"), ("officers", "Port Authority"),
-          ("wardens", "Wardens"), ("legends", "Storytellers and Legends"), ("other", "Added by you"))
+          ("wardens", "Wardens"), ("mayors", "Mayors"), ("legends", "Storytellers and Legends"), ("other", "Added by you"))
 _HOUSE = ("bookkeeper", "gamemaster", "thieves")
 GROUP_OF = {cid: ("house" if cid in _HOUSE else "officers" if cid.startswith("officer_") else
                   "wardens" if cid.startswith("warden_") else
+                  "mayors" if cid in mayor_cast.MAYORS else
                   "legends" if cid.startswith(("teller_", "legend_")) else "crew") for cid in CHARACTERS}
 
 
@@ -492,16 +505,27 @@ def _old_parts(cid, old):
         return None
     at = old.find(", romanticized")
     body = old[3:at] if at > 0 else old[3:]
+    prop_tail = "".join(", " + part for part in _ps.prop_clauses(d))
+    if prop_tail and body.endswith(prop_tail):
+        body = body[:-len(prop_tail)]
     if not body.endswith(", " + d["light"]):
         return None
     body = body[:-len(d["light"]) - 2]
-    who = "{} {} (age {}), {}".format(_ADULT, d["heritage"], d["age"], d["home"])
-    if body.startswith(who + ", "):
-        costume = body[len(who) + 2:].strip()
-        return {} if costume == d["clean"] else {"clean": costume[:_ps.MAX]}
-    if body.endswith(", " + d["clean"]):
-        m = _OLD_IDENTITY.match(body[:-len(d["clean"]) - 2].strip())
-        return {"heritage": m.group(1)[:_ps.MAX], "home": m.group(2)[:_ps.MAX]} if m else None
+    homes = [d["home"]]
+    if cid == "gamemaster":
+        homes.append(homes[0].replace(", dark hair", ", jewelled brass bell and ivory gavel before her, dark hair", 1))
+    for home in homes:
+        expression = d.get("expression")
+        for identity in (home + ", " + expression, home) if expression else (home,):
+            who = "{} {} (age {}), {}".format(_ADULT, d["heritage"], d["age"], identity)
+            if body.startswith(who + ", "):
+                costume = body[len(who) + 2:]
+                return {} if costume == d["clean"] else {"clean": costume[:_ps.MAX]}
+    costumes = [d["clean"]]
+    for costume in costumes:
+        if body.endswith(", " + costume):
+            m = _OLD_IDENTITY.match(body[:-len(costume) - 2].strip())
+            return {"heritage": m.group(1)[:_ps.MAX], "home": m.group(2)[:_ps.MAX]} if m else None
     return None
 
 
@@ -587,9 +611,9 @@ for _who, _keys in {
     "customs": ["l.seized", "n.ban", "n.ban_lifted", "n.caught"],
     # The Mayor and the Tax collector speak only when they catch a captain (owner's decision).
     # The Mayor's Parlour: she thanks a Warm or Delighted gift aloud (decision 3).
-    "mayor": ["l.slip_caught", "m.gift.warm", "m.gift.delighted", "l.band_hostile", "l.band_favoured"]
+    "mayor": ["l.slip_caught", "l.revenge.jail", "m.gift.warm", "m.gift.delighted", "l.band_hostile", "l.band_favoured"]
              + ["m.gift.{}.{}".format(t, i) for t in ("warm", "delighted") for i in range(10)]
-             # The Mayor's Commission Notification (mayor_commission.py, 27 Nov 2026).
+             # The Mayor's Dilemmas and her revenge (mayor_commission.py, 29 Nov 2026).
              + [k for k in strings.EN if k.startswith("l.mayor_commission.")]
              # Her congratulations on a promotion (18 Nov 2026).
              + [k for k in strings.EN if k.startswith("m.promote.") or k.startswith("m.promote_top.")],
@@ -651,7 +675,8 @@ WARDEN_KEYS =frozenset(jail_text.WARDEN_KEYS)
 MAYOR_KEYS = frozenset(_k for _k, _w in LINE_DEFAULTS.items() if _w == "mayor")
 # Cast members who are a different woman in every port: while a line is still theirs by default, it is read in
 # the voice of that port's own woman (cast key <prefix><port>) once she has one (voice.Planner.port_voice).
-PORT_VOICES = {}      # emptied 23 Nov 2026: the thirty port women are retired (see RETIRED); one Mayor, comprador, shipwright
+# The Mayors are cast cards (mayor_cast.py); the Ship masters' names and voices are on their Port faces cards.
+PORT_VOICES = {"mayor": "mayor_", "shipwright": "shipmaster_"}
 OFFICER_KEYS = frozenset(LINE_DEFAULTS_KEYS for LINE_DEFAULTS_KEYS, _w in LINE_DEFAULTS.items() if _w == "taxlady")
 # The Registrar's own lines (Mrs. Marlowe, at each captain's home port). Set after OFFICER_KEYS so they
 # are always hers, never handed to the officer of the port she is standing in.
@@ -664,6 +689,18 @@ for _k, _stem in spice_text.STEMS.items():
     LINE_DEFAULTS[_k] = LINE_DEFAULTS[_first]
     OFFICER_KEYS = OFFICER_KEYS | {_k} if _first in OFFICER_KEYS else OFFICER_KEYS - {_k}
     MAYOR_KEYS = MAYOR_KEYS | {_k} if _first in MAYOR_KEYS else MAYOR_KEYS - {_k}
+# Mandarin for the Chinese cast (mandarin_text.py): read by whoever reads the bank. The enemy's battle lines have
+# no reader here (the fight names who speaks).
+for _k, _stem in mandarin_text.STEMS.items():
+    _first = _stem + ".0"
+    if _first in LINE_DEFAULTS:
+        LINE_DEFAULTS[_k] = LINE_DEFAULTS[_first]
+    if _first in OFFICER_KEYS:
+        OFFICER_KEYS = OFFICER_KEYS | {_k}
+# The banks of once-single lines (single_text.py): each read by whoever reads the plain line.
+for _k, _stem in single_text.STEMS.items():
+    if _stem in LINE_DEFAULTS:
+        LINE_DEFAULTS[_k] = LINE_DEFAULTS[_stem]
 
 # Short spoken versions of lines with amounts in them. The screen still shows the
 # full wording; the voice says this instead, so a line sounds the same however
@@ -804,6 +841,8 @@ SAY.update(trade_text.SAY)
 SAY.update(robbery_text.SAY)
 # The second helping of banked lines (spice_text.py).
 SAY.update(spice_text.SAY)
+SAY.update(single_text.SAY)
+SAY.update(mandarin_text.SAY)
 # The same, for lines whose family-friendly wording differs.
 SAY_FAMILY = {
     "e.counter_cost": "My price is more than you're carrying, Captain. I don't do favours on credit.",
@@ -842,6 +881,8 @@ SAY_FAMILY.update(trade_text.SAY_FAMILY)
 SAY_FAMILY.update(jail_text.SAY_FAMILY)
 SAY_FAMILY.update(robbery_text.SAY_FAMILY)
 SAY_FAMILY.update(spice_text.SAY_FAMILY)
+SAY_FAMILY.update(single_text.SAY_FAMILY)
+SAY_FAMILY.update(mandarin_text.SAY_FAMILY)
 house_voice.apply_say(SAY, SAY_FAMILY)
 for _k, _v in house_voice.family_gift_say(strings.FAMILY).items():
     SAY_FAMILY.setdefault(_k, _v)
@@ -879,6 +920,7 @@ VOICE_DEFAULTS = {
     "lines": {},
     "say": {},    # key -> spoken version ("" = read the line exactly as shown)
     "table_routine": copy.deepcopy(table_chatter.DEFAULTS),   # how often the Table's routine voyage lines are said
+    "receipts": copy.deepcopy(receipt_ration.DEFAULTS),       # how often receipts are read aloud
 }
 
 ID_RE = re.compile(r"^[a-z][a-z0-9_]{0,23}$")
@@ -889,6 +931,16 @@ VOICE_RE = re.compile(r"^[\w.:\-/]{1,120}$")     # \w lets in accented Inworld i
 def spoken_keys(text):
     """Wording keys that can be read aloud, in order."""
     return [k for k in text if k.split(".")[0] in SPOKEN_GROUPS and not FRAGMENTS.match(k)]
+
+
+def character(cfg, cid):
+    """A cast member's card, or the entry made from a port woman's face card; None for anyone else."""
+    return (cfg.get("characters") or {}).get(cid) or port_faces.speaker(cfg, cid)
+
+
+def everyone(cfg):
+    """Everyone with a voice of her own to look up: the cast, and the port women who speak."""
+    return dict(port_faces.speakers(cfg), **(cfg.get("characters") or {}))
 
 
 def speaker_for(cfg, key):
@@ -935,7 +987,7 @@ def display_name(cfg, cid):
     who = played_by(cfg, cid)
     if who != cid:
         return actor_name(cfg, who)
-    c = cfg["characters"].get(cid) or {}
+    c = character(cfg, cid) or {}
     link = c.get("brand_link") or ""
     if link and cfg["brand"].get(link) and _own_role(cfg, link):
         return cfg["brand"][link]
@@ -963,8 +1015,9 @@ def apply_casting(cfg):
 def public_cast(cfg):
     """What the player screens need to show who is speaking. A Brand role shows whoever is cast in it."""
     out = {}
-    for cid in cfg["characters"]:
-        c = cfg["characters"][played_by(cfg, cid)]
+    people = everyone(cfg)
+    for cid in people:
+        c = people[played_by(cfg, cid)]
         out[cid] = {"name": display_name(cfg, cid), "title": c["title"], "portrait": c["portrait"],
                     "portrait_video": c.get("portrait_video") or "", "color": c["color"]}
     return out
@@ -1039,6 +1092,7 @@ def clean(cfg, url_re, errors):
             # so her sultry pictures stay as they were. Pose now goes into every picture and starts empty.
             d["look"]["sultry"] = (d["look"]["pose"] + ", " + d["look"]["sultry"])[:_ps.MAX * 2]
             d["look"]["pose"] = ""
+        _ps.migrate(d["look"], c.get("look"), cid)
         d["prompt_before_sheet"] = kept[:2000]
         sheet = dict(d["look"], age=d["age"])
         if not _ps.missing(sheet):      # a persona without a full sheet keeps her typed prompt
@@ -1078,6 +1132,7 @@ def clean(cfg, url_re, errors):
             say[key] = _text(txt, 400)
     nv["say"] = say
     nv["table_routine"] = table_chatter.rules(v.get("table_routine"))
+    nv["receipts"] = receipt_ration.rules(v.get("receipts"))
     cfg["voice"] = nv
 
 
@@ -1088,9 +1143,8 @@ for _k, _v in taipan_text.OVERRIDES.items():      # a rewritten bank line keeps 
         _r = taipan_text.respoken(strings.FAMILY[_k], SAY_FAMILY[_k], _v)
         if _r:
             _respoken[_k] = _r
-taipan_text.apply_say(SAY)
-taipan_text.apply_say(SAY_FAMILY)
-SAY.update(_respoken)
+taipan_text.apply_say(SAY_FAMILY)   # SAY is only used while a line still reads as Crimson's, so it stays
 SAY_FAMILY.update(_respoken)
+SAY_FAMILY.update(taipan_text.SAY)
 # Screens that read the family wording directly (certificate, manual, storm voice) get Taipan's lines too.
 strings.FAMILY.update({_k: _v for _k, _v in taipan_text.OVERRIDES.items() if _k in strings.EN})

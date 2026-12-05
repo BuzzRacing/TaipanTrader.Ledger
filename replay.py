@@ -11,15 +11,15 @@ the result with the next snapshot.
   python replay.py GAME_ID --from 512 start at the snapshot numbered 512
   python replay.py --list             list the recorded games
 
-"Same" means the rules reproduced the recorded result exactly. After a change
-to the rules (engine.py), a difference shows what the change would have done
-to that month, which is the point when chasing a bug.
+"Same" allows the rounding noise of a few floating-point operations. A
+different recorded code revision is reported separately.
 
 It runs in its own process, so it never touches the game in progress.
 """
 import argparse
 import copy
 import json
+import math
 import os
 import sys
 
@@ -67,6 +67,9 @@ def _diff(a, b, path="", out=None, limit=12):
             _diff(x, y, "{}{}.".format(path, i), out, limit)
             if len(out) >= limit:
                 break
+    elif type(a) is float and type(b) is float and math.isfinite(a) and math.isfinite(b) \
+            and abs(a - b) <= 8 * max(math.ulp(a), math.ulp(b)):
+        pass
     elif a != b:
         text = lambda v: json.dumps(v, ensure_ascii=False)[:90]
         out.append("{}: journal {}, replay {}".format(path.rstrip("."), text(a), text(b)))
@@ -78,6 +81,7 @@ def replay(gid, turn=None, start=None):
     if not journal.events_path(gid) or not os.path.isfile(journal.events_path(gid)):
         return {"ok": False, "game": gid, "error": "No journal for that game.", "segments": []}
     segments, game, seg, cfg_hash = [], None, None, None
+    revision = journal.code_revision()
 
     def close(e, replaced=""):
         nonlocal game, seg
@@ -103,6 +107,12 @@ def replay(gid, turn=None, start=None):
                     seg["note"] = "Checked up to a server restart."
                 seg["diffs"] = _diff(want, got)
                 seg["result"] = "same" if not seg["diffs"] and not seg["errors"] else "different"
+                recorded = seg["code_revision"]
+                if recorded and recorded != revision:
+                    seg["result"] = "version_mismatch"
+                    seg["note"] = "Recorded code {} differs from replay code {}.".format(recorded, revision)
+                elif not recorded:
+                    seg["note"] = (seg.get("note", "") + " Recorded code revision is unknown.").strip()
             segments.append(seg)
         game, seg = None, None
 
@@ -126,6 +136,7 @@ def replay(gid, turn=None, start=None):
             state = copy.deepcopy(e["state"])
             game = Game(state=state, seed=state.get("seed"))
             seg = {"from": e["n"], "turn": e.get("turn"), "date": e.get("date"), "kind": e.get("type"),
+                   "code_revision": e.get("code_revision"),
                    "actions": 0, "errors": [], "diffs": []}
             continue
         if game is None:
@@ -158,8 +169,11 @@ def replay(gid, turn=None, start=None):
             seg["errors"].append("#{} {}: crashed in the replay: {!r}".format(e["n"], e.get("type"), x))
     close(None)
     checked = [s for s in segments if s["result"] in ("same", "different")]
-    return {"ok": bool(checked) and all(s["result"] == "same" for s in checked), "game": gid,
+    mismatches = sum(s["result"] == "version_mismatch" for s in segments)
+    unknown = sum(not s["code_revision"] for s in checked)
+    return {"ok": bool(checked) and not mismatches and all(s["result"] == "same" for s in checked), "game": gid,
             "checked": len(checked), "different": sum(1 for s in checked if s["result"] == "different"),
+            "version_mismatch": mismatches, "version_unknown": unknown,
             "segments": segments}
 
 
@@ -196,6 +210,9 @@ def main():
             print("    " + s["note"])
     print("{}: {} stretch{} checked, {} different.".format(gid, res["checked"], "" if res["checked"] == 1 else "es",
                                                          res["different"]))
+    if res["version_mismatch"] or res["version_unknown"]:
+        print("{} revision mismatches, {} checked stretches with unknown revisions.".format(
+            res["version_mismatch"], res["version_unknown"]))
     return 0 if res["ok"] else 2
 
 

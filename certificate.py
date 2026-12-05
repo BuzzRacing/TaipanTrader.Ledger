@@ -98,7 +98,7 @@ def career_place(worth, years, games):
 
 def _pick(gid, pid, who, mood):
     """One line of hers for this certificate: the same one every time it is opened."""
-    keys = cert_text.bank(who, mood)
+    keys = cert_text.bank(who, mood, engine.TEXT)
     if not keys:
         return None
     n = int(hashlib.sha256("{}|{}|{}".format(gid, pid, who).encode("utf-8")).hexdigest()[:8], 16)

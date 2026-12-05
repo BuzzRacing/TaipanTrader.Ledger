@@ -131,12 +131,23 @@ def main():
         feed["events"] = []
         f["customs"] = None
         f["jail"] = None
-        if kind == "campaign":
-            feed["campaign"]={"year":18,"home":"hongkong","estate":{"stage":3,"title":"Palace"},"history_available":True,"visits":{"hongkong":28,"singapore":21,"manila":13,"calcutta":8,"batavia":5},"routes":[{"origin":"hongkong","dest":"singapore","count":18},{"origin":"singapore","dest":"calcutta","count":8},{"origin":"hongkong","dest":"manila","count":12},{"origin":"singapore","dest":"batavia","count":5}]}
+        if kind in ("campaign", "campaign-chapter"):
+            year = 19 if kind == "campaign-chapter" and elapsed >= 5 else 18
+            s["turn"] = feed["turn"] = (year - 1) * 12
+            feed["campaign"] = {
+                "year": year, "home": "hongkong", "estate": {"stage": 3, "title": "Palace"},
+                "history_available": True, "visits": {"hongkong": 28, "singapore": 21, "manila": 13, "calcutta": 8, "batavia": 5},
+                "routes": [{"origin": a, "dest": b, "count": 6} for a in engine.PORTS for b in engine.PORTS if a != b],
+                "contracts": {"calcutta": 2, "manila": 1, "singapore": 3},
+                "favoured": ["hongkong", "manila", "singapore"],
+            }
         if kind in ("route", "rough-voyage", "fleet", "protected", "unprotected"):
             if kind == "fleet":
-                f["ships"] = [{"type":key,"name":"Preview " + key,"hull":spec["hull"]*(.35 if i==2 else 1),"guns":0,"cannons":0}
-                              for i,(key,spec) in enumerate(engine.SHIPS.items())][:8]
+                fleet_types = ["clipper", "countryship", "gunboat"] * 5 + ["flagship"]
+                fleet_types = [key if key in engine.SHIPS else f["ships"][0]["type"] for key in fleet_types]
+                f["ships"] = [{"type": key, "name": f"Preview {key} {i + 1}",
+                               "hull": engine.SHIPS[key]["hull"], "guns": 0, "cannons": 0}
+                              for i, key in enumerate(fleet_types)]
             origin = origin if origin in engine.PORTS else "hongkong"
             destination = destination if destination in engine.PORTS else "singapore"
             f["port"] = origin
@@ -157,15 +168,26 @@ def main():
             if elapsed >= 2:
                 feed["events"] = [copy.deepcopy(next(e for e in journey_events if e["type"] == "arrived"))]
                 feed["events"][0]["n"] = 1
-                f["port"] = "singapore"
-                s["players"][0]["port"] = "singapore"
-                if kind == "hongkong-arrival":
-                    f["port"] = s["players"][0]["port"] = "hongkong"
-                    feed["events"][0].update(port="hongkong",focus=copy.deepcopy(f))
-                    feed["events"][0]["welcome"] = "Welcome to Hong Kong, Captain."
-        elif kind in ("hongkong-visit", "singapore-visit"):
+                port = "hongkong" if kind == "hongkong-arrival" else destination
+                port = port if port in engine.PORTS else "singapore"
+                f["port"] = s["players"][0]["port"] = port
+                feed["events"][0].update(port=port, focus=copy.deepcopy(f),
+                                         welcome=f"Welcome to {engine.PORTS[port]['name']}, Captain.")
+        elif kind == "port-business":
+            feed["current_visit"] = {
+                "port": f["port"], "start": None, "buy": {}, "sell": {}, "counts": {}, "bank_moves": {},
+            }
+            if elapsed >= 5:
+                feed["current_visit"].update(
+                    buy={"tea": 20}, sell={"silk": 10}, counts={"repair": 2, "ship": 1},
+                    bank_moves={"deposit": 25000, "withdraw": 5000},
+                )
+        elif kind in ("hongkong-visit", "singapore-visit", "harbour-visit"):
             if elapsed >= 2:
-                origin, destination = ("hongkong", "singapore") if kind == "hongkong-visit" else ("singapore", "hongkong")
+                if kind != "harbour-visit":
+                    origin = "hongkong" if kind == "hongkong-visit" else "singapore"
+                origin = origin if origin in engine.PORTS else "hongkong"
+                destination = "singapore" if origin == "hongkong" else "hongkong"
                 f["port"] = s["players"][0]["port"] = origin
                 f["ships"].append({"type":"clipper","name":"New Dawn","hull":engine.SHIPS["clipper"]["hull"],"guns":0})
                 passage = copy.deepcopy(journey_events[0]["passage"])
@@ -246,8 +268,21 @@ def main():
                     cargo=[{"good":"tea","qty":20,"cost":4600}], guns_lost=2, cannons_lost=1)
                 f["ships"] = [{"name":sh["name"], "type":sh["type"], "hull":sh["hull1"], "guns":0}
                               for sh in f["storm"]["ships"] if not sh["lost"]]
+        elif kind == "news":
+            f["port"] = s["players"][0]["port"] = "saigon"
+            s["news"] = ["June 1860: Jade is scarce in Singapore and merchants are paying dearly. Everybody wants a bit of it!"] if elapsed >= 2 else []
         elif kind == "customs":
-            f["customs"] = {"status": "declare", "turn":5, "port":"hongkong", "officer": "officer_hongkong", "welcome": "Declare what's in your hold, darling. All of it."}
+            f["port"] = s["players"][0]["port"] = "saigon"
+            report = {"status":"declare", "turn":5, "port":"saigon", "officer":"officer_saigon",
+                      "name":"Madame Céleste Durand", "title":"Directrice of the Saigon Customs House",
+                      "rate":0.027, "base":0.02, "free":False, "home_free":False, "spot":None,
+                      "lines":[{"good":"tea", "qty":20, "tax":124, "tax_more":137, "pull":1.0}],
+                      "cx":{}, "result":None, "bond":True, "view":"bar",
+                      "welcome":"Today I am in a good mood, mon capitaine. Tomorrow? Who knows. The rate in Saigon stands at 2.7% this month. Write your figures honestly, Captain, or write them bravely."}
+            f["customs"] = copy.deepcopy(report)
+            if elapsed >= 2:
+                feed["events"] = [{"n":1, "pid":"p1", "turn":5, "type":"customs_open", "port":"saigon",
+                                   "date":"June 1860", "focus":copy.deepcopy(f), "report":copy.deepcopy(report)}]
         elif kind in ("battle","pirates-run"):
             s["phase"] = "sea"
             f["battle"] = {"kind": "pirates", "orders":"run" if kind=="pirates-run" else "fight", "enemy": "Pirate junks", "left": 4, "n": 6, "round": 3,
@@ -327,7 +362,7 @@ def main():
                 return self.send('''<!doctype html><html lang="en"><meta charset="utf-8"><title>Table Preview Theatre</title>
                 <style>body{margin:0;background:#15100c;color:#f1e3c5;font:18px Georgia}header{padding:18px 26px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}strong{color:#e8cf91}a{color:#f1e3c5;border:1px solid #c9a34e;padding:9px 16px;text-decoration:none}iframe{display:block;border:0;width:100%;height:calc(100vh - 125px)}p{margin:0 26px 15px;color:#c8b798}</style>
                 <header><strong>Table Preview Theatre</strong><a href="/routes" target="_top">Sea routes</a><a href="/table?scene=arrival" target="stage">Arrival</a><a href="/table?scene=journey" target="stage">Full voyage</a><a href="/table?scene=rough-voyage" target="stage">Rough seas</a><a href="/table?scene=buy" target="stage">Purchase</a><a href="/table?scene=sell" target="stage">Sale</a><a href="/table?scene=storm" target="stage">Storm</a><a href="/table?scene=battle" target="stage">Battle</a><a href="/table?scene=battle-result" target="stage">Battle ending</a><a href="/table?scene=customs" target="stage">Port Authority</a><a href="/table?scene=legend" target="stage">Legend</a><a href="/table?scene=host" target="stage">Madame Anahit</a></header>
-                <p>Disposable sample game · Your saved game is untouched · Use Skip to step through, or Linger to study a scene.</p><iframe title="Table story preview" name="stage" src="/table?scene=journey"></iframe></html>''', "text/html; charset=utf-8")
+                <p><a href="/table?scene=news" target="stage">Waterfront News</a> · Disposable sample game · Use Skip to step through, or Linger to study a scene.</p><iframe title="Table story preview" name="stage" src="/table?scene=journey"></iframe></html>''', "text/html; charset=utf-8")
             if path == "/routes":
                 from html import escape
                 def options(selected):
@@ -344,7 +379,8 @@ def main():
                 const previewQuery=new URLSearchParams(location.search);
                 const previewKey="tablePreviewClient:"+location.search;
                 const newPreviewClient=()=>Math.random().toString(36).slice(2);
-                const replay=["battle-sequence","lord-sequence","squall-sequence","typhoon-sequence","escape-sequence","hongkong-visit","singapore-visit","recorded"].includes(previewQuery.get("scene"));
+                const newsPreview=previewQuery.get("scene")==="news";
+                const replay=newsPreview || ["battle-sequence","lord-sequence","squall-sequence","typhoon-sequence","escape-sequence","hongkong-visit","singapore-visit","recorded"].includes(previewQuery.get("scene"));
                 const previewClient=replay ? newPreviewClient() : (sessionStorage[previewKey] ||= newPreviewClient());
                 window.fetch=(u,o)=>{
                     const url=new URL(u,location.href);
@@ -354,6 +390,16 @@ def main():
                     }
                     return realFetch(url,o);
                 };
+                if(newsPreview){
+                    const stage=document.getElementById("app");
+                    const linger=document.getElementById("hv-linger");
+                    const holdNews=new MutationObserver(()=>{
+                        if(stage.dataset.scene!=="news") return;
+                        holdNews.disconnect();
+                        if(linger.getAttribute("aria-pressed")!=="true") linger.click();
+                    });
+                    holdNews.observe(stage,{attributes:true,attributeFilter:["data-scene"]});
+                }
                 </script>'''
                 if args.audio_test:
                     script += '''<script>

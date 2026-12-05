@@ -63,13 +63,13 @@ DEFAULTS = {
     "release_floor": 10,             # standing in the jail port on release, at least
 }
 DIFFICULTY = {"easy": 0.5, "normal": 1.0, "hard": 1.5}
-CHARGES = ("standing", "hostile", "contraband", "slip", "debt", "bankrupt", "desk", "plea_contraband", "plea_slip")
+CHARGES = ("standing", "hostile", "contraband", "slip", "debt", "bankrupt", "desk", "plea_contraband", "plea_slip", "mayor")
 # Who catches the Captain (the jail story's first screen, 20 Nov 2026): the cast key whose picture fills it.
 # The Port Authority officer of the port stands in for "customs" at a desk audit; server.py puts the one who
 # really spoke (the cast key on the voiced log line) in its place.
 ACCUSERS = {"standing": "mayor", "hostile": "mayor", "slip": "mayor", "plea_slip": "mayor",
             "contraband": "customs", "plea_contraband": "customs", "desk": "customs",
-            "debt": "lender", "bankrupt": "lender"}
+            "debt": "lender", "bankrupt": "lender", "mayor": "mayor"}
 
 
 def E():

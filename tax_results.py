@@ -1,5 +1,6 @@
 """Wide, fully dressed portraits for Port Authority results."""
 import persona_prompts_v2 as pp
+import persona_sheet
 
 ROLES = ("tax_good", "tax_bad")
 SCENES = {

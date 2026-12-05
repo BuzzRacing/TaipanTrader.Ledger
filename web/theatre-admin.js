@@ -7,7 +7,7 @@
      #theatre/storm/<band>/<ship>/<ships>/<port or ->
      #theatre/promotion/<rank>/<port>
      #theatre/robbery/<street or house>/<port>
-     #theatre/commission/<year or short>/<port>
+     #theatre/commission/<dilemma or revenge_card>/<port>
      #theatre/standing/<port>/<band it was, 0-4>/<band it is now, 0-4>/<why>
      #theatre/share/<flag or legend>/<tale or ->/<teller or ->
      #theatre/battle/<pirates or lord>/<ship>/<ships>/<port sailed for or ->
@@ -26,7 +26,7 @@ const SeaTraderTheatre = (() => {
     storm: { band: "heavy", ship: "lorcha", fleet: 3, port: "" },
     promotion: { rank: "", port: "hongkong" },
     robbery: { what: "street", port: "hongkong" },
-    commission: { slot: "year", port: "hongkong" },
+    commission: { slot: "famine", port: "hongkong" },
     standing: { port: "hongkong", from: 2, to: 1, why: "" },
     share: { honour: "flag", tale: "", teller: "" },
     battle: { enemy: "pirates", ship: "lorcha", fleet: 3, port: "" },
@@ -39,7 +39,7 @@ const SeaTraderTheatre = (() => {
     { id: "2", name: "2. Names in lights" }, { id: "3", name: "3. The magazine cover" }, { id: "4", name: "4. The premiere banner" }];
   const STARTS = [{ id: "poster", name: "The poster (last page)" }, { id: "top", name: "The cover (first page)" }];
   const KINDS = [["battle", "Sea Battle"], ["desk", "Port Authority"], ["storm", "Storm"], ["jail", "Jail"], ["promotion", "Promotion"], ["legend", "Legend"], ["robbery", "Robbery"],
-    ["commission", "Mayor's Commission"], ["standing", "Standing"], ["share", "Share earned"], ["opening", "Opening"],
+    ["commission", "Mayor's Dilemma"], ["standing", "Standing"], ["share", "Share earned"], ["opening", "Opening"],
     ["finale", "Finale"], ["chronicle", "Chronicle"]];
   let cat = null, fromHash = false, onStage = "", watching = null;
 
@@ -225,8 +225,8 @@ const SeaTraderTheatre = (() => {
   }
   function commissionFields() {
     const mc = pick.commission, c = cat.commission;
-    return select("slot", "Commission", options(c.slots, mc.slot)) + select("port", "Home port (and its Mayor)", options(c.ports, mc.port))
-      + `<p class="muted">Replay rolls her another offer.</p>`;
+    return select("slot", "Dilemma", options(c.slots, mc.slot)) + select("port", "Home port (and its Mayor)", options(c.ports, mc.port))
+      + `<p class="muted">Replay stages it again, with fresh ports and prizes.</p>`;
   }
   function standingFields() {
     const st = pick.standing, c = cat.standing;

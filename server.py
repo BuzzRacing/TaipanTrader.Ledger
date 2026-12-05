@@ -257,6 +257,34 @@ def settings_now():
     return cfg, config.load_lang(cfg["language"]["active"])
 
 
+def persona_image(cfg, character, selection):
+    card = cfg["characters"].get(character, {})
+    draft = selection.get("draft")
+    if isinstance(draft, dict):
+        sheet = persona_sheet.tidy(draft.get("look"))
+        sheet["age"] = draft.get("age")
+    elif card:
+        sheet = dict(card["look"], age=card["age"])
+    else:
+        raise ValueError("Choose a persona from Cast first.")
+    mode = str(selection.get("mode") or "")
+    if mode not in ("", "family", "historical"):
+        raise ValueError("Choose Family-friendly or Historical mode.")
+    look = "clean" if media.family(cfg) or mode == "family" else str(selection.get("look") or cast.PORTRAIT_TIER)
+    shot = str(selection.get("shot") or "portrait")
+    aspect = str(selection.get("aspect") or persona_sheet.SHOTS.get(shot, ""))
+    if aspect not in imagegen.ASPECTS:
+        raise ValueError("That picture shape is not supported.")
+    mood = str(selection.get("mood") or "").strip()[:400]
+    place = str(selection.get("place") or "").strip()[:600]
+    direction = str(selection.get("direction") or "").strip()[:400]
+    prompt = persona_sheet.compose(sheet, look, shot, mood, place, aspect, direction)
+    if look == "clean" and media.nsfw_from_prompt(prompt):
+        raise ValueError("This prompt still reads as NSFW. Check the clean wardrobe, style, and other pieces used in the preview.")
+    return {"prompt": prompt, "words": len(prompt.split()), "look": look, "aspect": aspect,
+            "nsfw": "no" if look == "clean" else "yes", "used": persona_sheet.used(look, shot, place, mood)}
+
+
 def git_commit():
     """The code version, read straight from the .git folder (no git needed)."""
     try:
@@ -280,6 +308,10 @@ def backfill_market(game):
         journal.log("WARNING", "server", "Could not fill in the market price book: {!r}".format(e))
 
 
+SHARED_SCREENS = ("/board", "/table", "/dashboard")
+SCREEN_QUIET_SECONDS = 20     # a polling screen not heard from for this long has been closed
+
+
 class Hub:
     """Holds the one running game and wakes every screen when it changes."""
 
@@ -291,8 +323,29 @@ class Hub:
         self.cfg_version = 1  # goes up whenever settings change; screens then reload them
         self.conns = {}       # player id -> open stream count
         self.last_seen = {}   # player id -> time the last stream closed
+        self.screens = {}     # (shared screen's page, device address) -> [open streams, last heard from]
         self.clock = {}       # player id -> (which step of which fight, deadline, seconds given)
         self.storm_seen = {}  # player id -> (storm id, when its card was first held in front of a fight)
+
+    # ------------------------------------------------ the shared screens --
+    def screen_seen(self, page, address, streams=0):
+        """A shared screen asked for the game: streams is +1 as its stream opens, -1 as it closes, 0 for a poll."""
+        with self.cond:
+            entry = self.screens.setdefault((page, address), [0, 0.0])
+            entry[0] = max(0, entry[0] + streams)
+            entry[1] = time.time()
+
+    def screen_counts(self, now=None):
+        """How many devices are showing each shared screen: a stream open now, or heard from just lately."""
+        now = now or time.time()
+        with self.cond:
+            for key, (streams, heard) in list(self.screens.items()):
+                if not streams and now - heard > SCREEN_QUIET_SECONDS:
+                    del self.screens[key]
+            counts = {page: 0 for page in SHARED_SCREENS}
+            for page, _ in self.screens:
+                counts[page] += 1
+            return counts
 
     # ------------------------------------------------- the sea battle's clock --
     def _deadline(self, pid, p, now):
@@ -443,7 +496,7 @@ class Hub:
             return None
         caught = {"slip": ("l.slip_caught",), "contraband": ("l.seized",), "desk": ("l.customs_caught",),
                   "debt": ("l.collectors",), "bankrupt": ("l.bankrupt",), "hostile": ("l.band_hostile",),
-                  "standing": ("l.band_hostile",)}
+                  "standing": ("l.band_hostile",), "mayor": ("l.revenge.jail",)}
         j = jv.get("jail") or {}
         out = {"caught": pick(caught.get(j.get("charge"), ())) if j.get("fresh") else None,
                "warden": pick(["l.jail_" + c for c in engine.jail.CHARGES]) if j else None,
@@ -666,6 +719,7 @@ class Hub:
         voice.set_address(self._address_for(pid))   # every line planned below is spoken to this player
         v = self.game.view(pid, self.present())
         v["game_id"] = self.game.s["game_id"]
+        v["action_version"] = [journal.SESSION, self.version]
         v["server_time"] = time.time()
         if v["phase"] == "lobby":
             v["start_at"] = self.game.s.get("start_at")
@@ -1119,6 +1173,14 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 pass
 
+    def _screen_page(self):
+        """Which shared screen is asking, from the page it came from; None for anything else. The Command
+        Center's own miniatures (?peek=1) are not counted."""
+        came = urlparse((getattr(self, "headers", None) or {}).get("Referer", ""))
+        if came.path in SHARED_SCREENS and "peek" not in parse_qs(came.query):
+            return came.path
+        return None
+
     def _admin_ok(self):
         if self._trusted():
             return True
@@ -1189,6 +1251,8 @@ class Handler(BaseHTTPRequestHandler):
             cfg = engine.CFG
             return self._send(200, {"ok": True, "captains": captains.public_list(cfg),
                                     "typed": bool(engine.R.get("captains", {}).get("typed"))})
+        if path in ("/api/dashboard", "/api/table") and self._screen_page():
+            HUB.screen_seen(self._screen_page(), self._addr())
         if path in ("/api/dashboard", "/api/dashboard/brief"):
             with HUB.cond:
                 feed = dashboard_feed.view(HUB.game, HUB.present())
@@ -1357,6 +1421,9 @@ class Handler(BaseHTTPRequestHandler):
                         return self._send(200, {"ok": False, "error": engine.tx("e.not_in_game"),
                                                 "rejoin": True})
                     present = HUB.present() | {pid}
+                    expected = body.pop("action_version", None)
+                    if expected is not None and expected != [journal.SESSION, HUB.version]:
+                        return self._send(200, {"ok": False, "error": engine.tx("ui.action_stale")})
                     # Noted before the action (it may clear the desk): the port, and the officer at the desk there.
                     seat = HUB.game.s["players"].get(pid) or {}
                     voice.set_address(HUB._address_for(pid))   # the reply is spoken to whoever acted
@@ -1380,9 +1447,11 @@ class Handler(BaseHTTPRequestHandler):
                         msg = HUB.game.act(pid, body, present)
                         HUB.changed()
                     usage.seen_by([msg], actor, at_port)
-                    said = voice.PLAN.msg(msg, port=HUB.game.s["players"].get(pid, {}).get("port") or at_port,
-                                          officer=at_desk)
-                return self._send(200, {"ok": True, "msg": msg, "voice": said})
+                    now_at = HUB.game.s["players"].get(pid, {}).get("port") or at_port
+                    said = voice.PLAN.msg(msg, port=now_at, officer=at_desk,
+                                          visit=(HUB.game.s.get("game_id"), pid, HUB.game.s.get("turn", 0), now_at))
+                    action_version = [journal.SESSION, HUB.version]
+                return self._send(200, {"ok": True, "msg": msg, "voice": said, "action_version": action_version})
             if path == "/api/shutdown":
                 if not self._local():
                     return self._send(403, {"ok": False, "error": "Only from the host computer."})
@@ -1708,8 +1777,9 @@ class Handler(BaseHTTPRequestHandler):
         except imagegen.ImageGenError as e:
             journal.log("ERROR", "admin", "Art Bible example failed for {}: {}".format(slot, e), **self._via())
             return self._send(200, {"ok": False, "error": str(e)})
+        data, ext = media.compact_picture(data)
         os.makedirs(config.UPLOAD_DIR, exist_ok=True)
-        fname = "artbible-{}-{}.png".format(slot.replace("_", "-"), secrets.token_hex(4))
+        fname = "artbible-{}-{}{}".format(slot.replace("_", "-"), secrets.token_hex(4), ext)
         with open(os.path.join(config.UPLOAD_DIR, fname), "wb") as f:
             f.write(data)
         entry = {"url": "/uploads/" + fname, "prompt": prompt.strip(), "seed": seed, "aspect": aspect,
@@ -1789,7 +1859,8 @@ class Handler(BaseHTTPRequestHandler):
             with HUB.cond:
                 return self._send(200, dict(theatre.catalog(), ok=True))
         if what == "picture-use":
-            return self._send(200, dict(picture_use.report(int((query.get("n") or ["30"])[0] or 30)), ok=True))
+            return self._send(200, dict(picture_use.report(int((query.get("n") or ["30"])[0] or 30),
+                                                           unseen=bool(query.get("unseen"))), ok=True))
         if what == "coverage":                        # Content Coverage (coverage.py)
             try:
                 return self._send(200, dict(coverage.build(engine.CFG), ok=True))
@@ -1817,6 +1888,7 @@ class Handler(BaseHTTPRequestHandler):
         if what == "state":
             with HUB.cond:
                 v = HUB.game.admin_view(HUB.present())
+                v["screens"] = dict(HUB.screen_counts(), **{"/": len(HUB.present())})
                 v.update({"ok": True, "saves": list_saves(), "cfg": HUB.cfg_version, "join_url": HUB.join_url,
                           "start_at": HUB.game.s.get("start_at"),
                           "uptime": int(time.time() - STARTED)})
@@ -1943,36 +2015,52 @@ class Handler(BaseHTTPRequestHandler):
             return self._captains_post(what[len("captains/"):], body)
         if what.startswith("media/"):
             return self._media_post(what[len("media/"):], body)
-        if what == "cast/prompt":        # the Cast card's live preview: her sheet as typed, not yet saved
-            sheet = persona_sheet.tidy(body.get("look"))
-            sheet["age"] = body.get("age") if isinstance(body.get("age"), int) else 0
+        if what == "cast/prompt":
             try:
-                look, shot = str(body.get("pick") or ""), str(body.get("shot") or "portrait")
-                place = " ".join(str(body.get("place") or "").split())[:400]
-                prompt = persona_sheet.compose(sheet, look, shot, str(body.get("mood") or "")[:200] or None, place)
+                selection = body.get("selection")
+                if not isinstance(selection, dict):
+                    raise ValueError("Choose what to preview first.")
+                if selection.get("motion") is True:
+                    sheet = engine.CFG["characters"].get(str(body.get("character") or ""), {}).get("look")
+                    if not sheet:
+                        raise ValueError("Choose a persona from Cast first.")
+                    return self._send(200, {"ok": True, "prompt": persona_sheet.movement(sheet)})
+                spec = persona_image(engine.CFG, str(body.get("character") or ""), selection)
             except ValueError as e:
                 return self._send(200, {"ok": False, "error": str(e)})
-            return self._send(200, {"ok": True, "prompt": prompt, "words": len(prompt.split()),
-                                    "used": persona_sheet.used(look, shot, place)})
+            return self._send(200, {"ok": True, **spec})
+        if what == "cast/face-prompt":   # a port person's card: their profile as typed, not yet saved
+            face = body.get("face") if isinstance(body.get("face"), dict) else {}
+            face = {k: " ".join(str(face.get(k) or "").split())[:port_faces.MAX] for k, _l, _h in port_faces.FIELDS}
+            port = str((engine.CFG["ports"].get(str(body.get("port") or "")) or {}).get("name") or "")
+            if not face["who"] or not port:
+                return self._send(200, {"ok": False, "error": "Fill in who they are first."})
+            prompt = port_faces.compose(face, port)
+            return self._send(200, {"ok": True, "prompt": prompt, "words": len(prompt.split())})
         if what == "imagegen/portrait":
             character = str(body.get("character") or "").strip().lower()
             if not re.match(r"^[a-z][a-z0-9_]{0,23}$", character):
                 return self._send(200, {"ok": False, "error": "That character key is not valid."})
+            prompt = str(body.get("prompt") or "")
+            selection = body.get("selection")
             try:
-                data = imagegen.generate_portrait(body.get("prompt"), character)
-            except imagegen.ImageGenError as e:
+                spec = persona_image(engine.CFG, character, selection) if isinstance(selection, dict) else None
+                if spec:
+                    prompt = spec["prompt"]
+                data = imagegen.generate_portrait(prompt, character)
+            except (imagegen.ImageGenError, ValueError) as e:
                 journal.log("ERROR", "admin", "Portrait generation failed for {}: {}".format(character, e),
                             **self._via())
                 return self._send(200, {"ok": False, "error": str(e)})
+            data, ext = media.compact_picture(data)
             os.makedirs(config.UPLOAD_DIR, exist_ok=True)
-            fname = "portrait-{}-{}.png".format(character, secrets.token_hex(4))
+            fname = "portrait-{}-{}{}".format(character, secrets.token_hex(4), ext)
             with open(os.path.join(config.UPLOAD_DIR, fname), "wb") as f:
                 f.write(data)
             journal.log("INFO", "admin", "Generated a new portrait for {} ({:,} bytes)".format(
                 character, len(data)), **self._via())
-            prompt = str(body.get("prompt") or "")
             media.register_url("/uploads/" + fname, "persona", character, ["portrait"],
-                               nsfw=media.nsfw_from_prompt(prompt, media.load(engine.CFG)["options"]),
+                               nsfw=spec["nsfw"] == "yes" if spec else media.nsfw_from_prompt(prompt, media.load(engine.CFG)["options"]),
                                source="generated", prompt=prompt)
             return self._send(200, {"ok": True, "url": "/uploads/" + fname,
                                     "msg": "New portrait generated. Save & apply to keep it."})
@@ -2281,6 +2369,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"ok": False, "error": "That shape is not supported."})
             prompt = str(body.get("prompt") or "").strip()
             nsfw = body.get("nsfw") if body.get("nsfw") in ("auto", "yes", "no") else "auto"
+            selection = body.get("selection")
+            if kind == "persona" and isinstance(selection, dict):
+                try:
+                    spec = persona_image(cfg, subject, selection)
+                except ValueError as e:
+                    return self._send(200, {"ok": False, "error": str(e)})
+                if nsfw == "yes" and spec["nsfw"] == "no":
+                    return self._send(200, {"ok": False, "error": "Choose Historical mode for an NSFW persona job."})
+                prompt, aspect, nsfw = spec["prompt"], spec["aspect"], spec["nsfw"]
             cast = body.get("cast") if isinstance(body.get("cast"), list) else []
             if cast:                # a group shot: the game writes the prompt, from the cast (any wording sent is extra)
                 if kind != "scene" or subject not in group_shot.SHAPES:
@@ -2316,8 +2413,11 @@ class Handler(BaseHTTPRequestHandler):
                     media.identity_reference(reference_id, subject, cfg)
                 except media.MediaError as exc:
                     return self._send(200, {"ok": False, "error": str(exc)})
+            tags = media._tags(body.get("tags") or "")
+            if kind == "port" and any(port_faces.is_role(r) for r in roles) and port_faces.TAG not in tags:
+                tags.append(port_faces.TAG)
             job = media.JOBS.add(kind, subject, roles, prompt[:6000], w, h, count, nsfw,
-                                 tags=media._tags(body.get("tags") or ""), aspect=aspect,
+                                 tags=tags, aspect=aspect,
                                  replaces=str(body.get("replaces") or ""), reference_id=reference_id, cast=cast)
             if job["status"] == "failed":
                 return self._send(200, {"ok": False, "error": job["error"]})
@@ -2409,6 +2509,11 @@ class Handler(BaseHTTPRequestHandler):
             if not it or it["type"] != "image" or not it.get("subject"):
                 return self._send(200, {"ok": False, "error": "Choose a filed picture with a subject."})
             motion = " ".join(str(body.get("motion") or "").split())[:1000]
+            if body.get("persona_motion") is True:
+                sheet = cfg["characters"].get(it["subject"], {}).get("look") if it["kind"] == "persona" else None
+                if not sheet:
+                    return self._send(200, {"ok": False, "error": "Choose a picture of a persona to use Cast movement."})
+                motion = persona_sheet.movement(sheet)
             if len(motion) < 10:
                 return self._send(200, {"ok": False, "error": "Describe the movement (at least 10 characters) first."})
             if it["nsfw"] or not it["enabled"] or imagegen.adult_prompt(motion):
@@ -2546,10 +2651,14 @@ class Handler(BaseHTTPRequestHandler):
                     groups=cast.SPOKEN_GROUPS, line_defaults=cast.LINE_DEFAULTS, prefix_defaults=cast.PREFIX_DEFAULTS,
                     say_defaults={k: cast.say_default(text, k) for k in cast.spoken_keys(text) if cast.say_default(text, k)},
                     lines=[[k, text[k]] for k in cast.spoken_keys(text)], defaults=cast.CHARACTERS,
-                    look_fields=persona_sheet.FIELDS, looks=persona_sheet.LOOKS, moods=sorted(persona_sheet.MOODS),
+                    look_fields=persona_sheet.FIELDS, looks=persona_sheet.LOOKS,
+                    moods=sorted(persona_sheet.MOODS.keys() | persona_sheet.ROLE_MOODS.keys()),
+                    prop_placements={key: value[0] for key, value in persona_sheet.PLACEMENTS.items()},
+                    max_props=persona_sheet.MAX_PROPS,
                     portrait_look=cast.PORTRAIT_TIER, look_needed=persona_sheet.NEEDED,
                     card_groups=cast.GROUPS, card_group_of=cast.GROUP_OF,
-                    face_roles=port_faces.ROLES, face_fields=port_faces.FIELDS, face_defaults=port_faces.FACES)
+                    face_roles=port_faces.ROLES, face_fields=port_faces.FIELDS, face_defaults=port_faces.FACES,
+                    face_speaks=port_faces.SPEAKS)
 
     def _voice_admin(self, what, body):
         if what == "key":
@@ -2614,6 +2723,7 @@ class Handler(BaseHTTPRequestHandler):
         return self._send(404, {"ok": False, "error": "Not found"})
 
     def _events(self, token, family=False):
+        page = self._screen_page()
         with HUB.cond:
             pid = HUB.game.pid_for_token(token) if token else None
             if pid:
@@ -2627,6 +2737,8 @@ class Handler(BaseHTTPRequestHandler):
                     via=self._via(), screens=HUB.conns[pid])
             elif token:
                 journal.log("WARN", "players", "A screen connected with a seat that is not in this game", **self._via())
+        if page:
+            HUB.screen_seen(page, self._addr(), 1)
         try:
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream")
@@ -2657,6 +2769,8 @@ class Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionError, OSError):
             pass
         finally:
+            if page:
+                HUB.screen_seen(page, self._addr(), -1)
             if pid:
                 with HUB.cond:
                     HUB.conns[pid] = max(0, HUB.conns.get(pid, 1) - 1)
@@ -2714,7 +2828,8 @@ def main():
     voicefloor.FLOOR.add_own(lan_address())
     journal.log("INFO", "server", "Server starting on port {} ({}, Python {}, code {})".format(
         args.port, platform.system(), platform.python_version(), git_commit() or "unversioned"),
-        port=args.port, folder=ROOT, join_url=join_url, commit=git_commit(), new=bool(args.new))
+        port=args.port, folder=ROOT, join_url=join_url, commit=git_commit(),
+        code_revision=journal.code_revision(), new=bool(args.new))
     game, reason, kind = None, "", "checkpoint"
     if os.path.isfile(SAVE_FILE):
         try:
