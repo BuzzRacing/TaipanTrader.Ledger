@@ -38,7 +38,8 @@ class PersonaSheetTest(unittest.TestCase):
         import cast
         import config
         cfg = config.defaults()
-        for key in pp.LOOKS:
+        keys = [k for k in pp.LOOKS if not k.startswith("mayor_")]     # a Mayor's card was born with her sheet, topless written
+        for key in keys:
             card = cfg["characters"][key]
             del card["look"]
             card["portrait_prompt"] = pp.build(key, "topless").replace(" (age ", " from the far side of the moon (age ", 1)
@@ -46,7 +47,7 @@ class PersonaSheetTest(unittest.TestCase):
         self.assertEqual(problems, [])
         try:
             ps.apply(cast.sheets(cfg))
-            for key in pp.LOOKS:
+            for key in keys:
                 self.assertIn("from the far side of the moon", pp.build(key, "clean"), key)
                 self.assertIn("from the far side of the moon", pp.build_master(key, "nude"), key)
         finally:
