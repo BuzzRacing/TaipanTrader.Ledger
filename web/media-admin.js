@@ -71,8 +71,8 @@
   // Motion prompts describe movement only: the look, the clothes and the rating come from the picture.
   // Anthony, 22 Nov 2026: 20 general presets, blunt and exact so the video model has nothing to guess.
   // [label, motion, group, clean twin]. A NSFW preset carries a tamer "clean twin" for the clean half of a pair.
-  const END = " Steady camera, smooth natural motion.";
-  const ENDNUDITY = " Explicit nudity required. Exposed female genitalia. Playboy styling, sexy, erotic, sensual, kinky, mature, and explicit  is encouraged.";
+  const END = " Steady camera, smooth natural motion, stable shot, fluid movement, steady hand, smooth transitions, natural flow, consistent framing, smooth panning, gentle zoom, focus on subject, clear focus, well-composed shots, even lighting, balanced exposure, steady pacing, smooth tracking, soft focus, dynamic angles, consistent speed, smooth cuts.";
+  const ENDNUDITY = " explicit nudity, sexy, erotic, sensual, kinky, mature, graceful, inviting, pleasure, desire, intimate, confident, smooth, relaxed, expressive, engaging, playful, tender, passionate, lustful, alluring, seductive, erotic touches, breath control, soft laughter, soft touch";
   const MOTIONS = {
     idle: ["Breathe and blink", "She stands still and breathes slowly, chest and shoulders rising and falling gently, blinks every two to three seconds, a faint closed-mouth smile, loose strands of hair stirring in a light breeze. Nothing else moves." + END, "clean"],
     look: ["Turn to camera", "She starts looking slightly away, turns her head to look straight into the camera, holds eye contact for three seconds with a slow smile, then looks away again to where she began. Her body stays still." + END, "clean"],
@@ -104,6 +104,29 @@
       "She leans forward toward the camera with her elbows on a surface and her chin on her hands, whispers something with a wink, then leans back upright." + END],
     spank: ["Slap her own backside (a stern word)", "She turns her back to the camera and gives her own backside a firm playful slap with one hand, the flesh and skirt jiggling, then looks back over her shoulder with a wink and a smirk and turns to face the camera." + ENDNUDITY  + END, "nsfw",
       "She turns her back to the camera and gives her skirt a playful pat with one hand as if dusting it off, then looks back over her shoulder with a wink and turns to face the camera." + END],
+    
+    // added 12/6/2026 for more video motion prompts
+    Garter: ["Adjust her garter (tied up)", "She lifts one foot onto a nearby chair or crate, slides her skirt up her thigh and adjusts her stocking garter, runs her hand up her thigh, looks at the camera with a slow smile, then puts her foot down and drops the skirt. She flashes a warm, inviting smile at the camera, making eye contact." + ENDNUDITY + END, "nsfw"],
+    Undressing: ["Lying on a bed, she starts with her top, unbuttoning it slowly, then slides it off, revealing her bra, moves to her skirt, unzips it slowly, slides it down her legs, then removes her bra and slides off her panties. She closes her eyes, focusing on the sensation, with a serene expression." + ENDNUDITY + END, "nsfw"],
+    Bed_Roll: ["Lying on a bed, she starts by rolling over from side to side, legs bent, arms moving sensually across her body, touching herself, then shifts into a sitting position, legs spread wide, hands moving sensually across her body. She moves her body in a slow, fluid motion, emphasizing grace and sensuality." + ENDNUDITY + END, "nsfw"],
+    Sitting_Pose: ["Sitting on the edge of a bed, legs spread wide, hands moving sensually across her body, touching herself, one hand moving slowly down her body, looking at the camera with open eyes. Her touch is gentle and deliberate, running her hand slowly over her body" + ENDNUDITY + END, "nsfw"],
+    Standing_Undress: ["Standing, she slowly unbuttons her top, hands lingering on her breasts, then slides the top off, revealing her bra, unzips her skirt slowly, slides it down her legs, removes her bra, and slides off her panties. She closes her eyes, focusing on the sensation, with a serene expression." + ENDNUDITY + END, "nsfw"],
+    Lying_Back: ["Lying on her back on a bed, legs bent and raised, slowly moving her hips, one hand moving sensually across her body, touching herself, looking at the ceiling with open eyes. She closes her eyes, focusing on the sensation, with a serene expression." + ENDNUDITY + END, "nsfw"],
+    Kneeling: ["Kneeling on a bed or floor, hands on the bed or floor, looking back over her shoulder, slowly moving her hips, one hand touching herself, looking at the camera with a slow smile. She moves her body in a slow, fluid motion, emphasizing grace and sensuality. She flashes a warm, inviting smile at the camera, making eye contact." + ENDNUDITY + END, "nsfw"],
+    Sitting_Spread: ["Sitting on a bed, legs spread wide, hands moving sensually across her body, touching herself, one hand moving slowly down her body, looking at the camera with open eyes. Her touch is gentle and deliberate, running her hand slowly over her body." + ENDNUDITY + END, "nsfw"],
+    Standing_Undress_Panties: ["Standing, she slowly unbuttons her top, hands lingering on her breasts, then slides the top off, revealing her bra, slides her panties down her legs, removes her bra. She closes her eyes, focusing on the sensation, with a serene expression." + ENDNUDITY + END, "nsfw"],
+    Lying_Stomach: ["Lying on her stomach, legs bent and raised, slowly moving her hips, one hand touching herself, looking back over her shoulder with a slow smile, looking at the camera. She flashes a warm, inviting smile at the camera, making eye contact." + ENDNUDITY + END, "nsfw"],
+    Standing_Undress_Skirt: ["Standing, she slowly unzips her skirt, hands lingering on her legs and hips, slides the skirt down her legs, then stands with one hand touching herself. She closes her eyes, focusing on the sensation, with a serene expression." + ENDNUDITY + END, "nsfw"],
+    Bra_Undress: ["Standing, she slowly unbuttons her top, hands lingering on her breasts, then slides the top off, revealing her bra, unclips her bra, slides it off, then stands with one hand touching herself. She closes her eyes, focusing on the sensation, with a serene expression." + ENDNUDITY + END, "nsfw"],
+    Side_Pose: ["Lying on her side, back to the camera, gently rolling over to face the camera, touching herself with both hands, looking at the camera with open eyes. Her touch is gentle and deliberate, running her hand slowly over her body." + ENDNUDITY + END, "nsfw"],
+    Kneeling_Bend: ["Kneeling on a bed or floor, hands on the bed or floor, slowly moving her hips, one hand touching herself, looking back over her shoulder with a slow smile. She flashes a warm, inviting smile at the camera, making eye contact. Her touch is gentle and deliberate, running her hand slowly over her body." + ENDNUDITY + END, "nsfw"],
+    Backward_Bend: ["Lying on her back, legs bent and raised, slowly moving her hips, one hand moving sensually across her body, touching herself, looking at the ceiling with open eyes. She moves her body in a slow, fluid motion, emphasizing grace and sensuality. " + ENDNUDITY + END, "nsfw"],
+    Sitting_Spread_Knees: ["Sitting on a bed, legs bent and spread wide, gently moving her hips, one hand moving sensually across her body, touching herself, looking at the camera with open eyes. Her touch is gentle and deliberate, running her hand slowly over her body." + ENDNUDITY + END, "nsfw"],
+    Standing_Undress_Dress: ["Standing, she slowly unzips her dress, hands lingering on her body, then standing with one hand touching herself. She closes her eyes, focusing on the sensation, with a serene expression." + ENDNUDITY + END, "nsfw"],
+    Lying_Stomach_Hands: ["Lying on her stomach, legs bent and raised, slowly moving her hips, one hand touching herself, looking back over her shoulder, one hand touching herself. Her touch is gentle and deliberate, running her hand slowly over her body." + ENDNUDITY + END, "nsfw"],
+    Side_Pose_Rolling: ["Lying on her side, back to the camera, gently rolling over to face the camera, touching herself with both hands, looking at the camera with open eyes. She flashes a warm, inviting smile at the camera, making eye contact." + ENDNUDITY + END, "nsfw"],
+    Sitting_Spread_Hands: ["Sitting on a bed, legs spread wide, hands moving sensually across her body, touching herself, one hand moving slowly down her body, looking at the camera with open eyes. Her touch is gentle and deliberate, running her hand slowly over her body." + ENDNUDITY + END, "nsfw"],
+    
   };
   // Which movement a clip was made with (Anthony, 22 Nov 2026): its motion-<name> tag, else matched from the movement text
   // it saved (so clips made before the tags existed still filter). Old Jailer clips group under "keys".
@@ -2070,7 +2093,7 @@
   }
 
   window.SeaTraderMedia = {
-    setFamily,
+    setFamily, motions: MOTIONS,       // the Video Test Bench (video-bench.js) offers these same movements
     openItem(id) { show({ item: id }); go("media"); },     // from the Most used tab
     render, recPlan, recPrompts, gaps, fill, twins, queueTwins, fresh, paintFresh, show, _state: M,   // recPlan and recPrompts are read by tests/tax_weather_recipe_test.cjs
     enter() { if (M.lib) load(true); },

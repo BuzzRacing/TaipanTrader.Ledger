@@ -42,6 +42,26 @@
    "license": "Unity Asset Store Standard EULA, Total Music Collection (Andrew Sitkov Music), in-game use only; masters stay out of the repo",
    "license_ref": "https://assetstore.unity.com/packages/audio/music/total-music-collection-89126"
   },
+  "music/voyage-last-moments-of-peace.mp3": {
+   "role": "voyage",
+   "title": "Last Moments of Peace",
+   "pack": "Adventure Orchestral Themes",
+   "original": "Last Moments of Peace.mp3",
+   "seconds": 52.4,
+   "lufs": -21,
+   "license": "Unity Asset Store Standard EULA, Total Music Collection (Andrew Sitkov Music), in-game use only; masters stay out of the repo",
+   "license_ref": "https://assetstore.unity.com/packages/audio/music/total-music-collection-89126"
+  },
+  "music/suspense-evil-is-near.mp3": {
+   "role": "suspense",
+   "title": "Evil is Near",
+   "pack": "Adventure Orchestral Themes",
+   "original": "Evil is Near.mp3",
+   "seconds": 73.6,
+   "lufs": -22,
+   "license": "Unity Asset Store Standard EULA, Total Music Collection (Andrew Sitkov Music), in-game use only; masters stay out of the repo",
+   "license_ref": "https://assetstore.unity.com/packages/audio/music/total-music-collection-89126"
+  },
   "music/suspense-dramatic-1.mp3": {
    "role": "suspense",
    "title": "Dramatic Symphonic Theme #1",
@@ -1207,7 +1227,8 @@
   "voyage": {
    "label": "Voyage presentation",
    "music": [
-    "music/voyage-long-journey.mp3"
+    "music/voyage-long-journey.mp3",
+    "music/voyage-last-moments-of-peace.mp3"
    ],
    "atmosphere": [
     "ambience/voyage-flow.mp3",
@@ -1217,7 +1238,8 @@
   "suspense": {
    "label": "Enemy sighted and parley",
    "music": [
-    "music/suspense-dramatic-1.mp3"
+    "music/suspense-dramatic-1.mp3",
+    "music/suspense-evil-is-near.mp3"
    ],
    "atmosphere": [
     "ambience/suspense-hull.mp3"

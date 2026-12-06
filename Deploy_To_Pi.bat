@@ -18,7 +18,7 @@ set /p PISTATE=<"%TEMP%\st_pi_state.txt"
 if not "%PISTATE%"=="READY" goto notmoved
 
 echo [1/3] Sending the code...
-tar -cf - --exclude ./.git --exclude ./.browser --exclude ./.agent-locks --exclude ./.claude --exclude ./.pytest_cache --exclude __pycache__ --exclude ./Artwork --exclude ./Inspiration_Artwork --exclude ./server_address.txt --exclude ./debug.log --exclude "*.lnk" --exclude ./saves --exclude ./journal --exclude ./captains --exclude ./config --exclude ./cache --exclude ./web/uploads --exclude ./web/media --exclude ./pi/move_report.txt --exclude ./pi/deploy_report.txt --exclude ./pi/pi_check_report.txt --exclude ./pi/name_report.txt -C "%~dp0." . | ssh -o BatchMode=yes %PI% "tar -xf - -C %PIDIR% && sed -i 's/\r$//' %PIDIR%/run.sh %PIDIR%/pi/*.sh && echo CODE_OK" >> "%LOG%" 2>&1
+tar -cf - --exclude ./.git --exclude ./.browser --exclude ./.agent-locks --exclude ./.claude --exclude ./.pytest_cache --exclude __pycache__ --exclude ./Artwork --exclude ./Inspiration_Artwork --exclude ./server_address.txt --exclude ./debug.log --exclude "*.lnk" --exclude ./saves --exclude ./journal --exclude ./captains --exclude ./config --exclude ./cache --exclude ./web/uploads --exclude ./web/media --exclude ./web/bench_clips --exclude ./pi/move_report.txt --exclude ./pi/deploy_report.txt --exclude ./pi/pi_check_report.txt --exclude ./pi/name_report.txt -C "%~dp0." . | ssh -o BatchMode=yes %PI% "tar -xf - -C %PIDIR% && sed -i 's/\r$//' %PIDIR%/run.sh %PIDIR%/pi/*.sh && echo CODE_OK" >> "%LOG%" 2>&1
 findstr /c:"CODE_OK" "%LOG%" >nul || goto failed
 
 echo [2/3] Adding new media...
