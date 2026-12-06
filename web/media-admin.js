@@ -16,7 +16,7 @@
     navMin: (() => { try { return localStorage.getItem("ml.navmin") !== "0"; } catch (_) { return true; } })(),
     ab: { find: "", alts: "", view: "", expect: 0 }, motion: "",
     dsize: (() => { try { return localStorage.getItem("ml.dsize") || "wide"; } catch (_) { return "wide"; } })(),
-    drawer: { open: false, mode: "gen", src: "" }, pickQ: "", jobsPop: false, jobsFailed: false, cov: false,
+    drawer: { open: false, mode: "gen", src: "" }, pickQ: "", jobsPop: false, jobsFront: false, jobsFailed: false, cov: false,
     rec: { open: false, draft: null, busy: false, prog: "" }, recipes: [],
     rulesDraft: null, timers: {},
     // Videos use one source picture.
@@ -986,7 +986,7 @@
     if (!M.jobs.length && !M.jobsPop) return "";
     const active = M.jobs.filter(j => LIVE.includes(j.status)), q = M.queue || {};
     const label = active.length ? `⏳ Farm: ${active.length} job${active.length === 1 ? "" : "s"}${q.total_eta_s ? " · " + eta(q.total_eta_s) : ""}` : "Farm idle";
-    return `<div class="ml-jobspill"><button type="button" data-mljobspop="1" class="${active.length ? "busy" : ""}">${label}</button>
+    return `<div class="ml-jobspill${M.jobsPop && M.jobsFront ? " front" : ""}"><button type="button" data-mljobspop="1" class="${active.length ? "busy" : ""}">${label}</button>
       ${M.jobsPop ? `<div class="ml-jobspop">${jobList()}</div>` : ""}</div>`;
   }
 
@@ -1012,13 +1012,16 @@
     const finishedRows = M.jobs.filter(j => !LIVE.includes(j.status));
     const live = M.jobs.length - finishedRows.length;
     const top = `<div class="ml-qtop"><b>Render queue</b>${live ? `<button type="button" class="danger" data-mlq="cancel_all|">Stop all</button>` : ""}
+      ${M.jobsFront ? `<button type="button" data-mljobspop="1">Close</button>` : ""}
       <span>Pictures run first, so they never wait behind a clip; the queue survives a restart.</span></div>`;
     const lanes = laneBlock("picture", "Pictures") + laneBlock("video", "Videos") || '<p class="help">Nothing waiting.</p>';
+    const unhandled = j => !j.handled && (j.status === "failed" || (j.status === "done" && j.failed));
     // Needs Attention opens the queue on the failed jobs, however far down the finished list they are.
-    const shown = M.jobsFailed ? finishedRows.filter(j => !j.handled && (j.status === "failed" || (j.status === "done" && j.failed))) : M.jobsOpen ? finishedRows.slice(0, 10) : [];
+    const shown = M.jobsFailed ? finishedRows.filter(unhandled) : M.jobsOpen ? finishedRows.slice(0, 10) : [];
     const toggle = finishedRows.length ? `<div class="ml-lane-h"><button type="button" class="link ml-jobs-toggle" data-mljobs="1">${M.jobsOpen ? "hide finished" : `show ${finishedRows.length} finished`}</button>${M.jobsOpen ? `<button type="button" class="link" data-mlq="clear|">clear</button>` : ""}</div>` : "";
-    const done = shown.length ? `<ul class="ml-jobs">${shown.map(j => `<li class="${e(j.status)}"><b>${e(subjectName(j.kind, j.subject))}</b> <span>${j.type === "video" ? "▶ " : ""}${j.done}/${j.count}${j.failed ? `, ${j.failed} failed` : ""} · ${e(j.status)}</span>${j.error ? `<small>${e(j.error)}</small>` : ""}</li>`).join("")}</ul>` : "";
-    return top + lanes + toggle + done;
+    const done = shown.length ? `<ul class="ml-jobs">${shown.map(j => `<li class="${e(j.status)}"><b>${e(subjectName(j.kind, j.subject))}</b> <span>${j.type === "video" ? "▶ " : ""}${j.done}/${j.count}${j.failed ? `, ${j.failed} failed` : ""} · ${e(j.status)}</span>${j.error ? `<small>${e(j.error)}</small>` : ""}${unhandled(j) ? `<i class="ml-jobbtns"><button type="button" title="Take this job off the failed list. No file is deleted." data-mlq="dismiss|${e(j.id)}">Dismiss</button></i>` : ""}</li>`).join("")}</ul>` : "";
+    if (!M.jobsFailed) return top + lanes + toggle + done;
+    return top + '<h3>Failed jobs</h3>' + (done || '<p class="help">No failed jobs left.</p>') + lanes + toggle;
   }
 
   function rulesPanel() {
@@ -1315,7 +1318,7 @@
     }
     if (d.mlpickopen) { M.pickOpen = !M.pickOpen; return redraw(); }
     if (d.mluse) { const it = byId(d.mluse); if (it) { M.pickOpen = false; M.pickQ = ""; openGen(it); redraw(); } return; }
-    if (d.mljobspop) { M.jobsPop = !M.jobsPop; M.jobsFailed = false; return redraw(); }
+    if (d.mljobspop) { M.jobsPop = !M.jobsPop; M.jobsFront = M.jobsFailed = false; return redraw(); }
     if (d.mlreview) { M.review = !M.review; M.sel.clear(); return redraw(); }
     if (d.mlreviewall) { M.review = true; M.kind = ""; M.subject = ""; M.role = ""; M.sel.clear(); return redraw(); }
     if (d.mlkind !== undefined) { M.kind = d.mlkind; M.subject = ""; M.role = ""; M.tag = ""; M.sel.clear(); return redraw(); }
@@ -1461,7 +1464,7 @@
       const [act, arg] = d.mlq.split("|");
       if (act === "cancel_all" && !confirm("Stop every waiting and running job? The picture being painted right now finishes first.")) return;
       const body = { action: act === "top" || act === "up" || act === "down" ? "move" : act };
-      if (body.action === "move") { body.job = arg; body.to = act; } else if (arg) body.lane = arg;
+      if (body.action === "move") { body.job = arg; body.to = act; } else if (act === "dismiss") body.job = arg; else if (arg) body.lane = arg;
       const res = await api("media/queue", body);
       toast(res.ok ? res.msg : res.error, !res.ok);
       return load(true);
@@ -1765,11 +1768,11 @@
     return { made, failed, last };
   }
   function show(want) {
-    Object.assign(M, { kind: "", subject: "", role: "", port: "", job: "", type: "", nsfw: "", review: false, tag: "", motion: "", q: "", cov: false, jobsPop: false, jobsFailed: false });
+    Object.assign(M, { kind: "", subject: "", role: "", port: "", job: "", type: "", nsfw: "", review: false, tag: "", motion: "", q: "", cov: false, jobsPop: false, jobsFront: false, jobsFailed: false });
     M.sel.clear(); M.drawer.open = false; M.vid.open = false; M.rec.open = false;
     if (want.review) M.review = true;
     if (want.coverage) M.cov = true;
-    if (want.jobs) { M.jobsPop = true; M.jobsFailed = !!want.failed; }
+    if (want.jobs) { M.jobsPop = M.jobsFront = true; M.jobsFailed = !!want.failed; }
     if (want.recipe) {
       const r = M.recipes.find(x => x.id === want.recipe);
       if (r) { M.kind = r.kind; M.rec = { open: true, draft: clone(r), busy: false, prog: "" }; }

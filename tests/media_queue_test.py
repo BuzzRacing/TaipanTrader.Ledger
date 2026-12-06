@@ -57,4 +57,11 @@ R.command({"action": "redo_failed"})
 assert len([j for j in R.jobs if j["status"] == "waiting"]) == 1, "a second press must not queue it twice"
 R.command({"action": "dismiss_failed"})
 assert gone["handled"] == "dismissed" and not media.is_failed(gone)
+# one failed job can be dismissed by itself, even one that could be redone
+one, two = R.add("port", "a", [], "p"*30, 512, 512, 1, "no"), R.add("port", "a", [], "p"*30, 512, 512, 1, "no")
+one.update(status="failed", failed=1)
+two.update(status="failed", failed=1)
+assert R.command({"action": "dismiss", "job": one["id"]})["ok"]
+assert one["handled"] == "dismissed" and media.is_failed(two)
+assert not R.command({"action": "dismiss", "job": one["id"]})["ok"]
 print("media queue tests passed")
