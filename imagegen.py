@@ -371,6 +371,14 @@ def generate_video(image_path, motion, width, height, seconds, seed, prefix, pro
     motion = " ".join(str(motion or "").split())
     if len(motion) < 10:
         raise ImageGenError("Describe the movement (at least 10 characters) first.")
+    import videobench     # imported here: videobench imports this module
+    dflt = videobench.game_default()
+    if dflt:
+        try:
+            return videobench.game_video(dflt, image_path, motion, width, height,
+                                         seed if isinstance(seed, int) and 0 <= seed < 2 ** 53 else None, prefix, say, submitted)
+        except videobench.BenchError as exc:
+            say("the H3 default cannot be used ({}), using Wan instead".format(str(exc)[:120]))
     v, base, wf_path = video_settings()
     with open(wf_path, encoding="utf-8") as f:
         workflow = json.load(f)

@@ -68,6 +68,7 @@ import practice_runner
 import media
 import picture_use
 import recipes
+import videobench
 import stats
 import strings
 import usage
@@ -1941,6 +1942,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, v)
         if what == "media/jobs":
             return self._send(200, {"ok": True, "jobs": media.JOBS.list(), "queue": media.JOBS.summary()})
+        if what == "bench/state":                     # Video Test Bench (videobench.py)
+            return self._send(200, videobench.state())
         if what == "balance/status":
             return self._send(200, self._balance_status())
         if what.startswith("certificate/"):
@@ -2013,6 +2016,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"ok": False, "error": str(e)})
         if what.startswith("captains/"):
             return self._captains_post(what[len("captains/"):], body)
+        if what.startswith("bench/"):
+            return self._bench_post(what[len("bench/"):], body)
         if what.startswith("media/"):
             return self._media_post(what[len("media/"):], body)
         if what == "cast/prompt":
@@ -2291,6 +2296,86 @@ class Handler(BaseHTTPRequestHandler):
                              source="upload", primary=True, reviewed=True)
         journal.log("INFO", "admin", "Captains: uploaded {} for {}/{}".format(it["url"], kind, subject), **self._via())
         return self._send(200, {"ok": True, "url": it["url"], "msg": "Picture added and chosen."})
+
+    def _bench_picture(self, pid):
+        it = next((i for i in media.load(engine.CFG)["items"] if i["id"] == str(pid or "")), None)
+        path = it and media.path_for(it["url"])
+        if not it or it["type"] != "image" or not path or not os.path.isfile(path):
+            raise videobench.BenchError("That picture is no longer in the library.")
+        return {"id": it["id"], "url": it["url"], "title": it.get("title") or it["url"].rsplit("/", 1)[-1], "path": path,
+                "width": it.get("width") or 0, "height": it.get("height") or 0, "nsfw": bool(it.get("nsfw"))}, it
+
+    def _bench_post(self, what, body):
+        """Video Test Bench actions (videobench.py). One render at a time: run refuses when both slots are taken."""
+        try:
+            if what == "run":
+                pic, _it = self._bench_picture(body.get("picture"))
+                prompt = " ".join(str(body.get("prompt") or "").split())
+                nsfw = pic["nsfw"] or media.nsfw_from_prompt(prompt)
+                if nsfw:                              # Taipan Trader: family-friendly clips only
+                    raise videobench.BenchError("Taipan Trader is family-friendly: that picture or motion reads as NSFW.")
+                extra = ()                            # no NSFW/clean pair runs in Taipan Trader
+                ids = videobench.submit(body, pic, str(body.get("motion_key") or "")[:40], nsfw, extra_prompts=extra)
+                journal.log("INFO", "admin", "Video bench: queued {} ({}/{}, {})".format(
+                    ", ".join(ids), body.get("workflow"), body.get("method"), body.get("quality")), **self._via())
+                return self._send(200, {"ok": True, "ids": ids})
+            if what == "final":
+                run = videobench.get_run(str(body.get("run") or ""))
+                if not run:
+                    raise videobench.BenchError("That run is not in the history any more.")
+                pic, _it = self._bench_picture(run["picture"])
+                return self._send(200, {"ok": True, "ids": videobench.final_of(run["id"], pic)})
+            if what == "default":
+                d = videobench.set_game_default(str(body.get("run") or ""))
+                journal.log("INFO", "admin", "Video bench: the game now makes clips with H3 ({}, from run {})".format(
+                    d["model"], d["from_run"]), **self._via())
+                return self._send(200, {"ok": True, "default": d})
+            if what == "default/clear":
+                videobench.clear_game_default()
+                journal.log("INFO", "admin", "Video bench: the game is back on its own Wan video chain", **self._via())
+                return self._send(200, {"ok": True})
+            if what == "stop":
+                return self._send(200, {"ok": True, "msg": videobench.stop()})
+            if what == "polish":
+                return self._send(200, {"ok": True, "id": videobench.polish(str(body.get("run") or ""), body.get("ops"))})
+            if what == "rate":
+                videobench.rate(str(body.get("run") or ""), body.get("defects"), body.get("note"), body.get("keep"))
+                return self._send(200, {"ok": True})
+            if what == "delete":
+                return self._send(200, {"ok": videobench.delete_run(str(body.get("run") or ""))})
+            if what == "set":
+                videobench.save_set(body.get("name"), body.get("items"), str(body.get("id") or ""))
+                return self._send(200, {"ok": True})
+            if what == "set/delete":
+                videobench.delete_set(str(body.get("id") or ""))
+                return self._send(200, {"ok": True})
+            if what == "preset":
+                videobench.save_preset(body.get("name"), body.get("prompt"))
+                return self._send(200, {"ok": True})
+            if what == "preset/delete":
+                videobench.delete_preset(str(body.get("id") or ""))
+                return self._send(200, {"ok": True})
+            if what == "refresh":
+                videobench.farm_choices(force=True)
+                return self._send(200, videobench.state())
+            if what == "save":
+                run = videobench.get_run(str(body.get("run") or ""))
+                if not run or run.get("status") != "done" or not run.get("file"):
+                    raise videobench.BenchError("Only a finished clip can be saved to the library.")
+                _pic, src = self._bench_picture(run["picture"])
+                with open(os.path.join(videobench.CLIP_DIR, os.path.basename(run["file"])), "rb") as f:
+                    data = f.read()
+                extra = {"from_item": src["id"], "seconds": int(round(run["frames"] / float(run["fps"] or 16))), "loop": True,
+                         "model": "{} {}".format(videobench.LABELS.get(run["workflow"], run["workflow"]), run["method"]),
+                         "motion": run["prompt"], "render_s": run.get("took") or 0, "width": run["width"], "height": run["height"]}
+                it = media.add_bytes(data, ".mp4", src["kind"], src["subject"], (), ["bench"], run.get("nsfw", False),
+                                     "generated", "", run.get("seed"), stem="video-{}-{}".format(src["kind"], src["subject"]),
+                                     reviewed=False, extra=extra)
+                journal.log("INFO", "admin", "Video bench: saved {} to the library as {}".format(run["id"], it["url"]), **self._via())
+                return self._send(200, {"ok": True, "url": it["url"]})
+        except (videobench.BenchError, media.MediaError, imagegen.ImageGenError) as e:
+            return self._send(200, {"ok": False, "error": str(e)})
+        return self._send(404, {"ok": False, "error": "Unknown bench action."})
 
     def _media_post(self, what, body):
         cfg = engine.CFG

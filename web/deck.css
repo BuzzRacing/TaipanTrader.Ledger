@@ -718,6 +718,22 @@ body.player .mk-ico .gicon, .mk-ico img, .mk-ico video { display: block; width: 
 .mk-table td.mk-name { width: 1%; white-space: nowrap; }
 .mk-name b { font: 400 1.08rem/1.1 var(--serif); color: var(--deck-ivory); }
 .mk-name .tag { display: block; width: max-content; margin: .1rem 0 0; font-size: .68rem; }
+/* Corner stamps (6 Dec 2026): badges ride the picture's top-right corner, so the name column never grows. */
+.mk-pic { position: relative; display: block; width: max-content; }
+.mk-stamps { position: absolute; z-index: 2; top: -.5rem; right: -.5rem; display: grid; direction: rtl; grid-auto-flow: column;
+  grid-template-rows: repeat(2, 1.6rem); gap: .1rem; line-height: 0; }
+.mk-stamp { display: block; width: 1.6rem; height: 1.6rem; cursor: help; --st: #b8332f;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .7)); }
+.mk-stamp svg { display: block; width: 100%; height: 100%; }
+.mk-stamp .st-shape { fill: var(--st); stroke: #fff3cf; stroke-width: 1.6; stroke-linejoin: round; }
+.mk-stamp .st-glyph { fill: #fff7e0; }
+.mk-stamp.per { --st: #2f7d68; } .mk-stamp.hot { --st: #d98a12; } .mk-stamp.job { --st: #5b4a8a; }
+.mk-stamp.mk-rot.t0 { --st: #2f7d68; }
+.mk-stamp.mk-rot.t1 { --st: #8f8a1f; }
+.mk-stamp.mk-rot.t2 { --st: #e07800; }
+.mk-stamp.mk-rot.t3 { --st: #d3140a; animation: mk-stamp-throb 1.1s ease-in-out infinite; }
+@keyframes mk-stamp-throb { 50% { filter: brightness(1.3) drop-shadow(0 0 5px #ff2a1a); } }
+body.player .mk-pic.con .gicon, .mk-pic.con img, .mk-pic.con video { box-shadow: 0 0 0 2px #120c07, 0 0 0 3px var(--blood-hi), 0 2px 6px rgba(0, 0, 0, .5); }
 /* price big and bold, what is aboard small beneath it */
 .mk-table td.mk-num { width: 1%; text-align: right; white-space: nowrap; line-height: 1; }
 .mk-price { display: block; font: 800 1.42rem/1 var(--sans); font-variant-numeric: tabular-nums; color: var(--brass-hi); letter-spacing: -.01em;
@@ -771,6 +787,7 @@ body.player button.slim { padding: .3rem .65rem; font-size: .84rem; line-height:
 /* narrow panes (phones): smaller picture, price and button so the row still fits on one line */
 @container pane (max-width: 620px) {
   body.player .mk-ico .gicon, .mk-ico img, .mk-ico video { width: 2.8rem; height: 2.8rem; }
+  .mk-stamp { width: 1.35rem; height: 1.35rem; } .mk-stamps { grid-template-rows: repeat(2, 1.35rem); top: -.4rem; right: -.4rem; }
   .mk-name b { font-size: .95rem; }
   .mk-price { font-size: 1.15rem; }
   .mk-table td { padding-left: .25rem; padding-right: .25rem; }
@@ -1693,7 +1710,7 @@ body.player .pt-mayor button.mp-give { min-height: 0; height: 2.35rem; padding: 
    contain: size stops the 1024px picture from pushing the bar taller before the stretch. When the bar wraps
    (upright screens, short landscape phones) the crest takes a fixed size on its own row instead. */
 .dk-top .dk-house { align-self: stretch; margin-block: -.4rem; }
-.dk-house .crest.dk-crest { height: 100%; width: auto; aspect-ratio: 1; contain: size; margin: 0; }
+.dk-house .crest.dk-crest { height: 100%; width: auto; aspect-ratio: 1; contain: size; margin: 0; border-radius: 50%; }
 @media (orientation: portrait), (max-aspect-ratio: 1/1) {
   .dk-top .dk-house { align-self: auto; margin-block: 0; }
   .dk-house .crest.dk-crest { width: 3.4rem; height: 3.4rem; contain: none; } }
@@ -2275,7 +2292,6 @@ body.player .mk-table tr[class*="heat-"] button.mk-go.buy { border: 2px solid va
 .pt-commission .pt-commission-buy { color: var(--deck-ivory); }
 .mk-mayor { border-left: 3px solid var(--deck-brass); }
 .mk-mayor.here { color: var(--brass-hi); border-left-width: 6px; }
-.mk-mayor-tag { color: var(--brass-hi); border-color: var(--deck-brass); }
 /* The Mayor's revenge: the market charges this house its own price. */
 .mk-gouge { display: block; color: var(--danger, #e28b76); font-weight: 700; }
 .dest-mayor { position: absolute; left: .4rem; bottom: 2.6rem; z-index: 1; max-width: calc(100% - .8rem); padding: .2rem .55rem;
@@ -2284,13 +2300,7 @@ body.player .mk-table tr[class*="heat-"] button.mk-go.buy { border: 2px solid va
 .mayor-seal text { fill: #f0d68a; font: 700 14px serif; }
 
 /* ====================================================================== ROT PREVIEW (28 Nov 2026) == */
-/* The Perishable tag under the cargo's name: jade, olive, orange, then throbbing red. */
-.mk-name .mk-rot { display: table; margin-top: .18rem; padding: .14rem .38rem; border-radius: .25rem; font: 400 .62rem/1 var(--special);
-  letter-spacing: .1em; text-transform: uppercase; }
-.mk-rot.t0 { background: var(--jade-hi); color: #06341f; }
-.mk-rot.t1 { background: #d8cf62; color: #1a1804; }
-.mk-rot.t2 { background: #ff8c00; color: #1f0d00; }
-.mk-rot.t3 { background: #d3140a; color: #fff; animation: mk-danger 1.1s ease-in-out infinite; }
+/* The Perishable stamp on the cargo picture (.mk-stamp.mk-rot): jade, olive, orange, then throbbing red. */
 /* Three dots under the price: months aboard. */
 .mk-pips { display: flex; justify-content: flex-end; gap: .2rem; margin-top: .24rem; cursor: help; }
 .mk-pips i { width: .56rem; height: .56rem; border-radius: 50%; border: 1.5px solid var(--jade-hi); }
@@ -2341,4 +2351,17 @@ body.player .rot-body footer button.primary { color: #eafff6; border-color: var(
   background: linear-gradient(180deg, #3d8a74, var(--deck-jade) 60%, #1f4a3e); }
 .dest-rot { display: block; padding: .2rem .65rem; font: 700 .8rem/1.25 var(--sans); color: var(--jade-hi); background: rgba(0, 0, 0, .55); }
 @media (max-width: 700px) { .deck .modal.rot-pop { grid-template-columns: minmax(0, 1fr); } .rot-art { min-height: 15rem; } }
-@media (prefers-reduced-motion: reduce) { .mk-rot.t3, .mk-pips.due i, .mk-range.rotting, .rb-fx i, .deck .modal.rot-pop { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .mk-stamp.mk-rot.t3, .mk-pips.due i, .mk-range.rotting, .rb-fx i, .deck .modal.rot-pop { animation: none; } }
+
+/* A percentage max-width made the House name's natural width collapse, so a squeezed row clipped "Silver Fern"
+   to "Silve..." with room to spare. A fixed cap keeps its true width and still ellipsizes very long names. */
+.dk-house b { max-width: 14rem; }
+
+/* Narrow landscape windows (6 Dec 2026): the masthead no longer squeezes the House block against the port plate.
+   Below 1180px the plaques drop to their own row under the House and port, so both keep their full size. */
+@media (orientation: landscape) and (max-width: 1180px) and (min-height: 561px) {
+  .dk-top { flex-wrap: wrap; row-gap: .45rem; }
+  .dk-stats { flex: 1 1 100%; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .plq { min-width: 0; }
+  .dk-house { flex: 0 0 auto; max-width: 62%; }
+}
