@@ -279,3 +279,47 @@ def test_sales_still_ask_by_their_own_switch():
     S, D = screen(g, p)
     S["me"]["purse"]["rice"] = [1, 1000]
     assert run_js(S, D, [["needsAsk", {"g": "rice", "side": "sell", "qty": 500}]]) == [False]
+
+
+# ---- the Max button never lines up a sale past the purse ------------------------------------------------
+MAX_NAMES = NAMES + ["paidFor", "maxSaleThere", "peakOf", "purseRoom", "maxSellQty"]
+
+
+@needs_node
+@pytest.mark.parametrize("boom", [1, 4, 40])
+@pytest.mark.parametrize("purse_depths", [0.75, 0.02])
+def test_max_sale_stops_at_the_purse(boom, purse_depths):
+    g, p = new_house(market__purse_depths=purse_depths)
+    port, good = p["port"], "opium"
+    S, D = screen(g, p)
+    S["me"]["prices"][good] *= boom
+    S["me"]["cargo"] = {good: 10 ** 6}
+    best = {"g": good, "net": 1.0}                   # nowhere else worth carrying it to
+    (qty,) = run_js(S, D, [["maxSellQty", good, best]], MAX_NAMES)
+    past, past_next = run_js(S, D, [["pursePast", good, qty], ["pursePast", good, qty + 1]], MAX_NAMES)
+    assert not past and past_next, (qty, past, past_next)       # 0 when one unit alone is too dear
+
+
+@needs_node
+def test_max_sale_is_nothing_with_an_empty_purse():
+    g, p = new_house()
+    S, D = screen(g, p)
+    S["me"]["purse"]["opium"] = [0, 1000]
+    S["me"]["cargo"] = {"opium": 500}
+    assert run_js(S, D, [["maxSellQty", "opium", None]], MAX_NAMES) == [0]
+
+
+@needs_node
+def test_max_never_lines_up_a_purchase():
+    g, p = new_house()
+    S, D = screen(g, p)
+    S["me"]["cargo"] = {}
+    D["goods"] = {k: v for k, v in D["goods"].items() if k in S["me"]["prices"]}
+    names = MAX_NAMES + ["bestSaleElsewhere", "bestElsewhereFor", "maxSaleThere", "maxOf", "maxPlan"]
+    names = list(dict.fromkeys(names))
+    S["me"]["known"] = {k: {"turn": 1, "prices": {x: v * 50 for x, v in S["me"]["prices"].items()}}
+                        for k in engine.PORTS if k != p["port"]}          # buying here would pay handsomely
+    D["ports"] = {k: {} for k in engine.PORTS}
+    one, every = run_js(S, D, [["maxOf", "opium"], ["maxPlan"]], names)
+    assert one["side"] == "" and one["qty"] == 0 and every == {}
+

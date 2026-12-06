@@ -351,6 +351,7 @@ const Customs = (() => {
     const c = cu();
     if (!c || S.me.ready) return "";
     if (c.status === "welcome") return "";      // no stop: her greeting is read over the Port screen (auto)
+    if (cleanPass(c) && !app.querySelector(".cx-desk")) return "";    // no result screen for a clean pass (auto)
     if (ui.cxKey !== key(c)) {            // a new visit: start honest, no sweetener
       ui.cxKey = key(c);
       Object.keys(ui.vals).filter(k => k.startsWith("cx_") || k.startsWith("cxs_")).forEach(k => delete ui.vals[k]);
@@ -436,6 +437,7 @@ const Customs = (() => {
     const c = cu(), box = app.querySelector(".cx-desk");
     if (!c || S.me.ready || !box || (c.status !== "declare" && c.status !== "verdict")) return false;
     if (ui.cxKey !== key(c) || box.dataset.key !== key(c)) return false;
+    if (cleanPass(c)) return true;              // the declaration stays as it is while it fades to port
     if (c.status === "verdict") return keepVerdict(box, htmlText || "");
     if (!box.classList.contains("declare")) return false;
     if (box.querySelectorAll(".cx-line").length !== c.lines.length) return false;
@@ -588,17 +590,17 @@ const Customs = (() => {
        - the WELCOME (home port, a free port, an empty hold): no popup. Her greeting (and her tip) is still
          read aloud, with her face and words on the stage, and the desk is cleared at once. The tip is in
          the month's log and the Price Book already; a hot tip is pinned on the Port screen.
-       - a plain VERDICT (tax paid, nothing bought, nobody caught): no popup. The Port screen opens and a
-         small receipt flashes with her happy picture. A ruling with a choice or a story keeps its screen:
-         she bought cargo (Buy back is on it) or the house was caught (fine, jail plea).
+       - a CLEAN PASS (tax paid, nothing bought, nobody caught, no fine): no result screen. The declaration
+         fades straight to the Port screen. A ruling with action keeps its screen: she bought cargo (Buy back
+         is on it) or the house was caught (fine, jail plea).
      The server still gets customs_done, so the cargo she bought is sold on and the books settle as before. */
   const otherScreenUp = () => (typeof Battle !== "undefined" && Battle.busy())
     || (typeof Jail !== "undefined" && Jail.busy()) || (typeof Storm !== "undefined" && Storm.busy());
-  /* A ruling with nothing left to decide (no cargo bought) stays on the card long enough to read, then the
-     card fades away to the Port screen; Continue closes it at once. Caught holds a little longer (the fine).
-     The jail's plea, if any, is its own card. */
-  const autoVerdict = c => !!(c && c.status === "verdict" && c.result && !c.result.lines.some(r => r.units));
-  const HOLD_MS = 3200, HOLD_CAUGHT_MS = 5200, FADE_MS = 350;
+  /* Caught with no cargo bought: the card stays long enough to read the fine, then fades away to the Port
+     screen; Continue closes it at once. The jail's plea, if any, is its own card. */
+  const noBuy = c => !!(c && c.status === "verdict" && c.result && !c.result.lines.some(r => r.units));
+  const cleanPass = c => noBuy(c) && !c.result.caught && !c.result.fine;
+  const HOLD_CAUGHT_MS = 5200, FADE_MS = 350;
   let closing = "";              // the visit being cleared now, so a redraw never sends it twice
   let holdTimer = null, holdKey = "";
 
@@ -608,10 +610,11 @@ const Customs = (() => {
     if (!c || S.me.ready || closing === key(c)) return;
     if (document.querySelector(".captains-log") || otherScreenUp()) return;   // wait for the log, a fight, a storm
     if (c.status === "welcome") { speak(); release(c); }
-    else if (autoVerdict(c) && holdKey !== key(c)) {
+    else if (cleanPass(c)) release(c);
+    else if (noBuy(c) && holdKey !== key(c)) {
       holdKey = key(c);
       clearTimeout(holdTimer);
-      holdTimer = setTimeout(() => { const x = cu(); if (x && key(x) === holdKey && autoVerdict(x)) release(x); }, verdictState(c) === "caught" ? HOLD_CAUGHT_MS : HOLD_MS);
+      holdTimer = setTimeout(() => { const x = cu(); if (x && key(x) === holdKey && noBuy(x)) release(x); }, HOLD_CAUGHT_MS);
     }
   }
 
