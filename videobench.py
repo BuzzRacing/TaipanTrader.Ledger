@@ -1154,7 +1154,7 @@ def set_game_default(run_id):
         if opts.get("lora2"):
             pairs.append([opts["lora2"], opts.get("lora2_strength", 0.8)])
     d = {"engine": "h3", "model": run["model"], "quality": run["quality"], "loras": pairs[:2],
-         "turbo": opts.get("turbo", True), "seconds": round(run["frames"] / float(run["fps"]), 2),
+         "turbo": opts.get("turbo", True), "seconds": min(15.0, int(run["frames"] / float(run["fps"]) * 10) / 10.0),
          "steps": opts.get("steps") or 0, "short": opts.get("short") or 0, "from_run": run_id,
          "from_seed": run.get("seed"), "saved_at": time.strftime("%Y-%m-%d %H:%M")}
     _write_default(d)

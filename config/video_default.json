@@ -4,7 +4,7 @@
  "quality": "draft",
  "loras": [],
  "turbo": true,
- "seconds": 15.08,
+ "seconds": 15.0,
  "steps": 0,
  "short": 0,
  "from_run": "rff422ff2",
