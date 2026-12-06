@@ -1463,6 +1463,13 @@ SECTIONS = [
              _pct("rules.customs.audit_k", "Audit chance added by a 100% lie", "Times her cunning, your standing, her mood "
                   "and the difficulty level's customs setting.", 0, 5),
              _pct("rules.customs.audit_cap", "Most chance of an audit"),
+             F("rules.customs.zero_audit", "Declaring nothing draws extra attention", "bool",
+               "On: a line declared at nothing gets the extra audit chance below, on top of the usual odds."),
+             _pct("rules.customs.zero_base", "Declared nothing: extra audit chance"),
+             _pct("rules.customs.zero_step", "Declared nothing: more for every tenfold of cargo value",
+                  "Counted from the cargo value below. Cargo worth less adds nothing here."),
+             F("rules.customs.zero_from", "Declared nothing: cargo value where that climb starts", "int",
+               min=1, max=10**9),
              F("rules.customs.appetite_power", "How much the port's own demand matters", "num",
                "Her buyout chance is multiplied by the port's local price for that cargo raised to this power. 0 ignores it.",
                min=0, max=5, step=0.1),
