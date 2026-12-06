@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Market badges: mockup</title>
+<style>
+@font-face { font-family: "Alegreya"; font-weight: 400 700; font-style: normal; src: url("../web/fonts/alegreya-latin-77f23cbd.woff2") format("woff2"); }
+@font-face { font-family: "Alegreya SC"; font-weight: 400; src: url("../web/fonts/alegreya-sc-latin-9bb9d76d.woff2") format("woff2"); }
+@font-face { font-family: "Alegreya SC"; font-weight: 700; src: url("../web/fonts/alegreya-sc-latin-0c5ccfbb.woff2") format("woff2"); }
+:root { --brass:#c9a34e; --brass-hi:#e2b24a; --jade:#2f6b5a; --jade-hi:#6fbf9b; --oxblood:#7b2428; --blood-hi:#ff9a86;
+  --ivory:#f1e3c5; --muted:#b39f7c; --rule:#46331f; --serif:"Alegreya","Palatino Linotype",Georgia,serif; --sc:"Alegreya SC",Georgia,serif; --sans:system-ui,Segoe UI,sans-serif; }
+* { box-sizing:border-box; }
+body { margin:0; background:#0e0a08; color:var(--ivory); font:17px/1.45 var(--serif); }
+.wrap { max-width:1300px; margin:0 auto; padding:0 28px 60px; }
+header.top { padding:26px 0 16px; border-bottom:4px double var(--brass); display:flex; justify-content:space-between; align-items:flex-end; gap:20px; flex-wrap:wrap; }
+header.top h1 { font:400 2.1rem/1.05 var(--serif); margin:0; }
+.mock { font:700 .8rem var(--sc); letter-spacing:.14em; color:#ffe9b5; background:#5b4520; padding:6px 12px; border-radius:4px; }
+.opt { margin-top:30px; }
+.opt h2 { font:700 .95rem var(--sc); letter-spacing:.2em; color:var(--brass-hi); margin:0 0 4px; }
+.opt p.hint { color:var(--muted); font-style:italic; margin:0 0 10px; max-width:70ch; }
+.opt .verdict { margin:8px 0 0; font-size:.95rem; color:var(--muted); max-width:78ch; }
+.opt .verdict b { color:var(--ivory); }
+.panel { background:#171009; border:1px solid var(--rule); border-radius:6px; padding:.5rem .8rem .4rem; }
+.legend { display:flex; gap:1.4rem; flex-wrap:wrap; margin:10px 0 0; font-size:.9rem; color:var(--muted); align-items:center; }
+.legend span { display:inline-flex; align-items:center; gap:.4rem; }
+
+/* the table, same shape as the real one */
+table { width:100%; border-collapse:collapse; }
+th { padding:.1rem .4rem .25rem; font:400 .7rem/1.1 var(--sc); letter-spacing:.08em; text-align:left; color:var(--muted); white-space:nowrap; border-bottom:1px solid var(--brass); }
+th.n { text-align:right; }
+td { padding:.14rem .4rem; vertical-align:middle; border-bottom:1px solid var(--rule); }
+td.ico { width:1%; padding:.15rem .15rem .15rem .2rem; line-height:0; }
+.pic { position:relative; display:grid; place-items:center; width:3.6rem; height:3.6rem; border:1px solid var(--brass); border-radius:3px; font:700 1.5rem var(--serif); color:#0e0a08; }
+td.name b { font:400 1.08rem/1.1 var(--serif); color:var(--ivory); }
+td.num { width:1%; text-align:right; white-space:nowrap; line-height:1; }
+.price { display:block; font:800 1.42rem/1 var(--sans); color:var(--brass-hi); font-variant-numeric:tabular-nums; }
+.have { display:block; margin-top:.12rem; font-size:.72rem; color:var(--muted); }
+td.bar { padding:0 .55rem; }
+.rng { position:relative; height:1.15rem; margin:.45rem 0; border-radius:99px; background:#2a1d12; border:1px solid var(--rule); }
+.rng i { position:absolute; top:-.1rem; left:var(--p); width:1.35rem; height:1.35rem; margin-left:-.6rem; border-radius:50%; background:linear-gradient(#f3d27a,#b98a2a); border:1px solid #6b4b10; }
+td.go { width:1%; }
+.btn { display:block; width:2.4rem; height:2.4rem; border-radius:50%; background:linear-gradient(#f3d27a,#b98a2a); }
+
+/* current tag look */
+.tag { display:inline-block; font:700 .68rem/1 var(--sans); letter-spacing:.06em; text-transform:uppercase; padding:.22rem .4rem; border:1px solid var(--brass-hi); border-radius:4px; color:var(--ivory); }
+.tag.per { border-color:transparent; background:#3f8f78; color:#fff; }
+.hot { display:inline-flex; align-items:center; gap:.25em; font:700 .7rem/1 var(--sans); padding:.2rem .5rem; border:1px solid var(--brass-hi); border-radius:99px; color:var(--brass-hi); background:rgba(226,178,74,.12); }
+
+/* icon chips */
+.chip { display:inline-grid; place-items:center; width:1.55rem; height:1.55rem; border-radius:50%; border:1px solid currentColor; background:rgba(0,0,0,.35); }
+.chip svg { width:1rem; height:1rem; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.chip.con { color:#ff9a86; } .chip.per { color:#6fd0b4; } .chip.hot { color:#ffc24a; background:rgba(226,178,74,.18); } .chip.job { color:#d9c18a; }
+.chip.sm { width:1.25rem; height:1.25rem; } .chip.sm svg { width:.8rem; height:.8rem; }
+
+/* OPTION 0: today, name column hugs its contents */
+.today td.name { width:1%; white-space:nowrap; }
+.today .tag, .today .hot { margin-top:.15rem; }
+.today td.name .tag { display:block; width:max-content; }
+.today td.name .hot { margin-left:.5rem; }
+
+/* OPTION A: same words, fixed name column */
+.fixedcol { table-layout:fixed; }
+.fixedcol col.c-ico { width:4.4rem; } .fixedcol col.c-name { width:12.5rem; } .fixedcol col.c-num { width:10rem; } .fixedcol col.c-go { width:3.4rem; }
+.fixedcol td.name, .fixedcol td.num, .fixedcol td.ico, .fixedcol td.go { width:auto; }
+
+/* OPTION B: badge rail beside the name, always the same width */
+.rail { display:inline-flex; gap:.25rem; margin-left:.5rem; vertical-align:middle; }
+.namewrap { display:flex; align-items:center; justify-content:space-between; gap:.4rem; }
+.slots { display:flex; gap:.25rem; min-width:calc(3 * 1.55rem + 2 * .25rem); justify-content:flex-end; }
+
+/* OPTION C: badges stamped on the picture corner */
+.pic .corner { position:absolute; right:-.45rem; top:-.45rem; display:flex; flex-direction:column; gap:.15rem; }
+.pic .corner .chip { background:#120c07; }
+.pic.contra { box-shadow:0 0 0 2px #120c07, 0 0 0 3px var(--blood-hi); }
+
+/* OPTION D: one-line strip under the name, icon + short word */
+.strip { display:flex; gap:.35rem; margin-top:.2rem; min-height:1.3rem; align-items:center; }
+.mini { display:inline-flex; align-items:center; gap:.25rem; font:700 .62rem/1 var(--sans); letter-spacing:.05em; text-transform:uppercase; padding:.18rem .35rem .18rem .2rem; border-radius:99px; border:1px solid currentColor; }
+.mini svg { width:.85rem; height:.85rem; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.mini.con { color:#ff9a86; } .mini.per { color:#6fd0b4; } .mini.hot { color:#ffc24a; } .mini.job { color:#d9c18a; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top"><h1>Market badges: three ways to stop the slider moving</h1><span class="mock">MOCKUP · not in the game</span></header>
+
+<div class="opt"><h2>0 · TODAY (the problem)</h2>
+<p class="hint">The name column is "as narrow as its content", so Helium, with its Hot Tip pill, drags the slider left. Watch the slider start line.</p>
+<div class="panel" id="p0"></div></div>
+
+<div class="opt"><h2>A · FIX ONLY: keep the words, lock the column width</h2>
+<p class="hint">No new art. The name column is a fixed width, and the pills sit under the name inside it. Every slider lines up.</p>
+<div class="panel" id="pA"></div>
+<p class="verdict"><b>Catch:</b> the pills still compete with the name for room, and "Perishable" in a different language could be wider than the column.</p></div>
+
+<div class="opt"><h2>B · ICON RAIL: badges to the right of the name</h2>
+<p class="hint">Round icon chips in a reserved slot beside the name. The slot is always the same width, so an empty row and a full row look alike. Hover gives the word.</p>
+<div class="panel" id="pB"></div>
+<p class="verdict"><b>Good:</b> the one-line rows stay one line, and the rail reads as a column of status lights down the list. <b>Catch:</b> players must learn four glyphs, so the Manual and tooltips carry the words.</p></div>
+
+<div class="opt"><h2>C · STAMPS ON THE PICTURE</h2>
+<p class="hint">Badges ride the corner of the cargo thumbnail. Contraband also gets a red frame. The name and price columns never change.</p>
+<div class="panel" id="pC"></div>
+<p class="verdict"><b>Good:</b> uses the space the player already looks at first; zero layout risk. <b>Catch:</b> small, and they cover a bit of the art.</p></div>
+
+<div class="opt"><h2>D · MINI PILLS: icon plus a short word, in a reserved line</h2>
+<p class="hint">Keeps the words (best for first-time players) but gives each one an icon and reserves a strip under the name so rows never change height or width.</p>
+<div class="panel" id="pD"></div>
+<p class="verdict"><b>Good:</b> self-explanatory without learning anything. <b>Catch:</b> two badges at once get tight; contraband plus a mayor job needs the strip to scroll or drop a word.</p></div>
+
+<div class="opt"><h2>The icons, up close</h2>
+<div class="legend" id="leg"></div></div>
+</div>
+
+<script>
+const IC = {
+  con: '<svg viewBox="0 0 24 24"><circle cx="12" cy="11" r="7"/><path d="M9.2 10.2h.01M14.8 10.2h.01M10 21v-3M14 21v-3M9 15.5h6"/></svg>',
+  per: '<svg viewBox="0 0 24 24"><path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9"/></svg>',
+  hot: '<svg viewBox="0 0 24 24"><path d="M12 3c1 4 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 .3 1.5 1 2 2 2 0-3-1-5 1-8z"/></svg>',
+  job: '<svg viewBox="0 0 24 24"><path d="M6 4h10a2 2 0 0 1 2 2v13H8a2 2 0 0 1-2-2zM9 9h6M9 13h6"/></svg>'
+};
+const NAMES = { con:"Contraband", per:"Perishable", hot:"Hot tip", job:"Mayor's job" };
+const ROWS = [
+  ["Californium","#8c8f93",147902,624,[]],
+  ["Plutonium","#b9b2a8",209467,0,[]],
+  ["Iridium","#8d949c",148221,0,["per"]],
+  ["Uranium","#6c7a63",71797,0,["con"]],
+  ["Neodymium","#9a8f86",40834,0,["per"]],
+  ["Helium","#9fb0bd",111341,0,["hot"]],
+  ["Rhodium","#c8cdd2",246431,0,["con","hot"]]
+];
+const pos = [.0,.0,.0,.0,.0,.0,.0].map((_, i) => [.55,.05,.0,.3,.0,.8,.15][i]);
+const chip = (k, cls="") => `<span class="chip ${k} ${cls}" title="${NAMES[k]}">${IC[k]}</span>`;
+const mini = k => `<span class="mini ${k}">${IC[k]}${NAMES[k].replace("Mayor's job","Job")}</span>`;
+const word = k => k === "hot" ? `<span class="hot">${IC.hot.replace('<svg','<svg width="12" height="12" style="fill:none;stroke:currentColor;stroke-width:2"')}HOT TIP</span>` : `<span class="tag ${k}">${NAMES[k]}</span>`;
+function row(r, i, name, pic) {
+  const [n, col, price, have] = r;
+  return `<tr><td class="ico">${pic(r)}</td><td class="name">${name(r)}</td>
+  <td class="num"><b class="price">$${price.toLocaleString()}</b><span class="have"><b>${have}</b> on board</span></td>
+  <td class="bar"><div class="rng" style="--p:${pos[i]*100}%"><i></i></div></td><td class="go"><span class="btn"></span></td></tr>`;
+}
+const plainPic = r => `<div class="pic" style="background:${r[1]}">${r[0][0]}</div>`;
+const head = `<th></th><th>Cargo</th><th class="n">Price · Loaded</th><th>◂ Sell · Buy ▸</th><th></th>`;
+const cols = `<colgroup><col class="c-ico"><col class="c-name"><col class="c-num"><col><col class="c-go"></colgroup>`;
+function build(id, cls, nameFn, picFn=plainPic) {
+  document.getElementById(id).innerHTML = `<table class="${cls}">${cols}<thead><tr>${head}</tr></thead><tbody>${ROWS.map((r,i)=>row(r,i,nameFn,picFn)).join("")}</tbody></table>`;
+}
+build("p0","today", r => `<b>${r[0]}</b>${r[4].map(word).join("")}`);
+build("pA","fixedcol", r => `<b>${r[0]}</b><div style="display:flex;gap:.3rem;flex-wrap:wrap;margin-top:.15rem">${r[4].map(word).join("")}</div>`);
+build("pB","fixedcol", r => `<div class="namewrap"><b>${r[0]}</b><span class="slots">${r[4].map(k=>chip(k)).join("")}</span></div>`);
+build("pC","fixedcol", r => `<b>${r[0]}</b>`, r => `<div class="pic ${r[4].includes("con")?"contra":""}" style="background:${r[1]}">${r[0][0]}<span class="corner">${r[4].filter(k=>k!=="con").map(k=>chip(k,"sm")).join("")}${r[4].includes("con")?chip("con","sm"):""}</span></div>`);
+build("pD","fixedcol", r => `<b>${r[0]}</b><div class="strip">${r[4].map(mini).join("")}</div>`);
+document.getElementById("leg").innerHTML = Object.keys(NAMES).map(k => `<span>${chip(k)} ${NAMES[k]}</span>`).join("");
+</script>
+</body>
+</html>

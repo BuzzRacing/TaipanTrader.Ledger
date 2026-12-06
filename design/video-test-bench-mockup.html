@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Video Test Bench: mockup v2</title>
+<style>
+@font-face { font-family: "Alegreya"; font-weight: 400 700; font-style: normal; src: url("../web/fonts/alegreya-latin-77f23cbd.woff2") format("woff2"); }
+@font-face { font-family: "Alegreya SC"; font-weight: 400; src: url("../web/fonts/alegreya-sc-latin-9bb9d76d.woff2") format("woff2"); }
+@font-face { font-family: "Alegreya SC"; font-weight: 700; src: url("../web/fonts/alegreya-sc-latin-0c5ccfbb.woff2") format("woff2"); }
+@font-face { font-family: "Uncial Antiqua"; src: url("../web/fonts/uncial-antiqua-latin-e93ce65c.woff2") format("woff2"); }
+:root { --lacquer:#2a1b14; --oxblood:#7b2428; --brass:#c9a34e; --brass-hi:#e2b24a; --jade:#2f6b5a; --jade-hi:#6fbf9b;
+  --ivory:#f1e3c5; --muted:#b39f7c; --rule:#46331f;
+  --title:"Uncial Antiqua",Palatino,Georgia,serif; --serif:"Alegreya","Palatino Linotype",Georgia,serif; --sc:"Alegreya SC",Georgia,serif; }
+* { box-sizing:border-box; }
+body { margin:0; background:#0e0a08; color:var(--ivory); font:17px/1.45 var(--serif); }
+.wrap { max-width:1500px; margin:0 auto; padding:0 28px 60px; }
+header.top { padding:28px 0 18px; border-bottom:4px double var(--brass); display:flex; justify-content:space-between; align-items:flex-end; gap:20px; flex-wrap:wrap; }
+header.top .k { font:400 .9rem var(--sc); letter-spacing:.22em; color:var(--brass-hi); }
+header.top h1 { font:400 2.4rem/1.05 var(--title); margin:.2rem 0 0; }
+.mock { font:700 .8rem var(--sc); letter-spacing:.14em; color:#ffe9b5; background:#5b4520; padding:6px 12px; border-radius:4px; }
+h2 { font:700 .95rem var(--sc); letter-spacing:.2em; color:var(--brass-hi); margin:0 0 10px; }
+.step { margin-top:28px; }
+.hint { color:var(--muted); font-style:italic; margin:-4px 0 12px; }
+.queue { display:flex; align-items:center; gap:18px; flex-wrap:wrap; margin-top:18px; padding:12px 18px; background:#1c130e; border:1px solid var(--rule); border-left:4px solid var(--jade-hi); border-radius:0 4px 4px 0; }
+.queue b { font:700 1rem var(--sc); letter-spacing:.1em; color:var(--jade-hi); }
+.queue .bar { flex:1; min-width:200px; height:10px; background:#33241a; border-radius:6px; overflow:hidden; }
+.queue .bar i { display:block; height:100%; width:42%; background:linear-gradient(90deg,var(--jade),var(--jade-hi)); }
+.queue small, .kn { color:var(--muted); font-size:.9rem; }
+
+/* picture + motion */
+.pick { display:grid; grid-template-columns:260px 1fr; gap:22px; }
+.src { height:340px; border:2px solid var(--brass); border-radius:4px; background:linear-gradient(160deg,#6b452d,#c9a34e); position:relative; }
+.src span { position:absolute; left:0; right:0; bottom:0; padding:5px; text-align:center; background:rgba(0,0,0,.6); font-size:.85rem; }
+.thumbs { display:flex; gap:6px; margin-top:8px; }
+.thumbs i { flex:1; height:46px; border-radius:3px; border:1px solid var(--rule); }
+.thumbs i.on { border-color:var(--brass-hi); }
+.panel { background:#1c130e; border:1px solid var(--rule); border-radius:4px; padding:16px 18px; }
+.tabs { display:flex; gap:6px; margin-bottom:10px; flex-wrap:wrap; }
+.tab { font:700 .85rem var(--sc); letter-spacing:.12em; padding:6px 14px; border:1px solid var(--rule); border-radius:4px; }
+.tab.on { border-color:var(--brass); color:var(--brass-hi); background:rgba(201,163,78,.12); }
+.tab.nsfw.on { border-color:#a8393e; color:#ffb9a8; background:rgba(123,36,40,.25); }
+.motions { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px; }
+.m { font-size:.92rem; padding:5px 11px; border:1px solid var(--rule); border-radius:20px; }
+.m.on { border-color:var(--brass-hi); background:rgba(226,178,74,.15); color:var(--brass-hi); }
+label.f { display:block; font:700 .78rem var(--sc); letter-spacing:.14em; color:var(--muted); margin:10px 0 4px; }
+textarea, select, input { width:100%; background:#120c09; color:var(--ivory); border:1px solid var(--rule); border-radius:4px; padding:9px 11px; font:1rem var(--serif); }
+textarea { font:.92rem/1.4 Consolas, monospace; min-height:108px; resize:vertical; }
+.row { display:flex; gap:14px; align-items:center; flex-wrap:wrap; margin-top:10px; }
+.row label { display:flex; align-items:center; gap:6px; font-size:.95rem; }
+.row input[type=checkbox] { width:auto; }
+.edited { font:700 .72rem var(--sc); letter-spacing:.12em; color:#ffe9b5; background:#5b4520; padding:2px 8px; border-radius:3px; }
+
+/* workflows */
+.flows { display:grid; grid-template-columns:repeat(3, minmax(300px,1fr)); gap:14px; align-items:start; }
+.flow { background:linear-gradient(180deg,#2a1b14,#1c130e); border:1px solid var(--rule); border-top:3px solid var(--brass); border-radius:4px; display:flex; flex-direction:column; }
+.flow .hd { padding:12px 16px 4px; }
+.flow .hd b { font:700 .78rem var(--sc); letter-spacing:.18em; color:var(--brass-hi); }
+.flow h3 { margin:.1rem 0 .2rem; font:700 1.3rem var(--serif); }
+.tag { display:inline-block; font:700 .72rem var(--sc); letter-spacing:.12em; padding:2px 8px; border-radius:3px; margin-right:4px; }
+.t-ready { background:#1f3d34; color:#cfeee0; } .t-need { background:#5a1d20; color:#ffd9cf; } .t-unk { background:#33291a; color:#e6d6b4; }
+.flow .set { padding:4px 16px 8px; }
+.flow .set .g2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.flow .need { margin:4px 16px 8px; padding:8px 10px; font-size:.85rem; color:#ffb9a8; background:rgba(90,29,32,.35); border-radius:4px; }
+.vid { aspect-ratio:3/4; margin:0 16px; border-radius:4px; display:flex; align-items:center; justify-content:center; text-align:center; color:var(--muted); padding:12px; position:relative; }
+.vid.empty { background:repeating-linear-gradient(45deg,#17100c,#17100c 10px,#1a120e 10px,#1a120e 20px); }
+.vid.done { background:linear-gradient(160deg,#6b452d,#c9a34e); }
+.vid.done .play { width:54px; height:54px; border-radius:50%; background:rgba(0,0,0,.55); border:2px solid #fff; display:flex; align-items:center; justify-content:center; }
+.vid.done .play::after { content:""; border-left:16px solid #fff; border-top:10px solid transparent; border-bottom:10px solid transparent; margin-left:4px; }
+.meta { display:flex; justify-content:space-between; padding:7px 16px 0; font-size:.85rem; color:var(--muted); font-variant-numeric:tabular-nums; }
+.acts { display:flex; gap:6px; padding:10px 16px 14px; flex-wrap:wrap; }
+button { font:700 .85rem var(--sc); letter-spacing:.1em; color:var(--ivory); background:#2a1b14; border:1px solid var(--brass); border-radius:4px; padding:8px 14px; cursor:pointer; }
+button.go { background:var(--oxblood); border-color:#a8393e; flex:1; font-size:.95rem; padding:10px 14px; }
+button.wait { background:transparent; border-style:dashed; color:var(--muted); flex:1; }
+button.rate.good { border-color:var(--jade-hi); color:var(--jade-hi); } button.rate.bad { border-color:#c9645a; color:#e8978d; }
+
+table.t { width:100%; border-collapse:collapse; font-size:.95rem; }
+table.t th { text-align:left; font:700 .78rem var(--sc); letter-spacing:.12em; color:var(--brass-hi); padding:7px 10px; border-bottom:2px solid var(--brass); }
+table.t td { padding:7px 10px; border-bottom:1px solid #33241a; color:#dccba6; }
+.ctl { display:flex; gap:22px; align-items:center; flex-wrap:wrap; margin-top:18px; padding:14px 18px; background:#1c130e; border:1px solid var(--rule); border-radius:4px; }
+.ctl .grp { display:flex; align-items:center; gap:10px; }
+.ctl .grp > b { font:700 .78rem var(--sc); letter-spacing:.16em; color:var(--brass-hi); }
+.ctl input.seed { width:150px; font:1rem Consolas, monospace; }
+.seg { display:flex; } .seg span { font:700 .82rem var(--sc); letter-spacing:.1em; padding:8px 14px; border:1px solid var(--rule); }
+.seg span:first-child { border-radius:4px 0 0 4px; } .seg span:last-child { border-radius:0 4px 4px 0; border-left:0; }
+.seg span.on { border-color:var(--brass); color:var(--brass-hi); background:rgba(201,163,78,.14); }
+.draftnote { color:var(--muted); font-size:.9rem; max-width:34rem; }
+.chk { margin:10px 16px 0; padding:10px 12px; background:#120c09; border:1px solid var(--rule); border-radius:4px; }
+.chk > b { display:block; font:700 .74rem var(--sc); letter-spacing:.16em; color:var(--muted); margin-bottom:6px; }
+.chk .tick { display:grid; grid-template-columns:1fr 1fr; gap:5px 12px; font-size:.92rem; }
+.chk .tick span { display:flex; justify-content:space-between; gap:6px; }
+.chk .tick em { font-style:normal; font:700 .74rem var(--sc); letter-spacing:.08em; padding:1px 7px; border-radius:3px; }
+.ok { background:#1f3d34; color:#cfeee0; } .no { background:#5a1d20; color:#ffd9cf; } .un { background:#2a2118; color:var(--muted); }
+.post { margin:10px 16px 0; }
+.post > b { display:block; font:700 .74rem var(--sc); letter-spacing:.16em; color:var(--muted); margin-bottom:6px; }
+.post .bt { display:flex; gap:6px; flex-wrap:wrap; }
+.post button { font-size:.78rem; padding:6px 10px; }
+.post .ver { margin-top:6px; font-size:.82rem; color:var(--muted); }
+.stage { position:absolute; top:8px; left:8px; font:700 .7rem var(--sc); letter-spacing:.12em; background:rgba(0,0,0,.65); padding:2px 8px; border-radius:3px; color:#fff; }
+.veil { position:absolute; inset:0; backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px); background:rgba(20,12,8,.5); display:flex; align-items:center; justify-content:center; border-radius:4px; font:700 .8rem var(--sc); letter-spacing:.14em; color:#ffe9b5; z-index:2; }
+.sets { display:flex; gap:6px; flex-wrap:wrap; margin-top:10px; }
+.sets .chip { font:700 .74rem var(--sc); letter-spacing:.1em; padding:4px 10px; border:1px solid var(--rule); border-radius:20px; }
+.sets .chip.on { border-color:var(--brass); color:var(--brass-hi); background:rgba(201,163,78,.12); }
+.seam { margin:10px 16px 0; display:flex; gap:8px; align-items:center; }
+.seam i { width:54px; height:70px; border-radius:3px; border:1px solid var(--rule); background:linear-gradient(160deg,#6b452d,#c9a34e); display:block; }
+.seam i.b { background:linear-gradient(160deg,#6b452d,#b88f46); }
+.seam div { font-size:.85rem; color:var(--muted); } .seam strong { color:#ffb9a8; }
+.pair { display:grid; grid-template-columns:repeat(2, 150px) 1fr; gap:12px; align-items:start; }
+.pair .tile { aspect-ratio:3/4; border-radius:4px; position:relative; background:linear-gradient(160deg,#6b452d,#c9a34e); display:flex; align-items:flex-end; justify-content:center; font-size:.8rem; padding:6px; overflow:hidden; }
+.pair .tile span { background:rgba(0,0,0,.65); padding:1px 8px; border-radius:3px; z-index:3; position:relative; }
+.two { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+.sc { width:100%; border-collapse:collapse; } .sc td, .sc th { padding:6px 8px; border-bottom:1px solid #33241a; font-size:.92rem; }
+.sc th { font:700 .74rem var(--sc); letter-spacing:.12em; color:var(--brass-hi); text-align:left; border-bottom:2px solid var(--brass); }
+.lb .bar { display:inline-block; height:9px; border-radius:5px; background:linear-gradient(90deg,var(--jade),var(--jade-hi)); vertical-align:middle; }
+.lb .bar.t { background:linear-gradient(90deg,var(--brass),var(--oxblood)); }
+.legend { margin-top:26px; padding:14px 20px; border:1px dashed var(--rule); color:var(--muted); font-style:italic; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+  <div><div class="k">HARBOUR MASTER'S OFFICE · ADMIN · MEDIA</div><h1>Video Test Bench</h1></div>
+  <div class="mock">MOCKUP v3 · placeholder pictures, no real renders</div>
+</header>
+
+<div class="queue"><b>ONE AT A TIME</b><span>Rendering now: <strong>Workflow A × Hitch her skirt</strong></span><div class="bar"><i></i></div><small>step 8 of 20 · nothing else starts until it ends</small></div>
+
+<div class="ctl">
+  <div class="grp"><b>SEED</b><input class="seed" value="48213907"><label style="display:flex;align-items:center;gap:6px;font-size:.95rem"><input type="checkbox" checked style="width:auto"> Lock for all three</label><button>New seed</button></div>
+  <div class="grp"><b>QUALITY</b><div class="seg"><span class="on">DRAFT</span><span>FINAL</span></div></div>
+  <div class="grp"><b>NSFW CLIPS</b><div class="seg"><span class="on">BLURRED</span><span>SHOWN</span></div></div>
+  <div class="draftnote">Draft: small picture, few steps, about a fifth of the time, just enough to judge motion. Press "Render final" on a good draft and it reruns on the same seed and prompt at full quality.</div>
+</div>
+
+<div class="step">
+  <h2>1 · PICTURE AND MOTION</h2>
+  <div class="pick">
+    <div>
+      <div class="src"><span>Madame Fong · 03 · 768 × 1024</span></div>
+      <div class="thumbs"><i style="background:#6b452d" class="on"></i><i style="background:#385467"></i><i style="background:#7b2428"></i><i style="background:#2f6b5a"></i></div>
+      <div class="kn" style="margin-top:6px">Opens the Media Library picker. Same picture feeds all three workflows.</div>
+      <div class="sets"><span class="chip on">SINGLE PICTURE</span><span class="chip">TEST SET: 3 PORTRAITS</span><span class="chip">TEST SET: FULL BODY</span><span class="chip">+ NEW SET</span></div>
+      <div class="kn" style="margin-top:6px">A test set is a saved list of pictures. You step through it one Run at a time; the scorecard below fills in as you go.</div>
+    </div>
+    <div class="panel">
+      <div class="tabs"><span class="tab on">SAFE · 10</span><span class="tab nsfw">NSFW · 10</span><span class="tab">OWN WORDS</span><span class="tab">CAST MOVEMENT</span></div>
+      <div class="motions">
+        <span class="m on">Breathe and blink</span><span class="m">Turn to camera</span><span class="m">Talk to camera</span><span class="m">Wave hello</span><span class="m">Walk toward camera</span>
+        <span class="m">Play with what she holds</span><span class="m">Wink and blow a kiss</span><span class="m">Flick her hair</span><span class="m">Laugh out loud</span><span class="m">Hands on hips, sway</span>
+      </div>
+      <label class="f">MOTION PROMPT <span class="edited">EDITED</span></label>
+      <textarea>She stands still and breathes slowly, chest and shoulders rising and falling gently, blinks every two to three seconds, a faint closed-mouth smile, loose strands of hair stirring in a light breeze. Nothing else moves. Steady camera, smooth natural motion. Her hair moves a little more than usual.</textarea>
+      <label class="f">NEGATIVE PROMPT (WHAT TO AVOID)</label>
+      <textarea style="min-height:62px">blurry, low quality, flicker, jitter, morphing face, melting hands, extra fingers, extra limbs, text, watermark, extra people, static frame</textarea>
+      <div class="row">
+        <label><input type="checkbox"> Use the clean twin of this motion</label>
+        <label><input type="checkbox"> Pair run: NSFW and clean twin, same seed</label>
+        <label><input type="checkbox" checked> Add each workflow's own style words (trigger words)</label>
+        <button>Reset to preset</button><button>Save as my preset</button>
+      </div>
+      <div class="kn" style="margin-top:6px">These are the same 20 motions as the Make video panel, read from one list, so the two never drift apart. The NSFW tab shows the same extra wording the game uses.</div>
+    </div>
+  </div>
+</div>
+
+<div class="step">
+  <h2>2 · THREE WORKFLOWS, ONE BUTTON EACH</h2>
+  <div class="hint">Every card has a Method list and a Model list, so any of them can be switched without touching a file. Presets fill the settings in; you can still change any box.</div>
+  <div class="flows">
+
+    <div class="flow">
+      <div class="hd"><b>WORKFLOW A · BASELINE</b><h3>Wan 2.2, single pass</h3><span class="tag t-ready">ALL INSTALLED</span><span class="tag t-unk">MYSTIC LORA: NOT CONFIRMED</span></div>
+      <div class="set">
+        <label class="f">METHOD</label><select><option>Image to video, one pass (5 s)</option><option>Image to video, 3 chained passes (current game way)</option><option>First and last frame</option></select>
+        <label class="f">MODEL</label><select><option>Wan 2.2 I2V 14B fp8 (installed)</option></select>
+        <label class="f">PROMPT STYLE</label><select><option>Wan: blunt movement sentences</option><option>As written</option></select>
+        <label class="f">LORA</label><select><option>None</option><option>Wan 2.2 Mystic XXX (needs download)</option></select>
+        <div class="g2"><div><label class="f">STEPS</label><input value="20"></div><div><label class="f">LENGTH</label><input value="5 s · 24 fps"></div></div>
+      </div>
+      <div class="vid done"><span class="stage">DRAFT · 480 px</span><div class="play"></div></div>
+      <div class="meta"><span>Took 1 min 10 s</span><span>Seed 48213907</span></div>
+      <div class="chk"><b>DEFECT CHECK</b>
+        <div class="tick"><span>Face <em class="ok">OK</em></span><span>Hands <em class="no">BAD</em></span><span>Body shape <em class="ok">OK</em></span><span>Smooth motion <em class="no">JITTER</em></span><span>Loop seam <em class="un">NOT SET</em></span><span>Matches prompt <em class="ok">OK</em></span></div></div>
+      <div class="post"><b>POLISH THIS CLIP (NO NEW RENDER)</b>
+        <div class="bt"><button>Smooth to 24 fps</button><button>Upscale 1.5×</button><button>Sharpen</button><button>Smooth + upscale</button></div>
+        <div class="ver">Versions: original · smoothed 24 fps <small>(tap to switch, compare in sync)</small></div></div>
+      <div class="seam"><i></i><i class="b"></i><div><b>LOOP SEAM</b><br>Last frame beside first. <strong>Visible jump</strong> at the join: 12% pixel difference.</div></div>
+      <div class="acts"><button class="rate good">Keep</button><button>Render final</button><button class="go">Run draft</button></div>
+    </div>
+
+    <div class="flow">
+      <div class="hd"><b>WORKFLOW B · FAST</b><h3>LTX "Eros" merge</h3><span class="tag t-need">WEIGHTS NOT INSTALLED</span><span class="tag t-unk">VERSION NOT CONFIRMED</span></div>
+      <div class="set">
+        <label class="f">METHOD</label><select><option>Image to video, first frame</option><option>First and last frame</option></select>
+        <label class="f">MODEL</label><select><option>LTX Eros (download first)</option><option>LTX 13B 0.9.8 distilled (installed, old)</option></select>
+        <label class="f">PROMPT STYLE</label><select><option>LTX: flowing scene description</option><option>As written</option></select>
+        <label class="f">LORA</label><select><option>None</option></select>
+        <div class="g2"><div><label class="f">STEPS</label><input value="8"></div><div><label class="f">LENGTH</label><input value="5 s · 24 fps"></div></div>
+      </div>
+      <div class="need">Needs the Eros checkpoint from your link. The page is behind a login, so I could not read which LTX version it targets. Until it is installed, this card can run the old LTX 0.9.8 distilled model you already have.</div>
+      <div class="vid empty"><span>Not run yet</span></div>
+      <div class="meta"><span>draft est. 30 s</span><span>final est. 2 min</span></div>
+      <div class="acts"><button class="wait">Queue draft next</button></div>
+    </div>
+
+    <div class="flow">
+      <div class="hd"><b>WORKFLOW C · NEW</b><h3>MiniMax H3 + Mystic</h3><span class="tag t-need">WEIGHTS NOT INSTALLED</span><span class="tag t-unk">LICENCE: CHECK</span></div>
+      <div class="set">
+        <label class="f">METHOD</label><select><option>First frame to video (FL2VA)</option><option>First and last frame</option><option>Reference to video</option></select>
+        <label class="f">MODEL</label><select><option>MiniMax H3 FL2VA int8 (download first)</option></select>
+        <label class="f">PROMPT STYLE · TRIGGER WORDS</label><select><option>H3: scene + motion, with Mystic trigger words</option><option>As written</option></select>
+        <label class="f">LORA</label><select><option>MMH3 Mystic XXX (download first)</option><option>None</option></select>
+        <div class="g2"><div><label class="f">LORA STRENGTH</label><input value="0.8"></div><div><label class="f">LENGTH</label><input value="5 s · 24 fps"></div></div>
+      </div>
+      <div class="need">Needs the H3 checkpoint (about 21 GB) plus text encoder and VAE, and the Mystic LoRA from your link. One source says the H3 licence excludes some territories: check that before downloading.</div>
+      <div class="vid empty"><span>Not run yet</span></div>
+      <div class="meta"><span>draft est. unknown</span><span>final est. unknown</span></div>
+      <div class="acts"><button class="wait">Queue draft next</button></div>
+    </div>
+  </div>
+  <div class="kn" style="margin-top:8px">The third link (Flux, Wan 2.2 or Qwen "Mystic XXX") is a family of LoRAs. Which file goes with which model is shown in each card's LORA list once I can read the page.</div>
+</div>
+
+<div class="step">
+  <h2>3 · RESULTS AND HISTORY</h2>
+  <div class="panel">
+    <table class="t">
+      <tr><th>When</th><th>Picture</th><th>Motion</th><th>Workflow · method</th><th>Quality</th><th>Seed</th><th>Took</th><th>Defects</th><th></th></tr>
+      <tr><td>14:02</td><td>Madame Fong · 03</td><td>Breathe and blink (edited)</td><td>A · Wan 2.2 · single pass</td><td>Draft</td><td>48213907</td><td>1:10</td><td>Hands, jitter</td><td><button>Play</button> <button>Final</button> <button>Compare</button></td></tr>
+      <tr><td>14:02</td><td>Madame Fong · 03</td><td>Breathe and blink (edited)</td><td>A · smoothed to 24 fps</td><td>Draft + polish</td><td>48213907</td><td>0:20</td><td>Hands</td><td><button>Play</button> <button>Compare</button></td></tr>
+      <tr><td>13:31</td><td>Madame Fong · 03</td><td>Breathe and blink</td><td>A · Wan 2.2 · 3 chained passes</td><td>Final</td><td>77120045</td><td>24:10</td><td>Jitter at seams</td><td><button>Play</button> <button>Compare</button></td></tr>
+    </table>
+    <div class="kn" style="margin-top:8px">Pick any two or three rows and press Compare to play them in sync, with slow-motion and frame-step. Each row saves its exact settings and prompt, so a good one can be rerun. "Use as game default" copies a workflow into config/imagegen.json only when you press it. "Save clip to library" files it like any other clip.</div>
+  </div>
+</div>
+
+<div class="step two">
+  <div>
+    <h2>PAIR RUN RESULT</h2>
+    <div class="panel pair">
+      <div class="tile"><div class="veil">NSFW · CLICK TO SHOW</div><span>NSFW motion</span></div>
+      <div class="tile"><span>Clean twin</span></div>
+      <div class="kn">Same picture pair, same seed and settings. The NSFW clip stays blurred while the switch at the top says Blurred. Saving to the library keeps the pair linked, as the Make video panel does now.</div>
+    </div>
+  </div>
+  <div>
+    <h2>SCORECARD BY PICTURE · TEST SET: 3 PORTRAITS</h2>
+    <div class="panel"><table class="sc">
+      <tr><th>Picture</th><th>A Wan</th><th>B LTX</th><th>C H3</th></tr>
+      <tr><td>Madame Fong · 03</td><td>2 defects</td><td>not run</td><td>not run</td></tr>
+      <tr><td>Captain Reyes · 01</td><td>1 defect</td><td>not run</td><td>not run</td></tr>
+      <tr><td>Harbour Mistress · 07</td><td>not run</td><td>not run</td><td>not run</td></tr>
+    </table>
+    <div class="kn" style="margin-top:6px">Shows whether a workflow fails on certain pictures, not just once.</div></div>
+  </div>
+</div>
+
+<div class="step">
+  <h2>4 · LEADERBOARD</h2>
+  <div class="panel lb"><table class="t">
+    <tr><th>Workflow</th><th>Runs</th><th>Average defects (lower is better)</th><th>Average time</th><th>Final renders kept</th></tr>
+    <tr><td>A · Wan 2.2 single pass</td><td>2</td><td><span class="bar" style="width:70px"></span> 1.5</td><td><span class="bar t" style="width:40px"></span> 1:10 (draft)</td><td>0</td></tr>
+    <tr><td>A · Wan 2.2 chained passes</td><td>1</td><td><span class="bar" style="width:40px"></span> 1.0 (jitter at seams)</td><td><span class="bar t" style="width:210px"></span> 24:10</td><td>0</td></tr>
+    <tr><td>B · LTX Eros</td><td>0</td><td>—</td><td>—</td><td>—</td></tr>
+    <tr><td>C · MiniMax H3</td><td>0</td><td>—</td><td>—</td><td>—</td></tr>
+  </table>
+  <div class="kn" style="margin-top:6px">Only compares runs on the same picture set, so a workflow tested on one easy picture doesn't beat one tested on hard ones. "Use as game default" sits on the winner's row.</div></div>
+</div>
+
+<div class="legend">Nothing launches in a batch. Each Run button starts exactly one render; a second press waits in the "next" slot. Bench clips stay out of the Media Library until you save one.</div>
+</div>
+</body>
+</html>
