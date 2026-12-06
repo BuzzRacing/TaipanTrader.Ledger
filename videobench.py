@@ -273,6 +273,12 @@ def _distilled_lora(ch):
     return ""
 
 
+def _is_h3_lora(name):
+    """H3 by header when the file can be read here; by name when it cannot (the Pi has no copy of the farm's files)."""
+    fam = lora_family(name)
+    return fam == "h3" or (fam == "" and bool(re.search(r"h3", name, re.I)))
+
+
 def catalogue(ch=None):
     """What the page offers: per workflow its methods, models, and any files still missing."""
     ch = ch or farm_choices()
@@ -319,7 +325,7 @@ def catalogue(ch=None):
                  "missing": ltx2_missing, "distilled_lora": _distilled_lora(ch), "ready": {"i2v": not ltx2_missing}},
         "folders": FOLDERS,
         "loras": [n for n in ch.get("lora", []) if "/" not in n and "\\" not in n],
-        "loras_h3": [n for n in ch.get("lora", []) if "/" not in n and "\\" not in n and lora_family(n) == "h3"],
+        "loras_h3": [n for n in ch.get("lora", []) if "/" not in n and "\\" not in n and _is_h3_lora(n)],
         "loras_ltx2":[n for n in ch.get("lora", []) if re.search(r"ltx", n, re.I)],
         "interp_models": ch.get("interp", []),
     }
@@ -796,7 +802,16 @@ def _run(run_id, pic):
     if _last_wf["wf"] and _last_wf["wf"] != spec["workflow"]:
         _free_farm(base)
     _last_wf["wf"] = spec["workflow"]
-    spec = dict(spec, image=imagegen._upload_image(base, pic["path"]), prefix="seatrader/bench-" + run_id)
+    for attempt in range(5):
+        try:
+            image = imagegen._upload_image(base, pic["path"])
+            break
+        except imagegen.ImageGenError:
+            if attempt == 4:
+                raise
+            _update(run_id, progress="the farm is not answering, waiting to retry ({} of 4)".format(attempt + 1))
+            time.sleep(15)
+    spec = dict(spec, image=image, prefix="seatrader/bench-" + run_id)
     pr = spec["profile"]
     builder = {"wan": build_chained if spec["method"] == "chained" else build_wan, "ltx": build_ltx, "h3": build_h3, "ltx2": build_ltx2}[spec["workflow"]]
     graph = builder(spec, pr)
