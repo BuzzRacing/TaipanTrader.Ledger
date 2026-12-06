@@ -165,6 +165,41 @@ try:
     gh = videobench.build_h3(dict(base, model="minimax_h3.safetensors", width=512, height=704), videobench.profile("h3", "fl2va", "final", turbo=True))
     refs_ok(gh)
     assert gh[[k for k, n in gh.items() if n["class_type"] == "CLIPLoader"][0]]["inputs"]["type"] == "minimax"
+    gs = videobench.build_h3(dict(base, model="minimax_h3.safetensors", width=512, height=704, silent=True), videobench.profile("h3", "fl2va", "final", turbo=True))
+    refs_ok(gs)
+    ks = [n["class_type"] for n in gs.values()]
+    assert "VAEDecodeAudio" not in ks and ks.count("VAELoader") == 1 and "audio" not in gs[[k for k, n in gs.items() if n["class_type"] == "CreateVideo"][0]]["inputs"], ks
+
+    # The game default: saved from a finished H3 run, and a broken one falls back instead of failing.
+    videobench.DEFAULT_STORE = os.path.join(tmp, "video_default.json")
+    assert videobench.game_default() is None
+    for bad_id in ("rnope",):
+        try:
+            videobench.set_game_default(bad_id)
+        except videobench.BenchError as exc:
+            assert "finished MiniMax H3" in str(exc)
+        else:
+            raise AssertionError("accepted a missing run")
+    fake = {"id": "rh3test", "kind": "render", "workflow": "h3", "status": "done", "model": "minimax_h3.safetensors", "quality": "final",
+            "frames": 362, "fps": 24, "seed": 9, "opts": {"turbo": False, "seconds": 15.0, "lora2": "b.safetensors", "lora2_strength": 0.5},
+            "lora_pairs": [["a.safetensors", 0.9], ["b.safetensors", 0.5]], "picture": "x", "prompt": "x", "file": ""}
+    data = videobench._load()
+    data["runs"].insert(0, fake)
+    videobench._save(data)
+    d = videobench.set_game_default("rh3test")
+    assert d["seconds"] == 15.08 and d["turbo"] is False and d["loras"] == [["a.safetensors", 0.9], ["b.safetensors", 0.5]], d
+    assert videobench.game_default()["model"] == "minimax_h3.safetensors"
+    try:
+        videobench.game_video(videobench.game_default(), "x.png", "She waves at the camera.", 512, 672, 5, "p", lambda t: None, None)
+    except videobench.BenchError as exc:
+        assert "not ready on the farm" in str(exc), str(exc)
+    else:
+        raise AssertionError("H3 ran without its files")
+    videobench.clear_game_default()
+    assert videobench.game_default() is None
+    data = videobench._load()
+    data["runs"] = [r for r in data["runs"] if r["id"] != "rh3test"]
+    videobench._save(data)
     assert videobench.profile("h3", "fl2va", "final")["frames"] % 17 == 5 and videobench.profile("h3", "fl2va", "draft")["frames"] % 17 == 5
     l2 = dict(base, model="ltx-2.3-22b-dev-fp8.safetensors", distilled_lora="ltx-2.3-22b-distilled-lora-384.safetensors",
               text_encoder="gemma_3_12B_it_fp4_mixed.safetensors", upscaler="ltx-2.3-spatial-upscaler-x2-1.1.safetensors", width=768, height=1024)

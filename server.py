@@ -2314,6 +2314,15 @@ class Handler(BaseHTTPRequestHandler):
                     raise videobench.BenchError("That run is not in the history any more.")
                 pic, _it = self._bench_picture(run["picture"])
                 return self._send(200, {"ok": True, "ids": videobench.final_of(run["id"], pic)})
+            if what == "default":
+                d = videobench.set_game_default(str(body.get("run") or ""))
+                journal.log("INFO", "admin", "Video bench: the game now makes clips with H3 ({}, from run {})".format(
+                    d["model"], d["from_run"]), **self._via())
+                return self._send(200, {"ok": True, "default": d})
+            if what == "default/clear":
+                videobench.clear_game_default()
+                journal.log("INFO", "admin", "Video bench: the game is back on its own Wan video chain", **self._via())
+                return self._send(200, {"ok": True})
             if what == "stop":
                 return self._send(200, {"ok": True, "msg": videobench.stop()})
             if what == "polish":

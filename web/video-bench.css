@@ -88,3 +88,6 @@
 .vb-filters select { max-width: 15rem; }
 .vb-flow .vb-two { grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: .6rem; }
 .vb-hd select { font-size: 1.05rem; margin: .1rem .6rem .3rem 0; }
+
+.vb-default { margin: 8px 0; padding: 8px 12px; border: 1px solid rgba(212,175,55,.45); border-radius: 6px; font-size: 1rem; line-height: 1.5; }
+.vb-default button { margin-left: 10px; }

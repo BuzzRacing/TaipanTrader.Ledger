@@ -100,7 +100,16 @@
       <span>${cur ? `Rendering now: <strong>${label(cur)}</strong> <span class="muted">${e(cur.progress || "starting")}</span>` : "Nothing is rendering."}
       ${nxt ? ` · Waiting: <strong>${label(nxt)}</strong>` : ""}${d && d.polish_busy ? ` · <span class="muted">polishing a clip</span>` : ""}</span>
       ${cur || nxt ? `<button data-a="stop">${nxt ? "Remove waiting render" : "Stop render"}</button>` : ""}</div>
+      ${defaultHtml(d)}
       ${d && d.farm_error ? `<p class="vb-bad">The image farm did not answer: ${e(d.farm_error)}</p>` : ""}${B.msg ? `<p class="vb-bad">${e(B.msg)}</p>` : ""}`;
+  }
+
+  function defaultHtml(d) {
+    const g = d && d.game_default;
+    if (!g) return `<p class="vb-default muted"><b>GAME CLIPS:</b> made with the game's own Wan chain (slow). Press <em>Use as game default</em> on a good H3 clip to switch.</p>`;
+    const loras = (g.loras || []).map(l => `${e(l[0].replace(/\.safetensors$/, ""))} ${e(l[1])}`).join(" + ") || "no LoRA";
+    return `<p class="vb-default"><b>GAME CLIPS:</b> made with MiniMax H3 · ${e(g.seconds)} s · ${g.turbo ? "turbo" : (g.steps ? g.steps + " steps" : "full steps")} · ${loras} · set ${e(g.saved_at || "")} from run ${e(g.from_run)}
+      <button data-a="cleardefault">Back to Wan</button></p>`;
   }
 
   function controlsHtml() {
@@ -224,6 +233,7 @@
       <div class="vb-meta"><span>${e(kindTag)}${r.nsfw ? " · NSFW" : ""}</span><span>${r.frames && r.fps ? (r.frames / r.fps).toFixed(1) + " s clip · " : ""}${r.took ? fmtT(r.took) + " · " : ""}seed ${e(r.seed)}</span></div>${r.warn ? `<div class="vb-seam slight">${e(r.warn)}</div>` : ""}${done ? seam : ""}${checks}${polish}
       <div class="vb-acts">${done ? `<label class="vb-cmpbox"><input type="checkbox" data-a="cmpbox" data-r="${e(r.id)}"${B.cmp.includes(r.id) ? " checked" : ""}> Compare</label>
         <button data-a="keep" data-r="${e(r.id)}" class="${r.keep ? "on" : ""}">${r.keep ? "Kept" : "Keep"}</button>
+        ${r.kind === "render" && r.workflow === "h3" ? `<button data-a="setdefault" data-r="${e(r.id)}" title="From now on the game makes its clips with this setup (silent, same LoRAs, length and steps)">Use as game default</button>` : ""}
         <button data-a="useseed" data-r="${e(r.id)}" title="Put this seed in the seed box and lock it for all three panels">Reuse seed</button>
         ${r.kind === "render" && r.quality === "draft" ? `<button data-a="final" data-r="${e(r.id)}"${slotsFull() ? " disabled" : ""}>Render final</button>` : ""}
         <button data-a="save" data-r="${e(r.id)}">Save to library</button>` : ""}
@@ -383,6 +393,10 @@
       case "q": B.quality = v; lsSet("quality", v); return paint();
       case "blur": B.blur = v === "1"; lsSet("blur", v); return paint();
       case "newseed": B.seed = rnd(); return paint();
+      case "setdefault":
+        if (!window.confirm("From now on the game will make ALL its clips with this H3 setup (silent). Continue?")) return;
+        return call("bench/default", { run: rid }, "The game now makes clips with H3.");
+      case "cleardefault": return call("bench/default/clear", {}, "The game is back on its own Wan chain.");
       case "useseed": { const run = (B.data.runs || []).find(x => x.id === rid); if (run) { B.seed = String(run.seed); B.lock = true; toast("Seed " + run.seed + " is locked for all three panels."); } return paint(); }
       case "pickopen": B.pickOpen = !B.pickOpen; return paint();
       case "kind": B.kind = v; B.f.subject = ""; B.f.role = ""; B.f.tag = ""; B.pages = 1; return paint();

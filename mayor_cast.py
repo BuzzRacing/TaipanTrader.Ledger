@@ -183,11 +183,66 @@ _MAYORS = {
         stats={"cunning": 9, "nerve": 8, "charm": 7, "greed": 8}),
 }
 
+# Starter wording for the looks the Mayors' cards were missing. Placeholder first drafts, to be edited on each card.
+_LOOKS = {
+    "hongkong": dict(
+        sultry="leaning back against the teak desk with one hip cocked, chin lowered and a sly look over her shoulder, sliding a jade ring off a finger, the brocade robe open at the throat over a loosened gold bodice exposing her cleavage, the gold chain of office hanging low between her breasts",
+        boudoir="the jade brocade robe slipping off both shoulders, the gold bodice laced loose exposing her cleavage, silk stockings above embroidered slippers, the gold chain of office still warm against her skin",
+        topless="completely topless under the open jade brocade robe, the gold chain of office hanging low between her breasts",
+        nude="completely naked and unhurried at the harbour window, the jade brocade robe fallen across the desk behind her, the gold chain of office the only thing she wears, one hand resting on a stack of silver dollars"),
+    "shanghai": dict(
+        sultry="standing at the tall window with her weight on one leg, chin lifted, slowly unpinning her crown braid, the black lacquer coat hanging open over an unbuttoned midnight-blue velvet gown exposing her cleavage, the gold chain of office swinging low",
+        boudoir="the black lacquer coat dropped from her shoulders, the velvet gown unlaced to the waist exposing her cleavage, ash-blonde hair loosened from its braid, black stockings above polished boots",
+        topless="completely topless beneath the open black lacquer coat, ash-blonde hair loose over her shoulders, the gold chain of office the only ornament",
+        nude="completely naked and perfectly composed at the Bund window, the lacquer coat and velvet gown folded square on the desk behind her, brass dividers held in one hand, the gold chain of office resting between her breasts"),
+    "foochow": dict(
+        sultry="perched on the edge of the desk with her ankles crossed, flame-red hair tumbling, a cheeky grin, tugging the tartan sash loose, the lacquer coat open over an unfastened black silk gown exposing her cleavage and freckled shoulders",
+        boudoir="the lacquer coat slung over a tea chest, the black silk gown slipping off both freckled shoulders and unlaced exposing her cleavage, tartan sash trailing, stockings above her boots",
+        topless="completely topless in the tea-chest light, freckled shoulders and chest bare, tartan sash tied low on her hips, the gold chain of office swinging",
+        nude="completely naked and grinning among the tea chests, flame-red hair falling over her freckled shoulders, the tartan sash held in one hand and a tea cup in the other, the black silk gown tossed over a chest lid"),
+    "nagasaki": dict(
+        sultry="kneeling back on her heels at the lacquered desk, eyes lowered then lifted, easing a jade comb from her hair, the black lacquer coat open over a loosened ivory silk gown exposing her cleavage and collarbones, the gold chain of office slipping low",
+        boudoir="the ivory silk gown slid off both shoulders and untied exposing her cleavage, honey-brown hair half down, the black lacquer coat folded beside her, white tabi socks, a small exact smile",
+        topless="completely topless behind the paper screen, honey-brown hair coming down, the open lacquer coat held loosely at her hips, the gold chain of office the only ornament",
+        nude="completely naked and serene behind a paper screen lit from behind, honey-brown hair loose to her waist, the jade comb in one hand and the gold chain of office resting between her breasts"),
+    "manila": dict(
+        sultry="seated back in the carved narra chair with her knees apart under her skirts, a wicked smile, tapping a closed painted fan against her lips, the black lace gown unlaced to the sternum exposing her cleavage, the crimson sash slung low, the mantilla slipping from her comb",
+        boudoir="the black lace gown unlaced and pushed off her shoulders exposing her cleavage, silver hair half out of its tortoiseshell comb, black stockings with crimson garters, the mantilla trailing off one arm",
+        topless="completely topless under the drifting black mantilla, crimson sash tied low on her hips, a painted fan held half open in one hand",
+        nude="completely naked and magnificent in the amber capiz light, only the black lace mantilla trailing from her silver hair and the gold chain of office on her chest, a painted fan held low and open, her black lace gown abandoned over the carved chair"),
+    "saigon": dict(
+        sultry="reclining on the chaise with one stocking-clad leg draped over the arm, a slow confiding smile, tipping the decanter into a glass, the violet silk gown unbuttoned to the waist exposing her cleavage, the tricolour sash trailing, the gold chain of office slipping low",
+        boudoir="the violet silk gown slipping off both shoulders and unbuttoned exposing her cleavage, strawberry-blonde curls coming down, silk stockings with ribbon garters, shutter stripes of sun across her skin",
+        topless="completely topless on the chaise in slatted shutter light, the violet silk gown pooled at her waist, tricolour sash loose, the gold chain of office the only ornament",
+        nude="completely naked on the chaise with a glass of burgundy in one hand, shutter stripes of afternoon sun across her bare skin, strawberry-blonde curls loose, the violet silk gown and the tricolour sash thrown over the desk behind her"),
+    "bangkok": dict(
+        sultry="seated upright and unblinking at the gilded low desk, one eyebrow raised, slowly sliding a gold bangle down her wrist, the gold-threaded sabai loosened and the court jacket unbuttoned over her chest exposing her cleavage, the chain of office hanging low",
+        boudoir="the gold-threaded sabai unwound and slipping off one shoulder, the court jacket unbuttoned exposing her cleavage, short grey hair bare, gold court jewellery still on, teak shadows across her skin",
+        topless="completely topless and utterly composed, the court jacket open and the sabai wrapped low on her hips, gold court jewellery and the chain of office the only ornament",
+        nude="completely naked and unblinking in the river glare under the deep eaves, only gold court jewellery and the chain of office on her skin, the gold-threaded sabai and court jacket folded neatly on the low desk, one finger resting on a palm-leaf register"),
+    "singapore": dict(
+        sultry="leaning back in her chair with a laugh just behind her lips, slipping a sweet between her teeth, the crimson Kanchipuram sari pallu slid off her shoulder and the blouse unhooked exposing her cleavage, gold temple jewellery and the chain of office gleaming, jasmine in her plait",
+        boudoir="the crimson Kanchipuram silk sari unwound to her hips and the blouse unhooked exposing her cleavage, jasmine plait over one shoulder, gold bangles and temple jewellery, rattan-blind stripes of light across her skin",
+        topless="completely topless in the rattan-striped light, the crimson silk sari wrapped low on her hips, gold temple jewellery, jasmine plait and the chain of office the only ornament",
+        nude="completely naked and laughing in the rattan-blind light, only gold temple jewellery, bangles, a jasmine-wound plait and the chain of office on her dark skin, the crimson Kanchipuram silk sari draped over the account books behind her"),
+    "batavia": dict(
+        sultry="reclining in her rocking chair with a palm fan in one hand, a knowing grin, tucking a clove cigarette behind her ear, the white kebaya unbuttoned and the sarong slipping low exposing her cleavage, the gold chain of office hanging between her breasts",
+        boudoir="the white lace kebaya unbuttoned and falling off both shoulders exposing her cleavage, batik sarong loosened low on her hips, silver hair in a loose bun, bare feet on the veranda boards",
+        topless="completely topless in the rocking chair, a batik sarong low on her hips, a palm fan in one hand, the gold chain of office the only ornament",
+        nude="completely naked and entirely at ease in the rocking chair, a palm fan held low, the gold chain of office on her chest, the white kebaya and batik sarong tossed over a sack of nutmeg beside her"),
+    "calcutta": dict(
+        sultry="seated on the high-backed chair with a heavy-lidded stare, one heavy gold bangle sliding down her wrist, the white muslin sari pallu fallen from her shoulder and the high-necked blouse unhooked exposing her cleavage, the chain of office hanging low",
+        boudoir="the white muslin sari unwound to her waist and the blouse unhooked exposing her cleavage, white hair loosened from its severe knot, heavy gold bangles chiming, pillar shadows across her skin",
+        topless="completely topless between the pillars, the white muslin sari wrapped low on her hips, heavy gold bangles and the chain of office the only ornament, a slow appraising stare",
+        nude="completely naked and regal between the pillars above the Hooghly, only heavy gold bangles and the chain of office on her skin, the white muslin sari spilled over the marble-topped desk behind her, a punkah shadow crossing her"),
+}
+
 _PORT_NAMES = {"hongkong": "Hong Kong", "shanghai": "Shanghai", "foochow": "Foochow", "nagasaki": "Nagasaki",
                "manila": "Manila", "saigon": "Saigon", "bangkok": "Bangkok", "singapore": "Singapore",
                "batavia": "Batavia", "calcutta": "Calcutta"}
 # The sheet fields written here; "sultry_plain" comes from her old Port faces card.
 _SHEET = ("heritage", "age", "face", "home", "light", "clean", "garment", "wide", "motion")
+_LOOK_FIELDS = ("sultry", "boudoir", "topless", "nude")
 
 
 def port_of(cid):
@@ -217,5 +272,6 @@ def sheet(cid):
     """Her Persona Sheet as shipped: {field: wording}. Fields not written yet are left out."""
     port = port_of(cid)
     out = {k: _MAYORS[port][k] for k in _SHEET}
+    out.update({k: _LOOKS[port][k] for k in _LOOK_FIELDS})
     out["sultry_plain"] = port_faces.FACES[port]["mayor"]["dress"]
     return out

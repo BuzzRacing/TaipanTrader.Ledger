@@ -457,7 +457,7 @@ def build_h3(p, pr):
     model = _lora_chain(g, _r(unet), p["loras_high"])
     clip = g.add("CLIPLoader", clip_name=H3_FILES["clip"], type="minimax", device="default")
     vae = g.add("VAELoader", vae_name=H3_FILES["vae"])
-    avae = g.add("VAELoader", vae_name=H3_FILES["avae"])
+    avae = None if p.get("silent") else g.add("VAELoader", vae_name=H3_FILES["avae"])
     img = g.add("LoadImage", image=p["image"])
     i2v = g.add("MiniMaxH3ImageToVideo", clip=_r(clip), vae=_r(vae), prompt=p["prompt"], width=p["width"],
                 height=p["height"], length=pr["frames"], first_frame=_r(img))
@@ -468,8 +468,11 @@ def build_h3(p, pr):
     run = g.add("SamplerCustomAdvanced", noise=_r(noise), guider=_r(guide), sampler=_r(samp), sigmas=_r(sched),
                 latent_image=_r(i2v, 1))
     frames = g.add("VAEDecode", samples=_r(run, 0), vae=_r(vae))
-    audio = g.add("VAEDecodeAudio", samples=_r(run, 0), vae=_r(avae))
-    video = g.add("CreateVideo", images=_r(frames), audio=_r(audio), fps=pr["fps"])
+    if avae is None:
+        video = g.add("CreateVideo", images=_r(frames), fps=pr["fps"])
+    else:
+        audio = g.add("VAEDecodeAudio", samples=_r(run, 0), vae=_r(avae))
+        video = g.add("CreateVideo", images=_r(frames), audio=_r(audio), fps=pr["fps"])
     g.add("SaveVideo", video=_r(video), filename_prefix=p["prefix"], format="mp4", codec="h264")
     return g.nodes
 
@@ -691,7 +694,9 @@ def _record(spec, picture, motion_key, parent="", nsfw=False, label=""):
             "width": spec["width"], "height": spec["height"], "frames": spec["profile"]["frames"],
             "fps": spec["profile"]["fps"], "nsfw": bool(nsfw), "parent": parent, "label": label, "file": "", "took": 0,
             "error": "", "defects": {k: "" for k in DEFECT_KEYS}, "seam": None, "keep": False, "note": "", "ops": [],
-            "opts": spec.get("opts") or {}, "panel": spec.get("panel", ""), "warn": spec.get("warn", ""), "_spec": spec}
+            "opts": spec.get("opts") or {}, "panel": spec.get("panel", ""), "warn": spec.get("warn", ""),
+            "lora_pairs": [[n, st] for n, st in spec["loras_high"] if n != H3_TURBO_LORA and "lightx2v" not in n.lower()],
+            "_spec": spec}
 
 
 def submit(body, picture, motion_key="", nsfw=False, parent="", extra_prompts=()):
@@ -802,15 +807,7 @@ def _run(run_id, pic):
     if _last_wf["wf"] and _last_wf["wf"] != spec["workflow"]:
         _free_farm(base)
     _last_wf["wf"] = spec["workflow"]
-    for attempt in range(5):
-        try:
-            image = imagegen._upload_image(base, pic["path"])
-            break
-        except imagegen.ImageGenError:
-            if attempt == 4:
-                raise
-            _update(run_id, progress="the farm is not answering, waiting to retry ({} of 4)".format(attempt + 1))
-            time.sleep(15)
+    image = _upload_with_retry(base, pic["path"], lambda note: _update(run_id, progress=note))
     spec = dict(spec, image=image, prefix="seatrader/bench-" + run_id)
     pr = spec["profile"]
     builder = {"wan": build_chained if spec["method"] == "chained" else build_wan, "ltx": build_ltx, "h3": build_h3, "ltx2": build_ltx2}[spec["workflow"]]
@@ -880,6 +877,18 @@ def _run(run_id, pic):
 
 
 _last_wf = {"wf": ""}
+
+
+def _upload_with_retry(base, path, say):
+    """Send the picture; if the farm is restarting, wait and try again for about a minute."""
+    for attempt in range(5):
+        try:
+            return imagegen._upload_image(base, path)
+        except imagegen.ImageGenError:
+            if attempt == 4:
+                raise
+            say("the farm is not answering, waiting to retry ({} of 4)".format(attempt + 1))
+            time.sleep(15)
 
 
 def _free_farm(base):
@@ -1105,4 +1114,86 @@ def state():
     return {"ok": True, "runs": data["runs"][:200], "sets": data["sets"], "presets": data["presets"], "queue": cur,
             "catalogue": cat, "farm_error": farm_error, "estimates": _estimates(data["runs"]),
             "polish_busy": _polish_busy.is_set(), "defect_keys": list(DEFECT_KEYS),
-            "negative": imagegen.VIDEO_DEFAULTS["negative_prompt"]}
+            "negative": imagegen.VIDEO_DEFAULTS["negative_prompt"], "game_default": game_default()}
+
+
+# ---------------------------------------------------------- game default --
+DEFAULT_STORE = os.path.join(ROOT, "config", "video_default.json")
+
+
+def game_default():
+    """The H3 setup the game renders its clips with, or None to use the game's own Wan chain."""
+    try:
+        with open(DEFAULT_STORE, encoding="utf-8") as f:
+            d = json.load(f)
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError) as exc:
+        raise BenchError("config/video_default.json is unreadable: {}".format(exc))
+    return d if isinstance(d, dict) and d.get("engine") == "h3" and d.get("model") else None
+
+
+def _write_default(d):
+    os.makedirs(os.path.dirname(DEFAULT_STORE), exist_ok=True)
+    tmp = DEFAULT_STORE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(d, f, indent=1)
+    os.replace(tmp, DEFAULT_STORE)
+
+
+def set_game_default(run_id):
+    """Make a finished H3 render's settings the game's way of making clips."""
+    run = get_run(run_id)
+    if not run or run.get("kind") != "render" or run.get("workflow") != "h3" or run.get("status") != "done":
+        raise BenchError("Only a finished MiniMax H3 render can become the game's default.")
+    opts = run.get("opts") or {}
+    pairs = run.get("lora_pairs")
+    if pairs is None:
+        names = list(run.get("loras") or [])
+        pairs = [[n, run.get("lora_strength") or 0.8] for n in names[:1]]
+        if opts.get("lora2"):
+            pairs.append([opts["lora2"], opts.get("lora2_strength", 0.8)])
+    d = {"engine": "h3", "model": run["model"], "quality": run["quality"], "loras": pairs[:2],
+         "turbo": opts.get("turbo", True), "seconds": round(run["frames"] / float(run["fps"]), 2),
+         "steps": opts.get("steps") or 0, "short": opts.get("short") or 0, "from_run": run_id,
+         "from_seed": run.get("seed"), "saved_at": time.strftime("%Y-%m-%d %H:%M")}
+    _write_default(d)
+    return d
+
+
+def clear_game_default():
+    try:
+        os.remove(DEFAULT_STORE)
+    except FileNotFoundError:
+        pass
+
+
+def game_video(dflt, image_path, motion, width, height, seed, prefix, say, submitted):
+    """Render one game clip with the saved H3 default. Returns (video_bytes, info) like imagegen.generate_video.
+    Raises BenchError before anything is sent if the default cannot be used (model or LoRA gone, bad settings)."""
+    body = {"workflow": "h3", "method": "fl2va", "quality": dflt.get("quality") or "final", "model": dflt["model"],
+            "prompt": motion, "seed": seed, "seconds": dflt.get("seconds") or 0, "turbo": bool(dflt.get("turbo", True)),
+            "steps": dflt.get("steps") or 0, "short": dflt.get("short") or 0}
+    loras = dflt.get("loras") or []
+    if loras:
+        body["lora"], body["lora_strength"] = loras[0]
+    if len(loras) > 1:
+        body["lora2"], body["lora2_strength"] = loras[1]
+    spec = make_spec(body, {"id": "game", "path": image_path, "width": width, "height": height, "nsfw": False})
+    base = imagegen._settings()[1]
+    say("sending the picture")
+    name = _upload_with_retry(base, image_path, say)
+    spec = dict(spec, image=name, prefix=prefix, silent=True)
+    graph = build_h3(spec, spec["profile"])
+    result = imagegen._json(base + "/prompt", "POST", {"prompt": graph}, 60)
+    if result.get("node_errors"):
+        raise imagegen.ImageGenError("The image farm rejected the H3 workflow: {}".format(json.dumps(result["node_errors"])[:240]))
+    prompt_id = str(result.get("prompt_id") or "")
+    if not prompt_id:
+        raise imagegen.ImageGenError("The image farm did not accept the video job.")
+    pr = spec["profile"]
+    info = {"model": "MiniMax H3", "seconds": int(round(pr["frames"] / float(pr["fps"]))),
+            "width": spec["width"], "height": spec["height"]}
+    if submitted:
+        submitted({"prompt_id": prompt_id, "seed": spec["seed"], "at": time.time(), "info": info})
+    return imagegen._collect_video({"timeout_seconds": TIMEOUT_SECONDS}, base, prompt_id, info, say)
