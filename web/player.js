@@ -546,13 +546,13 @@ var T_FALLBACK = Object.assign(typeof T_FALLBACK !== "undefined" ? T_FALLBACK : 
     "market.all_cargo_tip_sell": "Sell every cargo aboard at this market (anything sealed in bond stays).", "market.all_cargo_done": "{n} trades done.",
     "market.cancel": "Cancel trade", "market.cancel_none": "Nothing lined up", "market.cancel_tip": "Clear every bar back to what is aboard now. Nothing is bought or sold.",
     "market.max": "Max",
-    "market.max_tip_buy": "Line up buying {n} {good}: the quantity with the most expected profit, about {gain}, selling in {port}. Nothing is traded until you press Buy or Trade all cargo.",
     "market.max_tip_sell": "Line up selling {n} {good}: the units that fetch more here than they should elsewhere, never below what you paid and never past the dealers' purse. Nothing is traded until you press Sell or Trade all cargo.",
+    "market.max_tip_none": "No {good} aboard to sell here. Max only lines up sales.",
     "market.max_tip_dry": "The dealers have no silver left this month for even one {good}.",
     "market.max_tip_hold": "Keep your {good}: selling here would not beat what you paid, or what a port you know should pay.",
-    "market.max_all_tip": "Line up every bar for the most expected profit with your silver and hold: sales first, then the best purchases. Nothing is traded until you press Trade all cargo.",
-    "market.max_none": "No profitable trade known here.", "market.max_done": "Max profit lined up: about {gain} expected on the purchases. Check the bars, then press Trade all cargo.",
-    "market.max_done_sell": "Max profit lined up. Check the bars, then press Trade all cargo.",
+    "market.max_all_tip": "Line up sales only: for every cargo aboard, the units worth selling here, never past the dealers' purse. Nothing is traded until you press Trade all cargo.",
+    "market.max_none": "Nothing worth selling here.",
+    "market.max_done_sell": "Sales lined up. Check the bars, then press Trade all cargo.",
     "market.pl_tip_up": "Profit of {profit} on this sale, against the {paid} a unit you paid on average.",
     "market.pl_tip_down": "Loss of {profit} on this sale, against the {paid} a unit you paid on average.",
     "dealer.pay": "You pay", "dealer.get": "You get", "dealer.units": "{n} units", "dealer.cut": "Dealer's cut",
@@ -784,8 +784,8 @@ function standings() {
 
 function endScreen() { return Thresholds.end(); }
 
-/* The header plaques. While trades are lined up on the market bars, silver and hold show where they
-   will land if every lined-up trade goes through, tinted by which way they move. */
+/* The header plaques. While trades are lined up on the market bars, hold shows where it will land if
+   every lined-up trade goes through, tinted by which way it moves. Silver only moves once a trade is made. */
 function topHtml() {
   const me = S.me, p = pending();
   const dir = (to, from) => to > from ? " up" : to < from ? " dn" : "";
@@ -795,10 +795,10 @@ function topHtml() {
   const bk = me.bankrupt;
   // Money plaques show a short figure ($112K, $1.25M) with the exact sum in the tooltip (s[4]).
   const ms = n => [moneyShort(n), money(n)];
-  const cash = ms(p.cash), bank = ms(me.bank), debt = ms(me.debt), worth = ms(me.worth);
+  const cash = ms(me.cash), bank = ms(me.bank), debt = ms(me.debt), worth = ms(me.worth);
   // Weapons: guns / cannons on one line (the full wording in the tooltip).
   const cn = cannons();
-  const stats = [["stat.silver", cash[0], "silver" + dir(p.cash, me.cash), "", cash[1]], ["stat.bank", bank[0], "", "", bank[1]],
+  const stats = [["stat.silver", cash[0], "silver", "", cash[1]], ["stat.bank", bank[0], "", "", bank[1]],
                  ["stat.debt", debt[0], (me.debt > 0 || bk ? "bad" : "") + (due || bk ? " due" : "") + (bk ? (bk.in <= 3 ? " due-now" : "") : due === 1 ? " due-now" : ""),
                   bk ? ten("stat.bankrupt_in", bk.in) : due ? ten("stat.debt_due", due) : "", debt[1]],
                  ["stat.worth", worth[0], "worth", "", worth[1]], ["stat.hold", p.used + " / " + me.capacity, dir(p.used, me.used).trim()],
@@ -889,6 +889,9 @@ function pending() {
 
 function gameScreen() {
   const me = S.me;
+  // Lined-up bars belong to one month in one port: carried over, they would become trades nobody asked for.
+  const barKey = S.turn + "|" + me.port;
+  if (ui.barKey !== barKey) { clearBars(); ui.barKey = barKey; }
   if (ui.seenTurn === null) ui.seenTurn = me.log.length && S.turn > 0 ? -1 : S.turn;
   // A fight at sea comes before everything: the log and the Port Authority wait until it is over (battle.js).
   const fighting = typeof Battle !== "undefined" && Battle.busy();
@@ -1043,7 +1046,9 @@ function tradeOf(g) {
   const have = S.me.cargo[g] || 0, max = have + maxBuy(g);
   const raw = parseInt(val("t_" + g), 10);
   const sealed = Math.min(have, (S.me.bond || {})[g] || 0);      // sealed in bond at the Port Authority: not for sale here
-  const at = isNaN(raw) ? have : Math.max(sealed, Math.min(max, raw));
+  let at = isNaN(raw) ? have : Math.max(sealed, Math.min(max, raw));
+  // A bar Max set stays a sale inside the purse, even if another house drains it before the trade is made.
+  if (!isNaN(raw) && val("t_" + g) === val("mx_" + g)) at = Math.min(have, Math.max(at, have - purseRoom(g, have - sealed)));
   const d = at - have;
   return { have, max, at, d, sealed, qty: Math.abs(d), side: d > 0 ? "buy" : d < 0 ? "sell" : "" };
 }
@@ -1167,10 +1172,9 @@ function tradeAllButton(g) {
     <b>${te("market.all")}</b><small>${te(a.side === "sell" ? "market.all_sell" : "market.all_buy", { n })}</small>${costTag(g, a.qty, a.side)}</button>`;
 }
 
-/* MAX PROFIT (27 Nov 2026). Moves the bars, trades nothing: Buy, Sell or Trade all cargo still makes the
-   trades. A sale takes the units that fetch more here than at the best known port, and never goes below the
-   average paid. A buy takes the quantity with the most expected profit at that port, within silver and
-   hold. Each cargo is priced at its own best port; the destination's purse, dues and tax are not counted. */
+/* MAX (5 Dec 2026: sales only). Moves the bars, trades nothing: Sell or Trade all cargo still makes the
+   trades. It takes the units that fetch more here than at the best known port, never goes below the average
+   paid and never past the silver the dealers here have left. It never lines up a purchase. */
 function maxSaleThere(best, n) {
   if (!best || n <= 0) return 0;
   const k = D.impact * n / D.goods[best.g].depth;
@@ -1206,58 +1210,21 @@ function maxSellQty(g, best) {
   return Math.min(peakOf(q => here(q) + maxSaleThere(best, have - q), room),
                   peakOf(q => here(q) - paid * q, room));
 }
-function buyGain(g, best, n) {
-  const have = S.me.cargo[g] || 0;
-  return n ? maxSaleThere(best, have + n) - maxSaleThere(best, have) - quote(g, n, "buy") : 0;
-}
-/* One cargo, counting the silver and hold the other lined-up trades leave. */
+/* One cargo: how many to sell, and where the bar goes. */
 function maxOf(g) {
-  const best = bestElsewhereFor(g), sell = maxSellQty(g, best), have = S.me.cargo[g] || 0;
-  if (sell > 0) return { side: "sell", qty: sell, at: have - sell };
-  const n = best ? peakOf(q => buyGain(g, best, q), maxBuy(g)) : 0, gain = buyGain(g, best, n);
-  return gain > 0 ? { side: "buy", qty: n, at: have + n, gain, best }
-                  : { side: "", qty: 0, at: have, nobuy: !have, full: !have && !!best && !maxBuy(g),
-                      dry: have > (S.me.bond?.[g] || 0) && !purseRoom(g, 1) };
+  const have = S.me.cargo[g] || 0, qty = maxSellQty(g, bestElsewhereFor(g));
+  if (qty > 0) return { side: "sell", qty, at: have - qty };
+  const aboard = have > (S.me.bond?.[g] || 0);
+  return { side: "", qty: 0, at: have, none: !aboard, dry: aboard && !purseRoom(g, 1) };
 }
-/* Every cargo at once: all the sales, then the purchases in small lots, each lot going to the cargo that pays
-   best. Silver is sometimes the limit and hold sometimes, so it is filled both ways and the richer kept. */
+/* Every cargo at once: {good: units to have aboard} for each one worth selling. */
 function maxPlan() {
-  const me = S.me, goods = Object.keys(D.goods).filter(g => Number.isFinite(me.prices[g]));
-  const best = {}, sales = {};
-  let cash = me.cash, free = Math.max(0, me.capacity - me.used);
-  goods.forEach(g => {
-    best[g] = bestElsewhereFor(g);
-    const q = maxSellQty(g, best[g]);
-    if (q) { sales[g] = q; cash += quote(g, q, "sell"); free += q; }
-  });
-  const fill = perSilver => {
-    const buys = {}, step = Math.max(1, Math.floor(me.capacity / 500));
-    let silver = cash, room = free, gain = 0;
-    for (;;) {
-      let pick = null;
-      goods.forEach(g => {
-        if (sales[g] || !best[g]) return;
-        const n = buys[g] || 0, cost0 = n ? quote(g, n, "buy") : 0, gain0 = buyGain(g, best[g], n);
-        for (let s = Math.min(step, room); s > 0; s >>= 1) {
-          const cost = quote(g, n + s, "buy") - cost0, more = buyGain(g, best[g], n + s) - gain0;
-          if (cost > silver || more <= 0) continue;
-          const score = more / (perSilver ? Math.max(1, cost) : s);
-          if (!pick || score > pick.score) pick = { g, s, cost, more, score };
-          break;
-        }
-      });
-      if (!pick) return { buys, gain };
-      buys[pick.g] = (buys[pick.g] || 0) + pick.s;
-      silver -= pick.cost; room -= pick.s; gain += pick.more;
-    }
-  };
-  const a = fill(true), b = fill(false), top = a.gain >= b.gain ? a : b;
   const at = {};
-  goods.forEach(g => {
-    const d = (top.buys[g] || 0) - (sales[g] || 0);
-    if (d) at[g] = (me.cargo[g] || 0) + d;
+  Object.keys(D.goods).filter(g => Number.isFinite(S.me.prices[g])).forEach(g => {
+    const a = maxOf(g);
+    if (a.side) at[g] = a.at;
   });
-  return { at, gain: top.gain };
+  return at;
 }
 function clearBars() {
   Object.keys(ui.vals).filter(k => k.startsWith("t_")).forEach(k => delete ui.vals[k]);
@@ -1266,9 +1233,8 @@ function clearBars() {
 function maxButton(g) {
   const me = S.me, a = maxOf(g), name = esc(D.goods[g].name), n = a.qty.toLocaleString();
   const set = a.side && tradeOf(g).at === a.at, off = me.ready || !a.side || set;
-  const tip = !a.side ? te(a.full ? "market.no_room" : a.nobuy ? "market.all_no_profit_tip" : a.dry ? "market.max_tip_dry" : "market.max_tip_hold", { good: name })
-    : a.side === "sell" ? te("market.max_tip_sell", { n, good: name })
-    : te("market.max_tip_buy", { n, good: name, gain: money(Math.round(a.gain)), port: esc(portName(a.best.k)) });
+  const tip = a.side ? te("market.max_tip_sell", { n, good: name })
+    : te(a.none ? "market.max_tip_none" : a.dry ? "market.max_tip_dry" : "market.max_tip_hold", { good: name });
   return `<button type="button" class="mk-all mk-max ${a.side}" data-act="trade_max" data-good="${g}" title="${tip}"${off ? " disabled" : ""}>
     <b>${te("market.max")}</b></button>`;
 }
@@ -3628,15 +3594,15 @@ app.addEventListener("click", async e => {
     case "trade_cancel": clearBars(); return render();
     case "trade_max": {
       if (S.me.ready) return;
-      ui.vals["t_" + d.good] = String(maxOf(d.good).at);
+      ui.vals["t_" + d.good] = ui.vals["mx_" + d.good] = String(maxOf(d.good).at);
       return render();
     }
     case "trade_max_all": {
       if (S.me.ready) return;
-      const plan = maxPlan(), goods = Object.keys(plan.at);
+      const plan = maxPlan(), goods = Object.keys(plan);
       clearBars();
-      goods.forEach(g => { ui.vals["t_" + g] = String(plan.at[g]); });
-      toast(!goods.length ? t("market.max_none") : plan.gain > 0 ? t("market.max_done", { gain: money(Math.round(plan.gain)) }) : t("market.max_done_sell"), !goods.length);
+      goods.forEach(g => { ui.vals["t_" + g] = ui.vals["mx_" + g] = String(plan[g]); });
+      toast(t(goods.length ? "market.max_done_sell" : "market.max_none"), !goods.length);
       return render();
     }
     case "trade_all_cargo": {

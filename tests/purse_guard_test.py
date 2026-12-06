@@ -307,3 +307,19 @@ def test_max_sale_is_nothing_with_an_empty_purse():
     S["me"]["purse"]["opium"] = [0, 1000]
     S["me"]["cargo"] = {"opium": 500}
     assert run_js(S, D, [["maxSellQty", "opium", None]], MAX_NAMES) == [0]
+
+
+@needs_node
+def test_max_never_lines_up_a_purchase():
+    g, p = new_house()
+    S, D = screen(g, p)
+    S["me"]["cargo"] = {}
+    D["goods"] = {k: v for k, v in D["goods"].items() if k in S["me"]["prices"]}
+    names = MAX_NAMES + ["bestSaleElsewhere", "bestElsewhereFor", "maxSaleThere", "maxOf", "maxPlan"]
+    names = list(dict.fromkeys(names))
+    S["me"]["known"] = {k: {"turn": 1, "prices": {x: v * 50 for x, v in S["me"]["prices"].items()}}
+                        for k in engine.PORTS if k != p["port"]}          # buying here would pay handsomely
+    D["ports"] = {k: {} for k in engine.PORTS}
+    one, every = run_js(S, D, [["maxOf", "opium"], ["maxPlan"]], names)
+    assert one["side"] == "" and one["qty"] == 0 and every == {}
+
