@@ -378,7 +378,7 @@ def generate_video(image_path, motion, width, height, seconds, seed, prefix, pro
             return videobench.game_video(dflt, image_path, motion, width, height,
                                          seed if isinstance(seed, int) and 0 <= seed < 2 ** 53 else None, prefix, say, submitted)
         except videobench.BenchError as exc:
-            say("the H3 default cannot be used ({}), using Wan instead".format(str(exc)[:120]))
+            raise ImageGenError("The game's H3 video setup cannot be used: {}".format(str(exc)[:200]))
     v, base, wf_path = video_settings()
     with open(wf_path, encoding="utf-8") as f:
         workflow = json.load(f)

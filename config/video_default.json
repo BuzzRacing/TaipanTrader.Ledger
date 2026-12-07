@@ -1,0 +1,13 @@
+{
+ "engine": "h3",
+ "model": "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
+ "quality": "draft",
+ "loras": [],
+ "turbo": true,
+ "seconds": 15.0,
+ "steps": 0,
+ "short": 0,
+ "from_run": "rff422ff2",
+ "from_seed": 166148455974694,
+ "saved_at": "2026-12-06 14:46"
+}
