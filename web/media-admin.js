@@ -506,6 +506,33 @@
       `<${tag}${attr} class="ml-quickredo" data-mlquickredo="${e(i.id)}" data-mode="new" title="Reroll this: same prompt, new seed" aria-label="Reroll this picture">🎲</${tag}>`;
   }
 
+  // Clips: ✎ opens the Make video panel on the clip's own picture with its movement text filled in; 🎲 queues one more
+  // take of the same picture and movement on a new seed.
+  function quickClip(i) {
+    if (!i || i.type !== "video" || i.missing || !i.from_item || !i.motion) return "";
+    return `<button type="button" class="ml-quickvid ml-quickedit" data-mlvidedit="${e(i.id)}" title="Edit the movement and make this clip again" aria-label="Edit and re-make this clip">✎</button>` +
+      `<button type="button" class="ml-quickredo" data-mlvidredo="${e(i.id)}" title="Re-roll: same picture and movement, new seed" aria-label="Re-roll this clip">🎲</button>`;
+  }
+  function editClip(id) {
+    const c = byId(id), src = c && c.from_item ? byId(c.from_item) : null;
+    if (!c || !src || src.missing) return toast("The picture this clip was made from is gone.", true);
+    openVideo(src.id);
+    const k = motionKeyOf(c);
+    M.vid.pair = false; M.vid.partner = ""; M.vid.clean = ""; M.vid.count = 1;
+    M.vid.preset = MOTIONS[k] ? k : "own";
+    M.vid.motion = c.motion;
+    M.vid.tags = (c.tags || []).filter(t => !String(t).startsWith("motion-") && t !== "clean").join(", ");
+    redraw(); window.scrollTo(0, 0);
+  }
+  async function rerollClip(id, el) {
+    const c = byId(id);
+    if (!c || !c.from_item || !c.motion) return toast("This clip has no saved movement to repeat.", true);
+    const res = await api("media/video", { id: c.from_item, motion: c.motion, count: 1,
+      tags: (c.tags || []).filter(t => t !== "clean").join(", ") });
+    toast(res.ok ? res.msg : res.error, !res.ok);
+    return load(true);
+  }
+
   /* ---- Gallery 2: filter rail, view toggle, chips ---- */
   const scopeItems = () => items().filter(i => inFind(i) && !parked(i) && (!M.kind || i.kind === M.kind) && (!M.subject || i.subject === M.subject));
   const RATINGS = [["", "All"], ["sfw", "Family-friendly"], ["nsfw", "NSFW"], ["off", "Switched off"]];
@@ -1297,7 +1324,7 @@
       <div class="ml-art"${i.width && i.height ? ` style="aspect-ratio:${i.width} / ${i.height}"` : ""}>${thumb(i, "ml-img")}
         <span class="ml-badges">${i.primary && i.kind !== "persona" ? '<b class="star" title="Primary (used when the rule is Fixed)">★</b>' : ""}${i.type === "video" ? `<b>▶ ${i.seconds ? i.seconds + " s" : "video"}${i.loop ? " ⟲" : ""}</b>` : ""}${i.type === "video" && i.pair ? '<b class="pair" title="Part of a clean + NSFW pair">pair</b>' : ""}${i.type === "image" && clipsOf(i.id).length ? `<b title="Clips made from this picture">▶ ${clipsOf(i.id).length}</b>` : ""}${i.nsfw ? '<b class="nsfw">NSFW</b>' : ""}${!i.reviewed ? '<b class="rev">review</b>' : ""}${inUse ? '<b class="use" title="Used by a setting (cast portrait or Graphics page)">in use</b>' : ""}${!i.enabled ? "<b>off</b>" : ""}</span>
         <span class="ml-quick"><button type="button" class="ml-quickdel" data-mlquickdel="${e(i.id)}" title="Delete (moves it to the media trash)" aria-label="Delete">🗑</button>
-        ${!i.reviewed ? `<button type="button" class="ml-quickok" data-mlquickok="${e(i.id)}" title="Approve (marks it reviewed)" aria-label="Approve">✓</button>` : ""}${quickRedo(i, "button")}${i.type === "image" && !i.missing ? `<button type="button" class="ml-quickvid ml-quickedit" data-mledit="${e(i.id)}" title="Edit the prompt and regenerate" aria-label="Edit and regenerate">✎</button>` : ""}${i.type === "image" && !i.missing && i.subject ? `<button type="button" class="ml-quickvid" data-mlvidfrom="${e(i.id)}" title="Make a video from this picture" aria-label="Make a video">▶</button>` : ""}</span></div>
+        ${!i.reviewed ? `<button type="button" class="ml-quickok" data-mlquickok="${e(i.id)}" title="Approve (marks it reviewed)" aria-label="Approve">✓</button>` : ""}${quickRedo(i, "button")}${quickClip(i)}${i.type === "image" && !i.missing ? `<button type="button" class="ml-quickvid ml-quickedit" data-mledit="${e(i.id)}" title="Edit the prompt and regenerate" aria-label="Edit and regenerate">✎</button>` : ""}${i.type === "image" && !i.missing && i.subject ? `<button type="button" class="ml-quickvid" data-mlvidfrom="${e(i.id)}" title="Make a video from this picture" aria-label="Make a video">▶</button>` : ""}</span></div>
       <div class="ml-cap"><b>${e(i.title || subjectName(i.kind, i.subject))}</b>
         ${M.port || M.job ? `<small class="ml-where">${e((kinds()[i.kind] || {}).one || i.kind)} · ${e(subjectName(i.kind, i.subject))}</small>` : ""}<small>${i.roles.length ? i.roles.map(r => e(roleName(i.kind, r))).join(", ") : "any role"}${i.tags.length ? " · " + i.tags.map(e).join(", ") : ""}</small></div></div>`;
   }
@@ -1352,6 +1379,7 @@
     return `<div class="ml-vidbits">
       ${src ? `<span>Made from</span><button type="button" class="ml-vidthumb" data-mlpick="${e(src.id)}"><img src="${e(src.url)}" alt=""></button>` : ""}
       ${i.pair ? `<button type="button" class="primary" data-mlcmp="${e(i.pair)}">Compare the pair</button>` : ""}
+      ${i.from_item && i.motion && !i.missing ? `<button type="button" class="primary" data-mlvidedit="${e(i.id)}">✎ Edit &amp; make again</button><button type="button" data-mlvidredo="${e(i.id)}">🎲 Re-roll (new seed)</button>` : ""}
       <p class="help">${[i.seconds ? i.seconds + " s" : "", i.loop ? "loops" : "", i.model, i.render_s ? Math.round(i.render_s / 60) + " min to render" : "", i.width ? i.width + " × " + i.height : ""].filter(Boolean).map(e).join(" · ")}</p>
       ${i.motion ? `<details><summary>Movement</summary><p class="mono ml-prompt">${e(i.motion)}</p></details>` : ""}</div>`;
   }
@@ -1623,6 +1651,13 @@
       ev.preventDefault(); ev.stopPropagation();
       openVideo(d.mlvidfrom);
       return redraw();
+    }
+    if (d.mlvidedit) { ev.preventDefault(); ev.stopPropagation(); return editClip(d.mlvidedit); }
+    if (d.mlvidredo) {
+      ev.preventDefault(); ev.stopPropagation();
+      if (el.dataset.busy) return;
+      el.dataset.busy = "1"; el.disabled = true; el.classList.add("busy");
+      return rerollClip(d.mlvidredo, el);
     }
     if (d.mlpick) { M.sel.clear(); M.sel.add(d.mlpick); M.last = d.mlpick; return redraw(); }
     if (d.mlvidclose) { M.vid.open = false; M.drawer.open = false; return redraw(); }
