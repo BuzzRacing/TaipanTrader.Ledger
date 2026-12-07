@@ -715,10 +715,10 @@ async function loadCaptains() {
 }
 const capInitials = n => String(n || "?").split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join("").toUpperCase();
 function capFace(c, big) {
-  return `<span class="cap-face${big ? " big" : ""}">${Thresholds.clean(c.portrait) ? `<img src="${esc(Thresholds.clean(c.portrait))}" alt="">` : `<b>${esc(capInitials(c.name))}</b>`}</span>`;
+  return `<span class="cap-face${big ? " big" : ""}">${Thresholds.face(c) || `<b>${esc(capInitials(c.name))}</b>`}</span>`;
 }
 function capCrest(h) {
-  return `<span class="cap-crest" style="--hc:${esc(h.color)}">${Thresholds.clean(h.image) ? `<img src="${esc(Thresholds.clean(h.image))}" alt="">` : esc(capInitials(h.name))}</span>`;
+  return `<span class="cap-crest" style="--hc:${esc(h.color)}">${Thresholds.crest(h) || esc(capInitials(h.name))}</span>`;
 }
 function captainPicker() {
   if (capsFailed) return `<p class="note" role="status">${te("threshold.captains_failed")} ${btn(te("threshold.retry"), "captains_retry")}</p>`;
@@ -3546,7 +3546,6 @@ app.addEventListener("click", async e => {
   const d = el.dataset;
   switch (d.act) {
     case "captains_retry": capsFailed = false; return loadCaptains();
-    case "threshold_retry": return Thresholds.retry();
     case "threshold_book_retry": return Thresholds.retryBook();
     case "join": return doJoin();
     case "cap_pick": ui.capSel = d.cid; ui.capHouse = ""; ui.vals.pin = ""; render();

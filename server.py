@@ -243,10 +243,8 @@ def family_view(view):
 
 
 def screen_cfg():
-    """The settings as screens may see them: NSFW artwork swapped out while family-friendly."""
+    """The settings as screens may see them: unapproved artwork (and NSFW while family-friendly) swapped out."""
     cfg = engine.CFG
-    if not media.family(cfg):
-        return cfg
     out = dict(cfg)
     out["graphics"] = media.safe_graphics(cfg.get("graphics"), cfg)
     return out
@@ -1344,10 +1342,9 @@ class Handler(BaseHTTPRequestHandler):
                 said = voice.PLAN.public()
                 if query.get("family", [""])[0] == "1" and not media.family(cfg):
                     cfg, data = family_screen(cfg, data)    # this screen chose Family-friendly (Options)
-                if media.family(cfg):
-                    data = dict(data, graphics=media.safe_graphics(data.get("graphics"), cfg))
-                    if said.get("cast"):
-                        said = dict(said, cast=media.safe_cast(said["cast"], cfg))
+                data = dict(data, graphics=media.safe_graphics(data.get("graphics"), cfg))
+                if said.get("cast"):
+                    said = dict(said, cast=media.safe_cast(said["cast"], cfg))
                 return self._send(200, {"ok": True, "join_url": HUB.join_url, "cfg": HUB.cfg_version,
                                         "data": data, "voice": said, "media": media.public(cfg)})
         if path.startswith("/voice/") and path.endswith(".mp3"):
@@ -1484,7 +1481,7 @@ class Handler(BaseHTTPRequestHandler):
         for it in items:
             if it.get("kind") != kind or it.get("subject") != subject or it.get("type", "image") not in ("image", "video"):
                 continue
-            if not it.get("enabled", True) or not media._exists(it["url"]):
+            if not media.approved(it) or not media._exists(it["url"]):
                 continue
             out.append({"id": it["id"], "url": it["url"], "type": it.get("type", "image"),
                         "poster": urls.get(it.get("from_item") or "", ""), "primary": bool(it.get("primary")),
@@ -2284,9 +2281,10 @@ class Handler(BaseHTTPRequestHandler):
         if data is None:
             return self._send(200, {"ok": False, "error": "The image is empty or larger than 8 MB."})
         it = media.add_bytes(data, ext, kind, subject, ["portrait" if kind == "captain" else "crest"],
-                             source="upload", primary=True, reviewed=True)
+                             source="upload", primary=True)
         journal.log("INFO", "admin", "Captains: uploaded {} for {}/{}".format(it["url"], kind, subject), **self._via())
-        return self._send(200, {"ok": True, "url": it["url"], "msg": "Picture added and chosen."})
+        return self._send(200, {"ok": True, "url": it["url"],
+                                "msg": "Picture added and chosen. Tick it in the Media Library to show it in the game."})
 
     def _bench_picture(self, pid):
         it = next((i for i in media.load(engine.CFG)["items"] if i["id"] == str(pid or "")), None)

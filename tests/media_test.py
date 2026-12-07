@@ -30,7 +30,20 @@ try:
     safe = media.add_bytes(PNG, ".png", "persona", "bosun", ["speaking"], ["calm"], False, "upload")
     clip = media.add_bytes(b"\x00" * 64, ".mp4", "persona", "bosun", ["speaking"], (), False, "upload")
     assert clip["type"] == "video" and safe["url"].startswith("/media/persona/bosun/")
+    # Nothing new is shown until it is ticked (reviewed) in the Media Library: not in the lists, not served.
     cfg["content"]["rating"] = "historical"
+    assert not safe["reviewed"] and not clip["reviewed"]
+    assert "persona" not in media.public(cfg)["items"]
+    assert media.is_blocked(safe["url"], cfg) and media.is_blocked(clip["url"], cfg)
+    assert media.is_blocked(safe["url"].upper().replace("/MEDIA/", "/media/"), cfg)
+    assert media.is_blocked("/media/persona/bosun/never-filed.png", cfg)
+    assert not media.is_blocked("/app.js", cfg)
+    assert media.safe_cast({"bosun": {"portrait": safe["url"], "portrait_video": clip["url"]}}, cfg)["bosun"]         == {"portrait": "", "portrait_video": ""}
+    media.update([first["id"], safe["id"], clip["id"]], {"reviewed": True})
+    assert not media.is_blocked(safe["url"], cfg) and not media.is_blocked(clip["url"], cfg)
+    media.update([clip["id"]], {"enabled": False})
+    assert media.is_blocked(clip["url"], cfg)
+    media.update([clip["id"]], {"enabled": True})
     pub = media.public(cfg)["items"]["persona"]["bosun"]
     assert len(pub) == 3
     assert {i["id"] for i in pub if i.get("nsfw")} == {first["id"]}

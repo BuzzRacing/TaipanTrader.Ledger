@@ -145,6 +145,8 @@ def test_houses_and_pictures_live_in_the_media_library():
     png = b"\x89PNG\r\n\x1a\n" + b"\0" * 64
     one = media.add_bytes(png, ".png", "house", hid, ["crest"], source="generated")
     two = media.add_bytes(png, ".png", "house", hid, ["crest"], source="generated")
+    assert captains._pick("house", hid, {}, family=False) == ""                 # unticked: not shown yet
+    media.update([one["id"], two["id"]], {"reviewed": True})
     assert captains._pick("house", hid, {}, family=False) == one["url"]        # the first becomes the chosen one
     media.update([two["id"]], {"primary": True})                                # star another in the library
     assert captains._pick("house", hid, {}, family=False) == two["url"]

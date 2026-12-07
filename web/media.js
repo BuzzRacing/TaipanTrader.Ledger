@@ -89,9 +89,11 @@ const Media = (() => {
     (FEELINGS.includes(r) && (i.g || []).some(t => String(t).toLowerCase() === r));
 
   /* Items for one subject (or several) in one role. An item with no roles fits any role.
-     Without a match the kind's usual role is tried, then a persona's profile pictures. */
+     Without a match the kind's usual role is tried, then a persona's profile pictures.
+     opts.tag keeps to items carrying that Media Library tag (the Registration screen's "registration"). */
   function pool(kind, subjects, role, opts) {
-    const all = [].concat(...[].concat(subjects).map(s => ((L.items[kind] || {})[s] || []))).filter(i => sceneOk(i, opts.scene));
+    const all = [].concat(...[].concat(subjects).map(s => ((L.items[kind] || {})[s] || [])))
+      .filter(i => sceneOk(i, opts.scene) && (!opts.tag || (i.g || []).includes(opts.tag)));
     const fits = r => all.filter(i => !r || !i.r.length || inRole(i, r) || (opts.scene && sceneOf(i) === opts.scene));
     let list = fits(role);
     if (!list.length && !opts.strict && !opts.scene) {
@@ -126,7 +128,7 @@ const Media = (() => {
   }
 
   function keyOf(kind, subjects, role, opts) {
-    return [kind, [].concat(subjects).join("+"), role || "", opts.slot || "", opts.video ? "v" : "", opts.scene || ""].join("|");
+    return [kind, [].concat(subjects).join("+"), role || "", opts.slot || "", opts.video ? "v" : "", opts.scene || "", opts.tag || ""].join("|");
   }
 
   /* The item to show now for a place on screen. opts: {video, fresh, strict, slot, mode}. */
@@ -161,7 +163,7 @@ const Media = (() => {
     return `data-mk="${a(kind)}" data-ms="${a([].concat(subjects).join("+"))}" data-mr="${a(role || "")}"` +
       (opts.video ? ' data-mv="1"' : "") + (opts.slot ? ` data-mslot="${a(opts.slot)}"` : "") +
       (opts.mode ? ` data-mmode="${a(opts.mode)}"` : "") + (opts.strict ? ' data-mstrict="1"' : "") +
-      (opts.scene ? ` data-mscene="${a(opts.scene)}"` : "");
+      (opts.scene ? ` data-mscene="${a(opts.scene)}"` : "") + (opts.tag ? ` data-mtag="${a(opts.tag)}"` : "");
   }
 
   function element(item, cls, extra) {
@@ -222,7 +224,7 @@ const Media = (() => {
 
   function optsOf(el) {
     const d = el.dataset;
-    return { video: d.mv === "1", slot: d.mslot || "", mode: d.mmode || "", strict: d.mstrict === "1", scene: d.mscene || "" };
+    return { video: d.mv === "1", slot: d.mslot || "", mode: d.mmode || "", strict: d.mstrict === "1", scene: d.mscene || "", tag: d.mtag || "" };
   }
 
   /* Every second: mark what is on screen as seen, and move timed rotations along. */
@@ -329,6 +331,11 @@ const Media = (() => {
       return `<img class="${c}"${x} src="${a(item.u)}" alt="">`;
     },
     options: () => L.options || {},
+    /* Whether this screen may show the picture at url: it is in the library this screen was sent (the server
+       leaves NSFW out while the table or this screen is family-friendly). */
+    allowed(url) {
+      return !!url && Object.values(L.items).some(subjects => Object.values(subjects).some(list => list.some(i => i.u === url)));
+    },
     family: () => !!L.family,
     imagesOnly: () => imagesOnly,
     /* Images only on or off for this screen. Anything on screen changes at once (the next tick); a clip

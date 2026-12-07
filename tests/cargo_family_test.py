@@ -34,6 +34,7 @@ try:
     opium = media.add_bytes(PNG, ".png", "cargo", "opium", ["icon"], (), False, "upload")
     fireworks = media.add_bytes(PNG, ".png", "cargo", "opium", ["family"], (), False, "upload")
     tea = media.add_bytes(PNG, ".png", "cargo", "tea", ["icon"], (), False, "upload")
+    media.update([i["id"] for i in (weed, vase, opium, fireworks, tea)], {"reviewed": True})
     ids = lambda pub, k: {i["id"] for i in pub["items"].get("cargo", {}).get(k, [])}
 
     cfg["content"]["rating"] = "historical"
@@ -59,6 +60,8 @@ try:
     with open(os.path.join(d, "ironware.png"), "wb") as f:
         f.write(PNG)
     media.scan(cfg)
+    assert not ids(media.public(cfg), "arms"), "a dropped-in file waits for its tick"
+    media.update([i["id"] for i in media.load(cfg)["items"] if i["subject"] == "arms"], {"reviewed": True})
     assert len(ids(media.public(cfg), "arms")) == 1
     print("OK: cargo family picture checks passed")
 finally:

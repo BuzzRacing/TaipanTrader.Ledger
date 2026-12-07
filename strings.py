@@ -2519,7 +2519,6 @@ EN.update({
     "threshold.tied": "Joint first place: {houses}",
     "threshold.summary_loading": "Opening the voyage record…",
     "threshold.summary_missing": "Voyage highlights are unavailable. The final standings are shown here.",
-    "threshold.art_failed": "Clean artwork is unavailable. You can still join and play.",
     "threshold.captains_failed": "Could not load the captain register. Please retry.",
     "threshold.no_house": "This Captain has no active House. Ask the host to add one in Admin.",
     "threshold.loading": "Opening the captain register…", "threshold.retry": "Retry",
