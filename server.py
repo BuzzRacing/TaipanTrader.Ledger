@@ -2567,6 +2567,12 @@ class Handler(BaseHTTPRequestHandler):
             except (TypeError, ValueError):
                 count = 1
             tags = media._tags(body.get("tags") or "")
+            try:
+                length = float(body.get("seconds") or 0)
+            except (TypeError, ValueError):
+                length = -1
+            if length and not 2 <= length <= 15:
+                return self._send(200, {"ok": False, "error": "Clip length must be 2 to 15 seconds."})
             seeds = [secrets.randbits(48) for _ in range(count)]
             pair_ids = [str(body.get("nsfw_id") or ""), str(body.get("clean_id") or "")]
             if any(pair_ids):
@@ -2595,7 +2601,7 @@ class Handler(BaseHTTPRequestHandler):
             if len(motion) < 10:
                 return self._send(200, {"ok": False, "error": "Describe the movement (at least 10 characters) first."})
             jobs = [media.JOBS.add_video(it, motion, seeds, nsfw, tg, pair=pair, seconds=10, loop=True,
-                                         width=it.get("width") or 0, height=it.get("height") or 0)
+                                         width=it.get("width") or 0, height=it.get("height") or 0, length=length)
                     for it, nsfw, tg in sources]
             journal.log("INFO", "admin", "Media library: queued {} clip(s) from {}{}".format(
                 count * len(sources), ", ".join(it["url"] for it, *_ in sources), " (pair {})".format(pair) if pair else ""),

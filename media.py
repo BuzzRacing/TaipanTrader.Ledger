@@ -1424,9 +1424,11 @@ class Jobs:
             job["cast"] = list(cast)
         return self._push(job)
 
-    def add_video(self, source, motion, seeds, nsfw, tags=(), pair="", seconds=10, loop=True, width=0, height=0):
+    def add_video(self, source, motion, seeds, nsfw, tags=(), pair="", seconds=10, loop=True, width=0, height=0,
+                  length=0):
         """Queue clips made from one library picture: one clip per seed. nsfw is "yes" or "no" (the pair button
-        decides it) or "auto" (a single clip copies its picture's flag)."""
+        decides it) or "auto" (a single clip copies its picture's flag). length is the clip's asked-for seconds
+        (0 = the game's video default decides)."""
         seeds = [int(x) for x in seeds if isinstance(x, int) and 0 <= x < 2 ** 63][:8] or [secrets.randbits(48)]
         job = {"id": "j" + secrets.token_hex(4), "type": "video", "kind": source["kind"], "subject": source["subject"],
                "roles": list(source.get("roles") or []), "tags": list(tags), "prompt": str(motion or "")[:1000],
@@ -1435,6 +1437,7 @@ class Jobs:
                "status": "waiting", "error": "", "started": time.time(), "finished": None, "replaces": "",
                "seed": None, "source_id": source["id"], "source_url": source["url"],
                "pair": pair if PAIR_RE.match(pair or "") else "", "seconds": int(seconds), "loop": bool(loop),
+               "length": float(length or 0),
                "progress": ""}
         return self._push(job)
 
@@ -1603,7 +1606,8 @@ class Jobs:
                 source = {"id": j["source_id"], "url": j["source_url"], "kind": j["kind"], "subject": j["subject"],
                           "roles": j["roles"]}
                 self.add_video(source, j["prompt"], j["seeds"][j["done"]:], j["nsfw"], j["tags"], pair=j["pair"],
-                               seconds=j["seconds"], loop=j["loop"], width=j["width"], height=j["height"])
+                               seconds=j["seconds"], loop=j["loop"], width=j["width"], height=j["height"],
+                               length=j.get("length") or 0)
             else:
                 self.add(j["kind"], j["subject"], j["roles"], j["prompt"], j["width"], j["height"], n, j["nsfw"],
                          negative=j.get("negative"), tags=j["tags"], aspect=j.get("aspect", ""),
@@ -1667,7 +1671,8 @@ class Jobs:
                     self._save()
                 data, info = self.render_video(src, job["prompt"], job["width"], job["height"], job["seconds"], seed,
                                                "seatrader/video-{}-{}".format(job["kind"], job["subject"] or "item"),
-                                               progress, resume=farm, submitted=submitted)
+                                               progress, resume=farm, submitted=submitted,
+                                               length=job.get("length") or 0)
                 if job.get("farm"):        # the render's own start and seed, also right if it had to be sent again
                     t0, seed = job["farm"]["at"], job["farm"]["seed"]
                 self._note("video", time.time() - t0)

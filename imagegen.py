@@ -337,11 +337,12 @@ def _farm_has(base, prompt_id):
 
 
 def generate_video(image_path, motion, width, height, seconds, seed, prefix, progress=None, resume=None,
-                   submitted=None):
+                   submitted=None, length=0):
     """Make one clip from a picture on disk. Returns (video_bytes, info) where info has ext, model,
     seconds, width, height. motion describes movement only; the look comes from the picture.
     submitted(handle) is called once the farm accepts the render; passing that handle back as `resume`
-    collects the same render instead of starting another, unless the farm no longer has it."""
+    collects the same render instead of starting another, unless the farm no longer has it.
+    length asks for a clip of that many seconds; only the H3 default can do that (the Wan chain's length is fixed)."""
     say = progress or (lambda text: None)
     if resume:
         v, base, _wf_path = video_settings()
@@ -356,9 +357,13 @@ def generate_video(image_path, motion, width, height, seconds, seed, prefix, pro
     if dflt:
         try:
             return videobench.game_video(dflt, image_path, motion, width, height,
-                                         seed if isinstance(seed, int) and 0 <= seed < 2 ** 53 else None, prefix, say, submitted)
+                                         seed if isinstance(seed, int) and 0 <= seed < 2 ** 53 else None, prefix, say, submitted,
+                                         length=length)
         except videobench.BenchError as exc:
             raise ImageGenError("The game's H3 video setup cannot be used: {}".format(str(exc)[:200]))
+    if length:
+        raise ImageGenError("This clip asks for {:g} seconds, but the game's clips come from the Wan chain, whose "
+                            "length is fixed. Make an H3 render the game's default in the Video Test Bench.".format(length))
     v, base, wf_path = video_settings()
     with open(wf_path, encoding="utf-8") as f:
         workflow = json.load(f)
