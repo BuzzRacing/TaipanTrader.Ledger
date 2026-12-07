@@ -34,12 +34,12 @@
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .ldg-opening .ldg-line { animation: ldg-ink .8s .3s both; }
 .ldg-who small { color: var(--muted); font: italic .78rem/1.2 var(--sans); }
-.ldg-tabs { display: flex; gap: .25rem; align-self: end; }
+.ldg-tabs { display: flex; gap: .25rem; align-self: end; margin-bottom: -1rem; }   /* sink past the frame gap and the book's leather border so the tabs sit ON the page */
 body.player .ldg-tab { min-height: 0; display: grid; justify-items: center; gap: .05rem; padding: .45rem .8rem .55rem; border-radius: .5rem .5rem 0 0;
   border: 1px solid #6b452d; border-bottom: 0; background: linear-gradient(#5a3a26, #3a2416); color: #e8d4ae;
-  font: 600 .82rem/1.1 var(--sans); transform: translateY(.35rem); transition: transform .2s, background .2s; }
+  font: 600 .82rem/1.1 var(--sans); transform: translateY(-.55rem); transition: transform .2s, background .2s; }
 body.player .ldg-tab i { font: normal .7rem/1 var(--special); letter-spacing: .1em; color: #c9a34e; }
-body.player .ldg-tab:hover { transform: translateY(.1rem); }
+body.player .ldg-tab:hover { transform: translateY(-.65rem); }
 body.player .ldg-tab.on { background: linear-gradient(#f4e7cc, #e7d3ad); color: var(--ink); transform: none; border-color: #a8772c; }
 body.player .ldg-tab.on i { color: var(--oxblood); }
 body.player .ldg-x { min-height: 0; width: 2.6rem; height: 2.6rem; padding: 0; border-radius: 50%; align-self: start; font-size: 1.1rem;

@@ -17,7 +17,7 @@ const OF = (() => {
       pages: [["cast", "Cast"], ["roles", "Leading Roles"], ["voices", "Voice Library"], ["clips", "Voice Clips"], ["language", "Script"],
               ["banks", "Dialogue Banks"], ["theatre", "Scene Theatre"], ["dreport", "Dialogue Results"]] },
     { id: "chart", name: "The Chart Room", sub: "Look & pictures", keeper: "identity", icon: "chart",
-      pages: [["brand", "Name"], ["theme", "Look & Style"], ["graphics", "Picture Slots"], ["media", "Media Library"],
+      pages: [["brand", "Name"], ["theme", "Look & Style"], ["graphics", "Picture Slots"], ["media", "Media Library"], ["videobench", "Video Test Bench"],
               ["artbible", "Art Bible"], ["coverage", "Content Coverage"]] },
     { id: "log", name: "The Log Room", sub: "Captains & records", keeper: "log", icon: "book",
       pages: [["captains", "Captains"], ["report", "Captain's Report"], ["certificate", "Certificates"], ["games", "Earlier Games"]] },
@@ -86,7 +86,7 @@ const OF = (() => {
   /* old page addresses keep working */
   const ALIAS = { ratings: "voyage/ranks", game: "voyage", economy: "money", goods: "trade/cargo", ports: "trade/ports", ships: "fleet",
     weather: "sea", danger: "pirates", legends: "town/legends" };
-  const SELF_SAVING = ["captains", "report", "media", "coverage", "banks", "attention"];
+  const SELF_SAVING = ["captains", "report", "media", "videobench", "coverage", "banks", "attention"];
   const LIVE_PAGES = ["live", "houses", "prices", "glass", "session", "games"];
   const EXTRA = ["attention"];
 

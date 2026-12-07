@@ -1453,10 +1453,29 @@ function rotTagLevel(g, tr) {
   if (age === undefined || !(S.me.cargo[g] > 0)) return 0;
   return age + 1 > r.grace ? 3 : age + 2 > r.grace ? 2 : age > 0 ? 1 : 0;
 }
+/* THE CORNER STAMPS (6 Dec 2026): Contraband, Perishable, Hot tip and Mayor's job are enamel stamps on the
+   cargo picture's corner, not words beside the name, so the name column never changes width. Each kind has its
+   own shape as well as its colour (deck.css .mk-stamp). */
+const STAMP_SHAPE = {
+  con: '<path d="M16 1.5 30.5 16 16 30.5 1.5 16z"/>',
+  per: '<rect x="2.5" y="2.5" width="27" height="27" rx="7"/>',
+  hot: '<circle cx="16" cy="16" r="14"/>',
+  job: '<path d="M4 3h24v13c0 7-6 11-12 14C10 27 4 23 4 16z"/>'
+};
+const STAMP_GLYPH = {
+  con: "M12 2a8 8 0 0 0-8 8c0 2.6 1.2 4.4 3 5.6V19a1 1 0 0 0 1 1h1v2h2v-2h2v2h2v-2h1a1 1 0 0 0 1-1v-3.4c1.8-1.2 3-3 3-5.6a8 8 0 0 0-8-8zM8.6 9a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM15.4 9a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM12 13.6l-1.3 2.4h2.6z",
+  per: "M6 2h12v2c0 3-3 5-4.5 8 1.5 3 4.5 5 4.5 8v2H6v-2c0-3 3-5 4.5-8C9 9 6 7 6 4zM9 4.2c.4 1.6 1.7 2.6 3 3.6 1.3-1 2.6-2 3-3.6zM12 14c-1 1.5-2.4 2.8-2.8 4.8h5.6C14.4 16.8 13 15.5 12 14z",
+  hot: "M12 2c.6 3.5 5 5.5 5 10.5A5 5 0 0 1 7 13c0-2.2 1-3.6 2.2-4.8.2 1.4.9 2.2 1.9 2.4C10.6 7.6 10.8 4.6 12 2zM12 17.8a2.2 2.2 0 0 1-2.2-2.2c0-1.2 1.2-1.8 2.2-3.3 1 1.5 2.2 2.1 2.2 3.3a2.2 2.2 0 0 1-2.2 2.2z",
+  job: "M6 2h9l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM8 11h8v1.7H8zM8 15h8v1.7H8zM8 7h4v1.7H8z"
+};
+function stampHtml(kind, label, cls = "") {
+  return `<span class="mk-stamp ${kind}${cls}" title="${label}" role="img" aria-label="${label}"><svg viewBox="0 0 32 32" aria-hidden="true">`
+    + `<g class="st-shape">${STAMP_SHAPE[kind]}</g><path class="st-glyph" transform="translate(8 ${kind === "job" ? 7 : 8}) scale(.6667)" fill-rule="evenodd" d="${STAMP_GLYPH[kind]}"/></svg></span>`;
+}
 function rotTag(g, tr) {
   const r = S.me.rot;
   if (!r || !r.on || !r.goods || !r.goods[g]) return "";
-  return `<span class="mk-rot t${rotTagLevel(g, tr)}">${te("rot.tag")}</span>`;
+  return stampHtml("per", te("rot.tag"), ` mk-rot t${rotTagLevel(g, tr)}`);
 }
 /* The flag over the mouldy end of the bar. */
 function rotFlag(g, tr) {
@@ -1532,16 +1551,16 @@ function haveHtml(tr) {
 
 function marketRow(g) {
   const me = S.me, good = D.goods[g], tr = tradeOf(g);
-  const tag = good.contraband ? ` <span class="tag">${te("tag.contraband")}</span>` : "";
+  const tag = good.contraband ? stampHtml("con", te("tag.contraband")) : "";
   const held = Pulse.pinned && Pulse.good === g ? " mp-held" : "";
   const tip = te("pulse.row_tip", { good: good.name });
   // The cargo of a live hot tip carries the brass flame (hotPin), where to buy it or where it booms.
   const hp = hotLive(), hot = hp && !hotGone(hp) && hp.good === g && (me.port === hp.home || me.port === hp.port);
-  const hotTag = hot ? ` <span class="hot-badge mk-hot">${HOT_FLAME}${te("hot.badge")}</span>` : "";
-  const jobTag = mayorJobs(me.port).some(j => j.good === g) ? ` <span class="tag mk-mayor-tag">${te("contract.mark.tag")}</span>` : "";
+  const hotTag = hot ? stampHtml("hot", te("hot.badge")) : "";
+  const jobTag = mayorJobs(me.port).some(j => j.good === g) ? stampHtml("job", te("contract.mark.tag")) : "";
   return `<tr data-good="${g}" class="${tr.side}${rowHeat(g, tr)}${held}"${hot ? ' data-hot="1"' : ""}>
-    <td class="mk-ico" data-act="pulse_pin" data-good="${g}" title="${tip}">${Media.html("cargo", g, "icon", "gicon", D.graphics.goods[g])}</td>
-    <td class="mk-name" data-act="pulse_pin" data-good="${g}" title="${tip}"><b>${esc(good.name)}</b>${tag}${jobTag}${hotTag}${rotTag(g, tr)}</td>
+    <td class="mk-ico" data-act="pulse_pin" data-good="${g}" title="${tip}"><span class="mk-pic${good.contraband ? " con" : ""}">${Media.html("cargo", g, "icon", "gicon", D.graphics.goods[g])}<span class="mk-stamps">${tag}${rotTag(g, tr)}${hotTag}${jobTag}</span></span></td>
+    <td class="mk-name" data-act="pulse_pin" data-good="${g}" title="${tip}"><b>${esc(good.name)}</b></td>
     <td class="n mk-num"><b class="mk-price">${money(me.prices[g])}</b>${me.gouge > 1 ? `<small class="mk-gouge">${te("market.gouge_price", { price: money(me.prices[g] * me.gouge) })}</small>` : ""}<span class="mk-have">${haveHtml(tr)}</span>${tr.sealed ? `<small class="mk-sealed">${te("market.sealed", { n: tr.sealed.toLocaleString() })}</small>` : ""}${paidHtml(g)}${rotHtml(g)}</td>
     <td class="mk-bar"><div class="mk-barwrap"><input type="range" class="mk-range${rotting(g, tr) ? " rotting" : ""}" id="in_t_${g}" data-k="t_${g}" data-good="${g}" min="0" max="${tr.max}" step="1"
       value="${tr.at}" style="${tradeBarStyle(g, tr)}" ${tr.max && !me.ready ? "" : "disabled"} aria-label="${esc(good.name)}"${tr.sealed ? ` title="${te("market.sealed_block", { n: tr.sealed.toLocaleString(), good: good.name, port: portName(me.port) })}"` : ""}><span class="mk-flagslot">${rotFlag(g, tr)}</span></div></td>
@@ -1598,7 +1617,7 @@ function dragRow(g) {
   range.classList.toggle("rotting", rotting(g, tr));
   row.querySelector(".mk-flagslot").innerHTML = rotFlag(g, tr);
   const tag = row.querySelector(".mk-rot");
-  if (tag) tag.className = "mk-rot t" + rotTagLevel(g, tr);
+  if (tag) tag.className = "mk-stamp per mk-rot t" + rotTagLevel(g, tr);
   row.className = tr.side + rowHeat(g, tr);
   row.querySelector(".mk-have").innerHTML = haveHtml(tr);
   row.querySelector(".mk-do").innerHTML = tradeButton(g, tr);

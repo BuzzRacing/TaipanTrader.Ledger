@@ -62,7 +62,7 @@
   const posterOf = i => { const p = i && i.from_item ? byId(i.from_item) : null; return p && !p.missing ? p.url : ""; };
   // Motion prompts describe movement only: the look, the clothes and the rating come from the picture.
   // Presets describe motion and use the source picture for appearance.
-  const END = " Steady camera, smooth natural motion.";
+  const END = " Steady camera, smooth natural motion, stable shot, fluid movement, steady hand, smooth transitions, natural flow, consistent framing, smooth panning, gentle zoom, focus on subject, clear focus, well-composed shots, even lighting, balanced exposure, steady pacing, smooth tracking, soft focus, dynamic angles, consistent speed, smooth cuts.";
   const MOTIONS = {
     idle: ["Breathe and blink", "The subject breathes slowly and blinks naturally, with a faint smile." + END, "clean"],
     look: ["Turn to camera", "The subject turns toward the camera, holds eye contact, then looks back." + END, "clean"],
@@ -1782,6 +1782,8 @@
   }
 
   window.SeaTraderMedia = {
+    // The Video Test Bench (video-bench.js) offers these same movements: clean ones only in Taipan Trader.
+    motions: Object.fromEntries(Object.entries(MOTIONS).filter(([, m]) => m[2] === "clean")),
     render, recPlan, recPrompts, gaps, fill, twins, queueTwins, fresh, paintFresh, show, _state: M,   // recPlan and recPrompts are read by tests/tax_weather_recipe_test.cjs
     enter() { if (M.lib) load(true); },
     // The Voyage page's family switch: Taipan Trader is always family-friendly, so it stays on.

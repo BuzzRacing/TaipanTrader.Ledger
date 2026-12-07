@@ -133,7 +133,7 @@ function sectionPaths(sec) {
 
 const LEAVE = { cast: () => SeaTraderCast, voices: () => SeaTraderVoices, clips: () => SeaTraderClips, dreport: () => SeaTraderDialogue,
   banks: () => SeaTraderBanks, captains: () => SeaTraderCaptains, report: () => SeaTraderReport, certificate: () => SeaTraderCertStudio,
-  media: () => SeaTraderMedia, graphics: () => SeaTraderGraphics, balance: () => SeaTraderBalanceLab, screens: () => SeaTraderTower };
+  media: () => SeaTraderMedia, videobench: () => SeaTraderBench, graphics: () => SeaTraderGraphics, balance: () => SeaTraderBalanceLab, screens: () => SeaTraderTower };
 main.addEventListener("click", e => {
   const t = e.target.closest("[data-vtab]");
   if (!t || !CFG || e.metaKey || e.ctrlKey || e.shiftKey) return;
@@ -434,6 +434,7 @@ function draw() {
   else if (section === "dreport") { main.innerHTML = SeaTraderDialogue.render(); SeaTraderDialogue.enter(); }
   else if (section === "captains") { main.innerHTML = SeaTraderCaptains.render(); SeaTraderCaptains.enter(); }
   else if (section === "media") { main.innerHTML = SeaTraderMedia.render(); SeaTraderMedia.enter(); }
+  else if (section === "videobench") { main.innerHTML = SeaTraderBench.render(); SeaTraderBench.enter(); }
   else if (section === "coverage") { main.innerHTML = SeaTraderCoverage.render(); SeaTraderCoverage.enter(); }
   else if (section === "report") { main.innerHTML = SeaTraderReport.render(); SeaTraderReport.enter(); }
   else if (section === "certificate") { main.innerHTML = SeaTraderCertStudio.render(); SeaTraderCertStudio.enter(); }

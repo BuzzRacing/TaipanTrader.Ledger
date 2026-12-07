@@ -56,3 +56,7 @@ config/banks/usage_history.jsonl
 
 # Reports written by the Pi scripts (Pi_Check, Move_To_Pi, Deploy_To_Pi, Pi_SeaTrade_Name)
 pi/*_report.txt
+
+# Video Test Bench clips and history stay on this machine (videobench.py).
+web/bench_clips/
+config/video_bench.json

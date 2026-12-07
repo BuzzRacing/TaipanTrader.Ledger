@@ -13,7 +13,8 @@
   display: block; margin: 0; color: inherit; font: inherit; letter-spacing: normal;
   white-space: normal; overflow: visible; overflow-wrap: anywhere; text-overflow: clip;
 }
-.dk-house .captain-rank { font-size: clamp(.65rem, .8vw, .8rem); }
+.dk-house .captain-rank { font-size: clamp(.65rem, .8vw, .8rem); flex: none; max-width: none; }
+:root .dk-house .captain-rank .captain-rank-title { white-space: nowrap; overflow-wrap: normal; }
 @media (orientation: landscape) and (max-height: 560px) {
   .dk-house .captain-rank { padding: .15em; }
   :root .dk-house .captain-rank .captain-rank-title {
