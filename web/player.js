@@ -418,6 +418,7 @@ function render() {
       || (typeof Robbery !== "undefined" && Robbery.busy()) || (typeof MayorCommission !== "undefined" && MayorCommission.busy());
     if (!(ui.drag && drawn.ledger)) region("ledger", ui.ledger && !portOverlay && !busy ? Ledger.html() : "");
     Ledger.after(app);
+    MoneyMotion.sync(app);
   } else {
     ui.ledger = false;
     const html = !S.me ? joinScreen() : S.phase === "lobby" ? lobbyScreen() : endScreen();
@@ -798,12 +799,12 @@ function topHtml() {
   const cash = ms(me.cash), bank = ms(me.bank), debt = ms(me.debt), worth = ms(me.worth);
   // Weapons: guns / cannons on one line (the full wording in the tooltip).
   const cn = cannons();
-  const stats = [["stat.silver", cash[0], "silver", "", cash[1]], ["stat.bank", bank[0], "", "", bank[1]],
+  const stats = [["stat.silver", cash[0], "silver", "", cash[1], "silver", me.cash], ["stat.bank", bank[0], "", "", bank[1]],
                  ["stat.debt", debt[0], (me.debt > 0 || bk ? "bad" : "") + (due || bk ? " due" : "") + (bk ? (bk.in <= 3 ? " due-now" : "") : due === 1 ? " due-now" : ""),
                   bk ? ten("stat.bankrupt_in", bk.in) : due ? ten("stat.debt_due", due) : "", debt[1]],
-                 ["stat.worth", worth[0], "worth", "", worth[1]], ["stat.hold", p.used + " / " + me.capacity, dir(p.used, me.used).trim()],
+                 ["stat.worth", worth[0], "worth", "", worth[1], "worth", me.worth], ["stat.hold", p.used + " / " + me.capacity, dir(p.used, me.used).trim()],
                  ["stat.weapons", guns() + " / " + cn, "guns", "", t("stat.weapons_tip", { guns: guns(), cannons: cn })]]
-    .map(s => `<div class="plq ${s[2] || ""}"${s[4] && s[4] !== s[1] ? ` title="${esc(s[4])}"` : ""}><span>${te(s[0])}</span><b>${s[1]}</b>${s[3] ? `<small>${s[3]}</small>` : ""}</div>`).join("") +
+    .map(s => `<div class="plq ${s[2] || ""}"${s[4] && s[4] !== s[1] ? ` title="${esc(s[4])}"` : ""}><span>${te(s[0])}</span><b${s[5] ? ` data-mm="${s[5]}" data-v="${Math.round(s[6])}" data-f="short"` : ""}>${s[1]}</b>${s[3] ? `<small>${s[3]}</small>` : ""}</div>`).join("") +
     standingPlaque((me.rep || {})[me.port]);
   return `<div class="dk-house${Faces.of(me).crest ? " has-crest" : ""}">${houseMark(me, "dk-crest")}
       <div><b>${esc(me.firm)}</b>${Ranks.label(me)}</div></div>
@@ -1515,7 +1516,7 @@ function marketRow(g) {
   return `<tr data-good="${g}" class="${tr.side}${rowHeat(g, tr)}${held}"${hot ? ' data-hot="1"' : ""}>
     <td class="mk-ico" data-act="pulse_pin" data-good="${g}" title="${tip}"><span class="mk-pic${good.contraband ? " con" : ""}">${Media.html("cargo", g, "icon", "gicon", D.graphics.goods[g])}<span class="mk-stamps">${tag}${rotTag(g, tr)}${hotTag}${jobTag}</span></span></td>
     <td class="mk-name" data-act="pulse_pin" data-good="${g}" title="${tip}"><b>${esc(good.name)}</b></td>
-    <td class="n mk-num"><b class="mk-price">${money(me.prices[g])}</b>${me.gouge > 1 ? `<small class="mk-gouge">${te("market.gouge_price", { price: money(me.prices[g] * me.gouge) })}</small>` : ""}<span class="mk-have">${haveHtml(tr)}</span>${tr.sealed ? `<small class="mk-sealed">${te("market.sealed", { n: tr.sealed.toLocaleString() })}</small>` : ""}${paidHtml(g)}${rotHtml(g)}</td>
+    <td class="n mk-num"><b class="mk-price" data-mm="px-${esc(me.port)}-${g}" data-v="${Math.round(me.prices[g])}">${money(me.prices[g])}</b>${me.gouge > 1 ? `<small class="mk-gouge">${te("market.gouge_price", { price: money(me.prices[g] * me.gouge) })}</small>` : ""}<span class="mk-have">${haveHtml(tr)}</span>${tr.sealed ? `<small class="mk-sealed">${te("market.sealed", { n: tr.sealed.toLocaleString() })}</small>` : ""}${paidHtml(g)}${rotHtml(g)}</td>
     <td class="mk-bar"><div class="mk-barwrap"><input type="range" class="mk-range${rotting(g, tr) ? " rotting" : ""}" id="in_t_${g}" data-k="t_${g}" data-good="${g}" min="0" max="${tr.max}" step="1"
       value="${tr.at}" style="${tradeBarStyle(g, tr)}" ${tr.max && !me.ready ? "" : "disabled"} aria-label="${esc(good.name)}"${tr.sealed ? ` title="${te("market.sealed_block", { n: tr.sealed.toLocaleString(), good: good.name, port: portName(me.port) })}"` : ""}><span class="mk-flagslot">${rotFlag(g, tr)}</span></div></td>
     <td class="mk-do">${tradeButton(g, tr)}</td>
