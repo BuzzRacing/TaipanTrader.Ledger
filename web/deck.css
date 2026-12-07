@@ -1382,7 +1382,7 @@ body.player .pt button.pt-voy:hover:not(:disabled) { background: color-mix(in sr
    Parlour) on the left, the house's affairs here on the right. One column on narrow panes. */
 .pt-view.pt-arrival:has(> .pt-col) { grid-template-columns: var(--pt-split); align-items: start; }
 .pt-view.pt-arrival > .pt-todo:only-child { grid-column: 1 / -1; }
-@container pane (max-width: 900px) { .pt-view.pt-arrival:has(> .pt-col) { grid-template-columns: minmax(0, 1fr); } }
+@container pane (max-width: 720px) { .pt-view.pt-arrival:has(> .pt-col) { grid-template-columns: minmax(0, 1fr); } }
 .pt-col { display: flex; flex-direction: column; gap: var(--pt-gap); min-width: 0; }
 .pt-col > .card { margin: 0; min-width: 0; }
 /* Port business in the narrow column: marker and sentence side by side, the button on its own line under the sentence,
