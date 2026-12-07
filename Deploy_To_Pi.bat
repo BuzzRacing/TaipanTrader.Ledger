@@ -8,7 +8,7 @@ setlocal
 cd /d "%~dp0"
 set "PI=madlively@192.168.1.69"
 echo Sending Taipan Trader to the Pi...
-tar --exclude=.git --exclude=.browser --exclude=__pycache__ --exclude=.pytest_cache --exclude=saves --exclude=cache --exclude=captains --exclude=journal --exclude=web/media --exclude=web/uploads --exclude=config --exclude=server_address.txt -czf - . | ssh -o BatchMode=yes %PI% "mkdir -p ~/TaipanTrader && tar -xzf - -C ~/TaipanTrader"
+tar --exclude=.git --exclude=.browser --exclude=__pycache__ --exclude=.pytest_cache --exclude=saves --exclude=cache --exclude=captains --exclude=journal --exclude=web/media --exclude=web/uploads --exclude=web/bench_clips --exclude=config --exclude=server_address.txt -czf - . | ssh -o BatchMode=yes %PI% "mkdir -p ~/TaipanTrader && tar -xzf - -C ~/TaipanTrader"
 if errorlevel 1 (echo Could not reach the Pi. & pause & exit /b 1)
 ssh -o BatchMode=yes %PI% "cd ~/TaipanTrader && cp config/settings.json config/settings.before-theme.json && python3 tools/taipan_theme.py && sudo systemctl restart taipantrader && sleep 3 && systemctl is-active taipantrader"
 echo.
