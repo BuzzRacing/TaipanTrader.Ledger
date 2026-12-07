@@ -1,0 +1,22 @@
+/* Money in motion (money-motion.js): the count's tint, and the market price's change pill, which sits under
+   the cargo name (the price cell's left edge has no room: long names run right up to it). */
+.plq b.mm-up, .mk-price.mm-up { color: var(--jade-hi); transition: color .25s; }
+.plq b.mm-dn, .mk-price.mm-dn { color: var(--blood-hi); transition: color .25s; }
+
+.mm-pill {
+  display: flex; width: fit-content; margin-top: .3rem; align-items: center; gap: .18em; padding: .16em .45em .16em .35em; border-radius: 999px;
+  font: 700 .88rem/1 var(--sans); font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--deck-ivory);
+  box-shadow: inset 0 1px 0 rgba(255, 236, 205, .18), 0 2px 8px -3px rgba(0, 0, 0, .6);
+  animation: mm-pill-in .45s cubic-bezier(.2, .9, .3, 1.25) both; transition: opacity .6s ease;
+}
+.mm-pill svg { width: .8em; height: .8em; transition: transform .5s cubic-bezier(.3, 0, .2, 1); }
+.mm-pill.up { background: color-mix(in srgb, var(--deck-jade) 88%, var(--deck-night)); border: 1px solid var(--jade-hi); }
+.mm-pill.dn { background: color-mix(in srgb, var(--deck-oxblood) 88%, var(--deck-night)); border: 1px solid var(--blood-hi); }
+.mm-pill.dn svg { transform: rotate(180deg); }
+.mm-pill.out { opacity: 0; }
+@keyframes mm-pill-in { from { opacity: 0; transform: translateX(.6rem) scale(.85); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .mm-pill { animation: none; transition: none; }
+  .mm-pill svg { transition: none; }
+}
