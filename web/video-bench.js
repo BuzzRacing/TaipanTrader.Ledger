@@ -1,4 +1,5 @@
-/* SeaTrader Admin: Video Test Bench (videobench.py).
+/* SeaTrader Admin: Video Test Bench (videobench.py). Taipan Trader: family-friendly only (no NSFW pictures, movements,
+   pair runs or blur switch; the server refuses NSFW runs too).
    Pick a library picture and a movement, then try it through three video workflows, one render at a time,
    and compare the clips. Nothing here starts a render unless a Run button is pressed. */
 (function () {
@@ -116,7 +117,6 @@
     return `<div class="vb-ctl">
       <div class="vb-grp"><b>SEED</b><input class="vb-seed" data-f="seed" value="${e(B.seed)}"><label><input type="checkbox" data-f="lock"${B.lock ? " checked" : ""}> Lock for all three</label><button data-a="newseed">New seed</button></div>
       <div class="vb-grp"><b>QUALITY</b><span class="vb-seg"><button data-a="q" data-v="draft" class="${B.quality === "draft" ? "on" : ""}">Draft</button><button data-a="q" data-v="final" class="${B.quality === "final" ? "on" : ""}">Final</button></span></div>
-      <div class="vb-grp"><b>NSFW CLIPS</b><span class="vb-seg"><button data-a="blur" data-v="1" class="${B.blur ? "on" : ""}">Blurred</button><button data-a="blur" data-v="0" class="${B.blur ? "" : "on"}">Shown</button></span></div>
       <p class="help">Draft is small and quick, just enough to judge the motion. Press <em>Render final</em> on a good draft to rerun it on the same seed and prompt at full quality.</p></div>`;
   }
 
@@ -124,7 +124,7 @@
   const shapeOf = i => !i.width || !i.height ? "" : i.width > i.height * 1.1 ? "wide" : i.height > i.width * 1.1 ? "tall" : "square";
   function pickMatches(skip) {
     const f = B.f, q = B.q.toLowerCase().trim();
-    return B.lib.filter(i => (!B.kind || i.kind === B.kind)
+    return B.lib.filter(i => !i.nsfw && (!B.kind || i.kind === B.kind)
       && (skip === "subject" || !f.subject || i.subject === f.subject)
       && (skip === "role" || !f.role || (i.roles || []).includes(f.role))
       && (skip === "tag" || !f.tag || (i.tags || []).includes(f.tag))
@@ -165,7 +165,6 @@
           ${sel('data-pf="subject"', f.subject, facet("subject", "subject"), locLabel)}
           ${sel('data-pf="role"', f.role, facet("role", "roles"), "Any role")}
           ${sel('data-pf="tag"', f.tag, facet("tag", "tags"), "Any tag")}
-          ${sel('data-pf="nsfw"', f.nsfw, [["clean", "Safe only"], ["nsfw", "NSFW only"]], "Safe and NSFW")}
           ${sel('data-pf="shape"', f.shape, [["tall", "Tall"], ["wide", "Wide"], ["square", "Square"]], "Any shape")}
           ${sel('data-pf="sort"', f.sort, [["new", "Newest first"], ["old", "Oldest first"], ["name", "Name A to Z"], ["subject", "Character or place"], ["big", "Largest first"]])}
           <span class="muted">${all.length} of ${B.lib.filter(i => !B.kind || i.kind === B.kind).length} pictures</span>
@@ -182,7 +181,7 @@
 
   function motionHtml() {
     const M = motions();
-    const tabs = [["safe", "SAFE"], ["nsfw", "NSFW"], ["mine", "MY PRESETS"], ["own", "OWN WORDS"], ["cast", "CAST MOVEMENT"]];
+    const tabs = [["safe", "MOVEMENTS"], ["mine", "MY PRESETS"], ["own", "OWN WORDS"], ["cast", "CAST MOVEMENT"]];
     const keys = Object.keys(M).filter(k => M[k][2] === (B.tab === "nsfw" ? "nsfw" : "clean"));
     const presets = (B.data && B.data.presets) || [];
     const m = motion(B.motionKey);
@@ -200,8 +199,6 @@
       <label class="vb-l">NEGATIVE PROMPT (WHAT TO AVOID)</label>
       <textarea data-f="negative" rows="2">${e(B.negative)}</textarea>
       <div class="vb-row">
-        <label><input type="checkbox" data-f="twin"${B.twin ? " checked" : ""}${hasTwin ? "" : " disabled"}> Use the clean twin of this motion</label>
-        <label><input type="checkbox" data-f="pair"${B.pair ? " checked" : ""}${hasTwin ? "" : " disabled"}> Pair run: NSFW motion and clean twin, same seed (uses both slots)</label>
         <button data-a="reset">Reset to preset</button><button data-a="savepreset">Save as my preset</button></div>`;
   }
 

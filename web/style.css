@@ -309,7 +309,7 @@ main.narrow.cap-join { max-width: 760px; }
 .cap-tile.guest { border-style: dashed; }
 .cap-face { width: 100%; aspect-ratio: 3 / 4; border-radius: 6px; overflow: hidden; display: grid; place-items: center;
   background: radial-gradient(circle at 50% 35%, var(--deck-oxblood) 0%, var(--deck-night) 80%); }
-.cap-face img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; }
+.cap-face img, .cap-face video { width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; }
 .cap-face b { font: 700 2.2rem var(--serif); color: var(--on-dark); }
 .cap-face.big { width: 120px; flex: none; }
 .cap-chosen { display: flex; gap: 1rem; align-items: flex-start; margin: .3rem 0 .8rem; }
@@ -325,7 +325,7 @@ main.narrow.cap-join { max-width: 760px; }
 .cap-house small { color: var(--muted); font-style: italic; }
 .cap-crest { width: 2.6rem; height: 2.6rem; border-radius: 50%; overflow: hidden; flex: none; display: grid; place-items: center;
   background: var(--hc); border: 2px solid var(--hc); color: #fff7ea; font: 700 .9rem var(--serif); }
-.cap-crest img { width: 100%; height: 100%; object-fit: cover; }
+.cap-crest img, .cap-crest video { width: 100%; height: 100%; object-fit: cover; }
 .cap-typed summary { cursor: pointer; font-weight: 600; color: var(--muted); }
 .cap-typed[open] summary { margin-bottom: .6rem; }
 @media (max-width: 520px) { .cap-face.big { width: 88px; } }

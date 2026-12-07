@@ -92,7 +92,7 @@ const Standing = (() => {
   function mayorArt(port, rose, to) {
     const tagged = role => Media.items("port", port, role, true).filter(i => i.r.includes(role));
     const pick = (rose && to >= 3 ? Media.pickFace(tagged("mayor_congrats"), "mayor") : null)
-      || Media.pickFace(tagged("mayor"), "mayor")
+      || Media.pickFace(tagged("mayor"), "mayor", { profile: true })
       || Media.choose("port", port, "mayor", { strict: true, slot: "band" });
     if (pick) return pick;
     const portrait = mayorOf(port).portrait;

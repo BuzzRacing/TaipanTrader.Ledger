@@ -35,3 +35,11 @@ assert.equal(ids('speaking'), 's', 'speaking is a role, not a feeling');
 assert.equal(M.has('persona', 'amy', 'hungry', { strict: true }), true);
 assert.equal(M.choose('persona', 'amy', 'hungry', { strict: true, slot: 'h' }).id, 't');
 console.log('Feelings: found by role or tag');
+
+// A port's Mayor reading a line: a plain line rotates through stills and clips, a mood line takes its clip.
+M.setup({ items: { port: { macau: [item('m1', 'image', ['mayor']), item('m2', 'video', ['mayor']), item('m3', 'video', ['mayor', 'angry'])] } },
+  rules: { defaults: { persona: { mode: 'random', seconds: 7 } }, subjects: {} } });
+const spoke = mood => new Set(Array.from({ length: 300 }, () => /data-mid="(\w+)"/.exec(M.speaker('mayor_macau', '', mood))[1]));
+assert.deepEqual([...spoke('')].sort(), ['m1', 'm2', 'm3'], 'a plain line: all her pictures take turns');
+assert.deepEqual([...spoke('angry')], ['m3'], 'a mood line: her clip for it');
+console.log('Port women: plain lines rotate, moods keep their clips');

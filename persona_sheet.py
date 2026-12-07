@@ -902,4 +902,47 @@ for _s in SHEETS.values():
     _s.update({_f: _s.get("battle_clean", "") if _f == "battle" else _s.get("clean", "") for _f in HIDDEN})
 
 # The sheets as shipped. SHEETS is what is in force: apply() replaces it with the cast's saved sheets.
+# The four legend women's clean sheets (Crimson Ledger, 6 Dec 2026), Taipan wording: no sultry looks.
+_LEGEND_CLEAN = {
+    "legend_passenger": {
+        "home": "Dona Ines de Albuquerque, the widow travelling in secret, seated on a narrow bunk in a lamp-lit ship's "
+                "cabin, a heavy purse and a rosary on the table, one hand on the cabin lock",
+        "expression": "a hunted, glancing look",
+        "light": "swaying lamplight, warm amber with deep shadow, a little hunted",
+        "clean": "a deep wine-red travelling dress buttoned to the throat, a string of pearls, a lace shawl drawn about "
+                 "her shoulders",
+        "wide": "alone in a lamp-lit ship's cabin, a porthole full of moonlit sea, a heavy purse and a rosary on the "
+                "table, trunks strapped shut behind her",
+        "motion": "lamplight swaying, her rosary beads sliding through her fingers, a quick glance at the door"},
+    "legend_debtor": {
+        "home": "Nyonya Tan Bee-Lian, the Singapore shipping merchant standing at a desk in a harbour counting house, a "
+                "stack of bills of lading and a lacquered fan",
+        "expression": "a bright appraising smile that gives nothing away",
+        "light": "warm harbour lantern light and the blue dusk through the window",
+        "clean": "a fitted embroidered kebaya of emerald silk pinned closed to the collar over a sarong, jade bangles",
+        "wide": "alone in the harbour counting house at dusk, harbour lanterns and godowns through the window behind "
+                "her, a stack of bills of lading on the desk",
+        "motion": "the lacquered fan opening and closing, harbour lanterns flickering, a slow appraising smile"},
+    "legend_robe": {
+        "home": "Lady Nami of the Foam, the sea goddess's daughter standing in moonlit surf by a rock, a gauzy feather "
+                "robe folded over her arm, shells in her hair",
+        "expression": "a playful, patient, dangerous smile",
+        "light": "silver moonlight and green-blue glow off the water, droplets shining",
+        "clean": "a flowing high-collared gown of pale sea-silk, shells in her hair, a gauzy feather robe folded over "
+                 "her arm",
+        "wide": "alone in moonlit surf by a black rock, foam curling round her ankles, green-blue light on the water",
+        "motion": "hair drifting in the sea breeze, foam curling round her ankles, a faint sung note, the feather "
+                  "robe stirring"},
+    "legend_clerk": {
+        "home": "Le Thi Hoa, the last clerk of the Ledger seated at a slanted writing desk in a lamp-lit Saigon counting "
+                "room, a fat ledger and a red pen, torn ledger pages pinned along the wall behind her",
+        "expression": "a dry, knowing look over the book",
+        "light": "low lamplight, warm gold and deep blue shadow",
+        "clean": "a fitted indigo ao dai buttoned to the high collar, spectacles pushed up into her hair",
+        "wide": "alone in a lamp-lit counting room in Saigon, walls of torn ledger pages pinned into shadow, a fat "
+                "ledger open on the slanted desk",
+        "motion": "the red pen tapping the page, a page turning, lamplight flickering on the torn pages"},
+}
+for _k, _v in _LEGEND_CLEAN.items():
+    SHEETS[_k].update(_v)
 DEFAULTS = {k: dict(s) for k, s in SHEETS.items()}

@@ -19,7 +19,7 @@
 .threshold .stage{display:grid;grid-template-columns:minmax(260px,31%) minmax(0,1fr);min-height:580px;border:1px solid color-mix(in srgb,var(--deck-brass) 70%,transparent);background:color-mix(in srgb,var(--deck-night) 93%,transparent);box-shadow:0 24px 80px #0006;position:relative}
 .threshold .persona{position:relative;min-height:580px;background:var(--deck-night);overflow:hidden;border-right:1px solid var(--line)}
 .threshold .persona.speaking{box-shadow:inset 0 0 0 2px var(--gold)}
-.threshold .persona>img{position:absolute;width:100%;height:100%;object-fit:cover;object-position:50% 20%}
+.threshold .persona>:is(img,video){position:absolute;width:100%;height:100%;object-fit:cover;object-position:50% 20%}
 .threshold .persona::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,color-mix(in srgb,var(--deck-night) 96%,transparent) 0%,color-mix(in srgb,var(--deck-night) 87%,transparent) 14%,transparent 58%)}
 .threshold .persona-copy{position:absolute;bottom:28px;left:28px;right:25px;z-index:1}
 .threshold .persona-copy h2{font:30px/1.15 var(--serif);margin:7px 0}
@@ -67,12 +67,12 @@
 .threshold .roster li:first-child{padding-top:0}
 .threshold .roster small{display:block;color:var(--sub);font-size:14px}
 .threshold .roster .state{margin-left:auto;color:var(--jade);font-size:14px}
-.threshold .roster img{width:46px;height:55px;object-fit:cover;object-position:50% 20%}
+.threshold .roster :is(img,video){width:46px;height:55px;object-fit:cover;object-position:50% 20%}
 .threshold .howto{margin-top:20px;font-size:16px;color:var(--sub)}
 .threshold .howto summary{color:var(--gold);cursor:pointer}
 .threshold .howto p{max-width:65ch}
 .threshold .end-head{display:flex;align-items:center;gap:16px}
-.threshold .end-head img{width:65px;height:80px;object-fit:cover}
+.threshold .end-head :is(img,video){width:65px;height:80px;object-fit:cover}
 .threshold .end-head h1{font-size:34px;margin:3px 0}
 .threshold .fortune{font-size:52px;font-family:var(--serif);line-height:1.2;margin-top:13px;color:var(--gold)}
 .threshold .fortune small{display:block;font:14px var(--body);color:var(--sub)}
@@ -118,7 +118,7 @@
 .threshold .brand .pill{font-size:13px;padding:5px 9px}
 .threshold .stage{display:block}
 .threshold .persona{min-height:180px;border-right:0;border-bottom:1px solid var(--line)}
-.threshold .persona>img{width:46%;right:0;object-position:50% 22%}
+.threshold .persona>:is(img,video){width:46%;right:0;object-position:50% 22%}
 .threshold .persona::after{background:linear-gradient(90deg,var(--deck-night) 25%,color-mix(in srgb,var(--deck-night) 79%,transparent) 58%,transparent)}
 .threshold .persona-copy{left:20px;right:37%;bottom:20px}
 .threshold .persona-copy h2{font-size:24px}
@@ -179,7 +179,7 @@ body.threshold-screen #ambient{display:none}
 
 .threshold .captain .cap-face{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;border-radius:0}
 
-.threshold .captain .cap-face img{width:100%;height:100%;object-fit:cover}
+.threshold .captain .cap-face :is(img,video){width:100%;height:100%;object-fit:cover}
 
 .threshold .captain .cap-label{margin:0}
 
@@ -199,7 +199,7 @@ body.threshold-screen #ambient{display:none}
 
 .threshold .cap-crest{width:38px;height:38px;border:0;background:none;flex:none}
 
-.threshold .cap-crest img{width:100%;height:100%;object-fit:contain}
+.threshold .cap-crest :is(img,video){width:100%;height:100%;object-fit:contain}
 
 .threshold .cap-house span{font-size:16px}
 
@@ -267,8 +267,8 @@ body.threshold-screen #ambient{display:none}
 .threshold .persona{position:fixed;left:0;top:0;bottom:0;width:var(--pw);min-height:0;border:0;background:none;z-index:0}
 .threshold .persona.speaking{box-shadow:none}
 .threshold .persona.speaking>img{filter:brightness(1.1)}
-.threshold .persona>img,.threshold .persona>.art-placeholder,.threshold .persona::after{-webkit-mask-image:linear-gradient(90deg,#000 0,#000 52%,transparent 100%);mask-image:linear-gradient(90deg,#000 0,#000 52%,transparent 100%)}
-.threshold .persona>img{object-position:50% 15%}
+.threshold .persona>:is(img,video),.threshold .persona>.art-placeholder,.threshold .persona::after{-webkit-mask-image:linear-gradient(90deg,#000 0,#000 52%,transparent 100%);mask-image:linear-gradient(90deg,#000 0,#000 52%,transparent 100%)}
+.threshold .persona>:is(img,video){object-position:50% 15%}
 .threshold .persona>.art-placeholder{min-height:0}
 .threshold .persona-copy{left:clamp(18px,2.2vw,40px);right:calc(var(--pw)*.42);bottom:clamp(18px,4vh,48px)}
 .threshold .work{padding:0;background:none}

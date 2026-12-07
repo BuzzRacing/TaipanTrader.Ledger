@@ -74,13 +74,13 @@ class PictureBatchTest(unittest.TestCase):
         self.assertEqual(pb.run(self.server, [self.job()], dry=True), 0)
         self.assertFalse(STATE.get("calls"))
 
-    def test_queue_wait_slot_and_retire(self):
+    def test_queue_wait_slot_and_keep_old_on(self):
         self.assertEqual(pb.run(self.server, [self.job()]), 0)
         saved = [b for p, b in STATE["calls"] if p == "save"]
         self.assertEqual(saved[0]["config"]["graphics"]["ships"]["junk"], "/media/new1.png")
         updates = [b for p, b in STATE["calls"] if p == "media/update"]
         self.assertEqual(updates[0]["changes"], {"primary": True, "enabled": True})
-        self.assertEqual(updates[1], {"ids": ["old1"], "changes": {"enabled": False}})   # switched off, never deleted
+        self.assertEqual(len(updates), 1)       # the old one stays on: the new one waits for its tick
 
 
 if __name__ == "__main__":

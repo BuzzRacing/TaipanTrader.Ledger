@@ -33,6 +33,22 @@ const Options = (() => {
      Safe or unsafe is told by the NSFW flag: a picture the family-friendly library leaves out is the unsafe one. */
   const FLIP_TAG = "nsfw-or-safe";
   const pickOne = list => list[Math.floor(Math.random() * list.length)];
+  const stillsOnly = () => (typeof Media !== "undefined" && Media.imagesOnly && Media.imagesOnly()) ||
+    (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches);
+  // A face plays one of its clips when it has any (and this screen allows clips), else shows a picture.
+  const pickFace = list => {
+    if (!list.length) return null;
+    const clips = list.filter(it => it.t === "video"), it = pickOne(clips.length ? clips : list);
+    return { u: it.u, t: it.t, po: it.po || "" };
+  };
+
+  /* A picture, or a clip: muted and looping over the picture it was made from. */
+  function shot(m, cls) {
+    const c = cls ? ` class="${cls}"` : "";
+    if (!m || !m.u) return "";
+    if (m.t === "video") return `<video${c} src="${esc(m.u)}"${m.po ? ` poster="${esc(m.po)}"` : ""} muted autoplay loop playsinline preload="auto" disablepictureinpicture aria-hidden="true"></video>`;
+    return `<img${c} src="${esc(m.u)}" alt="">`;
+  }
 
   async function loadFlip() {
     const current = dlg;
@@ -45,7 +61,8 @@ const Options = (() => {
     const safeIds = new Set();
     Object.values(persons(fam.media)).forEach(list => list.forEach(it => safeIds.add(it.id)));
     const tableFam = !!(all.media && all.media.family);
-    const tagged = it => it.t === "image" && (it.g || []).some(g => String(g).indexOf(FLIP_TAG) >= 0);
+    const still = stillsOnly();
+    const tagged = it => (it.t === "image" || (it.t === "video" && !still)) && (it.g || []).some(g => String(g).indexOf(FLIP_TAG) >= 0);
     pairs = [];
     for (const [cid, list] of Object.entries(persons(all.media))) {
       const t = list.filter(tagged), safe = t.filter(it => safeIds.has(it.id)), unsafe = t.filter(it => !safeIds.has(it.id));
@@ -55,7 +72,8 @@ const Options = (() => {
     }
     if (!pairs.length) return;
     pairs.sort((a, b) => a.name.localeCompare(b.name));      // the slider walks them in name order
-    pairIdx = Math.floor(Math.random() * pairs.length);       // still opens on a surprise
+    const kept = flip ? pairs.findIndex(p => p.cid === flip.cid) : -1;
+    pairIdx = kept >= 0 ? kept : Math.floor(Math.random() * pairs.length);       // still opens on a surprise
     pickPersona(pairIdx);
     draw(["table"]);
   }
@@ -64,8 +82,8 @@ const Options = (() => {
   function pickPersona(i) {
     pairIdx = Math.max(0, Math.min(pairs.length - 1, i));
     const p = pairs[pairIdx];
-    flip = { cid: p.cid, name: p.name, safe: pickOne(p.safe).u, unsafe: p.unsafe.length ? pickOne(p.unsafe).u : "" };
-    [flip.safe, flip.unsafe].forEach(u => { if (u) new Image().src = u; });
+    flip = { cid: p.cid, name: p.name, safe: pickFace(p.safe), unsafe: pickFace(p.unsafe) };
+    [flip.safe, flip.unsafe].forEach(m => { if (m && m.t !== "video") new Image().src = m.u; });
   }
 
   /* The slider moved: swap the pictures and the name in place (no redraw, so the thumb keeps its drag). */
@@ -75,21 +93,20 @@ const Options = (() => {
     const blanks = dlg.querySelectorAll(".op-flip-face");
     const faces = [flip.safe, flip.unsafe];
     blanks.forEach((face, n) => {
-      const url = faces[n] || "";
-      let img = face.querySelector("img");
-      if (url) {
-        if (!img) { img = document.createElement("img"); img.alt = ""; face.querySelector(".op-flip-blank")?.replaceWith(img); }
-        img.src = url;
-      }
+      const m = faces[n];
+      if (!m) return;
+      const old = face.querySelector("img, video, .op-flip-blank"), tmp = document.createElement("span");
+      tmp.innerHTML = shot(m, "");
+      if (old) old.replaceWith(tmp.firstElementChild); else face.prepend(tmp.firstElementChild);
     });
     const name = dlg.querySelector(".op-persona-pick-name"), count = dlg.querySelector(".op-persona-pick-count");
     if (name) name.textContent = flip.name;
     if (count) count.textContent = `${pairIdx + 1} / ${pairs.length}`;
   }
 
-  function flipFace(kind, url, side) {
+  function flipFace(kind, m, side) {
     const word = kind === "safe" ? tx("opt.safe", "Safe") : tx("opt.unsafe", "Unsafe");
-    return `<span class="op-flip-face op-flip-${side}">${url ? `<img src="${esc(url)}" alt="">` : `<span class="op-flip-blank"></span>`}<em class="op-flip-tag ${kind}">${word}</em></span>`;
+    return `<span class="op-flip-face op-flip-${side}">${m ? shot(m, "") : `<span class="op-flip-blank"></span>`}<em class="op-flip-tag ${kind}">${word}</em></span>`;
   }
 
   function flipHtml(safeNow, locked) {
@@ -158,6 +175,27 @@ const Options = (() => {
       <p class="op-note">${can ? tx("opt.fs_note", "Hides the browser's tabs, address bar and window borders on this screen. Press Esc to leave it too.")
         : tx("opt.fs_none", "This browser does not allow full screen. On an iPhone or iPad, use Share > Add to Home Screen to open the game without borders.")}</p></div>`;
   }
+  /* ----------------------------------------------------- pictures or clips -- */
+  function picturesHtml() {
+    if (typeof Media === "undefined" || !Media.setImagesOnly) return "";
+    const still = Media.imagesOnly();
+    return `<div class="op-fs op-pics"><h4>${tx("opt.pictures", "Pictures")}</h4>
+      <p class="op-fam-state ${still ? "unsafe" : "safe"}">${still ? tx("opt.pictures_images", "Images only") : tx("opt.pictures_video", "Video ok")}</p>
+      <div class="op-fs-btns">
+        <button type="button" class="op-btn" data-op="pics_video" aria-pressed="${!still}" ${still ? "" : "disabled"}>${tx("opt.pictures_video", "Video ok")}</button>
+        <button type="button" class="op-btn" data-op="pics_still" aria-pressed="${still}" ${still ? "disabled" : ""}>${tx("opt.pictures_images", "Images only")}</button>
+      </div>
+      <p class="op-note">${tx("opt.pictures_note", "Images only shows a still wherever a moving clip would play. This screen only.")}</p></div>`;
+  }
+  function setPictures(still) {
+    Media.setImagesOnly(still);
+    draw(["table"]);
+    dlg.querySelector(`[data-op="${still ? "pics_video" : "pics_still"}"]`)?.focus();
+    const identity = dlg.querySelector(".op-identity");
+    if (identity) identity.innerHTML = identityHtml();
+    loadFlip();
+  }
+
   ["fullscreenchange", "webkitfullscreenchange"].forEach(ev => document.addEventListener(ev, () => { if (dlg) draw(["table"]); }));
 
   /* ------------------------------------------------------------ exit game -- */
@@ -206,7 +244,7 @@ const Options = (() => {
         <p class="op-note">${tableFam ? tx("opt.family_table", "Family-friendly is on for the whole table (set in Admin).")
           : tx("opt.family_note", "Hides NSFW pictures and uses the family names of cargo on this screen only. Spoken lines stay as the table has them.")}</p>
         ${tableFam ? "" : `<p class="op-hint">${tx("opt.flip_hint", "Tap the picture to switch.")}</p>`}
-      </div>${flipHtml(safeNow, !!tableFam)}</div>${fsHtml()}${exitHtml()}`;
+      </div>${flipHtml(safeNow, !!tableFam)}</div>${picturesHtml()}${fsHtml()}${exitHtml()}`;
   }
 
   function soundHtml() {
@@ -243,9 +281,10 @@ const Options = (() => {
 
   function identityHtml() {
     const me = (S && S.me) || {}, faces = Faces.of(me);
-    const portrait = info && (info.portraits || []).find(p => p.primary && !(screenFamily() && p.nsfw));
-    const url = portrait ? portrait.url : faces.portrait;
-    return `<figure class="op-persona">${url ? `<img class="op-persona-image" src="${esc(url)}" alt="">` : ""}<figcaption><span>${tx("opt.captain", "My Captain")}</span>
+    const fits = p => !(screenFamily() && p.nsfw) && !(p.type === "video" && stillsOnly());
+    const portrait = info && (info.portraits || []).find(p => p.primary && fits(p));
+    const pic = portrait ? { u: portrait.url, t: portrait.type, po: portrait.poster } : { u: faces.portrait, t: "image" };
+    return `<figure class="op-persona">${shot(pic, "op-persona-image")}<figcaption><span>${tx("opt.captain", "My Captain")}</span>
       <strong>${esc((info && info.captain && info.captain.name) || me.name || "")}</strong></figcaption></figure>
       <div class="op-welcome"><span class="op-eyebrow">${tx("opt.house", "My House")}</span><p>${esc((info && info.house && info.house.name) || me.firm || "")}</p></div>`;
   }
@@ -294,6 +333,7 @@ const Options = (() => {
     if (op === "close") return close();
     if (op === "fs_enter") { if (!b.disabled) fsEnter(); return; }
     if (op === "fs_exit") { if (!b.disabled) fsExit(); return; }
+    if (op === "pics_video" || op === "pics_still") { if (!b.disabled) setPictures(op === "pics_still"); return; }
     if (op === "exit_ask" || op === "exit_no") {
       exiting = op === "exit_ask"; draw(["table"]);
       dlg.querySelector(`[data-op="${exiting ? "exit_no" : "exit_ask"}"]`)?.focus();

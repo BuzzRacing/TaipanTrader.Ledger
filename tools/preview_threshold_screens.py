@@ -16,20 +16,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--gallery', default='http://192.168.1.69:8765')
     parser.add_argument('--port', type=int, default=18886)
+    parser.add_argument('--family', action='store_true', help='preview as a Family-friendly screen')
     args = parser.parse_args()
     gallery = args.gallery.rstrip('/')
-    with urlopen(gallery + '/api/info?family=1', timeout=15) as response:
+    with urlopen(gallery + '/api/info' + ('?family=1' if args.family else ''), timeout=15) as response:
         info = json.load(response)
     with urlopen(gallery + '/api/captains', timeout=15) as response:
         captains = json.load(response)
-    assert info['media']['family'], 'Clean catalog required'
-    allowed = {i['u'] for subjects in info['media']['items'].values() for items in subjects.values()
-               for i in items if i['t'] == 'image'}
-    for c in captains['captains']:
-        pictures = info['media']['items'].get('captain', {}).get(c['cid'], [])
-        c['portrait'] = next((i['u'] for i in pictures if i['t'] == 'image'), '')
-        for h in c['houses']:
-            h['image'] = h.get('image') if h.get('image') in allowed else ''
     info['data']['text'].update({k:v for k,v in strings.EN.items() if k.startswith('threshold.')})
     info['voice']['enabled'] = False
     fixture = json.dumps({'info':info,'captains':captains}).replace('</','<\\/')
@@ -42,11 +35,11 @@ def main():
     <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/deck.css"><link rel="stylesheet" href="/ceremony.css">
     <link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/fonts.css"><link rel="stylesheet" href="/thresholds.css">
     </head><body class="player threshold-screen"><div id="app"><div class="solo"></div></div><div id="toast" role="status"></div>
-    <script src="/ranks.js"></script><script src="/common.js"></script><script src="/wordmark.js"></script>
+    <script src="/ranks.js"></script><script src="/common.js"></script><script src="/media.js"></script><script src="/wordmark.js"></script>
     <script src="/ceremony.js"></script><script src="/thresholds.js"></script><script src="/preview.js"></script></body></html>'''
     script = '''const fixture=FIXTURE;
     let D=fixture.info.data,VS=fixture.info.voice;
-    T=D.text; TOK=D.tokens; CUR=D.brand.currency; COLORS=D.colors; Ranks.configure(D);
+    Media.setup(fixture.info.media); T=D.text; TOK=D.tokens; CUR=D.brand.currency; COLORS=D.colors; Ranks.configure(D);
     const app=document.querySelector('#app'),ui={vals:{},confirmNew:false};
     const Certificate={};
     const screen=new URLSearchParams(location.search).get('screen')||'join';
@@ -81,7 +74,6 @@ def main():
       else if(a==='years')S.years=+button.dataset.y;
       else if(a==='newgame_ask')ui.confirmNew=true;
       else if(a==='newgame_no')ui.confirmNew=false;
-      else if(a==='threshold_retry')return Thresholds.retry();
       else if(a==='threshold_book_retry')return Thresholds.retryBook();
       else return toast('Isolated preview: '+a+' does not change a real game.');
       render();

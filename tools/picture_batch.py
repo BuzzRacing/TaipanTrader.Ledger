@@ -2,11 +2,11 @@
 the pictures in the Media Library, wait for them, and put the new ones in the game.
 
 Nothing uses it yet: a tool opts in by building a list of jobs and calling run(). The older tools/queue_*.py only queue
-and walk away; this one also waits for the pictures, files the new ones in a Graphics slot and switches off the ones
-they replace. A job is a dict:
+and walk away; this one also waits for the pictures and files the new ones in a Graphics slot. New pictures show only
+once ticked in the Media Library, so the ones they replace are left on (switch them off after ticking). A job is a dict:
     label   what to print for it
     body    the Media Library request (kind, subject, roles, prompt, aspect, count, nsfw, tags)
-    old     ids of the library pictures this one replaces (switched off afterwards, never deleted)
+    old     ids of the library pictures this one replaces (left on: the new one is not shown until ticked)
     slot    ("ships", key) to put the new picture in that Graphics slot and star it, or None
 """
 import json
@@ -156,18 +156,14 @@ def run(server, jobs, keep_old=False, dry=False, what="picture", resume="Run it 
         for j, ids in slotted:
             call(server, "media/update", {"ids": [ids[-1]], "changes": {"primary": True, "enabled": True}})
 
-    retired = 0
-    if not keep_old:
-        new = {x for _j, ids in painted for x in ids}
-        old = sorted({x for j, _ids in painted for x in j.get("old") or []} - new)
-        if old:
-            retired = call(server, "media/update", {"ids": old, "changes": {"enabled": False}}).get("changed", 0)
+    new = {x for _j, ids in painted for x in ids}
+    waiting = 0 if keep_old else len({x for j, _ids in painted for x in j.get("old") or []} - new)
 
     print()
-    print("{} of {} {}s painted in {:.0f} min and put in the game.".format(
+    print("{} of {} {}s painted in {:.0f} min. Tick them in Admin > Media Library to put them in the game.".format(
         len(painted), len(jobs), what, (time.time() - started) / 60))
-    if retired:
-        print("{} older picture(s) switched off (still in Admin > Media Library; nothing was deleted).".format(retired))
+    if waiting:
+        print("{} older picture(s) left on until you tick their replacements; switch them off then.".format(waiting))
     if len(painted) < len(jobs):
         print("Not everything was painted. " + resume)
         return 1

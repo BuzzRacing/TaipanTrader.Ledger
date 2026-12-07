@@ -512,8 +512,8 @@ var T_FALLBACK = Object.assign(typeof T_FALLBACK !== "undefined" ? T_FALLBACK : 
   { "port.shipyard_need": "Needs a shipyard", "storm.btn": "Make port", "stat.weapons": "Weapons", "stat.weapons_tip": "{guns} guns / {cannons} cannons", "bar.welcome": "Welcome to", "bar.came.sailed": "in from {from}", "bar.came.stayed": "a month at anchor", "bar.came.wrecked": "back after the wreck",
     "ledger.taxlady": "Tax collector of {port}, keeper of the ledger", "chart.mayor": "Mayor of {port}",
     "chart.current": "CURRENT PORT", "chart.destination": "DESTINATION", "chart.route_warning": "ROUTE WARNING", "chart.route_forecast": "Route forecast: {weather}",
-    "deck.me": "Captain {name}: voices and options", "deck.speech": "Voices", "deck.speech_on": "Voices are on",
-    "deck.speech_off": "Voices are off", "deck.speech_none": "Voices are turned off for this game",
+    "deck.me": "Captain {name}: audio and options", "deck.speech": "Audio", "deck.speech_on": "Audio is on",
+    "deck.speech_off": "Audio is off", "deck.speech_none": "Audio is turned off for this game",
     "deck.options": "Options", "deck.options_soon": "Options: the voyage clock, your Captain and House, and this screen.",
     "host.end_short": "End month", "host.new_short": "New game", "host.new_yes_short": "Yes, new game", "host.new_no_short": "Keep playing",
     "market.back": "sells back", "market.back_tip": "Sold straight back here, these {n} {good} would fetch about {back}: {pct}% of the {cost} you pay now. The dealers' margin and the price moving under the sale take the rest.",
@@ -761,10 +761,10 @@ async function loadCaptains() {
 }
 const capInitials = n => String(n || "?").split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join("").toUpperCase();
 function capFace(c, big) {
-  return `<span class="cap-face${big ? " big" : ""}">${Thresholds.clean(c.portrait) ? `<img src="${esc(Thresholds.clean(c.portrait))}" alt="">` : `<b>${esc(capInitials(c.name))}</b>`}</span>`;
+  return `<span class="cap-face${big ? " big" : ""}">${Thresholds.face(c) || `<b>${esc(capInitials(c.name))}</b>`}</span>`;
 }
 function capCrest(h) {
-  return `<span class="cap-crest" style="--hc:${esc(h.color)}">${Thresholds.clean(h.image) ? `<img src="${esc(Thresholds.clean(h.image))}" alt="">` : esc(capInitials(h.name))}</span>`;
+  return `<span class="cap-crest" style="--hc:${esc(h.color)}">${Thresholds.crest(h) || esc(capInitials(h.name))}</span>`;
 }
 function captainPicker() {
   if (capsFailed) return `<p class="note" role="status">${te("threshold.captains_failed")} ${btn(te("threshold.retry"), "captains_retry")}</p>`;
@@ -3300,8 +3300,7 @@ function chartTab() {
   return `<section class="card">
       <div class="sail-guide sail-guide-top"><span><b>${te("sail.risk_title")}</b></span>
         <span class="heat-key"><small>${te("sail.easiest")}</small><i></i><small>${te("sail.hardest")}</small></span></div>
-      <div class="dests">${list}</div>
-      ${SailIntel.html(dest)}</section>
+      <div class="dests">${list}</div></section>
     ${helmCard(dest, orders)}`;
 }
 
@@ -3584,7 +3583,6 @@ app.addEventListener("click", async e => {
   const d = el.dataset;
   switch (d.act) {
     case "captains_retry": capsFailed = false; return loadCaptains();
-    case "threshold_retry": return Thresholds.retry();
     case "threshold_book_retry": return Thresholds.retryBook();
     case "join": return doJoin();
     case "cap_pick": ui.capSel = d.cid; ui.capHouse = ""; ui.vals.pin = ""; render();

@@ -266,6 +266,20 @@ def _one_time_fixes(lib):
     if "pick_pictures" not in lib["fixes"] and _file_pick_pictures(lib):
         lib["fixes"].append("pick_pictures")
         changed = True
+    if "taipan_ticks" not in lib["fixes"]:
+        # Taipan Trader approved every clean picture by itself until 7 Dec 2026; those keep showing. From now on a
+        # new picture or clip waits for its tick in the Media Library, as in Crimson Ledger.
+        for it in lib["items"]:
+            if not it.get("nsfw"):
+                it["reviewed"] = True
+        lib["fixes"].append("taipan_ticks")
+        changed = True
+    if "game_art" not in lib["fixes"]:
+        # The game's own artwork in web/assets was shown before anything needed a tick; it is filed already
+        # approved so it keeps showing. Files added there later arrive unticked like everything else.
+        _scan_assets_dir(lib, reviewed=True)
+        lib["fixes"].append("game_art")
+        changed = True
     return changed
 
 
@@ -304,6 +318,7 @@ def _write(lib):
     os.replace(tmp, LIB_FILE)
     _cache.update(mtime=os.path.getmtime(LIB_FILE), lib=lib)
     _public_cache.clear()
+    _allowed_cache.clear()
     # Told from a fresh thread, so whoever is told never waits on this module's lock (and vice versa).
     for fn in list(_on_change):
         threading.Thread(target=_safe_call, args=(fn,), daemon=True).start()
@@ -430,9 +445,9 @@ def _clean_item(it):
         "id": iid, "url": url, "type": "video" if ext in VIDEO_EXT else "image",
         "kind": kind, "subject": subject, "roles": list(dict.fromkeys(roles)), "tags": _tags(it.get("tags")),
         "nsfw": bool(it.get("nsfw")),
-        # Taipan Trader: every new picture is clean (NSFW jobs are refused before they render), so a clean picture
-        # needs no approval. Only a picture flagged NSFW waits for review, and those stay switched off.
-        "reviewed": bool(it.get("reviewed")) or not it.get("nsfw"), "enabled": it.get("enabled", True) is not False,
+        # Nothing new reaches a screen until it is ticked (Crimson Ledger, 7 Dec 2026). Taipan's pictures from before
+        # then were approved automatically (fix "taipan_ticks" below keeps them showing).
+        "reviewed": bool(it.get("reviewed")), "enabled": it.get("enabled", True) is not False,
         "primary": bool(it.get("primary")) and kind != "persona", "weight": _clamp(it.get("weight"), 1, 10, 3),
         "title": " ".join(str(it.get("title") or "").split())[:80],
         "prompt": str(it.get("prompt") or "")[:6000], "seed": it.get("seed") if isinstance(it.get("seed"), int) else None,
@@ -537,7 +552,7 @@ def _make_item(url, kind, subject, roles=(), tags=(), nsfw=False, source="import
     w, h = _image_size(p) if p and os.path.splitext(p)[1].lower() in IMAGE_EXT else (0, 0)
     d = {
         "id": new_id(), "url": url, "kind": kind, "subject": subject, "roles": list(roles), "tags": list(tags),
-        "nsfw": nsfw, "reviewed": (not nsfw) if reviewed is None else reviewed, "enabled": True, "primary": False,
+        "nsfw": nsfw, "reviewed": bool(reviewed), "enabled": True, "primary": False,
         "weight": 3, "title": title, "prompt": prompt, "seed": seed, "width": w, "height": h, "bytes": size,
         "source": source, "added": time.strftime("%Y-%m-%d %H:%M"), "replaces": replaces,
     }
@@ -846,10 +861,32 @@ def _scan_media_dir(lib):
             role_ok = {r[0] for r in KINDS[kind]["roles"]}
             roles = [p for p in low[2:] if p in role_ok]
             nsfw = any("nsfw" in p for p in low) or "nsfw" in fname.lower()
-            it = _make_item(url, kind, subject, roles, nsfw=nsfw, source="scan", reviewed=True)
+            it = _make_item(url, kind, subject, roles, nsfw=nsfw, source="scan")
             lib["items"].append(it)
             have.add(url)
             added += 1
+    return added
+
+
+def _scan_assets_dir(lib, reviewed=False):
+    """File the game's own pictures and clips in web/assets that the library does not hold yet, so they too
+    need a tick before a screen may load them. Returns how many were new."""
+    have = {i["url"] for i in lib["items"]}
+    added = 0
+    for dirpath, dirnames, filenames in os.walk(os.path.join(WEB, "assets")):
+        dirnames[:] = [d for d in dirnames if not d.startswith(".")]
+        for fname in sorted(filenames):
+            if os.path.splitext(fname)[1].lower() not in IMAGE_EXT + VIDEO_EXT or fname.startswith("."):
+                continue
+            url = _url_for(os.path.join(dirpath, fname))
+            if url in have or not URL_RE.match(url):
+                continue
+            it = _make_item(url, "other", "", (), ["game-art"], nsfw="nsfw" in fname.lower(), source="scan",
+                            title=os.path.splitext(fname)[0].replace("-", " ")[:80], reviewed=reviewed)
+            if it:
+                lib["items"].append(it)
+                have.add(url)
+                added += 1
     return added
 
 
@@ -857,7 +894,7 @@ def scan(cfg=None):
     """Pick up new files in web/media and web/uploads, and drop entries whose file has gone."""
     with LOCK:
         lib = load(cfg)
-        added = _scan_media_dir(lib)
+        added = _scan_media_dir(lib) + _scan_assets_dir(lib)
         have = {i["url"] for i in lib["items"]}
         if os.path.isdir(UPLOAD_DIR):
             for fname in sorted(os.listdir(UPLOAD_DIR)):
@@ -866,7 +903,7 @@ def scan(cfg=None):
                 if ext in IMAGE_EXT + VIDEO_EXT and url not in have and URL_RE.match(url):
                     kind, subject, roles = _guess(fname)
                     lib["items"].append(_make_item(url, kind, subject, roles, source="scan",
-                                                   nsfw="nsfw" in fname.lower(), reviewed=True))
+                                                   nsfw="nsfw" in fname.lower()))
                     added += 1
         before = len(lib["items"])
         lib["items"] = [i for i in lib["items"] if _exists(i["url"])]
@@ -959,7 +996,7 @@ def register_url(url, kind, subject, roles=(), nsfw=False, source="generated", p
         lib = load()
         if any(i["url"] == url for i in lib["items"]):
             return None
-        it = _make_item(url, kind, subject, roles, (), nsfw, source, prompt, seed, title, reviewed=not nsfw)
+        it = _make_item(url, kind, subject, roles, (), nsfw, source, prompt, seed, title)
         lib["items"].append(it)
         _write(lib)
         return it
@@ -990,8 +1027,6 @@ def update(ids, changes, add_tags=(), remove_tags=(), add_roles=(), remove_roles
             fixed = _clean_item(it)
             it.clear()
             it.update(fixed)
-            if "nsfw" in changes and "reviewed" not in changes:
-                it["reviewed"] = True
             n += 1
         if changes.get("primary"):
             # Only one primary per subject: the last one marked wins.
@@ -1098,21 +1133,47 @@ def hidden_now(it, fam, have_family, have_nsfw):
     return is_family_pic(it) or (it["subject"] in have_nsfw and not it["nsfw"])
 
 
-def blocked_urls(cfg):
-    """Files that must not be shown right now (NSFW, and cargo pictures of a cargo's other name, while
-    family-friendly is on), and held pictures always."""
+def approved(it):
+    """Ticked (reviewed) in the Media Library and switched on. Nothing else may reach a game screen
+    (Anthony, 7 Dec 2026): a new picture or clip waits, unseen, until it is ticked."""
+    return bool(it.get("reviewed")) and it.get("enabled", True) is not False and not is_held(it)
+
+
+_allowed_cache = {}
+
+
+def _file_key(url):
+    p = path_for(url)
+    return os.path.normcase(p) if p else None
+
+
+def _allowed_files(cfg):
+    """Files a screen may load right now: approved items, less NSFW and the other-name cargo pictures while
+    family-friendly. Keyed by normalised path, so the same file under another spelling is caught too."""
     lib = load(cfg)
     fam = family(cfg)
+    key = (_cache["mtime"], fam)
+    if key in _allowed_cache:
+        return _allowed_cache[key]
     have_family, have_nsfw = _family_rules(lib, cfg)
+    out = frozenset(k for k in (_file_key(i["url"]) for i in lib["items"]
+                                if approved(i) and not (fam and hidden_now(i, True, have_family, have_nsfw))) if k)
+    _allowed_cache.clear()
+    _allowed_cache[key] = out
+    return out
 
-    def hide(i):
-        return is_held(i) or (fam and hidden_now(i, True, have_family, have_nsfw))
-    shown = {i["url"] for i in lib["items"] if not hide(i)}
-    return frozenset(i["url"] for i in lib["items"] if hide(i) and i["url"] not in shown)
+
+def may_show(url, cfg):
+    """True if a screen may show this picture or clip now. Anything that is not a picture or clip is not
+    the library's business and passes."""
+    if os.path.splitext((url or "").split("?")[0])[1].lower() not in IMAGE_EXT + VIDEO_EXT:
+        return True
+    k = _file_key(url)
+    return bool(k) and k in _allowed_files(cfg)
 
 
 def is_blocked(url, cfg):
-    return url in blocked_urls(cfg)
+    return not may_show(url, cfg)
 
 
 def _casting(cfg):
@@ -1137,7 +1198,7 @@ def public(cfg):
         return _public_cache[key]
     items = {}
     for it in lib["items"]:
-        if not it["enabled"] or it["kind"] in ("reference", "other") or not it["subject"] or is_held(it):
+        if not approved(it) or it["kind"] in ("reference", "other") or not it["subject"]:
             continue
         if hidden_now(it, fam, have_family, have_nsfw) or not _exists(it["url"]):
             continue
@@ -1177,19 +1238,15 @@ def public(cfg):
 
 
 def safe_url(url, kind, subject, cfg, role=None):
-    """url if it may be shown now; otherwise a family-friendly picture of the same subject, or ''."""
-    blocked = blocked_urls(cfg)
-    if url and url not in blocked:
-        return url
-    if not blocked:
+    """url if it may be shown now; otherwise an approved picture of the same subject that may, or ''."""
+    if not url or may_show(url, cfg):
         return url or ""
     best = None
     lib = load(cfg)
-    have_family, have_nsfw = _family_rules(lib, cfg)
     for it in lib["items"]:
-        if it["kind"] != kind or it["subject"] != subject or not it["enabled"] or it["type"] != "image":
+        if it["kind"] != kind or it["subject"] != subject or it["type"] != "image":
             continue
-        if is_held(it) or hidden_now(it, True, have_family, have_nsfw) or not _exists(it["url"]):
+        if not may_show(it["url"], cfg) or not _exists(it["url"]):
             continue
         score =(is_family_pic(it) or role in it["roles"] or not it["roles"], it["primary"], it["weight"])
         if best is None or score > best[0]:
@@ -1198,10 +1255,9 @@ def safe_url(url, kind, subject, cfg, role=None):
 
 
 def safe_graphics(graphics, cfg):
-    """A copy of the graphics settings with NSFW pictures swapped for family-friendly ones."""
+    """A copy of the graphics settings with every picture a screen may not show swapped for one it may
+    (unapproved always; NSFW too while family-friendly)."""
     g = copy.deepcopy(graphics or {})
-    if not family(cfg):
-        return g
     for slot, _label in BRAND_SLOTS:
         if g.get(slot):
             g[slot] = safe_url(g[slot], "brand", slot, cfg, "main")
@@ -1212,15 +1268,14 @@ def safe_graphics(graphics, cfg):
 
 
 def safe_cast(public_cast, cfg):
-    """Swap NSFW cast portraits for family-friendly ones (or none)."""
+    """Swap cast portraits a screen may not show (unapproved; NSFW while family-friendly) for ones it may, or none."""
     out = copy.deepcopy(public_cast or {})
     casting = _casting(cfg)
-    blocked = blocked_urls(cfg)
     for cid, c in out.items():
         c["portrait"] = safe_url(c.get("portrait") or "", "persona", casting.get(cid, cid), cfg, "portrait")
-        # A profile clip has no family-friendly stand-in: it is simply not shown while it is blocked.
+        # A profile clip has no stand-in: it is simply not shown while it is blocked.
         clip = c.get("portrait_video") or ""
-        c["portrait_video"] = "" if clip in blocked else clip
+        c["portrait_video"] = clip if may_show(clip, cfg) else ""
     return out
 
 
