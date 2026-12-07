@@ -107,7 +107,7 @@
   background: rgba(10, 7, 5, .86); animation: wxb-in .22s ease-out; }
 .wxb-live figure { position: relative; margin: 0; height: min(95vh, 95dvh, 126vw); aspect-ratio: 3 / 4; max-width: 95vw; overflow: hidden; border-radius: 8px;
   border: 1px solid var(--edge-hi, #c9a34e); background: var(--deck-night); box-shadow: 0 0 0 4px rgba(0, 0, 0, .5), 0 30px 80px -20px #000; }
-.wxb-live img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.wxb-live img, .wxb-live video {display: block; width: 100%; height: 100%; object-fit: cover; }
 .wxb-third { position: absolute; left: 0; right: 0; bottom: 6%; display: flex; align-items: stretch; margin: 0 4%; overflow: hidden; border-radius: 5px;
   border: 1px solid var(--edge-hi, #c9a34e); background: rgba(16, 11, 8, .88); box-shadow: 0 10px 30px -10px #000; color: var(--deck-ivory); }
 .wxb-third > b { flex: none; display: flex; align-items: center; max-width: 38%; padding: .6rem .9rem; font: 400 clamp(.8rem, 1.9vmin, 1.05rem)/1.15 var(--special);

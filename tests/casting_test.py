@@ -77,6 +77,7 @@ try:
     media.load(plain)
     wu = media.add_bytes(PNG, ".png", "persona", "lender", ["portrait"], (), False, "upload")
     tw = media.add_bytes(PNG, ".png", "persona", "shipwright", ["portrait"], (), False, "upload")
+    media.update([wu["id"], tw["id"]], {"reviewed": True})
     ids = lambda c, who: [i["id"] for i in media.public(c)["items"]["persona"].get(who, [])]
     assert ids(plain, "lender") == [wu["id"]]
     assert ids(cfg, "lender") == [tw["id"]] == ids(cfg, "shipwright")

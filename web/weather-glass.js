@@ -7,7 +7,8 @@
    HIS PICTURES come from the Media Library: Personas > Tommy Marsh, role "weather", tagged weather-calm,
    weather-fair, weather-squalls or weather-typhoon (Queue_Weather_Pictures.bat makes them) and, since 26 Nov 2026, region-north / region-china / region-south / region-bengal
    (Queue_Weather_Regions.bat): each sea shows him on its own shore in its own weather, and falls back to
-   the older untagged-by-region pictures when none are made for it yet. media.js keeps anything in that role or tagged weather to this one slot. A screen that may show NSFW
+   the older untagged-by-region pictures when none are made for it yet. Since 7 Dec 2026 his weather clips
+   (same tags) play instead of stills wherever a sea has one; stills only under reduced motion. media.js keeps anything in that role or tagged weather to this one slot. A screen that may show NSFW
    prefers the pictures not tagged "clean"; a family-friendly screen is only ever sent the clean ones. Each sea
    keeps one picture for the month (so redraws do not reshuffle them), seas with the same weather get different
    pictures while there are enough, and a new month deals again.
@@ -62,11 +63,19 @@ const WeatherGlass = (() => {
     if (typeof Media === "undefined" || !Media.items) return [];
     const has = (i, word) => (i.g || []).some(t => String(t).split(/[\s,]+/).includes(word));
     const regional = i => (i.g || []).some(t => String(t).split(/[\s,]+/).some(w => w.startsWith("region-")));
-    const all = Media.items("persona", WHO, "", false, "weather").filter(i => has(i, "weather-" + KINDS[lv]));
+    const all = Media.items("persona", WHO, "", true, "weather").filter(i => has(i, "weather-" + KINDS[lv]));
     // A screen that may show NSFW prefers the pictures not tagged "clean"; a clean-only screen is only sent those.
-    const pick = list => { const bare = list.filter(i => !has(i, "clean")); return bare.length ? bare : list; };
-    const mine = all.filter(i => has(i, "region-" + sea));
-    if (mine.length) return pick(mine);
+    // Her weather clips (tools/queue_weather_videos.py) win over stills once a sea has one, except under reduced
+    // motion, where only stills are shown.
+    const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const pick = list => {
+      if (still) list = list.filter(i => i.t !== "video");
+      const bare = list.filter(i => !has(i, "clean")), use = bare.length ? bare : list;
+      const clips = use.filter(i => i.t === "video");
+      return clips.length ? clips : use;
+    };
+    const mine = pick(all.filter(i => has(i, "region-" + sea)));
+    if (mine.length) return mine;
     return pick(all.filter(i => !regional(i)));
   }
 
@@ -127,10 +136,10 @@ const WeatherGlass = (() => {
       const name = esc(D.regions[r].name || r), word = esc(D.weather[lv]), rd = reading(lv);
       const figure = rd.force ? `<span class="wxb-force"><b>${rd.force}</b><small>${te("port.paper.force")}</small></span>` : "";
       const tip = mark ? te(mark === "here" ? "port.news.wx_here" : "port.paper.tag.dest") : "";
-      if (pic) shown[r] = { u: pic.u, lv, name, word, rd };
+      if (pic) shown[r] = { u: pic.u, t: pic.t, po: pic.po, lv, name, word, rd };
       return `<li class="wxb-sea wx${lv}${mark ? " " + mark : ""}${pic ? " has-pic" : ""}"${tip ? ` title="${tip}"` : ""}${
         pic ? ` data-wxsea="${esc(r)}" role="button" tabindex="0"` : ""}>
-        ${pic ? `<img class="wxb-shot${flip[r] ? " flip" : ""}" src="${esc(pic.u)}" alt="" draggable="false">` : ""}<h3>${name}</h3>
+        ${pic ? shot(pic, "wxb-shot" + (flip[r] ? " flip" : "")) : ""}<h3>${name}</h3>
         <div class="wxb-read"><span class="wxb-now">${glyph(lv)}<strong>${word}</strong></span>${figure}
           <span class="wxb-wind">${rd.wind}</span><span class="wxb-swell">${rd.swell}</span></div></li>`;
     }).join("");
@@ -147,6 +156,16 @@ const WeatherGlass = (() => {
       <p class="wxb-foot">${te("port.news.wx_bureau")}. ${te("port.news.weather_note", { right })}</p></section>`;
   }
 
+  /* Her picture, or her clip: muted and looping over the picture it was made from. */
+  function shot(p, cls) {
+    const c = cls ? ` class="${cls}"` : "";
+    if (p.t === "video") {
+      return `<video${c} src="${esc(p.u)}"${p.po ? ` poster="${esc(p.po)}"` : ""} muted autoplay loop playsinline ` +
+        `preload="auto" disablepictureinpicture aria-hidden="true"></video>`;
+    }
+    return `<img${c} src="${esc(p.u)}" alt="" draggable="false">`;
+  }
+
   /* Her picture full size, the forecast as a lower third. It hangs off <body>, outside the screen's redraws. */
   function open(sea) {
     const p = shown[sea];
@@ -157,7 +176,7 @@ const WeatherGlass = (() => {
     live.dataset.turn = String(S.turn);
     live.setAttribute("role", "dialog");
     live.setAttribute("aria-label", p.name);
-    live.innerHTML = `<figure><img src="${esc(p.u)}" alt=""><figcaption class="wxb-third"><b>${p.name}</b>
+    live.innerHTML = `<figure>${shot(p, "")}<figcaption class="wxb-third"><b>${p.name}</b>
       <span>${glyph(p.lv)}<strong>${p.word}</strong>${p.rd.force ? `<i>${te("port.paper.force")} ${p.rd.force}</i>` : ""}<em>${p.rd.wind} · ${p.rd.swell}</em></span></figcaption></figure>`;
     live.addEventListener("click", close);
     document.body.appendChild(live);

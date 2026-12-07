@@ -175,7 +175,7 @@ def reset_cache():
 # --------------------------------------------------------------- pictures --
 def _pick(kind, subject, cfg, family=None):
     """The picture the game shows for a Captain or House: the starred one in the Media Library,
-    else the best enabled one; NSFW ones are skipped when the table is family-friendly."""
+    else the best approved one; NSFW ones are skipped when the table is family-friendly."""
     try:
         import media
     except ImportError:
@@ -183,7 +183,7 @@ def _pick(kind, subject, cfg, family=None):
     fam = media.family(cfg) if family is None else family
     best = None
     for it in media.load(cfg)["items"]:
-        if it["kind"] != kind or it["subject"] != subject or not it["enabled"] or it["type"] != "image":
+        if it["kind"] != kind or it["subject"] != subject or not media.approved(it) or it["type"] != "image":
             continue
         if fam and it["nsfw"]:
             continue
