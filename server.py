@@ -1479,12 +1479,15 @@ class Handler(BaseHTTPRequestHandler):
         out = []
         if not subject:
             return out
-        for it in media.load(engine.CFG)["items"]:
-            if it.get("kind") != kind or it.get("subject") != subject or it.get("type", "image") != "image":
+        items = media.load(engine.CFG)["items"]
+        urls = {it["id"]: it["url"] for it in items}
+        for it in items:
+            if it.get("kind") != kind or it.get("subject") != subject or it.get("type", "image") not in ("image", "video"):
                 continue
             if not it.get("enabled", True) or not media._exists(it["url"]):
                 continue
-            out.append({"id": it["id"], "url": it["url"], "primary": bool(it.get("primary")),
+            out.append({"id": it["id"], "url": it["url"], "type": it.get("type", "image"),
+                        "poster": urls.get(it.get("from_item") or "", ""), "primary": bool(it.get("primary")),
                         "nsfw": bool(it.get("nsfw")), "added": it.get("added") or it.get("created") or ""})
         out.sort(key=lambda i: str(i["added"]), reverse=True)      # newest first, the starred one first of all
         out.sort(key=lambda i: not i["primary"])

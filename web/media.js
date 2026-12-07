@@ -103,7 +103,8 @@ const Media = (() => {
     // Clips win for an emotion or a moment (27 Nov 2026, Anthony: "100% of the time there is a video for that
     // request"; profile pictures are the exception, above): when the request allows clips and the library has even one for it, only the clips are in the running, so no still
     // is ever picked, rotated to or starred over them. A request with no clip still gets its stills.
-    else if (!profile(kind, role, opts) && list.some(i => i.t === "video")) list = list.filter(i => i.t === "video");
+    // Every other kind keeps its stills in the running: the rule's video chance decides between them (choose).
+    else if (kind === "persona" && !profile(kind, role, opts) && list.some(i => i.t === "video")) list = list.filter(i => i.t === "video");
     return list;
   }
 
@@ -115,11 +116,13 @@ const Media = (() => {
     return pickFrom[pickFrom.length - 1];
   }
 
-  /* Clips are always chosen when there are any (was: only as often as the rule's "video chance" allowed, 80% for
-     personas). The chance argument is kept so callers need not change; it no longer matters. */
+  /* Clips or stills. With no chance given (personas, 27 Nov 2026) clips are always chosen when there are any;
+     every other kind plays a clip as often as its rule's "video chance" says (7 Dec 2026). */
   function split(list, chance) {
-    const vids = list.filter(i => i.t === "video");
-    return vids.length ? vids : list.filter(i => i.t !== "video");
+    const vids = list.filter(i => i.t === "video"), stills = list.filter(i => i.t !== "video");
+    if (!vids.length || !stills.length) return vids.length ? vids : stills;
+    if (chance == null) return vids;
+    return Math.random() * 100 < chance ? vids : stills;
   }
 
   function keyOf(kind, subjects, role, opts) {
@@ -134,7 +137,7 @@ const Media = (() => {
     const subj = [].concat(subjects)[0];
     const r = rule(kind, subj), mixed = profile(kind, role, opts), asked = opts.mode || r.mode;
     const mode = mixed && asked === "fixed" ? "random" : asked;
-    const side = () => mixed ? list : split(list, r.video_chance);
+    const side = () => mixed ? list : split(list, kind === "persona" ? null : r.video_chance);
     const key = keyOf(kind, subjects, role, opts), now = Date.now();
     let s = st[key];
     const curr = s && list.find(i => i.id === s.id);
@@ -173,6 +176,8 @@ const Media = (() => {
      Graphics page's), or nothing, when the library has none. */
   function html(kind, subjects, role, cls, fallbackUrl, opts) {
     opts = opts || {};
+    // A slot that does not say either way plays clips when the Playback rules give its kind a video chance.
+    if (opts.video == null) opts = Object.assign({}, opts, { video: rule(kind, [].concat(subjects)[0]).video_chance > 0 });
     const item = choose(kind, subjects, role, opts);
     if (!item) return fallback(fallbackUrl, cls);
     return element(item, cls, attrs(kind, subjects, role, opts));
@@ -288,7 +293,12 @@ const Media = (() => {
        twice in a row. A line read in a mood the library has pictures for keeps to those. */
     speaker(cid, cls, mood) {
       const own = portWoman(cid, true);
-      if (own.length) return element(weighted(split(own)), cls || "", "");
+      if (own.length) {
+        // A port's Mayor or Ship master follows the persona rule (7 Dec 2026): a line in a mood she has pictures
+        // for takes the clip first; any other line rotates through all her stills and clips.
+        const felt = mood ? own.filter(i => inRole(i, mood)) : [];
+        return element(weighted(felt.length ? split(felt) : own), cls || "", "");
+      }
       if (mood && has("persona", cid, mood, { video: true, strict: true })) {
         return html("persona", cid, mood, cls || "", "", { video: true, fresh: true, strict: true, slot: "speak" });
       }
@@ -304,7 +314,7 @@ const Media = (() => {
       opts = opts || {};
       list = (list || []).filter(i => i && (!imagesOnly || i.t === "image"));
       if (!list.length) return null;
-      const side = opts.profile ? list : split(list, rule("persona", cid || "").video_chance);
+      const side = opts.profile ? list : split(list);
       if (opts.primary && side.length && side[0].t !== "video") return side.find(i => i.p) || side[0];
       return weighted(side, opts.avoid);
     },
