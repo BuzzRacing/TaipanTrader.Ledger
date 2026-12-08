@@ -33,6 +33,7 @@ const LESSONS = { market: [{ id: "orders", run: () => OrdersLesson }, { id: "pur
   money: [{ id: "clock", run: () => MoneyLesson }],
   storms: [{ id: "glass", run: () => StormLesson }],
   battles: [{ id: "sighting", run: () => SeaLesson }],
+  trouble: [{ id: "plea", run: () => PleaLesson }],
   fleet: [{ id: "yard", run: () => FleetLesson }],
   tips: [{ id: "hot", run: () => TipsLesson }],
   late: [{ id: "shares", run: () => LateLesson }],

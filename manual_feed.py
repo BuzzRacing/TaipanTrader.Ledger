@@ -40,7 +40,7 @@ def lesson_cargo(request):
     table's usual price for it."""
     if request.get("lesson") in (lessons.MONEY["id"], lessons.GLASS["id"], lessons.SEA["id"],
                                  lessons.FLEET["id"], lessons.SHARES["id"],
-                                 lessons.LEDGER["id"], lessons.TALLY["id"]):   # only which attempt
+                                 lessons.LEDGER["id"], lessons.TALLY["id"], lessons.PLEA["id"]):   # only which attempt
         return request if request.get("visit") else dict(request, visit=_dice.randrange(1, 10 ** 6))
     if request.get("good"):
         return request

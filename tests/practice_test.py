@@ -423,6 +423,31 @@ try:
     other = {post({"lesson": "sea-sighting", "moves": []})["view"]["visit"] for _i in range(5)}
     check("a new sighting is picked each attempt", first["visit"] > 0 and len(other) > 1, (first, other))
 
+    # ---- trouble: the plea ----
+    def plea(*months, visit=3, **extra):
+        return post(dict({"lesson": "trouble-plea", "visit": visit, "moves": [{"do": "plea", "months": m} for m in months]}, **extra))
+
+    for visit, best in ((3, 0), (4, 1), (5, 3)):
+        grades = {m: plea(m, visit=visit) for m in (0, 1, 3)}
+        check("plea scene {}: answering {} is the good one".format(visit % 3, best),
+              all(r.get("ok") and r["result"]["best"] == best and (r["result"]["grade"] == "good") == (m == best)
+                  and len(r["table"]) == 3 for m, r in grades.items()), grades)
+        r = grades[best]["result"]
+        check("plea scene {}: the result adds up".format(visit % 3),
+              r["total"] == r["paid"] + r["inside"] + r["idle"] and r["idle"] == best * grades[best]["view"]["earn"], r)
+    r = plea()
+    check("the plea opens with the game's offer and nothing revealed",
+          not r["done"] and [o["months"] for o in r["view"]["opts"]] == [0, 1, 3]
+          and r["view"]["opts"][0]["pay"] == r["view"]["fine"] and "table" not in r and "result" not in r, r)
+    check("the same plea answers the same", plea(1) == plea(1))
+    check("a family screen gets the same sums", plea(3, family=True)["result"] == plea(3)["result"])
+    for label, months, code in (("a sentence the plea never offers", [2], "move"), ("a second answer", [0, 1], "over")):
+        r = plea(*months)
+        check("the plea refuses " + label, r.get("ok") is False and r.get("error") == code, r)
+    first = post({"lesson": "trouble-plea", "moves": []})["view"]
+    other = {post({"lesson": "trouble-plea", "moves": []})["view"]["visit"] for _i in range(5)}
+    check("a new plea is picked each attempt", first["visit"] > 0 and len(other) > 1, (first, other))
+
     # ---- fleet: the yard ----
     def yard(*moves, visit=11):
         return post({"lesson": "fleet-yard", "visit": visit, "moves": list(moves)})

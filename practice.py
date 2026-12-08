@@ -8,7 +8,7 @@ The game server starts it and restarts it (practice_runner.py). By hand:
     python practice.py            (listens on this machine only; port from SEATRADER_PRACTICE_PORT, else any free
                                    one, which it prints)
 
-Eleven lessons ("tally-runs": read a house's record and back the run that earns most each voyage; "ledger-leak": read a year's books and stop the biggest leak; "patron-shares": place earned port shares where they save the most tax; "tips-boom": act on the Registrar's hot tip before the boom ends; "fleet-yard": carry a run with enough guns at the lowest wage bill; "sea-sighting": answer a pirates' sighting and play the fight out; "storm-glass": read the forecast,
+Twelve lessons ("trouble-plea": answer the jail's plea for a big fine at the lowest real cost; "tally-runs": read a house's record and back the run that earns most each voyage; "ledger-leak": read a year's books and stop the biggest leak; "patron-shares": place earned port shares where they save the most tax; "tips-boom": act on the Registrar's hot tip before the boom ends; "fleet-yard": carry a run with enough guns at the lowest wage bill; "sea-sighting": answer a pirates' sighting and play the fight out; "storm-glass": read the forecast,
 mend the fleet and pick the safer course): "market-m3" (the dealers' purse: sell a lot across two ports), "market-m2" (big orders: buy in one
 port without paying far over the price), "authority-desk" (the Port Authority: declare a big hold) and "money-clock"
 (the moneylender and the bank: stop the collectors and leave thieves nothing).
@@ -22,6 +22,7 @@ Moves, the books: {"do": "choose", "remedy": line} once.
 Moves, the shares: {"do": "place" | "take", "port": port}, then {"do": "done"}.
 Moves, the tip: {"do": "buy", "qty": n}, {"do": "wait"} (a month in harbour), then {"do": "sail", "dest": port}.
 Moves, the yard: {"do": "lay_up" | "recall" | "buy_gun" | "sell_gun", "index": ship}, then {"do": "done"}.
+Moves, the plea: {"do": "plea", "months": 0|1|3} once.
 Moves, the sighting: {"do": "sea", "choice": a battle button} for each choice until the fight is over.
 Moves, the glass: {"do": "repair"} once, then {"do": "sail", "dest": port}.
 Moves, M3: {"do": "sell", "qty": n}, {"do": "sail"}, {"do": "finish"} (in the second port).
@@ -43,6 +44,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import config
 import engine
+import jail
 import storm
 import strings
 
@@ -111,6 +113,16 @@ SEA = {"id": "sea-sighting", "silver": 200000.0, "trials": 150, "dest": "singapo
                   {"ship": "lorcha", "count": 3, "guns": 1, "fill": 0.95, "good": "silk", "kind": "pirates", "seed": 22},
                   {"ship": "junk", "count": 5, "guns": 1, "fill": 0.95, "good": "silk", "kind": "lord", "seed": 14})}
 SEA_CHOICES = ("fight", "run", "retreat", "pay", "accept", "spare")
+# Trouble: the plea. Customs in a foreign port fine the house for contraband, a fine big enough for the jail's
+# plea. Each scene makes another answer plainly cheapest once a month in the cell is counted: what the crew drinks,
+# what spoils and what the fleet would have earned. "fine" is a share of the house's worth; silver aboard and rice
+# are shares of the fine.
+PLEA = {"id": "trouble-plea", "seed": 1865, "game_id": "practice-plea-v1", "standing": 50.0, "trials": 200,
+        "ports": ("singapore", "manila", "calcutta"), "worth": (3000000, 6000000), "fine": (0.25, 0.4),
+        "perishable": "rice",
+        "scenes": ({"best": 0, "silver": (1.2, 1.6), "rice": (0.8, 1.2)},
+                   {"best": 1, "silver": (0.8, 1.1), "rice": (0.3, 0.5)},
+                   {"best": 3, "silver": (0.05, 0.1), "rice": (0.0, 0.0)})}
 # Storms: one departure from home with a battered, loaded fleet. One course into each other sea.
 GLASS = {"id": "storm-glass", "seed": 1864, "game_id": "practice-glass-v1", "standing": 50.0,
          "courses": ("shanghai", "singapore", "calcutta"),     # a near, a middling and a long run
@@ -123,6 +135,7 @@ MOVES = {"market-m3": {"sell": {"do", "qty"}, "sail": {"do"}, "finish": {"do"}},
          "money-clock": {"loan": {"do", "op", "amount"}, "bank": {"do", "op", "amount"}, "month": {"do"}},
          "storm-glass": {"repair": {"do"}, "sail": {"do", "dest"}},
          "sea-sighting": {"sea": {"do", "choice"}},
+         "trouble-plea": {"plea": {"do", "months"}},
          "tally-runs": {"back": {"do", "run"}},
          "ledger-leak": {"choose": {"do", "remedy"}},
          "patron-shares": {"place": {"do", "port"}, "take": {"do", "port"}, "done": {"do"}},
@@ -305,7 +318,7 @@ def cargo_of(request, spec=M3):
 def attempt(request, version=1):
     """Replay one attempt of either lesson. Returns the reply for the page; raises Refused."""
     lesson = request.get("lesson") if isinstance(request, dict) else None
-    spec = next((s for s in (M3, M2, DESK, MONEY, GLASS, SEA, FLEET, TIPS, SHARES, LEDGER, TALLY) if s["id"] == lesson), None)
+    spec = next((s for s in (M3, M2, DESK, MONEY, GLASS, SEA, FLEET, TIPS, SHARES, LEDGER, TALLY, PLEA) if s["id"] == lesson), None)
     if spec is None:
         raise Refused("lesson", "unknown lesson")
     moves = request.get("moves", [])
@@ -323,6 +336,9 @@ def attempt(request, version=1):
     if spec is FLEET:
         with ONE_AT_A_TIME:
             return replay_fleet(visit_of(request), moves, spec, version)
+    if spec is PLEA:
+        with ONE_AT_A_TIME:
+            return replay_plea(visit_of(request), moves, family, spec, version)
     if spec is SEA:
         with ONE_AT_A_TIME:
             with worded(family):
@@ -921,6 +937,115 @@ def replay_sea(visit, moves, spec, version):
             "best": max(table, key=lambda r: r["average"])["plan"], "outcome": fight["outcome"],
             "net": int(sea_worth(g, p) - before), "afloat": sum(not s["lost"] for s in fight["ships"]),
             "ships": len(fight["ships"]), "sunk": fight["sunk"], "n": fight["n"]})
+    return out
+
+
+# ---------------------------------------------------------------- trouble: the plea --
+def open_plea(visit, spec=PLEA):
+    """A throwaway game in a foreign port with the jail's plea waiting: customs found contraband and the fine is
+    big. The plea's shares are the game's own roll (jail.offer_plea), fixed by the visit."""
+    rng = random.Random("plea:{}".format(visit))
+    scene = spec["scenes"][visit % len(spec["scenes"])]
+    port = spec["ports"][(visit // len(spec["scenes"])) % len(spec["ports"])]
+    g = engine.Game(seed=spec["seed"] + visit)
+    g.s["game_id"] = "{}-{}".format(spec["game_id"], visit)
+    pid = g.pid_for_token(g.join("Practice", "Practice House"))
+    p = g.s["players"][pid]
+    g.s.update(phase="port", windfalls=[], shocks=[], purse={}, pushes={}, crackdown={})
+    worth = rng.uniform(*spec["worth"])
+    fine = int(round(worth * rng.uniform(*spec["fine"]), -3))
+    good = spec["perishable"]
+    rice = int(fine * rng.uniform(*scene["rice"]) / engine.GOODS[good]["base"])
+    cash = float(int(round(fine * rng.uniform(*scene["silver"]), -3)))
+    p.update(port=port, home=engine.HOME, cash=cash, debt=0.0, customs=None, protect=0,
+             cargo={good: rice} if rice else {}, basis={good: float(engine.GOODS[good]["base"])} if rice else {})
+    p["bank"] = float(max(0, int(round(worth - cash - rice * engine.GOODS[good]["base"], -3))))
+    p["rep"] = {k: spec["standing"] for k in engine.PORTS}
+    if not jail.offer_plea(g, p, fine, "contraband", port, "fines"):
+        raise ValueError("the plea lesson's fine of {} is not big enough for a plea".format(fine))
+    return g, pid, p, scene
+
+
+def plea_value(p):
+    """Silver, the bank and the cargo at its usual price: what the cell can eat."""
+    return p["cash"] + p["bank"] - p["debt"] + sum(q * engine.GOODS[k]["base"] for k, q in p["cargo"].items())
+
+
+def plea_serve(g, pid, p, months, luck):
+    """Answer the plea through the game's own action and serve the months by the jail's own month end. luck seeds
+    what the crew drinks and what spoils. Returns what the house is poorer by, the fine included."""
+    before = plea_value(p)
+    g.act(pid, {"type": "plea", "months": months})
+    g.rng = random.Random(luck)
+    for _month in range(months):
+        jail.month(g, p, [])
+    return int(round(before - plea_value(p)))
+
+
+def plea_earning(scene, opts, inside, fine):
+    """What the fleet earns in a month at sea, set so the scene's answer is plainly the cheapest. inside[m] is the
+    average cost of answer m before the months idle are counted (the fine paid and what the cell ate)."""
+    c0, c1, c3 = inside[0], inside[1], inside[3]
+    if scene["best"] == 0:
+        earn = 1.25 * max(c0 - c1, (c0 - c3) / 3.0)
+    elif scene["best"] == 3:
+        earn = 0.75 * min((c1 - c3) / 2.0, (c0 - c3) / 3.0)
+    else:
+        earn = (max(0.0, (c1 - c3) / 2.0) + (c0 - c1)) / 2.0
+    return int(round(max(earn, fine * 0.01), -3))
+
+
+def plea_table(visit, spec=PLEA):
+    """Each answer, played out many times: the fine paid, what the cell ate on average, the months the fleet sat
+    idle at the scene's earning, and the total. Worked out once a visit."""
+    key = ("plea", visit)
+    if key not in ODDS:
+        g, _pid, p, scene = open_plea(visit, spec)
+        opts = {o["months"]: o["pay"] for o in p["plea"]["opts"]}
+        inside = {}
+        for months in PLEA_MONTHS:
+            costs = []
+            for trial in range(spec["trials"]):
+                g, pid, p, _scene = open_plea(visit, spec)
+                costs.append(plea_serve(g, pid, p, months, "plea-trial:{}:{}:{}".format(visit, months, trial)))
+            inside[months] = sum(costs) / float(len(costs))
+        earn = plea_earning(scene, opts, inside, opts[0])
+        rows = [{"months": m, "pay": opts[m], "inside": int(round(inside[m] - opts[m])), "idle": m * earn,
+                 "total": int(round(inside[m])) + m * earn} for m in PLEA_MONTHS]
+        ODDS[key] = {"earn": earn, "rows": rows}
+    return ODDS[key]
+
+
+def grade_plea(months, rows):
+    """The cheapest answer is good, the dearest a disaster, the one between risky."""
+    ranked = sorted(rows, key=lambda r: r["total"])
+    return "good" if months == ranked[0]["months"] else "disaster" if months == ranked[-1]["months"] else "risky"
+
+
+def replay_plea(visit, moves, family, spec, version):
+    if len(moves) > 1:
+        raise Refused("over", "the plea is answered once")
+    g, pid, p, _scene = open_plea(visit, spec)
+    good = spec["perishable"]
+    table = plea_table(visit, spec)
+    plea = p["plea"]
+    view = {"visit": visit, "port": plea["port"], "port_name": engine.PORTS[plea["port"]]["name"],
+            "fine": plea["amount"], "silver": int(p["cash"]), "bank": int(p["bank"]), "earn": table["earn"],
+            "good": good, "good_name": (engine.GOODS[good].get("family_name") if family else None) or engine.GOODS[good]["name"],
+            "qty": int(p["cargo"].get(good, 0)),
+            "opts": [{k: o[k] for k in ("months", "share", "pay")} for o in plea["opts"]]}
+    out = {"ok": True, "lesson": spec["id"], "version": version, "view": view, "done": bool(moves)}
+    if moves:
+        months = moves[0]["months"]
+        drank, spoiled = p["cash"], p["cargo"].get(good, 0)
+        cost = plea_serve(g, pid, p, months, "plea-play:{}".format(visit))
+        pay = next(o["pay"] for o in plea["opts"] if o["months"] == months)
+        best = min(table["rows"], key=lambda r: r["total"])["months"]
+        out.update(table=table["rows"], trials=spec["trials"], result={
+            "grade": grade_plea(months, table["rows"]), "months": months, "best": best, "paid": pay,
+            "inside": cost - pay, "idle": months * table["earn"], "total": cost + months * table["earn"],
+            "drunk": int(max(0, drank - min(pay, drank) - p["cash"])),
+            "spoiled": int(spoiled - p["cargo"].get(good, 0))})
     return out
 
 

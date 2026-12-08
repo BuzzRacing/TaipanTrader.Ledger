@@ -146,3 +146,5 @@ Severity: **WRONG** contradicts the game · **STALE** outdated or incomplete · 
 ## Status
 
 8 December 2026: section 1 (all eight wrong lines) and section 2 (all six recent changes) are fixed in manual_text.py. New how-lines: money.how.4, fleet.how.4 and late.how.4. Section 3 (stale details) was fixed the same day; new how-lines victory.how.4, authority.how.4, fleet.how.5, battles.how.4-5 and storms.how.4. Section 5's two game-text lines (acct.away.loan, port.owe.call_note) were fixed the same day. Section 4 and the rest of section 5 are still open.
+
+8 December 2026: the Trouble chapter is built (section 4: jail, contraband, slipping out, robbery, rot, shipwreck, bankruptcy), presented by Mrs. Agatha Crane, with its lesson "The plea" (practice id trouble-plea, web/lesson-plea.js).
