@@ -6,7 +6,7 @@ rem   backstage  in the wings before the curtain
 rem   dock       on the quay with the crew, ready to sail
 rem   lunch      a candid lunch break, nobody posing
 rem Each in both shapes (wide for screens, tall for phones), 3 of each = 18 pictures, filed NSFW under Scenes >
-rem "Harbor Activity: ...". The page shows them when its switch is on Uncensored; Clean never does.
+rem "Harbor Activity: ...". The page shows them when its switch is on NSFW; Clean never does.
 rem The same thing is in Admin > Media Library > Recipes ("Harbor Activity: ..."), where you can change the cast.
 rem
 rem Try it first:     Queue_Stats_Group_NSFW.bat --dry

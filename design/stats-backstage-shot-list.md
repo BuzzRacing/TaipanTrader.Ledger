@@ -29,7 +29,7 @@ women, in the same costumes, half-ready or off duty. Every host gets two moments
 - **Filing:** kind `persona`, tags `backstage` and `stats`, so only Harbor Activity picks them up and the game's
   other screens do not.
 - **On the page:** a chapter shows a backstage clip first, then a backstage still, then falls back to the
-  pictures it uses today. A Clean / Uncensored switch in the masthead flips every chapter at once, so both
+  pictures it uses today. A Clean / NSFW switch in the masthead flips every chapter at once, so both
   halves of a pair can be compared.
 
 ## The shots
@@ -94,7 +94,7 @@ Each line is one matched pair. "Clip" is the motion for that host's loop.
 1. Queue the 18 still pairs with a new tool built on the existing pair tools, with `--dry` to print prompts first.
 2. Anthony reviews the pairs in the Media Library and rejects any half that does not match.
 3. Queue the clips from the approved "A" stills.
-4. Add the backstage preference and the Clean / Uncensored switch to the page; deploy when told to.
+4. Add the backstage preference and the Clean / NSFW switch to the page; deploy when told to.
 
 ## Open choices
 

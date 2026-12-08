@@ -790,6 +790,16 @@ if (typeof document !== "undefined") (() => {
       if (!answer.ok) throw new Error(`/api/info answered ${answer.status}`);
       const info = await answer.json();
       Media.setup(info.media);
+      /* Céleste's masthead loop. The page's own clip is the clean one; an NSFW screen takes her NSFW
+         stats-masthead clip from the Media Library, or her NSFW idle clip until one is made. */
+      const film = get("film"), host = activity.hosts.health;
+      const clips = tag => Media.tagged("persona", host, tag).filter(item => item.t === "video" && item.nsfw);
+      const reel = Media.family() ? null : [...clips("stats-masthead"), ...clips("mood-idle")][0];
+      const [src, poster] = reel ? [reel.u, reel.po || ""] : [film.dataset.src, film.dataset.poster];
+      if (film.getAttribute("src") !== src) {
+        film.poster = poster;
+        film.src = src;
+      }
       /* A table set to Family Friendly sends clean pictures whatever this page asks for. */
       const forced = Media.family() && !state.family;
       const bare = get("rating").querySelector("[data-family='0']");
@@ -863,15 +873,26 @@ if (typeof document !== "undefined") (() => {
   }
 
   get("retry").addEventListener("click", load);
-  /* Clean or uncensored, for this visit: the hosts' pictures and lines and the Most viewed list. The game's own
-     Family Friendly setting is where the page starts and is not changed from here. */
+  /* Clean or NSFW is this screen's Family Friendly setting from Captain's Options (seatrader_family), so the switch
+     saves it for every page on this screen and follows it when Options changes it in another tab. The table-wide
+     setting in Admin is not changed from here. */
+  function showFamily(family) {
+    if (family === state.family) return;
+    state.family = family;
+    setPressed(get("rating"), get("rating").querySelector(`[data-family='${family ? 1 : 0}']`));
+    load();
+  }
   setPressed(get("rating"), get("rating").querySelector(`[data-family='${state.family ? 1 : 0}']`));
   get("rating").addEventListener("click", event => {
     const button = event.target.closest("button");
-    if (!button || button.disabled || (button.dataset.family === "1") === state.family) return;
-    state.family = button.dataset.family === "1";
-    setPressed(get("rating"), button);
-    load();
+    if (!button || button.disabled) return;
+    const family = button.dataset.family === "1";
+    try { if (family) localStorage.setItem("seatrader_family", "1"); else localStorage.removeItem("seatrader_family"); }
+    catch (error) { /* private mode: this visit only */ }
+    showFamily(family);
+  });
+  window.addEventListener("storage", event => {
+    if (event.key === "seatrader_family" || event.key === null) showFamily(event.newValue === "1");
   });
   load();
 })();
