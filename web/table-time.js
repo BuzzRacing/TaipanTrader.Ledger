@@ -118,29 +118,19 @@ if (typeof module !== "undefined") module.exports = {tableSittings, tableBands, 
 const TableTime = (() => {
   const local = {band: null, allDays: false, open: null};
   const STRIP_DAYS = 14;
-  let listeners = new AbortController(), glasses = 0;
+  let listeners = new AbortController();
 
-  /* An hourglass that holds one hour; the sand below is the share given (0 to 1). "mark" is a brass tick on the
-     lower bulb, also 0 to 1. The glass stays the same shape, so sand height reads as the share. */
+  /* An hourglass that holds one hour: one of five painted glasses (web/img/hourglass, made by
+     tools/make_hourglasses.py), chosen by the share of sand fallen (0 to 1). Any sand at all shows at least a
+     quarter and an unfinished glass at most three quarters, so a small share never reads as none. "mark" is an
+     oxblood pointer at that share of the lower bulb. */
   function glass(share, {mark = null, size = "", label = ""} = {}) {
-    const id = `tt-glass-${glasses += 1}`;
     const fill = Math.min(1, Math.max(0, share));
-    const tick = mark === null ? "" : `<g class="tt-tick"><line x1="112" x2="124" y1="${(196 - Math.min(1, mark) * 86).toFixed(1)}" y2="${(196 - Math.min(1, mark) * 86).toFixed(1)}"/>
-      <path d="M124 ${(192 - Math.min(1, mark) * 86).toFixed(1)} l6 4 l-6 4 z"/></g>`;
-    return `<svg class="tt-glass ${size}" viewBox="0 0 140 220" style="--f:${fill.toFixed(3)}" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'}>
-      <defs>
-        <clipPath id="${id}-top"><path d="M30 24 H110 V80 C110 96 76 102 74 110 H66 C64 102 30 96 30 80 Z"/></clipPath>
-        <clipPath id="${id}-low"><path d="M66 110 C64 118 30 124 30 140 V196 H110 V140 C110 124 76 118 74 110 Z"/></clipPath>
-      </defs>
-      <rect class="tt-post" x="16" y="16" width="6" height="188" rx="2"/><rect class="tt-post" x="118" y="16" width="6" height="188" rx="2"/>
-      <path class="tt-bulb" d="M36 24 H104 Q110 24 110 32 V80 C110 96 76 102 74 110 C76 118 110 124 110 140 V188 Q110 196 104 196 H36 Q30 196 30 188 V140 C30 124 64 118 66 110 C64 102 30 96 30 80 V32 Q30 24 36 24 Z"/>
-      <g clip-path="url(#${id}-top)"><rect class="tt-sand tt-sand-top" x="30" y="24" width="80" height="86"/></g>
-      <g clip-path="url(#${id}-low)"><rect class="tt-sand tt-sand-low" x="30" y="110" width="80" height="86"/></g>
-      <line class="tt-stream" x1="70" x2="70" y1="108" y2="194"/>
-      <path class="tt-shine" d="M38 34 V76"/><path class="tt-shine" d="M38 146 V186"/>
-      <rect class="tt-cap" x="8" y="4" width="124" height="14" rx="4"/><rect class="tt-cap" x="8" y="202" width="124" height="14" rx="4"/>
-      ${tick}
-    </svg>`;
+    let level = Math.round(fill * 4) * 25;
+    if (fill > 0) level = Math.max(level, 25);
+    if (fill < 1) level = Math.min(level, 75);
+    const tick = mark === null ? "" : `<span class="tt-tick" style="--m:${Math.min(1, mark).toFixed(3)}" aria-hidden="true"></span>`;
+    return `<span class="tt-glass ${size}"><img src="/img/hourglass/glass-${level}.webp" width="296" height="720" alt="${label}"${label ? "" : ' aria-hidden="true"'} draggable="false">${tick}</span>`;
   }
 
   function render(ctx) {
@@ -174,7 +164,7 @@ const TableTime = (() => {
     const speed = tableVoyageSpeed(list);
     const beyond = median > TT_GLASS;
 
-    const glassLine = `${beyond ? "The median sitting outlasts the glass" : `The sand that fell is the median sitting, ${duration(median)}`}. The brass mark is the longest, ${duration(longest)}${longest > TT_GLASS ? ", beyond one turn of the glass" : ""}.`;
+    const glassLine = `${beyond ? "The median sitting outlasts the glass" : `The sand that fell is the median sitting, ${duration(median)}`}. The red pointer marks the longest, ${duration(longest)}${longest > TT_GLASS ? ", beyond one turn of the glass" : ""}.`;
     const top = `<div class="tt-top">
         <figure class="tt-hour">${glass(median / TT_GLASS, {mark: longest / TT_GLASS, size: "big", label: `Hourglass. ${glassLine}`})}
           <figcaption>One turn of the glass is an hour</figcaption></figure>
