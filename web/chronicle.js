@@ -471,7 +471,6 @@
         : `<h3>${num(b.voyages)}</h3><p>${te("chron.poster.passages_sub", { name: teller })}</p>`;
       return `<div class="vc-mast in">${mark()}</div>
         <div class="vc-strap in" style="--i:1"><span>${te("chron.poster.strap")}</span><span>${te("chron.poster.issue", { date: book.last })}</span></div>
-        <div class="vc-code in" style="--i:3"><i></i>${te("chron.poster.number", { n: num(b.months), price: CUR + "1" })}</div>
         <div class="vc-col-l in" style="--i:2"><h3>${esc(short(b.worth))}</h3><p>${te("chron.poster.worth_sub", { firm: H.firm })}</p><hr>${second}</div>
         <div class="vc-col-r in" style="--i:3">${quote ? `<q>${te(quote)}</q><cite>${esc(castName("taxlady"))}</cite>` : ""}
           ${sale ? `<hr><h3>${te("chron.golden")}</h3><p>${te("chron.poster.sale_sub", { good: good(sale.good), port: port(sale.port), profit: short(sale.profit) })}</p>` : ""}</div>

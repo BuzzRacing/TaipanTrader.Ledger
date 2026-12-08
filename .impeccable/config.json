@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "broken-image",
+        "value": "*",
+        "files": [
+          "web/harbor-activity.html"
+        ],
+        "createdAt": "2026-12-08T22:08:40.605Z",
+        "reason": "Claude triage: #curtain-art src is filled at runtime from the Media Library (harbor-activity.js:812); the curtain section stays hidden until then"
+      }
+    ]
+  }
+}

@@ -1,0 +1,127 @@
+/* Time at the table (web/table-time.js). Colours and type come from Admin > Look & Style (/theme.css), through
+   the chapter's --ha-* mixes in harbor-activity.css. Sand and meters run brass, never teal (design/manual-style.md). */
+
+#sitting-body { --tt-sand: var(--deck-brass); --tt-wood: var(--deck-leather); --tt-glass: color-mix(in srgb, var(--deck-ivory) 55%, transparent); }
+
+.tt-block { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--ha-card-edge); }
+.tt-block h3 { display: flex; align-items: center; gap: 14px; margin: 0 0 12px; font: 700 1.35rem/1.2 var(--serif); color: var(--ha-ink); }
+.tt-block h3::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, var(--deck-brass), transparent); }
+.tt-line { margin-top: 10px; font-size: 1.05rem; color: var(--ha-quiet); }
+.tt-line b { font: 700 1.25rem/1.2 var(--serif); color: var(--ha-ink); font-variant-numeric: lining-nums tabular-nums; }
+.tt-drill:empty { display: none; }
+
+/* ---------- the hourglass ---------- */
+.tt-top { display: grid; grid-template-columns: minmax(8rem, 11rem) minmax(0, 1fr); align-items: center; gap: 10px 26px; }
+.tt-top .trio { margin-bottom: 4px; }
+.tt-top .trio dd small.change { display: block; margin-top: 2px; font: 600 .95rem/1.2 var(--sans); }
+.tt-hour { margin: 0; text-align: center; }
+.tt-hour figcaption { margin-top: 6px; font: .95rem/1.25 var(--special); color: var(--ha-quiet); }
+.tt-glass { display: block; width: 100%; height: auto; overflow: visible; }
+.tt-glass.big { max-width: 11rem; margin-inline: auto; filter: drop-shadow(0 6px 10px color-mix(in srgb, var(--deck-leather) 30%, transparent)); }
+.tt-cap { fill: var(--tt-wood); }
+.tt-post { fill: color-mix(in srgb, var(--deck-brass) 75%, var(--tt-wood)); }
+.tt-bulb { fill: var(--tt-glass); stroke: color-mix(in srgb, var(--deck-leather) 55%, transparent); stroke-width: 2; }
+.tt-shine { fill: none; stroke: color-mix(in srgb, var(--deck-ivory) 85%, transparent); stroke-width: 3; stroke-linecap: round; }
+.tt-sand { fill: var(--tt-sand); transform-box: fill-box; transform-origin: bottom; }
+.tt-sand-low { transform: scaleY(var(--f)); }
+.tt-sand-top { transform: scaleY(calc(1 - var(--f))); }
+.tt-stream { stroke: var(--tt-sand); stroke-width: 2; opacity: 0; }
+.tt-tick line { stroke: var(--deck-oxblood); stroke-width: 3; stroke-linecap: round; }
+.tt-tick path { fill: var(--deck-oxblood); }
+/* The sand pours as the chapter comes into view; after a filter change it settles quickly to its new level. */
+.chapter.in-view .tt-sand-low { animation: tt-pour 2.6s cubic-bezier(.45,.05,.35,1) .3s both; }
+.chapter.in-view .tt-sand-top { animation: tt-drain 2.6s cubic-bezier(.45,.05,.35,1) .3s both; }
+.chapter.in-view .tt-glass.big .tt-stream { animation: tt-stream 2.6s linear .3s both; }
+.chapter.in-view .tt-band .tt-sand-low, .chapter.in-view .tt-band .tt-sand-top { animation-duration: 1.4s; animation-delay: calc(.5s + var(--delay, 0ms)); }
+.chapter.in-view.settled .tt-sand-low, .chapter.in-view.settled .tt-sand-top { animation-duration: .5s; animation-delay: 0s; }
+.chapter.in-view.settled .tt-stream { animation: none; }
+@keyframes tt-pour { from { transform: scaleY(0); } }
+@keyframes tt-drain { from { transform: scaleY(1); } }
+@keyframes tt-stream { 0%, 100% { opacity: 0; } 6%, 92% { opacity: 1; } }
+
+/* ---------- the four lengths as small glasses ---------- */
+.tt-bands { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.tt-band { display: grid; justify-items: center; gap: 4px; padding: 12px 8px 10px; border: 1px solid transparent; border-radius: var(--radius);
+  background: transparent; color: var(--ha-ink); text-align: center; transition: background-color .2s ease, border-color .2s ease, transform .2s ease; }
+.tt-band:nth-child(2) { --delay: 120ms; }
+.tt-band:nth-child(3) { --delay: 240ms; }
+.tt-band:nth-child(4) { --delay: 360ms; }
+.tt-band .tt-glass { width: min(100%, 4.6rem); }
+.tt-band:not(:disabled):hover { border-color: var(--ha-card-edge); background: var(--ha-edge-soft); transform: translateY(-2px); }
+.tt-band[aria-pressed='true'] { border-color: var(--deck-brass); background: color-mix(in srgb, var(--deck-brass) 16%, transparent); }
+.tt-band:disabled { cursor: default; opacity: .55; }
+.tt-band-name { font: 1rem/1.2 var(--special); color: var(--ha-quiet); }
+.tt-band b { font: 700 1.5rem/1.1 var(--serif); font-variant-numeric: lining-nums tabular-nums; }
+.tt-band small { font-size: .95rem; color: var(--ha-quiet); }
+
+/* ---------- the record sitting: a log entry ---------- */
+.tt-record { position: relative; padding: 16px 18px 16px 22px; border: 1px solid var(--ha-card-edge); border-left: 4px solid var(--deck-brass);
+  border-radius: var(--radius); background: color-mix(in srgb, var(--paper) 70%, transparent); }
+.tt-record-when { font: 1.05rem/1.3 var(--special); color: var(--ha-quiet); }
+.tt-record-length { margin: 4px 0 10px; font: 700 clamp(2rem, 3vw, 2.6rem)/1 var(--serif); color: var(--ha-ink); font-variant-numeric: lining-nums tabular-nums; }
+.tt-record .sitting-voyage { margin-top: 8px; }
+
+/* ---------- days as strips of 24 hours ---------- */
+.tt-strip { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 5px 12px; align-items: center; }
+.tt-strip-corner { grid-column: 1; }
+.tt-strip-hours { position: relative; display: flex; justify-content: space-between; font-size: .9rem; color: var(--ha-quiet); }
+.tt-strip-hours span { width: 0; display: flex; justify-content: center; white-space: nowrap; }
+.tt-strip-hours span:first-child { justify-content: start; }
+.tt-strip-hours span:last-child { justify-content: end; }
+.tt-strip-day { font-size: .95rem; color: var(--ha-quiet); white-space: nowrap; font-variant-numeric: lining-nums tabular-nums; }
+.tt-strip-track { position: relative; height: 22px; border-radius: 4px; background:
+  repeating-linear-gradient(90deg, color-mix(in srgb, var(--deck-leather) 22%, transparent) 0 1px, transparent 1px calc(100% / 4)), var(--ha-track); }
+.tt-strip-track.has-hour::before { content: ''; position: absolute; inset: -2px auto -2px calc(var(--hour) / 24 * 100%); width: calc(100% / 24);
+  border-inline: 1px dashed var(--deck-brass); background: color-mix(in srgb, var(--deck-brass) 12%, transparent); pointer-events: none; }
+.tt-piece { position: absolute; top: 3px; bottom: 3px; left: var(--from); width: max(4px, calc(var(--to) - var(--from))); padding: 0; border: 0; border-radius: 3px;
+  background: color-mix(in srgb, var(--deck-brass) 55%, var(--ha-track)); transform-origin: left; }
+.tt-piece.band-1 { background: color-mix(in srgb, var(--deck-brass) 80%, var(--ha-track)); }
+.tt-piece.band-2 { background: var(--deck-brass); }
+.tt-piece.band-3 { background: color-mix(in srgb, var(--deck-brass) 70%, var(--deck-oxblood)); }
+.tt-piece.carried { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.tt-piece.out { opacity: .3; }
+.tt-piece:hover, .tt-piece:focus-visible { z-index: 1; box-shadow: 0 0 0 2px var(--ha-ink); }
+.chapter.in-view .tt-piece { animation: grow .6s cubic-bezier(.2,.85,.3,1) both; }
+.chapter.in-view.settled .tt-piece { animation: none; }
+
+/* ---------- pace against length ---------- */
+.tt-pace { display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: 10px; margin-top: 8px; }
+.tt-pace-axis { display: flex; flex-direction: column; justify-content: space-between; align-items: end; height: 220px; font-size: .9rem; color: var(--ha-quiet); font-variant-numeric: tabular-nums; }
+.tt-pace-axis span:first-child { transform: translateY(-40%); }
+.tt-pace-axis span:last-child { transform: translateY(40%); }
+.tt-pace-field { position: relative; height: 220px; border-left: 1px solid var(--ha-card-edge); border-bottom: 1px solid var(--ha-card-edge);
+  background: repeating-linear-gradient(to bottom, var(--ha-card-edge) 0 1px, transparent 1px 50%); }
+.tt-dot { position: absolute; left: var(--x); bottom: var(--y); width: 12px; height: 12px; margin: 0 0 -6px -6px; padding: 0; border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--deck-leather) 60%, transparent); background: color-mix(in srgb, var(--deck-brass) 70%, transparent);
+  transition: transform .15s ease; }
+.tt-dot:hover, .tt-dot:focus-visible { z-index: 1; transform: scale(1.5); background: var(--deck-brass); }
+.tt-dot.fastest { background: var(--deck-jade); border-color: var(--deck-jade); width: 16px; height: 16px; margin: 0 0 -8px -8px; }
+.tt-dot.slowest { background: var(--deck-oxblood); border-color: var(--deck-oxblood); width: 16px; height: 16px; margin: 0 0 -8px -8px; }
+.chapter.in-view .tt-dot { animation: appear .6s ease-out both; }
+.chapter.in-view.settled .tt-dot { animation: none; }
+.tt-pace-ticks { grid-column: 2; position: relative; height: 1.4rem; margin-top: 4px; font-size: .9rem; color: var(--ha-quiet); }
+.tt-pace-ticks span { position: absolute; left: var(--x); transform: translateX(-50%); white-space: nowrap; }
+.tt-pace-ticks span:first-child { transform: none; }
+.tt-pace-ticks span:last-child { transform: translateX(-100%); }
+.chart-note b { color: var(--ha-ink); }
+
+/* ---------- comings and goings ---------- */
+.tt-habits { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 22px; margin: 0; }
+.tt-habits dt { font: 1rem/1.2 var(--special); color: var(--ha-quiet); }
+.tt-habits dd { margin: 2px 0 0; font: 700 clamp(1.4rem, 2vw, 1.8rem)/1.1 var(--serif); font-variant-numeric: lining-nums tabular-nums; }
+.tt-habits dd.tt-sub { font: .95rem/1.3 var(--sans); color: var(--ha-quiet); }
+.tt-aside { margin-top: 16px; }
+
+@media (max-width: 760px) {
+  .tt-top { grid-template-columns: 1fr; }
+  .tt-glass.big { max-width: 8.5rem; }
+  .tt-bands { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tt-habits { grid-template-columns: 1fr 1fr; }
+  .tt-strip-day { font-size: .9rem; }
+  .tt-pace-axis, .tt-pace-field { height: 180px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tt-band, .tt-dot { transition: none; }
+  .tt-band:not(:disabled):hover { transform: none; }
+  .tt-stream { display: none; }
+}

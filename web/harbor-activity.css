@@ -95,6 +95,20 @@ h1, h2, .dek { text-wrap: balance; }
 .chapter-cream .up { color: var(--deck-jade); }
 .chapter-cream .down { color: var(--deck-oxblood); }
 
+/* ---------- filter bar: under the dates, and stuck to the top of the screen while a filter is set ---------- */
+.filter-bar { position: sticky; top: 0; z-index: 20; background: var(--deck-night); border-bottom: 1px solid var(--ha-edge); box-shadow: 0 5px 20px var(--ha-shade); }
+.filter-inner { width: min(var(--content), calc(100% - 2 * var(--gutter))); margin-inline: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding-block: 12px; }
+.filter-label { font: 1.05rem/1.2 var(--special); color: var(--ha-brass-hi); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { display: inline-flex; align-items: center; gap: 10px; padding: .45rem .8rem; border: 1px solid var(--deck-brass); border-radius: var(--radius);
+  background: color-mix(in srgb, var(--deck-brass) 18%, transparent); color: var(--on-dark); font: 600 1rem/1.1 var(--serif); }
+.chip span { font-size: .85rem; color: var(--ha-brass-hi); }
+.chip:hover { background: color-mix(in srgb, var(--deck-brass) 32%, transparent); }
+.filter-hint { margin-left: auto; font: italic 1rem/1.3 var(--serif); color: var(--ha-soft); }
+.chip-clear { padding: .45rem .8rem; border: 1px solid var(--ha-edge); border-radius: var(--radius); background: transparent; color: var(--deck-ivory); font: 600 .98rem/1.1 var(--serif); }
+.chip-clear:hover { background: var(--ha-edge-soft); }
+.filter-note { margin: 0 0 12px; }
+
 /* ---------- chapters ---------- */
 .chapter { --ha-ink: var(--deck-ivory); --ha-quiet: var(--ha-soft); --ha-mark: var(--ha-good); --ha-track: color-mix(in srgb, var(--deck-leather) 55%, var(--deck-night));
   --ha-card: color-mix(in srgb, var(--deck-night) 80%, transparent); --ha-card-edge: var(--ha-edge); --ha-fade: to right;
@@ -147,6 +161,11 @@ h1, h2, .dek { text-wrap: balance; }
   background: var(--ha-mark); box-shadow: 0 0 0 2px var(--ha-card-solid, var(--deck-night)); }
 .plot-field button { position: relative; flex: 1; min-width: 0; padding: 0; border: 0; background: transparent; }
 .plot-field button:focus-visible { outline-offset: -2px; }
+/* Activity over time: a horizontal drag chooses dates, a vertical one still scrolls the page. */
+#timeline .plot-field { touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.plot-band { position: absolute; inset: 0 var(--to) 0 var(--from); border-inline: 2px solid var(--deck-brass);
+  background: color-mix(in srgb, var(--deck-brass) 16%, transparent); pointer-events: none; }
+.plot-field button.out { background: color-mix(in srgb, var(--ha-card) 72%, transparent); }
 /* Voyages drawn over each other: the latest is the heavy line, best and worst solid, typical ones dashed. */
 .chapter { --ha-line-1: var(--ha-brass-hi); --ha-line-2: var(--ha-good); --ha-line-3: var(--ha-bad); --ha-line-4: var(--ha-quiet);
   --ha-line-5: color-mix(in srgb, var(--deck-brass) 55%, var(--deck-leather)); }
@@ -194,6 +213,7 @@ h1, h2, .dek { text-wrap: balance; }
 .plot-voyages.has-focus .plot-line:not(.is-focus) { opacity: .15; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .chapter.in-view .plot-field svg { animation: draw 1.1s cubic-bezier(.2,.85,.3,1) both; }
+.chapter.in-view.settled .plot-field svg { animation: none; }
 .plot-spans { grid-column: 2; position: relative; height: calc(var(--lanes) * 9px + 6px); margin-top: 6px; }
 .plot-spans i { position: absolute; left: var(--from); right: var(--to); top: calc(var(--lane) * 9px); height: 5px; min-width: 5px; border-radius: 3px; background: var(--deck-brass); }
 .plot-spans i.stopped { background: var(--ha-bad); }
@@ -202,10 +222,24 @@ h1, h2, .dek { text-wrap: balance; }
 /* ---------- harbor clock ---------- */
 .heatmap { display: grid; grid-template-columns: max-content repeat(24, minmax(0, 1fr)); gap: 3px; align-items: center; margin-top: 8px; }
 .heat-day, .heat-hour { font-size: .9rem; color: var(--ha-quiet); white-space: nowrap; }
-.heat-day { grid-column: 1; padding-right: 6px; }
-.heat-cell { width: 100%; height: clamp(18px, 2vw, 28px); min-width: 0; padding: 0; border: 1px solid color-mix(in srgb, var(--deck-leather) 18%, transparent); border-radius: 3px; background: var(--heat); }
+/* Row 1 holds the hour labels over a thin strip of 24 column buttons; the corner keeps the day labels below it. */
+.heat-corner { grid-row: 1; grid-column: 1; }
+.heat-hour { grid-row: 1; align-self: start; z-index: 1; pointer-events: none; }
+.heat-col { grid-row: 1; align-self: stretch; position: relative; min-width: 0; min-height: 1.8rem; padding: 0; border: 0; background: transparent; }
+.heat-col::after { content: ''; position: absolute; inset: auto 1px 0; height: 3px; border-radius: 2px; background: var(--ha-edge-soft); }
+.heat-col:hover::after { background: var(--ha-quiet); }
+.heat-col[aria-pressed='true']::after { height: 5px; background: var(--deck-brass); }
+.heat-day { grid-column: 1; padding: 2px 6px 2px 0; border: 0; background: transparent; text-align: left; }
+.heat-day:hover { color: var(--ha-ink); }
+.heat-day[aria-pressed='true'] { color: var(--ha-ink); font-weight: 700; text-decoration: underline 2px var(--deck-brass); text-underline-offset: 4px; }
+.heat-cell { width: 100%; height: clamp(18px, 2vw, 28px); min-width: 0; padding: 0; border: 1px solid color-mix(in srgb, var(--deck-leather) 18%, transparent); border-radius: 3px; background: var(--heat);
+  transition: background-color .4s ease, filter .4s ease; }
 .chapter.in-view .heat-cell { animation: appear .5s ease-out var(--delay) both; }
 .heat-cell:hover, .heat-cell[aria-current='true'] { box-shadow: 0 0 0 2px var(--ha-ink); z-index: 1; }
+/* Filtered: the chosen square, row or column keeps its colour and the rest fade (filter, since the entry animation holds opacity). */
+.heatmap.filtered .heat-cell:not(.on) { filter: saturate(.3) opacity(.4); }
+.heat-cell[aria-pressed='true'] { box-shadow: 0 0 0 3px var(--deck-brass); z-index: 1; }
+.drill-inline { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--ha-card-edge); }
 .heat-legend { display: flex; align-items: center; gap: 8px; justify-content: end; margin-top: 12px; font-size: .9rem; color: var(--ha-quiet); }
 .heat-ramp { display: inline-block; width: 90px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--ha-heat-none), var(--deck-jade), var(--deck-brass)); }
 
@@ -236,6 +270,36 @@ tbody tr:last-child th, tbody tr:last-child td { border-bottom: 0; }
 .views figure b { position: absolute; right: 0; bottom: 0; left: 0; padding: 26px 10px 8px; text-align: right; font: 700 1.5rem/1 var(--serif); font-variant-numeric: lining-nums tabular-nums; color: var(--deck-ivory); background: linear-gradient(transparent, color-mix(in srgb, var(--deck-night) 88%, transparent)); }
 .views strong { display: block; font: 700 1.05rem/1.25 var(--serif); }
 .views small { display: block; margin-top: 2px; font-size: .92rem; color: var(--ha-quiet); }
+/* Most viewed: the favourite takes a double square at the head of the list, the rest fill in beside it. */
+.views { grid-auto-flow: dense; }
+.views li.podium { grid-column: span 2; grid-row: span 2; }
+.views li.podium figure { aspect-ratio: 3 / 4; border-width: 3px; border-color: var(--deck-brass); box-shadow: 0 8px 22px color-mix(in srgb, var(--deck-leather) 30%, transparent); }
+.views.square li.podium figure { aspect-ratio: 1 / 1; }
+.views li.podium figure i { top: 12px; left: 12px; min-width: 2.6rem; padding: .3rem .6rem; font-size: 1.3rem; color: var(--deck-night); background: linear-gradient(var(--ha-brass-hi), var(--deck-brass)); }
+.views li.podium figure b { padding: 40px 14px 12px; font-size: 2.6rem; }
+.views li.podium strong { font-size: 1.35rem; }
+.favourite { display: block; font: 1rem/1.2 var(--special); color: var(--gold); }
+.views video { transition: filter .2s ease; }
+.views li:hover video { filter: saturate(1.15); }
+/* Places climbed or lost against the period before: on the picture, beside the rank, in the deck's own tones. */
+.move { position: absolute; top: 8px; right: 8px; padding: .2rem .45rem; font: 700 .9rem/1.2 var(--serif); font-style: normal; white-space: nowrap;
+  background: color-mix(in srgb, var(--deck-night) 78%, transparent); border: 1px solid var(--ha-edge); border-radius: 4px; }
+.podium .move { top: 12px; right: 12px; font-size: 1.05rem; }
+.move-up { color: var(--ha-good); border-color: color-mix(in srgb, var(--deck-jade) 70%, transparent); }
+.move-down { color: var(--ha-bad); border-color: color-mix(in srgb, var(--deck-oxblood) 70%, transparent); }
+.move-new { color: var(--deck-night); background: linear-gradient(var(--ha-brass-hi), var(--deck-brass)); border-color: var(--deck-brass); font-family: var(--special); font-weight: 400; }
+/* What to rank: the kind and type toggles, then a face for each character, port or ship of the kind picked. */
+.media-tools .segmented { flex-wrap: wrap; }
+.faces { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.face { display: inline-flex; align-items: center; gap: 8px; padding: .3rem .8rem .3rem .3rem; border: 1px solid var(--ha-card-edge); border-radius: var(--radius);
+  background: transparent; color: var(--ha-ink); font: 600 .98rem/1.1 var(--serif); }
+.face:hover { background: var(--ha-edge-soft); }
+.face img, .face-blank { flex: none; width: 34px; height: 34px; border-radius: 50%; object-fit: cover; object-position: center 18%; box-shadow: 0 0 0 2px var(--deck-brass); }
+.face-blank { display: grid; place-items: center; background: var(--ha-track); color: var(--ha-quiet); font: 700 1rem/1 var(--serif); }
+.face small { font: 400 .85rem/1 var(--sans); color: var(--ha-quiet); }
+.face[aria-pressed='true'] { border-color: var(--deck-brass); background: linear-gradient(var(--ha-brass-hi), var(--deck-brass)); color: var(--deck-night); }
+.face[aria-pressed='true'] small { color: var(--deck-night); opacity: .75; }
+.faces .face-more { margin-top: 0; }
 .more, .back { margin-top: 12px; padding: .5rem .95rem; border: 1px solid var(--ha-card-edge); border-radius: var(--radius); background: transparent; color: var(--ha-ink); font: 600 .98rem/1.1 var(--serif); }
 .more:hover, .back:hover { background: var(--ha-edge-soft); }
 .back { margin-top: 0; }
@@ -251,6 +315,8 @@ button.bar-row .bar-name::after { content: ' ›'; color: var(--ha-quiet); }
 .bar-fill { display: block; height: 100%; width: var(--length); border-radius: 4px; background: var(--ha-mark); transform-origin: left; }
 .bars.warn .bar-fill { background: var(--ha-bad); }
 .chapter.in-view .bar-fill { animation: grow .7s cubic-bezier(.2,.85,.3,1) var(--delay) both; }
+/* Redrawn after a filter change: each bar slides from its old length to its new one. */
+.chapter.in-view.settled .bar-fill { animation: slide .4s cubic-bezier(.2,.85,.3,1) both; }
 .bar-row b { text-align: right; font-weight: 700; font-variant-numeric: lining-nums tabular-nums; }
 .bar-row small { text-align: right; font-size: .92rem; color: var(--ha-quiet); }
 .bar-row.unused, .bar-row.unused b { color: var(--ha-quiet); font-weight: 400; }
@@ -271,6 +337,7 @@ button.bar-row .bar-name::after { content: ' ›'; color: var(--ha-quiet); }
 
 .mfade { animation: appear .6s ease-out; }
 @keyframes grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes slide { from { width: var(--from); } to { width: var(--length); } }
 @keyframes draw { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 @keyframes appear { from { opacity: .25; } to { opacity: 1; } }
 @keyframes settle { from { scale: 1.04; opacity: .65; } to { scale: 1; opacity: 1; } }
@@ -295,6 +362,7 @@ button.bar-row .bar-name::after { content: ' ›'; color: var(--ha-quiet); }
   .spark { height: 30px; }
   .chapter { display: block; min-height: 110svh; --glide-reach: 50px; }
   .views-pair { grid-template-columns: 1fr; gap: 18px; }
+  .views li.podium { grid-column: 1 / -1; grid-row: auto; }
   .chapter-persona, .chapter-left .chapter-persona { position: relative; top: auto; width: 100%; height: clamp(230px, 66vw, 350px); margin-bottom: -44px; }
   .chapter-persona img, .chapter-persona video { mask-image: linear-gradient(#000 54%, transparent); }
   .chapter-persona figcaption, .chapter-left .chapter-persona figcaption { inset: 12px 14px auto auto; text-align: end; }
@@ -311,7 +379,7 @@ button.bar-row .bar-name::after { content: ' ›'; color: var(--ha-quiet); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; scroll-behavior: auto !important; }
   .chapter-copy { translate: none; opacity: 1; }
-  .voyage-card, .plot-line { transition: none; }
+  .voyage-card, .plot-line, .heat-cell { transition: none; }
   .voyage-card:hover, .voyage-card:focus-visible { transform: none; }
 }
 
@@ -327,4 +395,100 @@ button.bar-row .bar-name::after { content: ' ›'; color: var(--ha-quiet); }
 .sitting-voyage { grid-column: 1 / -1; margin: 0; font-size: .98rem; color: var(--ha-quiet); }
 @media (max-width: 760px) {
   .sittings li { grid-template-columns: 1fr; }
+}
+
+/* ---------- what gets used: Lau's counters, the mix by day, what comes next, the back drawer ---------- */
+/* One material per area, shared by its counters, its band in the mix and its stream in the flow. */
+.area-0 { --tone: var(--deck-brass); }
+.area-1 { --tone: var(--deck-jade); }
+.area-2 { --tone: var(--deck-storm); }
+.area-3 { --tone: var(--deck-oxblood); }
+.area-4 { --tone: var(--deck-leather); }
+.area-5 { --tone: color-mix(in srgb, var(--muted) 70%, var(--deck-ivory)); }
+.swatch[class*='area-'] { background: var(--tone); }
+
+/* The counting tray: the game's lacquer on the cream page, counters stacked on it. */
+.tray { list-style: none; margin: 0; padding: 22px 12px 14px; display: grid; grid-template-columns: repeat(auto-fit, minmax(6.8rem, 1fr)); gap: 14px 8px; align-items: start;
+  border: 1px solid var(--ha-edge); border-radius: var(--radius);
+  background: linear-gradient(color-mix(in srgb, var(--deck-lacquer) 88%, var(--deck-oxblood)), var(--deck-lacquer));
+  box-shadow: inset 0 2px 0 var(--ha-edge-soft), inset 0 -4px 0 var(--deck-night), 0 8px 20px color-mix(in srgb, var(--deck-leather) 30%, transparent); }
+.tray li { min-width: 0; }
+.stack { display: flex; flex-direction: column; align-items: center; gap: 5px; width: 100%; padding: 8px 4px 10px; text-align: center;
+  border: 1px solid transparent; border-radius: calc(var(--radius) - 2px); background: transparent; color: var(--on-dark); }
+button.stack:hover, button.stack:focus-visible { border-color: var(--ha-edge); background: color-mix(in srgb, var(--deck-brass) 10%, transparent); }
+button.stack:hover .pile i:last-child { translate: var(--tilt) -4px; }
+.pile { display: flex; flex-direction: column-reverse; align-items: center; height: 118px; width: 100%; }
+.pile i { display: block; flex: none; width: 58px; height: 13px; margin-top: -6px; border-radius: 50%; translate: var(--tilt) 0; transition: translate .2s ease;
+  background: radial-gradient(ellipse at 50% 30%, color-mix(in srgb, var(--tone) 50%, var(--deck-ivory)), var(--tone) 60%, color-mix(in srgb, var(--tone) 65%, var(--deck-night)));
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--tone) 50%, var(--deck-night)), 0 3px 5px var(--ha-shade); }
+.tray-actions .pile { height: 104px; }
+.tray-actions .pile i { width: 48px; height: 11px; margin-top: -5px; }
+/* Counters clatter onto the tray when the chapter scrolls in; after a filter change only new ones fall. */
+.chapter.in-view .pile i { animation: drop .7s cubic-bezier(.3,.6,.4,1) var(--delay) both; }
+.chapter.in-view.settled .pile i { animation: none; }
+.chapter.in-view.settled .pile i.fresh { animation: drop .55s cubic-bezier(.3,.6,.4,1) var(--fresh) both; }
+.area-icon { width: 26px; height: 26px; fill: none; stroke: color-mix(in srgb, var(--tone, var(--deck-brass)) 55%, var(--deck-ivory)); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.detail-head .area-icon { width: 24px; height: 24px; margin-right: 8px; vertical-align: -5px; stroke: var(--tone); }
+.stack-name { font: 1.05rem/1.15 var(--special); color: var(--ha-brass-hi); overflow-wrap: anywhere; }
+.stack-count { font: 700 1.75rem/1 var(--serif); color: var(--deck-ivory); font-variant-numeric: lining-nums tabular-nums; }
+.stack-note { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 6px; font-size: .9rem; color: var(--ha-soft); }
+.tray .up { color: var(--ha-good); }
+.tray .down { color: var(--ha-bad); }
+.friction { font-size: .86rem; color: var(--ha-bad); }
+.then { font: italic .88rem/1.25 var(--serif); color: var(--ha-soft); }
+
+.used-part { margin-top: 26px; padding-top: 16px; border-top: 1px solid var(--ha-card-edge); }
+.used-part h3, .drawer h3 { margin: 0 0 10px; font: 1.15rem/1.2 var(--special); color: var(--ha-quiet); }
+.flow-dek { margin: -4px 0 12px; }
+.readout .swatch { width: 11px; height: 11px; margin-right: 5px; }
+
+/* The mix, day by day: each day's actions as shares, one band per area. */
+.ribbon-field { position: relative; display: flex; height: 150px; border-radius: 6px; overflow: hidden; background: var(--ha-track); }
+.ribbon-field svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.ribbon-field button { position: relative; flex: 1; min-width: 0; padding: 0; border: 0; background: transparent; }
+.ribbon-field button:focus-visible { outline-offset: -2px; }
+.band { fill: var(--tone); stroke: var(--card); stroke-width: 1; vector-effect: non-scaling-stroke; transition: opacity .3s ease; }
+.ribbon.has-choice .band:not(.is-chosen) { opacity: .2; }
+.chapter.in-view .ribbon svg { animation: draw 1.4s cubic-bezier(.2,.85,.3,1) .3s both; }
+.chapter.in-view.settled .ribbon svg { animation: none; }
+
+/* What comes next: each area on the left pours into the areas captains went to next. */
+.flow { display: grid; grid-template-columns: 8rem minmax(0, 1fr) 8rem; gap: 10px; height: 270px; }
+.flow svg { width: 100%; height: 100%; overflow: visible; }
+.flow-side { position: relative; }
+.flow-side button, .flow-side span { position: absolute; top: var(--at); right: 0; translate: 0 -50%; white-space: nowrap; font: 1rem/1.1 var(--special); }
+.flow-to span { right: auto; left: 0; color: var(--ha-quiet); }
+.flow-side button { padding: .3rem .55rem; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--ha-ink); }
+.flow-side button:hover, .flow-side button[aria-current='true'] { border-color: var(--deck-brass); background: color-mix(in srgb, var(--deck-brass) 14%, transparent); }
+.flow + .readout { margin-top: 16px; }
+.stream { fill: var(--tone); opacity: .4; transition: opacity .25s ease; }
+.flow.has-focus .stream { opacity: .1; }
+.flow.has-focus .stream.is-focus { opacity: .72; }
+.node { fill: var(--tone); }
+.chapter.in-view .flow svg { animation: draw 1.3s cubic-bezier(.2,.85,.3,1) .2s both; }
+.chapter.in-view.settled .flow svg { animation: none; }
+
+/* The back drawer: actions nobody touched, as dusty counters, under a brass pull. */
+.drawer { position: relative; margin-top: 30px; padding: 18px 18px 18px; border: 1px solid var(--ha-card-edge); border-radius: var(--radius);
+  background: linear-gradient(color-mix(in srgb, var(--deck-leather) 26%, var(--card)), color-mix(in srgb, var(--deck-leather) 14%, var(--card)));
+  box-shadow: inset 0 10px 16px -10px color-mix(in srgb, var(--deck-leather) 70%, transparent); }
+.drawer::before { content: ''; position: absolute; top: -1px; left: 50%; width: 60px; height: 12px; translate: -50% 0; border: 2px solid var(--deck-brass); border-top: 0; border-radius: 0 0 12px 12px; }
+.dusty { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 12px 22px; }
+.dusty li { display: flex; align-items: center; gap: 8px; }
+.dusty i { width: 30px; height: 9px; border-radius: 50%; background: color-mix(in srgb, var(--muted) 40%, var(--card)); box-shadow: 0 1px 0 color-mix(in srgb, var(--muted) 60%, transparent); }
+.dusty span { font-weight: 600; color: var(--ha-ink); }
+.dusty small { font-size: .85rem; color: var(--ha-quiet); }
+
+@keyframes drop {
+  0% { transform: translateY(-170px); opacity: 0; }
+  55% { transform: translateY(3px); opacity: 1; }
+  72% { transform: translateY(-8px); }
+  86% { transform: translateY(1px); }
+  100% { transform: none; }
+}
+@media (max-width: 760px) {
+  .tray { grid-template-columns: repeat(3, minmax(0, 1fr)); padding-inline: 6px; }
+  .pile i { width: 46px; }
+  .flow { grid-template-columns: 5.6rem minmax(0, 1fr) 5.6rem; height: 230px; }
+  .flow-side button, .flow-side span { font-size: .88rem; }
 }

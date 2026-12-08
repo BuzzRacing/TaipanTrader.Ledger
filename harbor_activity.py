@@ -10,6 +10,7 @@ import time
 
 import cast
 import harbor_activity_text
+import harbor_voices
 import journal
 import media
 import picture_use
@@ -31,7 +32,8 @@ IDLE_MS = 5 * 60 * 1000
 SESSION_BANDS_MS = (5 * 60 * 1000, 15 * 60 * 1000, 30 * 60 * 1000)
 TOTAL_FIELDS = ("a", "s", "t", "shown", "heard", "r")
 ARRAY_FIELDS = ("h", "c", "d")
-COUNTER_FIELDS = ("gaps", "at", "rt")
+COUNTER_FIELDS = ("gaps", "at", "rt", "nx")
+HOUR_TOTALS = ("a", "r", "t", "shown", "heard")
 VOYAGE_MIN_ACTIONS = 20
 VOYAGE_MIN_ACTIVE_S = 300
 _lock = threading.Lock()
@@ -39,8 +41,19 @@ _lock = threading.Lock()
 
 def _day():
     return {"a": 0, "s": 0, "t": 0, "shown": 0, "heard": 0, "r": 0, "h": [0] * 24,
-            "c": [0] * len(CATEGORIES), "d": [0] * 4, "gaps": Counter(), "at": Counter(), "rt": Counter(),
-            "sl": [], "ss": [], "sp": {}, "mv": {}}
+            "c": [0] * len(CATEGORIES), "d": [0] * 4, "gaps": Counter(), "at": Counter(), "rt": Counter(), "nx": Counter(),
+            "sl": [], "ss": [], "sp": {}, "ln": {}, "mv": {}, "hx": defaultdict(_hour)}
+
+
+def _hour():
+    return {"a": 0, "r": 0, "t": 0, "c": [0] * len(CATEGORIES), "at": Counter(), "rt": Counter(), "nx": Counter(),
+            "shown": 0, "heard": 0, "sp": {}, "mv": {}}
+
+
+def _hour_row(bucket):
+    """One hour as sent to the page: t in seconds, and keys with nothing in them left out."""
+    row = dict(bucket, t=round(bucket["t"] / 1000))
+    return {key: value for key, value in row.items() if (any(value) if isinstance(value, list) else value)}
 
 
 def _local_time(stamp):
@@ -65,6 +78,18 @@ def _session(days, first, last, count, gid):
                       "m": months, "g": gid})
 
 
+def _add_time(days, start, end):
+    """Active time from start to end (ms), split at every hour boundary it crosses, midnight among them."""
+    while start < end:
+        local = datetime.fromtimestamp(start / 1000)
+        edge = round((local.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)).timestamp() * 1000)
+        part = min(end, edge) - start
+        day = days[local.date()]
+        day["t"] += part
+        day["hx"][local.hour]["t"] += part
+        start += part
+
+
 def _seat_activity(days, actions, gid):
     actions.sort(key=lambda action: action[0])
     first = last = actions[0]
@@ -76,15 +101,8 @@ def _seat_activity(days, actions, gid):
             first = current
             count = 0
         else:
-            previous_day, next_day = last[1].date(), current[1].date()
-            days[previous_day]["gaps"][round(gap / 1000)] += 1
-            if previous_day == next_day:
-                days[previous_day]["t"] += gap
-            else:
-                midnight = datetime.combine(next_day, datetime.min.time())
-                day_break = round(midnight.timestamp() * 1000)
-                days[previous_day]["t"] += day_break - last[0]
-                days[next_day]["t"] += current[0] - day_break
+            days[last[1].date()]["gaps"][round(gap / 1000)] += 1
+            _add_time(days, last[0], current[0])
         last = current
         count += 1
     _session(days, first, last, count, gid)
@@ -131,6 +149,7 @@ def _curve(snapshots, moves):
 @lru_cache(maxsize=96)
 def _journal_days(gid, _path, _revision):
     days, seats = defaultdict(_day), defaultdict(list)
+    last = {}
     months, finished = 0, False
     story, snapshots, moves, final = Counter(), {}, [], None
     for row in journal._iter(gid):
@@ -158,18 +177,33 @@ def _journal_days(gid, _path, _revision):
         if local is None:
             continue
         day = days[local.date()]
+        hour = day["hx"][local.hour]
+        kind = str(row.get("type") or "unknown")
         if accepted:
+            area = ACTION_CATEGORY.get(row.get("type"), len(CATEGORIES) - 1)
             day["a"] += 1
+            hour["a"] += 1
             day["h"][local.hour] += 1
-            day["c"][ACTION_CATEGORY.get(row.get("type"), len(CATEGORIES) - 1)] += 1
-            day["at"][str(row.get("type") or "unknown")] += 1
+            day["c"][area] += 1
+            hour["c"][area] += 1
+            day["at"][kind] += 1
+            hour["at"][kind] += 1
+            # What a captain did next, within one sitting: "buy>sail", filed under the later move.
+            before = last.get(pid)
+            if before is not None and 0 <= stamp - before[0] < IDLE_MS:
+                pair = "{}>{}".format(before[1], kind)
+                day["nx"][pair] += 1
+                hour["nx"][pair] += 1
+            last[pid] = (stamp, kind)
             seats[pid].append((stamp, local, turn if isinstance(turn, int) and not isinstance(turn, bool) else None))
             if not closed:
                 moves.append(stamp)
         else:
             story["refused"] += 1
             day["r"] += 1
-            day["rt"][str(row.get("type") or "unknown")] += 1
+            hour["r"] += 1
+            day["rt"][kind] += 1
+            hour["rt"][kind] += 1
     for actions in seats.values():
         _seat_activity(days, actions, gid)
     if not seats:
@@ -182,7 +216,16 @@ def _journal_days(gid, _path, _revision):
     last = final or (snapshots[max(snapshots)][1] if snapshots else None)
     voyage.update(worth=last[0] if last else None, rank=last[2] if last else "", refused=story["refused"],
                   curve=_curve(snapshots, moves), **{figure: story[figure] for figure in STORY.values()})
+    voyage["spark"] = _spark(voyage["curve"]["w"])
     return dict(days), voyage
+
+
+def _spark(values, points=24):
+    """At most `points` of a voyage's net worth, evenly spaced and always ending on the last: the small line
+    every voyage keeps after the compared ones alone keep their whole curve."""
+    if len(values) <= points:
+        return list(values)
+    return [values[round(index * (len(values) - 1) / (points - 1))] for index in range(points)]
 
 
 def _pick_compared(voyages):
@@ -223,6 +266,20 @@ def _merge(total, part, voyage_key):
     for key in COUNTER_FIELDS:
         total[key].update(part[key])
     total["sl"].extend(part["sl"])
+    for hour, bucket in part["hx"].items():
+        into = total["hx"][hour]
+        for key in HOUR_TOTALS:
+            into[key] += bucket[key]
+        into["c"] = [left + right for left, right in zip(into["c"], bucket["c"])]
+        into["at"].update(bucket["at"])
+        into["rt"].update(bucket["rt"])
+        into["nx"].update(bucket["nx"])
+        for who, (shown, heard) in bucket["sp"].items():
+            pair = into["sp"].setdefault(who, [0, 0])
+            pair[0] += shown
+            pair[1] += heard
+        for item, count in bucket["mv"].items():
+            into["mv"][item] = into["mv"].get(item, 0) + count
 
 
 def _speaker(cfg, key):
@@ -236,22 +293,36 @@ def _speaker(cfg, key):
 
 def _say(family):
     wording = strings.FAMILY if family else strings.EN
-    return {chapter: {mood: wording["ha.say.{}.{}".format(chapter, mood)] for mood in ("busy", "quiet", "none")}
+    return {chapter: {mood: wording["ha.say.{}.{}".format(chapter, mood)]
+                      for mood in ("busy", "quiet", "none") + harbor_activity_text.MOODS.get(chapter, ())}
             for chapter in harbor_activity_text.HOSTS}
+
+
+def _pins(family):
+    """The tide host's line for each story pin on the Activity over time chart, by kind."""
+    wording = strings.FAMILY if family else strings.EN
+    return {kind: wording["ha.pin." + kind] for kind in harbor_activity_text.PINS}
+
+
+def _say_lead(family):
+    """Lau's line for What gets used when one area leads, by area name."""
+    wording = strings.FAMILY if family else strings.EN
+    return {area: wording["ha.say.used.lead.{}".format(area.lower())] for area in CATEGORIES}
 
 
 # Left out of Most viewed: icons, page backgrounds and working sheets are not the game's pictures, and a captain's
 # own portrait and house crest are filed under their ids, which never leave the server from here.
 NOT_COUNTED = ("brand", "reference", "other", "captain", "house")
+HOURS = {str(hour) for hour in range(24)}
 
 
 def _views(cfg, family, hidden_from):
     """Pictures and clips fetched from the server (picture_use.py), by Media Library item: what each one is,
-    its count on record, its counts by day, and when the counting and the daily counting began. Files outside
-    the library, page furniture and captains' own portraits are left out, and NSFW items too when the table or
-    the asking screen is family-friendly."""
+    its count on record, its counts by day and by hour, and when the counting, the daily and the hourly counting
+    began. Files outside the library, page furniture and captains' own portraits are left out, and NSFW items too
+    when the table or the asking screen is family-friendly."""
     if cfg is None:
-        return {}, {}, {}, None, None
+        return {}, {}, {}, None, None, {}, None
     # hidden_from: the day a multiplayer voyage still in progress began. What its screens fetched would show where
     # its captains are, so those days come off every count until it closes.
     counted = picture_use.daily()
@@ -283,10 +354,43 @@ def _views(cfg, family, hidden_from):
                 total[item] -= count
         elif seen:
             by_day[day] = seen
+    by_hour = {}
+    for stamp, hours in counted["hours"].items():
+        try:
+            day = date.fromisoformat(stamp)
+        except ValueError:
+            continue
+        if hidden_from is not None and day >= hidden_from:
+            continue
+        for hour, fetched in hours.items():
+            if hour not in HOURS:
+                continue
+            seen = {known[url]["id"]: count for url, count in fetched.items() if url in known and known[url]["id"] in library}
+            if seen:
+                by_hour.setdefault(day, {})[hour] = seen
     for item in [item for item, count in total.items() if count <= 0]:
         del total[item], library[item]
     since = date.fromtimestamp(counted["since"]) if counted["since"] else None
-    return library, total, by_day, since, min(by_day, default=None)
+    return library, total, by_day, since, min(by_day, default=None), by_hour, min(by_hour, default=None)
+
+
+def _media_names(cfg, library):
+    """Proper names for the characters and ports in Most viewed, by kind: a service called "lender" is not the
+    lender herself."""
+    names = {"persona": {}, "port": {}}
+    if cfg is None:
+        return names
+    for it in library.values():
+        subject = it["subject"]
+        if it["kind"] == "persona" and subject not in names["persona"]:
+            name = (cast.character(cfg, subject) or {}).get("name")
+            if name:
+                names["persona"][subject] = name
+        elif it["kind"] == "port" and subject not in names["port"]:
+            name = (cfg.get("ports", {}).get(subject) or {}).get("name")
+            if name:
+                names["port"][subject] = name
+    return names
 
 
 def _first_day(gid):
@@ -338,14 +442,19 @@ def _collect(current_game, private_game, cfg, family):
         local = _local_time(stamp)
         if local is not None:
             day = local.date()
+            hour = days[day]["hx"][local.hour]
             days[day]["heard" if heard else "shown"] += 1
+            hour["heard" if heard else "shown"] += 1
             who = _speaker(cfg, key)
             days[day]["sp"].setdefault(who, [0, 0])[heard] += 1
+            hour["sp"].setdefault(who, [0, 0])[heard] += 1
+            if who:
+                days[day]["ln"].setdefault(key, [0, 0])[heard] += 1
             if who and who not in names:
                 names[who] = (cast.character(cfg, who) or {}).get("name") or who
             voice_since = day if voice_since is None else min(day, voice_since)
 
-    library, viewed, by_day, media_since, media_daily = _views(cfg, family, hidden_from)
+    library, viewed, by_day, media_since, media_daily, by_hour, media_hourly = _views(cfg, family, hidden_from)
 
     voyages.sort(key=lambda voyage: (voyage["end"], voyage["start"]), reverse=True)
     _pick_compared(voyages)
@@ -357,17 +466,23 @@ def _collect(current_game, private_game, cfg, family):
         for offset in range((last - first).days + 1):
             day = first + timedelta(days=offset)
             row = days[day]
-            rows.append(dict(row, date=day.isoformat(), t=round(row["t"] / 1000), mv=by_day.get(day, {})))
+            for hour, seen in by_hour.get(day, {}).items():
+                row["hx"][int(hour)]["mv"] = seen
+            rows.append(dict(row, date=day.isoformat(), t=round(row["t"] / 1000), mv=by_day.get(day, {}),
+                             hx={str(hour): _hour_row(bucket) for hour, bucket in sorted(row["hx"].items())}))
     return {"ok": True, "days": rows, "categories": list(CATEGORIES),
             "actionAreas": {name: list(actions) for name, actions in CATEGORIES.items()},
             "journalCount": journals, "games": games, "castNames": names,
-            "say": _say(family), "hosts": dict(harbor_activity_text.HOSTS),
+            "say": _say(family), "sayLead": _say_lead(family), "pins": _pins(family), "hosts": dict(harbor_activity_text.HOSTS),
             "voyages": voyages,
             "trials": trials,
-            "media": library, "mediaAll": viewed,
+            "media": library, "mediaAll": viewed, "mediaNames": _media_names(cfg, library),
             "mediaSince": media_since.isoformat() if media_since is not None else None,
             "mediaDailySince": media_daily.isoformat() if media_daily is not None else None,
+            "mediaHourlySince": media_hourly.isoformat() if media_hourly is not None else None,
             "voiceSince": voice_since.isoformat() if voice_since is not None else None,
+            "lines": harbor_voices.lines(cfg, {key for row in rows for key in row["ln"]}, family),
+            "voiceNotes": harbor_voices.notes(family),
             "privateGame": bool(private_game)}
 
 

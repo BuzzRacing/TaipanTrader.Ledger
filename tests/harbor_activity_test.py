@@ -32,7 +32,7 @@ def _journal(folder, gid, rows):
 def _setup(monkeypatch, folder, voices=()):
     monkeypatch.setattr(journal, "GAMES", str(folder))
     monkeypatch.setattr(usage, "history", lambda: voices)
-    monkeypatch.setattr(picture_use, "daily", lambda: {"since": None, "files": {}, "days": {}})
+    monkeypatch.setattr(picture_use, "daily", lambda: {"since": None, "files": {}, "days": {}, "hours": {}})
 
 
 def test_actions_sessions_and_midnight(monkeypatch, tmp_path):
@@ -79,6 +79,39 @@ def test_action_types_refusals_and_session_lengths(monkeypatch, tmp_path):
     json.dumps(report)
 
 
+def test_hour_buckets(monkeypatch, tmp_path):
+    noon = _noon()
+    stamp = int((noon + timedelta(seconds=5)).timestamp())
+    _setup(monkeypatch, tmp_path, voices=[[stamp, "k.one", 0, "g1", "", "", ""], [stamp, "k.one", 1, "g1", "", "", ""]])
+    _journal(tmp_path, "gHours", [
+        _event(noon), _event(noon + timedelta(seconds=10), action="bank"),
+        _event(noon + timedelta(seconds=12), do="", cat="rejected", a={"type": "buy"}),
+        _event(noon + timedelta(hours=2)),
+    ])
+    day = harbor_activity.report(None)["days"][-1]
+    assert set(day["hx"]) == {"12", "14"}
+    assert day["hx"]["12"]["a"] == 2 and day["hx"]["12"]["r"] == 1
+    assert day["hx"]["12"]["at"] == {"buy": 1, "bank": 1} and day["hx"]["12"]["rt"] == {"buy": 1}
+    assert day["hx"]["12"]["t"] == 10
+    assert (day["hx"]["12"]["shown"], day["hx"]["12"]["heard"]) == (1, 1)
+    assert sum(b["a"] for b in day["hx"].values()) == day["a"]
+    json.dumps(day)
+
+
+def test_active_time_splits_at_the_hour_and_midnight(monkeypatch, tmp_path):
+    _setup(monkeypatch, tmp_path)
+    today = datetime.combine(date.today(), datetime.min.time())
+    _journal(tmp_path, "gEdge", [_event(today - timedelta(seconds=40)), _event(today + timedelta(seconds=20)),
+                                 _event(today + timedelta(minutes=59, seconds=50)),   # idle gap: not counted
+                                 _event(today + timedelta(hours=1, seconds=30))])
+    yesterday, current = harbor_activity.report(None)["days"]
+    assert yesterday["hx"]["23"]["t"] == 40                       # 60 s gap across midnight: 40 s / 20 s
+    assert current["hx"]["0"]["t"] == 20 + 10                     # 40 s gap across 01:00: 10 s / 30 s
+    assert current["hx"]["1"]["t"] == 30
+    for day in (yesterday, current):
+        assert sum(b.get("t", 0) for b in day["hx"].values()) == day["t"]
+
+
 def _voyage(start, seats=("p1",), turns=6, count=25):
     return [_event(start + timedelta(seconds=25 * n), pid=seats[n % len(seats)], turn=1 + n * turns // count)
             for n in range(count)]
@@ -99,7 +132,7 @@ def test_voyage_rows_trials_and_the_game_in_progress(monkeypatch, tmp_path):
     assert report["trials"] == 1
     today = date.today().isoformat()
     keys = {"id", "start", "end", "active", "actions", "months", "seats", "finished", "years", "worth", "rank", "refused",
-            "fights", "won", "lost", "storms", "caught", "promotions", "legends"}
+            "fights", "won", "lost", "storms", "caught", "promotions", "legends", "spark"}
     assert all(set(v) == keys and v["start"] == today
                for v in report["voyages"])
     assert sorted(v["actions"] for v in report["voyages"]) == [25, 26]
@@ -207,7 +240,7 @@ def test_host_lines_follow_the_family_switch(monkeypatch, tmp_path):
     family = harbor_activity.report(None, cfg=engine.CFG, family=True)
     assert set(house["say"]) == set(house["hosts"]) == chapters
     for chapter in chapters:
-        assert set(house["say"][chapter]) == {"busy", "quiet", "none"}
+        assert set(house["say"][chapter]) == {"busy", "quiet", "none"} | set(harbor_activity_text.MOODS.get(chapter, ()))
         assert house["hosts"][chapter] in engine.CFG["characters"]
         for mood, line in house["say"][chapter].items():
             key = "ha.say.{}.{}".format(chapter, mood)
@@ -242,13 +275,19 @@ def test_most_viewed_pictures_by_day_and_family(monkeypatch, tmp_path):
                   "/media/house/h_000001/crest.webp": 70},
         "days": {today: {"/media/a.webp": 3, "/media/b.webp": 1, "/media/c.mp4": 2, "/assets/not-in-library.webp": 7,
                          "/assets/favicon.png": 90},
-                 "not-a-date": {"/media/a.webp": 5}}})
+                 "not-a-date": {"/media/a.webp": 5}},
+        "hours": {}})
     house = harbor_activity.report(None, cfg=engine.CFG)
     assert house["media"] == {
         "m1": {"u": "/media/a.webp", "t": "image", "title": "Macao", "kind": "port", "subject": "macao"},
         "m2": {"u": "/media/b.webp", "t": "image", "title": "", "kind": "persona", "subject": "crier"},
         "m3": {"u": "/media/c.mp4", "t": "video", "title": "Tilly", "kind": "persona", "subject": "crier", "po": "/media/a.webp"}}
     assert house["mediaAll"] == {"m1": 9, "m2": 4, "m3": 2}
+    # Macao is not a port of the game, so it keeps its key; the crier is named.
+    assert house["mediaNames"] == {"persona": {"crier": harbor_activity.cast.character(engine.CFG, "crier")["name"]}, "port": {}}
+    assert harbor_activity._media_names(engine.CFG, {"x": {"kind": "port", "subject": "hongkong"},
+                                                     "y": {"kind": "service", "subject": "lender"}}) == {
+        "persona": {}, "port": {"hongkong": engine.CFG["ports"]["hongkong"]["name"]}}
     assert house["days"][-1]["mv"] == {"m1": 3, "m2": 1, "m3": 2}
     assert house["mediaSince"] == date.fromtimestamp(1764288000).isoformat() and house["mediaDailySince"] == today
     assert "c_000001" not in json.dumps(house) and "h_000001" not in json.dumps(house)
@@ -268,7 +307,8 @@ def test_pictures_of_a_live_multiplayer_game_stay_out_and_make_no_days(monkeypat
     monkeypatch.setattr(media, "family", lambda cfg: False)
     monkeypatch.setattr(picture_use, "daily", lambda: {
         "since": 1764288000, "files": {"/media/a.webp": 9},
-        "days": {yesterday.isoformat(): {"/media/a.webp": 2}, today.isoformat(): {"/media/a.webp": 3}}})
+        "days": {yesterday.isoformat(): {"/media/a.webp": 2}, today.isoformat(): {"/media/a.webp": 3}},
+        "hours": {yesterday.isoformat(): {"9": {"/media/a.webp": 2}}, today.isoformat(): {"9": {"/media/a.webp": 3}}}})
     _journal(tmp_path, "gPrivate", [_event(noon), _event(noon + timedelta(seconds=5), pid="p2")])
     alone = harbor_activity.report("gPrivate", "gPrivate", cfg=engine.CFG)
     assert alone["days"] == [] and alone["mediaAll"] == {"m1": 6}
@@ -276,9 +316,39 @@ def test_pictures_of_a_live_multiplayer_game_stay_out_and_make_no_days(monkeypat
     harbor_activity._cached_report.cache_clear()
     masked = harbor_activity.report("gPrivate", "gPrivate", cfg=engine.CFG)
     assert [day["mv"] for day in masked["days"]] == [{}, {"m1": 2}, {}]
-    assert masked["mediaAll"] == {"m1": 6}
+    assert [day["hx"].get("9", {}).get("mv") for day in masked["days"]] == [None, {"m1": 2}, None]
+    assert masked["mediaAll"] == {"m1": 6} and masked["mediaHourlySince"] == yesterday.isoformat()
     public = harbor_activity.report("gPrivate", cfg=engine.CFG)
     assert public["days"][-1]["mv"] == {"m1": 3} and public["mediaAll"] == {"m1": 9}
+    assert public["days"][-1]["hx"]["9"]["mv"] == {"m1": 3}
+
+
+def test_picture_views_by_hour(monkeypatch, tmp_path):
+    _setup(monkeypatch, tmp_path)
+    today = date.today().isoformat()
+    _journal(tmp_path, "gPlayed", [_event(_noon())])
+    items = [
+        {"id": "m1", "url": "/media/a.webp", "type": "image", "kind": "port", "subject": "macao", "title": "", "nsfw": False},
+        {"id": "m2", "url": "/media/b.webp", "type": "image", "kind": "persona", "subject": "crier", "title": "", "nsfw": True},
+        {"id": "m5", "url": "/assets/favicon.png", "type": "image", "kind": "brand", "subject": "favicon", "title": "", "nsfw": False},
+    ]
+    monkeypatch.setattr(media, "load", lambda cfg=None: {"items": items})
+    monkeypatch.setattr(media, "family", lambda cfg: False)
+    monkeypatch.setattr(picture_use, "daily", lambda: {
+        "since": 1764288000, "files": {"/media/a.webp": 9, "/media/b.webp": 4, "/assets/favicon.png": 80},
+        "days": {today: {"/media/a.webp": 4, "/media/b.webp": 1, "/assets/favicon.png": 80}},
+        "hours": {today: {"12": {"/media/a.webp": 3, "/media/b.webp": 1, "/assets/favicon.png": 70, "/elsewhere.webp": 2},
+                          "15": {"/media/a.webp": 1}, "24": {"/media/a.webp": 5}, "x": {"/media/a.webp": 5}},
+                  "not-a-date": {"12": {"/media/a.webp": 5}}}})
+    house = harbor_activity.report(None, cfg=engine.CFG)
+    day = house["days"][-1]
+    assert day["hx"]["12"]["mv"] == {"m1": 3, "m2": 1} and day["hx"]["12"]["a"] == 1
+    assert day["hx"]["15"] == {"mv": {"m1": 1}} and set(day["hx"]) == {"12", "15"}
+    assert house["mediaHourlySince"] == today
+    family = harbor_activity.report(None, cfg=engine.CFG, family=True)
+    assert family["days"][-1]["hx"]["12"]["mv"] == {"m1": 3}
+    bare = harbor_activity.report(None)
+    assert "mv" not in bare["days"][-1]["hx"]["12"] and bare["mediaHourlySince"] is None
 
 
 def test_live_multiplayer_actions_and_voices_are_omitted(monkeypatch, tmp_path):
@@ -356,3 +426,32 @@ def test_compared_voyages_are_latest_best_worst_and_typical():
     assert picks[10] is None                        # stopped early: not ranked beside finished voyages
     assert sorted(worth for worth, pick in picks.items() if pick == ["typical"]) == [100, 200, 250]
     assert "curve" not in voyages[-1] and "curve" not in voyages[3]
+
+
+def test_next_moves_pair_up_within_a_sitting(monkeypatch, tmp_path):
+    _setup(monkeypatch, tmp_path)
+    noon = _noon()
+    _journal(tmp_path, "gNext", [
+        _event(noon), _event(noon + timedelta(seconds=10), action="sell"),
+        _event(noon + timedelta(seconds=12), pid="p2", action="bank"),
+        _event(noon + timedelta(seconds=14), action="sell", do="", cat="rejected", a={"type": "sail"}),
+        _event(noon + timedelta(seconds=20), action="sail"),
+        _event(noon + timedelta(seconds=20 + 301), action="buy"),
+        _event(noon + timedelta(hours=1, seconds=5), action="buy"),
+    ])
+    day = harbor_activity.report(None)["days"][-1]
+    assert day["nx"] == {"buy>sell": 1, "sell>sail": 1}
+    assert day["hx"]["12"]["nx"] == {"buy>sell": 1, "sell>sail": 1}
+    assert "nx" not in day["hx"]["13"]
+    json.dumps(day)
+
+
+def test_lau_has_a_line_for_each_area_in_the_lead(monkeypatch, tmp_path):
+    _setup(monkeypatch, tmp_path)
+    house = harbor_activity.report(None, cfg=engine.CFG)
+    family = harbor_activity.report(None, cfg=engine.CFG, family=True)
+    assert set(house["sayLead"]) == set(harbor_activity.CATEGORIES)
+    for area, line in house["sayLead"].items():
+        key = "ha.say.used.lead.{}".format(area.lower())
+        assert line == strings.EN[key] and not any(c.isdigit() for c in line), key
+        assert family["sayLead"][area] == strings.FAMILY[key] != line, key

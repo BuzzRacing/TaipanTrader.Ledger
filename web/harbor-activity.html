@@ -7,10 +7,16 @@
   <title>Harbor Activity · Crimson Ledger</title>
   <link rel="icon" href="/assets/branding/crimson-ledger-icon-v01.png">
   <link rel="stylesheet" href="/fonts.css">
-  <link rel="stylesheet" href="/harbor-activity.css?v=20261208company2">
+  <link rel="stylesheet" href="/harbor-activity.css?v=20261208counters">
+  <link rel="stylesheet" href="/harbor-tide.css?v=20261208tide">
+  <link rel="stylesheet" href="/harbor-voices.css?v=20261208voices">
+  <link rel="stylesheet" href="/table-time.css?v=20261208tabletime">
   <link rel="stylesheet" href="/theme.css">
   <script defer src="/media.js?v=20261129mayors"></script>
-  <script defer src="/harbor-activity.js?v=20261208herofilm"></script>
+  <script defer src="/harbor-voices.js?v=20261208voices"></script>
+  <script defer src="/table-time.js?v=20261208tabletime"></script>
+  <script defer src="/harbor-tide.js?v=20261208tide"></script>
+  <script defer src="/harbor-activity.js?v=20261208tide"></script>
 </head>
 <body>
   <header class="mast">
@@ -60,6 +66,15 @@
     </section>
     </div>
 
+    <div class="filter-bar" id="filter-bar" role="region" aria-label="Filters" hidden>
+      <div class="filter-inner">
+        <span class="filter-label">Showing only</span>
+        <div class="chips" id="filter-chips" aria-live="polite"></div>
+        <span class="filter-hint">Change these from the Harbor Clock, the timeline or What gets used</span>
+        <button type="button" class="chip-clear" id="filter-clear">Clear all</button>
+      </div>
+    </div>
+
     <section class="chapter tide" id="daily" aria-labelledby="daily-title" data-ready hidden>
       <figure class="chapter-persona" data-host="tide">
         <img src="/assets/harbor-activity/activity-li-yue.webp" alt="Admiral Li Yue marks harbor activity with tiny ship tallies" loading="lazy">
@@ -75,11 +90,19 @@
               <button type="button" aria-pressed="true" data-metric="t">Time</button>
               <button type="button" aria-pressed="false" data-metric="a">Actions</button>
               <button type="button" aria-pressed="false" data-metric="s">Sittings</button>
+              <button type="button" aria-pressed="false" data-metric="c">By area</button>
+            </div>
+            <div class="tide-tools">
+              <button type="button" class="more tide-replay" id="tide-replay" aria-pressed="false">Replay</button>
+              <div class="segmented" id="tide-view" role="group" aria-label="Lay the days out">
+                <button type="button" aria-pressed="true" data-view="days">Days</button>
+                <button type="button" aria-pressed="false" data-view="week">Week</button>
+              </div>
             </div>
           </div>
           <div id="timeline"></div>
           <div class="drill" id="daily-drill" hidden></div>
-          <p class="chart-note" id="daily-hint">Choose a day to see each sitting in it.</p>
+          <p class="chart-note" id="daily-hint">Choose a day, or drag across several, to show only those dates across the page. Shift-click extends the dates.</p>
         </div>
       </div></div>
     </section>
@@ -96,7 +119,7 @@
           <div class="readout" id="heat-readout" aria-live="polite"></div>
           <div class="heatmap" id="heatmap" aria-label="Actions by weekday and hour"></div>
           <div class="heat-legend" id="heat-legend"><span>Quiet</span><span class="heat-ramp" aria-hidden="true"></span><span>Busy</span></div>
-          <p class="chart-note" id="clock-hint">Choose an hour to see each sitting at the table then.</p>
+          <p class="chart-note" id="clock-hint">Choose a square, a day or an hour to show only those hours across the page.</p>
           <div class="drill" id="clock-drill" hidden></div>
         </div>
       </div></div>
