@@ -405,7 +405,8 @@ def test_routes_keep_tally_links_and_feed(monkeypatch):
     handler.path = "/api/stats?scope=career"
     assert handler._get() == {"scope": ["career"]}
     handler.path = "/api/harbor-activity"
-    assert handler._get()[0:2] == (200, {"ok": True})
+    code, feed, _options = handler._get()
+    assert code == 200 and feed["ok"] is True and set(feed["clockSay"]) == {"small", "dawn", "morning", "afternoon", "evening", "late", "weekday", "weekend"}
     assert calls[-1] == ("gCurrent", "gCurrent")
     assert options[-1] == {"cfg": engine.CFG, "family": False}
     handler.path = "/api/harbor-activity?family=1"

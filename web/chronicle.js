@@ -2,6 +2,7 @@
 
    /chronicle?house=<seat id>      the game just ended (GET /api/chronicle, chronicle.py)
    /chronicle?game=<game id>       any finished game, for a signed-in admin
+   /chronicle?voyage=<key>         a finished voyage opened from the Harbor Clock on /stats (harbor_clock.py)
 
    A chapter with nothing to tell is left out. A chapter's persona slot names one persona and one chronicle-* tag
    (SLOTS): only that persona's pictures and clips carrying the tag in the Media Library are shown, a different
@@ -637,7 +638,9 @@
       document.title = t("chron.title") + " · " + brandName(D.brand);
       root.innerHTML = `<p class="loading">${te("chron.loading")}</p>`;
       const game = params.get("game");
-      const r = await fetch(game ? "/api/admin/chronicle?game=" + encodeURIComponent(game) : "/api/chronicle");
+      const voyage = params.get("voyage");
+      const r = await fetch(game ? "/api/admin/chronicle?game=" + encodeURIComponent(game)
+        : voyage ? "/api/chronicle?voyage=" + encodeURIComponent(voyage) : "/api/chronicle");
       const data = await r.json();
       if (!data.ok || !data.houses || !data.houses.length) return message("chron.none");
       book = data;

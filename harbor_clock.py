@@ -101,7 +101,9 @@ def card(key, current_game, private_game=None, cfg=None, family=False):
 def chronicle_book(key, current_game, private_game=None):
     """The Voyage Chronicle of the voyage a key names, for /chronicle?voyage=<key>; None when it has none."""
     gid = game_for(key, current_game, private_game)
-    return chronicle.book(gid) if gid else None
+    book = chronicle.book(gid) if gid else None
+    # The page only seeds its picture choices with "game"; the key does that as well and keeps the id here.
+    return dict(book, game=key) if book else None
 
 
 def say(family):

@@ -59,6 +59,7 @@ import dashboard_feed
 import dashboard_brief
 import dialogue_report
 import harbor_activity
+import harbor_clock
 import harbor_view
 import imagegen
 import journal
@@ -1238,12 +1239,16 @@ class Handler(BaseHTTPRequestHandler):
             return self._file("stats.html")
         if path == "/api/harbor-activity":
             return self._harbor_activity_get(query)
+        if path == "/api/harbor-activity/voyage":
+            return self._harbor_voyage_get(query)
         if path == "/chronicle":
             return self._file("chronicle.html")      # the Voyage Chronicle (chronicle.py)
         if path == "/api/stats":
             return self._stats_get(query)
         if path == "/api/finale":
             return self._finale_get()
+        if path == "/api/chronicle" and query.get("voyage"):
+            return self._harbor_voyage_get(query, chronicle_only=True)
         if path == "/api/chronicle":
             return self._finale_get(chronicle.book, "Voyage Chronicle")
         if path == "/api/certificate":
@@ -1741,8 +1746,26 @@ class Handler(BaseHTTPRequestHandler):
             with HUB.cond:
                 unchanged = scope() == requested
             if unchanged:
-                return self._send(200, data)
+                return self._send(200, dict(data, clockSay=harbor_clock.say(family or media.family(engine.CFG))))
         return self._send(503, {"ok": False, "error": "The voyage changed while loading Harbor Activity."})
+
+    def _harbor_voyage_get(self, query, chronicle_only=False):
+        """A voyage opened from the Harbor Clock (harbor_clock.py), named by its Harbor Activity key: its
+        certificates and voices, or (chronicle_only) its Voyage Chronicle. The game being played never opens."""
+        key = query.get("voyage" if chronicle_only else "key", [""])[0]
+        family = query.get("family", [""])[0] == "1" or media.family(engine.CFG)
+        with HUB.cond:
+            state = HUB.game.s
+            current = state.get("game_id")
+            private = current if state["phase"] != "ended" and len(state["order"]) > 1 else None
+        try:
+            if chronicle_only:
+                data = harbor_clock.chronicle_book(key, current, private)
+                return self._send(200, data or {"ok": False})
+            return self._send(200, harbor_clock.card(key, current, private, cfg=engine.CFG, family=family))
+        except Exception:
+            crash("Opening a voyage from the Harbor Clock failed", voyage=key)
+            return self._send(200, {"ok": False, "error": "That voyage's books could not be opened."})
 
     def _stats_get(self, query):
         """A player's statistics (stats.py). The seat token says who is asking. Without a

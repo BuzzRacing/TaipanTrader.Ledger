@@ -67,9 +67,9 @@ function clockRecords(days) {
   if (bird) records.push({kind: "bird", seconds: bird.b, date: bird.date, weekday: hcWeekdayOf(bird.date), hour: Math.floor(bird.b / 3600)});
   if (longest && longest.l > 0) records.push({kind: "long", seconds: longest.l, date: longest.date, weekday: hcWeekdayOf(longest.date), hour: Math.floor(longest.b / 3600)});
   let busiest = null;
-  for (const day of days) for (const [hour, bucket] of Object.entries(day.hx || {})) {
-    if ((bucket.a || 0) > (busiest ? busiest.count : 0)) busiest = {kind: "busy", count: bucket.a, date: day.date, weekday: hcWeekdayOf(day.date), hour: Number(hour)};
-  }
+  for (const day of days) (day.h || []).forEach((count, hour) => {
+    if (count > (busiest ? busiest.count : 0)) busiest = {kind: "busy", count, date: day.date, weekday: hcWeekdayOf(day.date), hour};
+  });
   if (busiest) records.push(busiest);
   return records;
 }
@@ -234,7 +234,8 @@ const HarborClock = typeof document === "undefined" ? null : (() => {
     const {days, map, peak} = ctx;
     if (!peak) return;
     const cells = [...map.querySelectorAll(".heat-cell")], counts = Array(168).fill(0);
-    const steps = days.flatMap(day => day.h.map((count, hour) => ({day, hour, count})));
+    const countsOf = ctx.countsOf || (day => day.h);
+    const steps = days.flatMap(day => countsOf(day).map((count, hour) => ({day, hour, count})));
     const length = Math.min(12000, Math.max(4000, steps.length * 40));
     cells.forEach(cell => cell.style.setProperty("--heat", paint(0, peak)));
     map.classList.add("hc-replaying");

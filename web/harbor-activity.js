@@ -498,7 +498,7 @@ if (typeof document !== "undefined") (() => {
   }
 
   /* The sittings behind a chart's choice, listed under the chart, which stays. */
-  function drill({target, title, note, list, dated = false}) {
+  function drill({target, title, note, list, dated = false, span = [0, 86400]}) {
     const played = list.reduce((total, sitting) => total + sitting.l, 0);
     const moves = list.reduce((total, sitting) => total + sitting.a, 0);
     const showDate = dated || list.some(sitting => sitting.date !== list[0].date);
@@ -517,6 +517,8 @@ if (typeof document !== "undefined") (() => {
           <p class="sitting-voyage">${voyageNote(sitting)}</p>
         </li>`).join("")}</ol>` : `<p class="empty">No sitting is on record here.</p>`}
       ${note ? `<p class="chart-note">${note}</p>` : ""}`;
+    /* The sittings as a strip across the hour or day, and each voyage's card (web/harbor-clock.js). */
+    if (typeof HarborClock !== "undefined" && HarborClock) HarborClock.drilled(target, list, span);
   }
 
   function closeDrills() {
@@ -619,10 +621,14 @@ if (typeof document !== "undefined") (() => {
     const heldRow = held(rows), heldColumn = held(columns), heldCell = held(buttons);
     rove(rows, "ArrowUp", "ArrowDown", heldRow >= 0 ? heldRow : chosenDay === null ? 0 : chosenDay, signal);
     rove(columns, "ArrowLeft", "ArrowRight", heldColumn >= 0 ? heldColumn : chosenHour === null ? 0 : chosenHour, signal);
+    /* The watch, sky, "now" line, Replay and records (web/harbor-clock.js). */
+    const lively = typeof HarborClock !== "undefined" && HarborClock;
+    if (lively) lively.drawn({map, days, values, peak, filter: state.filter, setFilter, activity, family: state.family, countsOf: day => hourCounts(day, areaAt())});
     pick(buttons, index => {
       get("heat-readout").innerHTML = peak
         ? `<strong>${plural(values[index], state.filter.area === null ? "action" : `${state.filter.area} action`)}</strong><span>${cellName(index)}</span>`
         : "<span>No play in these dates</span>";
+      if (lively) lively.point(index);
     }, {ArrowLeft: -1, ArrowRight: 1, ArrowUp: -24, ArrowDown: 24}, 24, heldCell >= 0 ? heldCell : square ? chosenDay * 24 + chosenHour : values.indexOf(peak), signal);
 
     get("clock-hint").textContent = clockFiltered()
@@ -631,7 +637,7 @@ if (typeof document !== "undefined") (() => {
     if (state.filter.area !== null) get("clock-hint").textContent += ` The squares count only ${state.filter.area} actions.`;
     /* Only a square lists its sittings: a whole weekday or hour could run to hundreds. */
     if (!square) return;
-    drill({target: get("clock-drill"), dated: true, title: `${weekdays[chosenDay]}s, ${hourLabel(chosenHour)}`,
+    drill({target: get("clock-drill"), dated: true, title: `${weekdays[chosenDay]}s, ${hourLabel(chosenHour)}`, span: [chosenHour * 3600, (chosenHour + 1) * 3600],
       list: sittingsAt(days, chosenDay, chosenHour), note: "Every sitting at the table during this hour, in the dates chosen above."});
   }
 
@@ -1225,6 +1231,9 @@ if (typeof document !== "undefined") (() => {
     /* Lau speaks to whichever area leads what got used, when one clearly does. */
     const lead = leadArea(areaTotals(days, activity.actionAreas));
     if (lead && activity.sayLead && activity.sayLead[lead]) document.querySelector("[data-say='used']").textContent = activity.sayLead[lead];
+    /* Mrs. Marlowe answers a choice on the clock by its time of day, or a whole weekday by the weekend. */
+    const band = typeof HarborClock !== "undefined" && HarborClock && HarborClock.band(state.filter);
+    if (band && activity.clockSay && activity.clockSay[band]) document.querySelector("[data-say='clock']").textContent = activity.clockSay[band];
   }
 
   function render() {
