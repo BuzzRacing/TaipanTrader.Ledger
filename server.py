@@ -8,7 +8,8 @@ Run:  python server.py [--port 8765] [--new] [--admin-password WORD]
   /table       harbor view: the game from above, on a table (big shared screen)
   /dashboard   the pit box: timing tower, ledger book, dials, chalkboard, telegraph tape (big shared screen)
   /admin       command center: every setting, the look, the wording, the live game
-  /stats       the player's statistics: this voyage and career, charts and heat maps (see stats.py)
+  /stats       Harbor Activity: real-world play, actions and dialogue usage (harbor_activity.py)
+  /tally       the player's statistics: this voyage and career, charts and heat maps (stats.py)
   /voice/...   lines read aloud by the cast (Inworld voices; see voice.py)
   /api/table        the Table's spectator feed: Captains, home ports, ship classes (harbor_view.py)
   /api/dashboard    the Dashboard's feed: worth history, voyages, markets, booms, the ghost (dashboard_feed.py)
@@ -37,7 +38,7 @@ import threading
 import time
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, urlencode, urlparse
 
 import artbible
 import attention
@@ -57,6 +58,7 @@ import fonts
 import dashboard_feed
 import dashboard_brief
 import dialogue_report
+import harbor_activity
 import harbor_view
 import imagegen
 import journal
@@ -1227,8 +1229,15 @@ class Handler(BaseHTTPRequestHandler):
             return self._file("admin.html")
         if path == "/pictures":
             return self._file("picture-use.html")        # most-used pictures, friendly page (admin sign-in)
-        if path == "/stats":
+        if path in ("/stats", "/stats/"):
+            tally_query = {key: query[key] for key in ("embed", "scope", "game") if key in query}
+            if tally_query:
+                return self._send(302, "", headers={"Location": "/tally?" + urlencode(tally_query, doseq=True)})
+            return self._file("harbor-activity.html")
+        if path == "/tally":
             return self._file("stats.html")
+        if path == "/api/harbor-activity":
+            return self._harbor_activity_get()
         if path == "/chronicle":
             return self._file("chronicle.html")      # the Voyage Chronicle (chronicle.py)
         if path == "/api/stats":
@@ -1716,6 +1725,23 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, {"ok": False})
         rec = certificate.recipe_set(gid, pid, body.get("recipe"))
         return self._send(200, {"ok": bool(rec), "recipe": rec})
+
+    def _harbor_activity_get(self):
+        def scope():
+            state = HUB.game.s
+            gid = state.get("game_id")
+            competing = state["phase"] != "ended" and len(state["order"]) > 1
+            return gid, gid if competing else None
+
+        for _ in range(2):
+            with HUB.cond:
+                requested = scope()
+            data = harbor_activity.report(*requested)
+            with HUB.cond:
+                unchanged = scope() == requested
+            if unchanged:
+                return self._send(200, data)
+        return self._send(503, {"ok": False, "error": "The voyage changed while loading Harbor Activity."})
 
     def _stats_get(self, query):
         """A player's statistics (stats.py). The seat token says who is asking. Without a

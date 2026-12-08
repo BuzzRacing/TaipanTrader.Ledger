@@ -1616,6 +1616,7 @@ EN = {
 
     # --- tally book (statistics window, /stats) ------------------------------
     "st.open": "Tally", "st.open_hint": "Your statistics: charts, heat maps and records",
+    "ha.open": "Harbor Activity", "ha.tab": "Activity",
     "st.open_end": "Open the Tally Book: the whole game, every house, every price",
     "st.title": "The Tally Book",
     "st.voyage": "This voyage", "st.career": "Career",

@@ -1,5 +1,5 @@
 /* SeaTrader — the Tally Book: a player's statistics, charts and heat maps.
-   Opens in its own window from the player screen (/stats). The numbers come from /api/stats,
+   Opens from the player screen or directly at /tally. The numbers come from /api/stats,
    which works them out from the game journal (stats.py). All wording comes from the server
    through t("key"), so Admin > Language & Text can change any of it.
 

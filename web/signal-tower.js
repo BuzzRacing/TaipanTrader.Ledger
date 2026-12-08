@@ -15,7 +15,8 @@ const SeaTraderTower = (() => {
       links: [["graphics", "Pictures"], ["cast/rations", "How often it speaks"], ["theatre", "Scene Theatre"]] },
     { url: "/dashboard", name: "Dashboard", who: "A second screen", art: "dashboard", count: true, live: true,
       text: "The timing tower: leaders, trades, weather, fleet and the wire.", links: [["banks", "Its lines"]] },
-    { url: "/stats", name: "Tally Book", who: "Any captain", art: "tally", text: "Each house's statistics and charts.", links: [] },
+    { url: "/tally", name: "Tally Book", who: "Any captain", art: "tally", text: "Each house's statistics and charts.", links: [] },
+    { url: "/stats", name: "Harbor Activity", who: "Any captain", art: "tally", text: "When the game is played, session length, actions and dialogue usage.", links: [["games", "Game records"]] },
     { url: "/chronicle", name: "Voyage Chronicle", who: "After the game", art: "chronicle", text: "A finished game told as one long page.", links: [["games", "Earlier games"]] },
     { url: "/manual", name: "Captain's Manual", who: "New captains", art: "manual", text: "The rules, with a practice bench.", links: [] },
   ];
