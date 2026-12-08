@@ -6,7 +6,10 @@ Usage (run on BIGBOX; the Pi trusts its Admin requests):
     python tools/queue_group_shot.py --dry                                       (print the prompts, queue nothing)
     python tools/queue_group_shot.py                                             (wide + tall, sultry + clean, default four)
     python tools/queue_group_shot.py --who lender,bosun,pirate,taxlady --count 4
+    python tools/queue_group_shot.py --scene backstage --only clean              (Harbor Activity's closing picture)
 Options:
+    --scene    finale (the Chronicle poster, default) or backstage (Harbor Activity: six in the wings, default cast
+               bookkeeper,pirate,narrator,gamemaster,bookmaker,crier)
     --who      cast keys, comma-separated, left to right (2 to 6; default narrator,bosun,comprador,banker)
     --only     sultry or clean (default both)
     --shape    wide or tall (default both)
@@ -29,14 +32,17 @@ import picture_batch  # noqa: E402
 
 
 def job_for(cast, clean, count, mood="", subject=group_shot.SUBJECT):
+    backstage = subject in (group_shot.BACKSTAGE, group_shot.BACKSTAGE_TALL)
+    tags = ["stats", "stats-backstage"] if backstage else group_shot.TAGS
     return {"kind": "scene", "subject": subject, "roles": ["event"], "cast": cast, "prompt": mood,
             "aspect": group_shot.SHAPES[subject], "count": count, "nsfw": "no" if clean else "yes",
-            "tags": ", ".join(group_shot.TAGS + ["clean" if clean else "sultry"])}
+            "tags": ", ".join(tags + ["clean" if clean else "sultry"])}
 
 
 def main():
     ap = argparse.ArgumentParser(description="Queue the Voyage Chronicle's poster paintings on the live game.")
-    ap.add_argument("--who", default=",".join(group_shot.DEFAULT_CAST))
+    ap.add_argument("--scene", choices=["finale", "backstage"], default="finale")
+    ap.add_argument("--who", default="")
     ap.add_argument("--only", choices=["sultry", "clean"], default="")
     ap.add_argument("--shape", choices=["wide", "tall"], default="")
     ap.add_argument("--mood", default="")
@@ -49,7 +55,10 @@ def main():
     except Exception:
         pass
     server = a.server.rstrip("/")
-    cast = [x.strip().lower() for x in a.who.split(",") if x.strip()]
+    backstage = a.scene == "backstage"
+    cast = [x.strip().lower() for x in (a.who or ",".join(group_shot.BACKSTAGE_CAST if backstage
+                                                          else group_shot.DEFAULT_CAST)).split(",") if x.strip()]
+    wide, tall = (group_shot.BACKSTAGE, group_shot.BACKSTAGE_TALL) if backstage else (group_shot.SUBJECT, group_shot.TALL)
     count = max(1, min(8, a.count))
     try:
         cfg = picture_batch.call(server, "all", timeout=20)["config"]
@@ -60,10 +69,10 @@ def main():
         with open(picture_batch.SETTINGS, encoding="utf-8") as f:
             cfg = json.load(f)
     versions = [v for v in ("sultry", "clean") if a.only in ("", v)]
-    shapes = [s for s, word in ((group_shot.SUBJECT, "wide"), (group_shot.TALL, "tall")) if a.shape in ("", word)]
+    shapes = [s for s, word in ((wide, "wide"), (tall, "tall")) if a.shape in ("", word)]
     wanted = [(s, v) for s in shapes for v in versions]
     try:
-        prompts = {(s, v): group_shot.prompt(cfg, cast, v == "clean", a.mood, tall=s == group_shot.TALL) for s, v in wanted}
+        prompts = {(s, v): group_shot.prompt(cfg, cast, v == "clean", a.mood, s) for s, v in wanted}
     except group_shot.CastError as e:
         print(e)
         print("The cast:", ", ".join(sorted(cfg.get("characters") or {})))
@@ -75,8 +84,8 @@ def main():
     # A game without the group-shot code would paint from words alone and file strangers.
     library = picture_batch.call(server, "media/library", timeout=60)
     scenes = [row[0] for row in (library.get("subjects") or {}).get("scene") or []]
-    if (library.get("group_max") or 0) < len(cast) or group_shot.TALL not in scenes:
-        print("The game at {} does not have the poster paintings yet. Run Deploy_To_Pi.bat, then run this again."
+    if (library.get("group_max") or 0) < len(cast) or tall not in scenes:
+        print("The game at {} does not have these group shots yet. Run Deploy_To_Pi.bat, then run this again."
               .format(server))
         return 1
     ok = 0
@@ -87,8 +96,8 @@ def main():
             res = {"ok": False, "error": str(e)}
         print("{:12} {:8} {}".format(s, v, res.get("msg") if res.get("ok") else "FAILED: " + str(res.get("error"))))
         ok += bool(res.get("ok"))
-    print("\n{} of {} jobs queued. Watch them in Admin > Media Library, Scenes > Chronicle finale.".format(
-        ok, len(wanted)))
+    print("\n{} of {} jobs queued. Watch them in Admin > Media Library, Scenes > {}.".format(
+        ok, len(wanted), "Harbor Activity: backstage group" if backstage else "Chronicle finale"))
     return 0 if ok == len(wanted) else 1
 
 

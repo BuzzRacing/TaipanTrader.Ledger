@@ -17,7 +17,12 @@ import persona_prompts_v2 as pp
 import persona_sheet
 
 SUBJECT, TALL = "finale", "finale_tall"
-SHAPES = {SUBJECT: "30:17", TALL: "13:28"}          # imagegen.ASPECTS: 1920 x 1088 and 832 x 1792
+# Harbor Activity's closing picture (8 Dec 2026): the same kind of ensemble shot, backstage before the game begins.
+BACKSTAGE, BACKSTAGE_TALL = "stats_backstage", "stats_backstage_tall"
+SHAPES = {SUBJECT: "30:17", TALL: "13:28",          # imagegen.ASPECTS: 1920 x 1088 and 832 x 1792
+          BACKSTAGE: "30:17", BACKSTAGE_TALL: "13:28"}
+TALLS = (TALL, BACKSTAGE_TALL)
+BACKSTAGE_CAST = ["bookkeeper", "pirate", "narrator", "gamemaster", "bookmaker", "crier"]
 TAGS = ["chronicle", "chronicle-finale"]
 DEFAULT_CAST = ["narrator", "bosun", "comprador", "banker"]
 MIN, MAX = 2, 6
@@ -30,13 +35,21 @@ SPARE_ARMS = ("a flintlock pistol in her hand", "a cutlass resting on her should
 BATTLE = ("behind them a ferocious port-to-ship gun battle at dusk: a great three-masted 1860s ship and a red-sailed war "
           "junk trading broadsides close off the quay, huge orange muzzle flashes and fireballs, columns of water, burning "
           "sails, splintered timber and embers flying, rolling gunpowder smoke, dockside cannon firing")
+WINGS = ("in the wings backstage at a grand gaslit 1860 playhouse on the Hong Kong waterfront moments before the curtain "
+         "rises: towering crimson velvet stage curtains, a blaze of warm footlight glow spilling through the gap behind them, "
+         "rope rigging and sandbags, painted harbour scenery flats, costume rails, sea chests and gas lamps, "
+         "the hush and electric anticipation of opening night")
 STYLE = ("epic blockbuster movie publicity photograph for a glossy entertainment magazine, dramatic low camera angle, "
          "strong orange rim light from the explosions against deep teal shadows, cinematic contrast, razor-sharp faces, "
          "rich film colour")
 
 
-def _composition(n, tall):
+def _composition(n, tall, backstage=False):
     if not tall:
+        if backstage:
+            return ("a very wide long shot with lofty dark fly space above: the top 30 percent of the frame holds only "
+                    "rigging, hanging curtains and warm haze, and {} leading ladies stand together in a loose confident "
+                    "line in the lower 70 percent, full length, shoulders touching, centred").format(WORDS[n])
         return ("a very wide long shot with an enormous open sky: the entire top 35 percent of the frame holds only smoke, "
                 "sunset sky and distant mast tips, and {} heroines stand in a confident line in the lower 65 percent, full "
                 "length, their boots at the bottom edge, centred").format(WORDS[n])
@@ -47,6 +60,10 @@ def _composition(n, tall):
         rows = ("arranged in two rows as a compact pyramid: {} standing behind with their heads near the middle of the "
                 "picture, {} in front of them crouching low on powder kegs").format(WORDS.get(back, "two"),
                                                                                     WORDS.get(n - back, "one woman"))
+    if backstage:
+        rows = rows.replace("crouching low on powder kegs", "sitting on sea chests")
+        return ("a very narrow tall phone poster, all {} leading ladies completely inside the frame with space at both side "
+                "edges, {}, the top 35 percent of the frame only rigging, curtains and warm haze").format(WORDS[n], rows)
     return ("a very narrow tall phone poster, all {} heroines completely inside the frame with space at both side edges, "
             "{}, their boots at the bottom edge, the top 40 percent of the frame only sky, smoke, masts and fire"
             ).format(WORDS[n], rows)
@@ -84,8 +101,11 @@ def _identity(cfg, key):
     return ident[3:] if ident.startswith("An ") else ident
 
 
-def prompt(cfg, cast, clean, mood="", tall=False):
+def prompt(cfg, cast, clean, mood="", subject=SUBJECT):
     cast = _check(cfg, cast)
+    tall, backstage = subject in TALLS, subject in (BACKSTAGE, BACKSTAGE_TALL)
+    if backstage:
+        return _backstage(cfg, cast, clean, mood, tall)
     women = []
     for n, key in enumerate(cast, 1):
         wear = (persona_sheet.SHEETS.get(key) or {}).get("battle_clean" if clean else "battle")
@@ -100,6 +120,31 @@ def prompt(cfg, cast, clean, mood="", tall=False):
         "keep the face, age, hair and build of each woman exactly as in her reference picture",
         "fierce confident expressions looking straight into the camera",
         BATTLE, STYLE,
+        "elegant fully dressed styling" if clean else "sultry glamour styling",
+        str(mood or "").strip()[:400],
+    ]
+    return ", ".join(p for p in parts if p)[:6000]
+
+
+def _backstage(cfg, cast, clean, mood, tall):
+    """The company in costume in the wings, waiting to go on: her everyday look from her Persona Sheet, no weapons."""
+    women = []
+    for n, key in enumerate(cast, 1):
+        wear = (persona_sheet.SHEETS.get(key) or {}).get("clean" if clean else "sultry")
+        if not wear:
+            look = pp.LOOKS.get(key)
+            wear = look["clean" if clean else "sultry_v1"] if look else "her own period costume"
+        women.append("the woman from <image {}>, an {}, wearing {}".format(n, _identity(cfg, key), wear))
+    parts = [
+        _composition(len(cast), tall, backstage=True),
+        "exactly {} women{}: {}".format(WORDS[len(cast)], "" if tall else ", from left to right", "; ".join(women)),
+        "keep the face, age, hair and build of each woman exactly as in her reference picture",
+        "a company of stars about to go on together, some arm in arm, sly knowing smiles, all looking straight into "
+        "the camera",
+        WINGS,
+        "epic blockbuster movie publicity photograph for a glossy entertainment magazine, an ensemble cast portrait on set, "
+        "dramatic low camera angle, strong golden rim light from the footlights through the curtain gap against deep "
+        "teal and crimson shadows, cinematic contrast, razor-sharp faces, rich film colour",
         "elegant fully dressed styling" if clean else "sultry glamour styling",
         str(mood or "").strip()[:400],
     ]

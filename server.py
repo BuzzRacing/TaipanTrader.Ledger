@@ -2487,7 +2487,7 @@ class Handler(BaseHTTPRequestHandler):
                 aspect = group_shot.SHAPES[subject]
                 nsfw = "no" if nsfw == "no" else "yes"
                 try:
-                    prompt = group_shot.prompt(cfg, cast, nsfw == "no", prompt, tall=subject == group_shot.TALL)
+                    prompt = group_shot.prompt(cfg, cast, nsfw == "no", prompt, subject)
                     group_shot.reference_urls(cfg, media.load(cfg)["items"], cast)
                 except group_shot.CastError as e:
                     return self._send(200, {"ok": False, "error": str(e)})

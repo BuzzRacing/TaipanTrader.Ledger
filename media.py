@@ -159,6 +159,9 @@ SCENES = [["admin_" + key, "Admin wallpaper: " + label] for key, label in ADMIN_
           # The Voyage Chronicle's last picture (group_shot.py).
           ["finale", "Chronicle finale: wide poster (screens)"],
           ["finale_tall", "Chronicle finale: tall poster (phones)"],
+          # Harbor Activity's closing picture (group_shot.py): the company backstage before the game begins.
+          ["stats_backstage", "Harbor Activity: backstage group, wide"],
+          ["stats_backstage_tall", "Harbor Activity: backstage group, tall"],
           # Legends (legend.py, 20 Nov 2026): the picture behind a chapter. "legend" is the fallback for any
           # chapter with none of its own; a chapter with no picture at all shows the port by night or the sea.
           ["legend", "Legend: any chapter (fallback)"],

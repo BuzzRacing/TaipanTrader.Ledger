@@ -156,15 +156,19 @@ def test_the_group_shot_is_painted_from_its_cast():
     cast = group_shot.DEFAULT_CAST
     for clean in (True, False):
         for tall in (False, True):
-            text = group_shot.prompt(cfg, cast, clean, tall=tall)
+            text = group_shot.prompt(cfg, cast, clean, subject=group_shot.TALL if tall else group_shot.SUBJECT)
             assert "exactly four women" in text and "<image 4>" in text and "<image 5>" not in text
             assert text.count(group_shot.pp.ADULT) == 4 and text.count("(age ") == 4 and "gun battle" in text
             assert ("phone poster" in text) == tall
+            text = group_shot.prompt(cfg, group_shot.BACKSTAGE_CAST, clean,
+                                     subject=group_shot.BACKSTAGE_TALL if tall else group_shot.BACKSTAGE)
+            assert "exactly six women" in text and "<image 6>" in text and text.count("(age ") == 6
+            assert "backstage" in text and "gun battle" not in text and ("phone poster" in text) == tall
     import imagegen
     assert imagegen.ASPECTS["30:17"] == (1920, 1088) and imagegen.ASPECTS["13:28"] == (832, 1792)
     assert set(group_shot.SHAPES) <= {k for k, _name in media.SCENES}
     for n in range(2, 7):
-        group_shot.prompt(cfg, list(cfg["characters"])[:n], True, tall=True)
+        group_shot.prompt(cfg, list(cfg["characters"])[:n], True, subject=group_shot.TALL)
     assert not media.NSFW_WORDS.search(group_shot.prompt(cfg, list(cfg["characters"])[:6], True))
     for bad in (cast[:1], cast + ["lender", "taxlady", "customs"], ["bosun", "bosun"], ["bosun", "nobody"]):
         try:
