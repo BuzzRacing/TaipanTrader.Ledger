@@ -872,9 +872,10 @@
   const slug = t => String(t || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30);
   const newRecipe = () => ({ id: "r" + Math.random().toString(36).slice(2, 9), name: "New recipe", kind: M.kind || "persona", subjects: [], roles: [], matchTags: "", by: "subject", mode: "pairs",
     clean: 1, nsfw: 5, count: 3, mood: "", pose: true, tag: "", exact: false, cast: [], last_run: "", last_made: 0 });
-  // The Chronicle's poster paintings (group_shot.py): a chosen cast, left to right, wide for screens and tall for phones.
-  const GROUP_SHAPES = { finale: "30:17", finale_tall: "13:28" };
-  const isGroup = r => r.kind === "scene" && r.subjects.length > 0 && r.subjects.every(s => GROUP_SHAPES[s]);
+  // Group shots (group_shot.py): a chosen cast, left to right, wide for screens and tall for phones. The game lists
+  // which Scenes they are: the Chronicle's poster paintings and Harbor Activity's company pictures.
+  const groupScenes = () => (M.lib || {}).group_scenes || {};
+  const isGroup = r => r.kind === "scene" && r.subjects.length > 0 && r.subjects.every(s => groupScenes()[s]);
   const GROUP_MAX = 6;
   function castPicker(d) {
     const people = subjectsFor("persona"), picked = d.cast || [];
@@ -943,8 +944,8 @@
   function recPrompts(r, t) {
     if (isGroup(r)) {       // the game writes this prompt when it queues, from the cast (the mood goes along as extra wording)
       const who = (r.cast || []).map(k => subjectName("persona", k)).join(", ");
-      const say = (t.s === "finale_tall" ? "Tall phone poster" : "Wide poster") + ", battle on the quay: " + (who || "nobody yet") + ".";
-      return { nsfwP: say, cleanP: say, plainP: say, aspect: GROUP_SHAPES[t.s], person: false, fixed: true, tags: ["chronicle", "chronicle-finale"], variants: null };
+      const g = groupScenes()[t.s], say = g.say + ": " + (who || "nobody yet") + ".";
+      return { nsfwP: say, cleanP: say, plainP: say, aspect: g.aspect, person: false, fixed: true, tags: g.tags, variants: null };
     }
     // Her wide result pictures are not portraits: they have their own prompts and shape, the same ones the batch used.
     const sp = scenePrompt(r.kind, t.s, t.role);

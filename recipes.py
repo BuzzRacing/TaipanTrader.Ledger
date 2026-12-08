@@ -14,6 +14,7 @@ import os
 import re
 import threading
 
+import group_shot
 import recipe_scenes
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -66,6 +67,15 @@ STARTERS = [
      "subjects": ["finale", "finale_tall"], "roles": ["event"], "by": "subject", "mode": "pairs", "exact": True, "clean": 1,
      "nsfw": 1, "count": 1, "mood": "", "pose": False, "tag": "chronicle-finale",
      "cast": ["narrator", "bosun", "comprador", "banker"]},
+    # Harbor Activity's closing company pictures (8 Dec 2026, group_shot.STATS): the page picks a version at random,
+    # then one of its pictures. Exact count, like the poster.
+] + [
+    {"id": "stats_group_" + version, "name": "Harbor Activity: " + group_shot.SAYS[version] + " (wide + phone)",
+     "kind": "scene", "subjects": ["stats_" + version, "stats_{}_tall".format(version)], "roles": ["event"],
+     "by": "subject", "mode": "pairs", "exact": True, "clean": 1, "nsfw": 1, "count": 1, "mood": "", "pose": False,
+     "tag": "stats-" + version, "cast": list(scene["cast"])}
+    for version, scene in group_shot.STATS.items()
+] + [
     # The Manual's empty mood slots (28 Nov 2026), word for word. Exact count: every run paints this many again.
     {"id": "manual_mood_looks", "name": "Manual mood pictures: 1 clean + 1 NSFW each mood", "kind": "persona",
      "subjects": [], "roles": recipe_scenes.MOOD_ROLES, "by": "role", "mode": "pairs", "exact": True, "clean": 1,
@@ -78,7 +88,7 @@ STARTERS = [
 # Starters added after a game's recipes were first saved. load() appends each one once; a recipe the user deletes later
 # stays deleted (the file keeps a "seeded" list of the ones already offered).
 ADDED = ["exact_count", "rot_cargo_looks", "powder_pick_looks", "voyage_end_looks", "finale_group_shot",
-         "manual_mood_looks"]
+         "manual_mood_looks", "stats_group_backstage", "stats_group_dock", "stats_group_lunch"]
 
 
 # Starter names that changed when these recipes learned to paint anyone. A name the user typed is left alone.

@@ -1292,7 +1292,7 @@ def admin_view(cfg):
                      for key, sheet in cast.sheets(cfg).items() if sheet.get("home")}
     return {"persona_looks": persona_looks, "role_moods": persona_sheet.ROLE_MOODS,
             "portrait_look": cast.PORTRAIT_TIER,
-            "group_max": group_shot.MAX, "scene_prompts": scene_prompts, "virtual_roles": virtual_roles, "scene_notes": scene_notes, "items": items, "rules": lib["rules"], "options": lib["options"], "kinds": KINDS, "modes": MODES,
+            "group_max": group_shot.MAX, "group_scenes": group_shot.scenes(), "scene_prompts": scene_prompts, "virtual_roles": virtual_roles, "scene_notes": scene_notes, "items": items, "rules": lib["rules"], "options": lib["options"], "kinds": KINDS, "modes": MODES,
             "prompts": prompts, "promotion_styles": config.promotion_styles(),
             "subjects": subjects(cfg), "in_use": sorted(in_use), "counts": counts, "family": family(cfg),
             "rule_defaults": RULE_DEFAULTS, "slots": slot_status(cfg), "nsfw_words": NSFW_WORDS.pattern,

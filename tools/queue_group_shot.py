@@ -33,8 +33,7 @@ import picture_batch  # noqa: E402
 
 
 def job_for(cast, clean, count, mood="", subject=group_shot.SUBJECT):
-    version = (group_shot.STATS_SUBJECTS.get(subject) or ("",))[0]
-    tags = ["stats", "stats-" + version] if version else group_shot.TAGS
+    tags = group_shot.tags_for(subject)
     return {"kind": "scene", "subject": subject, "roles": ["event"], "cast": cast, "prompt": mood,
             "aspect": group_shot.SHAPES[subject], "count": count, "nsfw": "no" if clean else "yes",
             "tags": ", ".join(tags + ["clean" if clean else "sultry"])}

@@ -120,6 +120,26 @@ def _composition(n, tall, scene=None):
             ).format(WORDS[n], rows)
 
 
+def tags_for(subject):
+    version = (STATS_SUBJECTS.get(subject) or ("",))[0]
+    return ["stats", "stats-" + version] if version else list(TAGS)
+
+
+SAYS = {"backstage": "backstage before the curtain", "dock": "the crew on the dock, ready to sail",
+        "lunch": "a candid lunch break"}
+
+
+def scenes():
+    """Every group-shot Scene for the Media Gallery's recipes: its shape, tags and a line saying what it is."""
+    out = {}
+    for subject, aspect in SHAPES.items():
+        version, tall = STATS_SUBJECTS.get(subject) or ("", subject == TALL)
+        what = "Harbor Activity, " + SAYS[version] if version else "Chronicle poster, battle on the quay"
+        out[subject] = {"aspect": aspect, "tags": tags_for(subject),
+                        "say": "{}: {}".format("Tall phone picture" if tall else "Wide picture", what)}
+    return out
+
+
 class CastError(ValueError):
     pass
 
@@ -182,7 +202,9 @@ def _stats(cfg, cast, clean, mood, version, tall):
     scene = STATS[version]
     women = []
     for n, key in enumerate(cast, 1):
-        wear = (persona_sheet.SHEETS.get(key) or {}).get("clean" if clean else "sultry")
+        sheet = persona_sheet.SHEETS.get(key) or {}
+        # The scene brings its own pose, so the NSFW half wears her pose-free sultry outfit (sultry_plain).
+        wear = sheet.get("clean") if clean else sheet.get("sultry_plain") or sheet.get("sultry")
         if not wear:
             look = pp.LOOKS.get(key)
             wear = look["clean" if clean else "sultry_v1"] if look else "her own period costume"

@@ -88,7 +88,8 @@ class RecipeScenesTest(unittest.TestCase):
                     json.dump({"recipes": [{"id": "mine", "name": "Mine"}]}, f)
                 self.assertEqual([r["id"] for r in recipes.load()], ["mine", "exact_count", "rot_cargo_looks",
                                                                      "powder_pick_looks", "voyage_end_looks",
-                                                                     "finale_group_shot", "manual_mood_looks"])
+                                                                     "finale_group_shot", "stats_group_backstage", "stats_group_dock",
+                                                                     "stats_group_lunch", "manual_mood_looks"])
                 self.assertTrue(recipes.load()[1]["exact"])
                 recipes.save([r for r in recipes.load() if r["id"] == "mine"])
                 self.assertEqual([r["id"] for r in recipes.load()], ["mine"])   # deleted stays deleted
