@@ -160,10 +160,12 @@ def test_the_group_shot_is_painted_from_its_cast():
             assert "exactly four women" in text and "<image 4>" in text and "<image 5>" not in text
             assert text.count(group_shot.pp.ADULT) == 4 and text.count("(age ") == 4 and "gun battle" in text
             assert ("phone poster" in text) == tall
-            text = group_shot.prompt(cfg, group_shot.BACKSTAGE_CAST, clean,
-                                     subject=group_shot.BACKSTAGE_TALL if tall else group_shot.BACKSTAGE)
-            assert "exactly six women" in text and "<image 6>" in text and text.count("(age ") == 6
-            assert "backstage" in text and "gun battle" not in text and ("phone poster" in text) == tall
+            for version, scene in group_shot.STATS.items():
+                subject = "stats_{}{}".format(version, "_tall" if tall else "")
+                text = group_shot.prompt(cfg, scene["cast"], clean, subject=subject)
+                assert group_shot.SHAPES[subject] == ("13:28" if tall else "30:17")
+                assert "exactly six women" in text and "<image 6>" in text and text.count("(age ") == 6
+                assert scene["place"] in text and "gun battle" not in text and ("phone poster" in text) == tall
     import imagegen
     assert imagegen.ASPECTS["30:17"] == (1920, 1088) and imagegen.ASPECTS["13:28"] == (832, 1792)
     assert set(group_shot.SHAPES) <= {k for k, _name in media.SCENES}

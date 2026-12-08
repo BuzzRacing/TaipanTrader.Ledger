@@ -17,12 +17,67 @@ import persona_prompts_v2 as pp
 import persona_sheet
 
 SUBJECT, TALL = "finale", "finale_tall"
-# Harbor Activity's closing picture (8 Dec 2026): the same kind of ensemble shot, backstage before the game begins.
+# Harbor Activity's closing picture (8 Dec 2026): the same kind of ensemble shot, in several versions the page picks
+# from at random. Each version is a wide and a tall Scene, "stats_<version>" and "stats_<version>_tall".
+# "front": what the front row of the tall picture does ("tall_rows" replaces the two rows outright); "look": where the
+# women look; "style": the kind of photograph, when it is not the posed publicity shot.
+STATS = {
+    "backstage": {
+        "cast": ["bookkeeper", "pirate", "narrator", "gamemaster", "bookmaker", "crier"],
+        "who": "leading ladies",
+        "space": "lofty dark fly space", "above": "rigging, hanging curtains and warm haze",
+        "tall_above": "rigging, curtains and warm haze",
+        "line": "stand together in a loose confident line in the lower 70 percent, full length, shoulders touching, centred",
+        "front": "sitting on sea chests",
+        "look": "a company of stars about to go on together, some arm in arm, sly knowing smiles, all looking straight "
+                "into the camera",
+        "place": "in the wings backstage at a grand gaslit 1860 playhouse on the Hong Kong waterfront moments before the "
+                 "curtain rises: towering crimson velvet stage curtains, a blaze of warm footlight glow spilling through "
+                 "the gap behind them, rope rigging and sandbags, painted harbour scenery flats, costume rails, sea chests "
+                 "and gas lamps, the hush and electric anticipation of opening night",
+        "light": "strong golden rim light from the footlights through the curtain gap against deep teal and crimson shadows",
+    },
+    "dock": {
+        "cast": ["bosun", "comprador", "shipwright", "customs", "lender", "taxlady"],
+        "who": "leading ladies",
+        "space": "lofty open sky", "above": "morning sky, rigging, furled sails and mast tops",
+        "line": "stand together in a loose confident line in the lower 70 percent, full length, centred, as the crew "
+                "works around them",
+        "front": "sitting on cargo crates",
+        "look": "the stars of the voyage ready to begin, squared up and eager, some with a hand on a hip or a rail, all "
+                "looking straight into the camera",
+        "place": "outside on a busy 1860 Hong Kong wharf at first light as a voyage is about to begin: a tall three-masted "
+                 "merchant ship moored behind them with sails being loosed, male sailors and stevedores in the background "
+                 "hauling lines, rolling barrels and swinging cargo nets aboard, crates, tea chests and coiled ropes on "
+                 "the stone quay, gulls, harbour water and green hills beyond",
+        "light": "low golden sunrise light raking across the quay, sea mist in the distance, deep teal shadows",
+    },
+    "lunch": {
+        "cast": ["agent", "banker", "gamemaster", "crier", "comprador", "bookkeeper"],
+        "who": "leading ladies",
+        "space": "lofty space", "above": "the canvas awning, rigging and hazy midday sky",
+        "line": "sit around a long trestle table in the lower 70 percent, seen whole from the waist up, centred",
+        "tall_rows": "seated around the end of a trestle table, three on the far side facing us and three on the near "
+                     "side turned to them, all leaning in",
+        "look": "a candid behind-the-scenes moment on a lunch break between takes, every woman's eyes on her food or on "
+                "each other: eating from tin plates and rice bowls, passing bread and teapots, laughing mid-story, one "
+                "reading the newspaper, chatting, relaxed and unposed, caught unawares",
+        "style": "candid behind-the-scenes set photograph for a glossy entertainment magazine, documentary style, "
+                 "eye-level camera, natural moment",
+        "place": "on the dock set of a big 1860 period film production during the midday break: a long trestle table "
+                 "under a canvas awning on the quay, enamel mugs, teapots, dumplings, noodles, bread and fruit, folding "
+                 "camp chairs, a moored tall ship and stacked cargo crates behind them",
+        "light": "warm dappled midday light through the canvas awning, soft bounce light on the faces, gentle shadows",
+    },
+}
+STATS_SUBJECTS = {}                                    # subject: (version, tall)
+for _v in STATS:
+    STATS_SUBJECTS["stats_" + _v], STATS_SUBJECTS["stats_{}_tall".format(_v)] = (_v, False), (_v, True)
 BACKSTAGE, BACKSTAGE_TALL = "stats_backstage", "stats_backstage_tall"
-SHAPES = {SUBJECT: "30:17", TALL: "13:28",          # imagegen.ASPECTS: 1920 x 1088 and 832 x 1792
-          BACKSTAGE: "30:17", BACKSTAGE_TALL: "13:28"}
-TALLS = (TALL, BACKSTAGE_TALL)
-BACKSTAGE_CAST = ["bookkeeper", "pirate", "narrator", "gamemaster", "bookmaker", "crier"]
+BACKSTAGE_CAST = STATS["backstage"]["cast"]
+SHAPES = {SUBJECT: "30:17", TALL: "13:28"}          # imagegen.ASPECTS: 1920 x 1088 and 832 x 1792
+SHAPES.update({k: "13:28" if tall else "30:17" for k, (_v, tall) in STATS_SUBJECTS.items()})
+TALLS = (TALL,) + tuple(k for k, (_v, tall) in STATS_SUBJECTS.items() if tall)
 TAGS = ["chronicle", "chronicle-finale"]
 DEFAULT_CAST = ["narrator", "bosun", "comprador", "banker"]
 MIN, MAX = 2, 6
@@ -35,21 +90,16 @@ SPARE_ARMS = ("a flintlock pistol in her hand", "a cutlass resting on her should
 BATTLE = ("behind them a ferocious port-to-ship gun battle at dusk: a great three-masted 1860s ship and a red-sailed war "
           "junk trading broadsides close off the quay, huge orange muzzle flashes and fireballs, columns of water, burning "
           "sails, splintered timber and embers flying, rolling gunpowder smoke, dockside cannon firing")
-WINGS = ("in the wings backstage at a grand gaslit 1860 playhouse on the Hong Kong waterfront moments before the curtain "
-         "rises: towering crimson velvet stage curtains, a blaze of warm footlight glow spilling through the gap behind them, "
-         "rope rigging and sandbags, painted harbour scenery flats, costume rails, sea chests and gas lamps, "
-         "the hush and electric anticipation of opening night")
 STYLE = ("epic blockbuster movie publicity photograph for a glossy entertainment magazine, dramatic low camera angle, "
          "strong orange rim light from the explosions against deep teal shadows, cinematic contrast, razor-sharp faces, "
          "rich film colour")
 
 
-def _composition(n, tall, backstage=False):
+def _composition(n, tall, scene=None):
     if not tall:
-        if backstage:
-            return ("a very wide long shot with lofty dark fly space above: the top 30 percent of the frame holds only "
-                    "rigging, hanging curtains and warm haze, and {} leading ladies stand together in a loose confident "
-                    "line in the lower 70 percent, full length, shoulders touching, centred").format(WORDS[n])
+        if scene:
+            return ("a very wide long shot with {} above: the top 30 percent of the frame holds only {}, and {} "
+                    "{} {}").format(scene["space"], scene["above"], WORDS[n], scene["who"], scene["line"])
         return ("a very wide long shot with an enormous open sky: the entire top 35 percent of the frame holds only smoke, "
                 "sunset sky and distant mast tips, and {} heroines stand in a confident line in the lower 65 percent, full "
                 "length, their boots at the bottom edge, centred").format(WORDS[n])
@@ -60,10 +110,11 @@ def _composition(n, tall, backstage=False):
         rows = ("arranged in two rows as a compact pyramid: {} standing behind with their heads near the middle of the "
                 "picture, {} in front of them crouching low on powder kegs").format(WORDS.get(back, "two"),
                                                                                     WORDS.get(n - back, "one woman"))
-    if backstage:
-        rows = rows.replace("crouching low on powder kegs", "sitting on sea chests")
-        return ("a very narrow tall phone poster, all {} leading ladies completely inside the frame with space at both side "
-                "edges, {}, the top 35 percent of the frame only rigging, curtains and warm haze").format(WORDS[n], rows)
+    if scene:
+        rows = scene.get("tall_rows") or rows.replace("crouching low on powder kegs", scene["front"])
+        return ("a very narrow tall phone poster, all {} {} completely inside the frame with space at both side "
+                "edges, {}, the top 35 percent of the frame only {}").format(WORDS[n], scene["who"], rows,
+                                                                    scene.get("tall_above") or scene["above"])
     return ("a very narrow tall phone poster, all {} heroines completely inside the frame with space at both side edges, "
             "{}, their boots at the bottom edge, the top 40 percent of the frame only sky, smoke, masts and fire"
             ).format(WORDS[n], rows)
@@ -103,9 +154,9 @@ def _identity(cfg, key):
 
 def prompt(cfg, cast, clean, mood="", subject=SUBJECT):
     cast = _check(cfg, cast)
-    tall, backstage = subject in TALLS, subject in (BACKSTAGE, BACKSTAGE_TALL)
-    if backstage:
-        return _backstage(cfg, cast, clean, mood, tall)
+    tall = subject in TALLS
+    if subject in STATS_SUBJECTS:
+        return _stats(cfg, cast, clean, mood, *STATS_SUBJECTS[subject])
     women = []
     for n, key in enumerate(cast, 1):
         wear = (persona_sheet.SHEETS.get(key) or {}).get("battle_clean" if clean else "battle")
@@ -126,8 +177,9 @@ def prompt(cfg, cast, clean, mood="", subject=SUBJECT):
     return ", ".join(p for p in parts if p)[:6000]
 
 
-def _backstage(cfg, cast, clean, mood, tall):
-    """The company in costume in the wings, waiting to go on: her everyday look from her Persona Sheet, no weapons."""
+def _stats(cfg, cast, clean, mood, version, tall):
+    """One of Harbor Activity's company pictures (STATS): her everyday look from her Persona Sheet, no weapons."""
+    scene = STATS[version]
     women = []
     for n, key in enumerate(cast, 1):
         wear = (persona_sheet.SHEETS.get(key) or {}).get("clean" if clean else "sultry")
@@ -136,15 +188,14 @@ def _backstage(cfg, cast, clean, mood, tall):
             wear = look["clean" if clean else "sultry_v1"] if look else "her own period costume"
         women.append("the woman from <image {}>, an {}, wearing {}".format(n, _identity(cfg, key), wear))
     parts = [
-        _composition(len(cast), tall, backstage=True),
+        _composition(len(cast), tall, scene),
         "exactly {} women{}: {}".format(WORDS[len(cast)], "" if tall else ", from left to right", "; ".join(women)),
         "keep the face, age, hair and build of each woman exactly as in her reference picture",
-        "a company of stars about to go on together, some arm in arm, sly knowing smiles, all looking straight into "
-        "the camera",
-        WINGS,
-        "epic blockbuster movie publicity photograph for a glossy entertainment magazine, an ensemble cast portrait on set, "
-        "dramatic low camera angle, strong golden rim light from the footlights through the curtain gap against deep "
-        "teal and crimson shadows, cinematic contrast, razor-sharp faces, rich film colour",
+        scene["look"],
+        scene["place"],
+        "{}, {}, cinematic contrast, razor-sharp faces, rich film colour".format(
+            scene.get("style") or "epic blockbuster movie publicity photograph for a glossy entertainment magazine, an "
+                                  "ensemble cast portrait on set, dramatic low camera angle", scene["light"]),
         "elegant fully dressed styling" if clean else "sultry glamour styling",
         str(mood or "").strip()[:400],
     ]

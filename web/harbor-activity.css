@@ -259,8 +259,9 @@ button.bar-row .bar-name::after { content: ' ›'; color: var(--ha-quiet); }
 
 /* ---------- counting notes ---------- */
 .curtain figure { position: relative; margin: 0; }
+.curtain figure::after { content: ""; position: absolute; inset: 0 0 auto; height: 42%; pointer-events: none; background: linear-gradient(color-mix(in srgb, var(--deck-night) 72%, transparent), transparent); }
 .curtain img, .curtain video { display: block; width: 100%; height: auto; max-height: 100svh; object-fit: cover; object-position: center 70%; mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent); }
-.curtain figcaption { position: absolute; inset: 7% var(--gutter) auto; text-align: center; text-shadow: 0 1px 4px var(--deck-night), 0 2px 22px var(--deck-night); }
+.curtain figcaption { position: absolute; z-index: 1; inset: 7% var(--gutter) auto; text-align: center; text-shadow: 0 1px 4px var(--deck-night), 0 2px 22px var(--deck-night); }
 .curtain h2 { margin: 0; font: 400 clamp(2.2rem, 5vw, 4.6rem)/1.05 var(--title); color: var(--ha-brass-hi); }
 .curtain p { margin: 8px 0 0; font: 1.25rem/1.3 var(--special); color: var(--deck-ivory); }
 .notes { padding-block: 22px 40px; color: var(--ha-soft); font-size: 1rem; }

@@ -8,8 +8,9 @@ Usage (run on BIGBOX; the Pi trusts its Admin requests):
     python tools/queue_group_shot.py --who lender,bosun,pirate,taxlady --count 4
     python tools/queue_group_shot.py --scene backstage --only clean              (Harbor Activity's closing picture)
 Options:
-    --scene    finale (the Chronicle poster, default) or backstage (Harbor Activity: six in the wings, default cast
-               bookkeeper,pirate,narrator,gamemaster,bookmaker,crier)
+    --scene    finale (the Chronicle poster, default), or one of Harbor Activity's closing pictures
+               (group_shot.STATS, each with its own default cast): backstage (in the wings before the curtain),
+               dock (on the quay with the crew, ready to sail) or lunch (a candid lunch break, nobody posing)
     --who      cast keys, comma-separated, left to right (2 to 6; default narrator,bosun,comprador,banker)
     --only     sultry or clean (default both)
     --shape    wide or tall (default both)
@@ -32,8 +33,8 @@ import picture_batch  # noqa: E402
 
 
 def job_for(cast, clean, count, mood="", subject=group_shot.SUBJECT):
-    backstage = subject in (group_shot.BACKSTAGE, group_shot.BACKSTAGE_TALL)
-    tags = ["stats", "stats-backstage"] if backstage else group_shot.TAGS
+    version = (group_shot.STATS_SUBJECTS.get(subject) or ("",))[0]
+    tags = ["stats", "stats-" + version] if version else group_shot.TAGS
     return {"kind": "scene", "subject": subject, "roles": ["event"], "cast": cast, "prompt": mood,
             "aspect": group_shot.SHAPES[subject], "count": count, "nsfw": "no" if clean else "yes",
             "tags": ", ".join(tags + ["clean" if clean else "sultry"])}
@@ -41,7 +42,7 @@ def job_for(cast, clean, count, mood="", subject=group_shot.SUBJECT):
 
 def main():
     ap = argparse.ArgumentParser(description="Queue the Voyage Chronicle's poster paintings on the live game.")
-    ap.add_argument("--scene", choices=["finale", "backstage"], default="finale")
+    ap.add_argument("--scene", choices=["finale"] + list(group_shot.STATS), default="finale")
     ap.add_argument("--who", default="")
     ap.add_argument("--only", choices=["sultry", "clean"], default="")
     ap.add_argument("--shape", choices=["wide", "tall"], default="")
@@ -55,10 +56,10 @@ def main():
     except Exception:
         pass
     server = a.server.rstrip("/")
-    backstage = a.scene == "backstage"
-    cast = [x.strip().lower() for x in (a.who or ",".join(group_shot.BACKSTAGE_CAST if backstage
+    stats = a.scene in group_shot.STATS
+    cast = [x.strip().lower() for x in (a.who or ",".join(group_shot.STATS[a.scene]["cast"] if stats
                                                           else group_shot.DEFAULT_CAST)).split(",") if x.strip()]
-    wide, tall = (group_shot.BACKSTAGE, group_shot.BACKSTAGE_TALL) if backstage else (group_shot.SUBJECT, group_shot.TALL)
+    wide, tall = ("stats_" + a.scene, "stats_{}_tall".format(a.scene)) if stats else (group_shot.SUBJECT, group_shot.TALL)
     count = max(1, min(8, a.count))
     try:
         cfg = picture_batch.call(server, "all", timeout=20)["config"]
@@ -97,7 +98,7 @@ def main():
         print("{:12} {:8} {}".format(s, v, res.get("msg") if res.get("ok") else "FAILED: " + str(res.get("error"))))
         ok += bool(res.get("ok"))
     print("\n{} of {} jobs queued. Watch them in Admin > Media Library, Scenes > {}.".format(
-        ok, len(wanted), "Harbor Activity: backstage group" if backstage else "Chronicle finale"))
+        ok, len(wanted), "Harbor Activity" if stats else "Chronicle finale"))
     return 0 if ok == len(wanted) else 1
 
 

@@ -773,6 +773,15 @@ if (typeof document !== "undefined") (() => {
     return answer.json();
   }
 
+  const COMPANY = {
+    backstage: {title: "Places, please", line: "The company in the wings, waiting on the next captain.",
+      alt: "Six of the cast in costume in the wings of a gaslit playhouse, waiting for the curtain to rise"},
+    dock: {title: "All hands", line: "The crew on the quay, ready to cast off with the next captain.",
+      alt: "Six of the cast on a busy wharf at sunrise with sailors loading the ship behind them"},
+    lunch: {title: "Between takes", line: "Lunch on the dock while the next captain finds a seat.",
+      alt: "Six of the cast eating lunch together at a trestle table on the quay, chatting"},
+  };
+
   /* Each chapter's host as the cast and the Media Library have her today. The fixed picture in the page stays
      when the library has none for her, or when /api/info cannot be read. */
   async function cast() {
@@ -802,14 +811,23 @@ if (typeof document !== "undefined") (() => {
         const face = backstage ? backstage.item : Media.pickFace(Media.items("persona", [who], "", true), who);
         if (face) figure.querySelector("img, video").outerHTML = Media.faceMarkup(face, "");
       }
-      /* The closing company picture (Media Library, Scenes > "Harbor Activity: backstage group"; group_shot.py): a
-         fresh random pick among its stills and clips, in the shape that suits the screen. None yet: no panel. */
-      const wide = Media.items("scene", ["stats_backstage"], "", true), tall = Media.items("scene", ["stats_backstage_tall"], "", true);
+      /* The closing company picture (Media Library, Scenes > "Harbor Activity: ..."; group_shot.STATS): one version
+         at random among those with pictures, then a random still or clip of it in the shape that suits the screen. */
       const upright = window.matchMedia("(max-aspect-ratio: 4/5)").matches;
-      const company = Media.pickFace((upright ? tall : wide).length ? (upright ? tall : wide) : wide.concat(tall), "", {profile: true});
+      const versions = Object.keys(COMPANY).map(key => {
+        const wide = Media.items("scene", ["stats_" + key], "", true), tall = Media.items("scene", [`stats_${key}_tall`], "", true);
+        const mine = upright ? tall : wide;
+        return {key, pool: mine.length ? mine : wide.concat(tall)};
+      }).filter(version => version.pool.length);
+      const version = versions[Math.floor(Math.random() * versions.length)];
+      const company = version && Media.pickFace(version.pool, "", {profile: true});
       const curtain = get("curtain");
       curtain.hidden = !company;
       if (company) {
+        const words = COMPANY[version.key];
+        get("curtain-title").textContent = words.title;
+        curtain.querySelector("figcaption p").textContent = words.line;
+        curtain.querySelector("figure").setAttribute("aria-label", words.alt);
         curtain.querySelector("#curtain-art")?.remove();
         curtain.querySelector("figure").insertAdjacentHTML("afterbegin", Media.faceMarkup(company, "", 'id="curtain-art"'));
       }
