@@ -1856,8 +1856,11 @@ class Game:
             while not (n > grace and (n - grace - 1) % every == 0):
                 n += 1
                 calls_in += 1
+        st = R["standing"]
+        penalty, away = ((st["collect_home"], st["collect_away"]) if self.standing_on()
+                         else (b["debt_rep_penalty"], 0))
         return {"line": int(line), "over": p["debt"] > line, "months_over": int(p.get("debt_over", 0)),
-                "calls_in": calls_in, "penalty": b["debt_rep_penalty"], "grace": grace, "every": every,
+                "calls_in": calls_in, "penalty": penalty, "penalty_away": away, "grace": grace, "every": every,
                 "to_clear": int(math.ceil(to_clear)) if calls_in else 0}
 
     # ------------------------------------------------- debt cap and bankruptcy (19 Nov 2026) --

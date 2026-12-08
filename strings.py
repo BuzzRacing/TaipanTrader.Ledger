@@ -732,6 +732,7 @@ EN = {
     "port.owe.line_note_1": "{months} months of grace, then a call every month",
     "port.owe.call": "Collectors' next call", "port.owe.call_in": "in {n} months", "port.owe.call_in_1": "end of this month",
     "port.owe.call_note": "Costs {rep} standing in {home}. Repay {amount} now to stop it",
+    "port.owe.call_note_all": "Costs {rep} standing in {home} and {away} in every other port. Repay {amount} now to stop it",
     "port.owe.bankrupt": "Bankruptcy", "port.owe.bankrupt_in": "in {n} months", "port.owe.bankrupt_in_1": "end of this month",
     "port.owe.bankrupt_note": "Worth below zero {m} of {need} months. Climb {amount} to stop it; she takes everything and starts you again in {home}",
     "port.owe.call_none": "Not due", "port.owe.call_none_note": "Your debt is under their line",

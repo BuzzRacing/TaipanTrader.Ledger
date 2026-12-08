@@ -2434,7 +2434,7 @@ function portOwe() {
   if (c) {
     collect += row(te("port.owe.line"), amt(c.line, c.over ? "down" : ""), ten("port.owe.line_note", c.every, { months: c.grace }));
     collect += c.calls_in
-      ? row(`<b>${te("port.owe.call")}</b>`, count(ten("port.owe.call_in", c.calls_in), "down"), te("port.owe.call_note", { rep: c.penalty, amount: money(c.to_clear) }), "warn")
+      ? row(`<b>${te("port.owe.call")}</b>`, count(ten("port.owe.call_in", c.calls_in), "down"), te(c.penalty_away ? "port.owe.call_note_all" : "port.owe.call_note", { rep: c.penalty, away: c.penalty_away, amount: money(c.to_clear) }), "warn")
       : row(te("port.owe.call"), state(te("port.owe.call_none"), "up"), te("port.owe.call_none_note"));
   }
   const bk = me.bankrupt;
