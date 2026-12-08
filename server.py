@@ -2505,7 +2505,8 @@ class Handler(BaseHTTPRequestHandler):
             w, h = imagegen.ASPECTS[aspect]
             job = media.JOBS.add(kind, subject, roles, prompt[:6000], w, h, count, nsfw,
                                  tags=media._tags(body.get("tags") or ""), aspect=aspect,
-                                 replaces=str(body.get("replaces") or ""), cast=cast)
+                                 replaces=str(body.get("replaces") or ""), cast=cast,
+                                 seed=body.get("seed") if type(body.get("seed")) is int else None)
             journal.log("INFO", "admin", "Media library: queued {} picture(s) for {}/{}".format(
                 count, kind, subject or "-"), **self._via())
             return self._send(200, {"ok": True, "job": job["id"], "msg": "Queued {} picture{}. Each is filed as it "

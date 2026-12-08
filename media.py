@@ -1179,6 +1179,9 @@ def public(cfg):
                  "p": it["primary"], "g": it["tags"]}
         if it["nsfw"]:
             entry["nsfw"] = True
+        # Harbor Activity pairs a clean backstage picture with its NSFW twin by the seed they share.
+        if "backstage" in it["tags"] and isinstance(it.get("seed"), int):
+            entry["sd"] = it["seed"]
         if it["type"] == "video" and it.get("from_item"):
             entry["from"] = it["from_item"]
         if it.get("cast"):                       # who is in a group shot, for the Chronicle's billing line

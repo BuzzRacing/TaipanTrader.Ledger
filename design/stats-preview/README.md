@@ -1,6 +1,6 @@
 # Harbor Activity review
 
-The approved design is wired into the game at `/stats`. This folder preserves the review snapshot and its original cast artwork.
+This was the first design. The page for whoever runs the game replaced it on 8 December 2026; its mock-up is in [`../stats-operator-preview/`](../stats-operator-preview/index.html) and the live page is at `/stats`. This folder preserves the earlier review snapshot and its original cast artwork.
 
 Open [the interactive mockup](index.html) directly in Chrome. It uses an aggregate of the December 8, 2026 Pi backup and runs without a game server. The date range applies to the compact totals and all five sections. Switch the timeline between time, actions and sessions, or select a date, hour or action category for its count.
 

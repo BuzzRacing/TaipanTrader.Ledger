@@ -88,7 +88,9 @@ if (typeof document !== "undefined") (() => {
   };
   const actionName = type => ACTION_NAMES[type] || (type.charAt(0).toUpperCase() + type.slice(1)).replace(/_/g, " ");
 
-  const state = {range: "7", measure: "t", area: null, allVoyages: false, allCast: false, family: false};
+  const state = {range: "7", measure: "t", area: null, allVoyages: false, allCast: false, allMedia: false, family: false};
+  /* The mock-up reads pictures straight from web/; the game serves them from its own root. */
+  const mediaRoot = "../../web";
   let activity;
 
   function duration(seconds) {
@@ -356,6 +358,35 @@ if (typeof document !== "undefined") (() => {
     if (more) more.addEventListener("click", () => { state.allCast = !state.allCast; voices(selected().days); });
   }
 
+  /* ---------- most viewed pictures and clips ---------- */
+
+  function gallery(days) {
+    const library = activity.media || {}, seen = {};
+    for (const day of days) for (const [id, count] of Object.entries(day.mv || {})) if (library[id]) seen[id] = (seen[id] || 0) + count;
+    const ranked = Object.entries(seen).map(([id, count]) => ({...library[id], count})).sort((a, b) => b.count - a.count);
+    const pictures = ranked.filter(item => item.t !== "video"), clips = ranked.filter(item => item.t === "video");
+    const total = list => list.reduce((all, item) => all + item.count, 0);
+    get("gallery-dek").textContent = activity.mediaSample ? "Sample counts. The game does not record which pictures and clips it shows yet."
+      : !ranked.length ? "No pictures or clips were recorded for these dates" : "How often each picture and clip was put on a screen";
+    const title = text => text.charAt(0).toUpperCase() + text.slice(1).replace(/[-_]/g, " ");
+    const list = (items, word) => items.length ? `<ol class="views">${items.slice(0, state.allMedia ? 12 : 5).map(item => `<li>
+        <img src="${escape(mediaRoot + item.u)}" alt="" loading="lazy">
+        <span><strong>${escape(title(item.title))}</strong><small>${escape(title(item.kind))}${item.title.toLowerCase() === item.subject.toLowerCase() ? "" : ` · ${escape(title(item.subject))}`}</small></span>
+        <b>${number.format(item.count)}</b></li>`).join("")}</ol>` : `<p class="empty">No ${word} shown in these dates.</p>`;
+    get("gallery-body").innerHTML = `<dl class="trio">
+        <div><dt>Pictures shown</dt><dd>${number.format(total(pictures))}</dd></div>
+        <div><dt>Clips played</dt><dd>${number.format(total(clips))}</dd></div>
+        <div><dt>Different items</dt><dd>${number.format(ranked.length)}</dd></div>
+      </dl>
+      <div class="views-pair">
+        <section><h3>Pictures</h3>${list(pictures, "pictures")}</section>
+        <section><h3>Clips</h3>${list(clips, "clips")}</section>
+      </div>
+      ${Math.max(pictures.length, clips.length) > 5 ? `<button type="button" class="more" id="media-more">${state.allMedia ? "Show the top five" : "Show the top twelve"}</button>` : ""}`;
+    const more = get("media-more");
+    if (more) more.addEventListener("click", () => { state.allMedia = !state.allMedia; gallery(selected().days); });
+  }
+
   /* ---------- hosts ---------- */
 
   function hosts(days) {
@@ -374,6 +405,7 @@ if (typeof document !== "undefined") (() => {
     catches(days);
     sittings(days);
     voices(days);
+    gallery(days);
     hosts(days);
   }
 

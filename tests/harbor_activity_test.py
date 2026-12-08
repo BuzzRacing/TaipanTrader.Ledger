@@ -2,12 +2,17 @@
 
 from datetime import date, datetime, timedelta
 import json
+import os
+import re
 from threading import RLock
 from types import SimpleNamespace
 
 import engine
 import harbor_activity
+import harbor_activity_text
 import journal
+import media
+import picture_use
 import server
 import strings
 import usage
@@ -27,6 +32,7 @@ def _journal(folder, gid, rows):
 def _setup(monkeypatch, folder, voices=()):
     monkeypatch.setattr(journal, "GAMES", str(folder))
     monkeypatch.setattr(usage, "history", lambda: voices)
+    monkeypatch.setattr(picture_use, "daily", lambda: {"since": None, "files": {}, "days": {}})
 
 
 def test_actions_sessions_and_midnight(monkeypatch, tmp_path):
@@ -92,10 +98,84 @@ def test_voyage_rows_trials_and_the_game_in_progress(monkeypatch, tmp_path):
     assert {(v["months"], v["seats"], v["finished"]) for v in report["voyages"]} == {(14, 2, True), (6, 1, False)}
     assert report["trials"] == 1
     today = date.today().isoformat()
-    assert all(set(v) == {"start", "end", "active", "actions", "months", "seats", "finished"} and v["start"] == today
+    keys = {"id", "start", "end", "active", "actions", "months", "seats", "finished", "years", "worth", "rank", "refused",
+            "fights", "won", "lost", "storms", "caught", "promotions", "legends"}
+    assert all(set(v) == keys and v["start"] == today
                for v in report["voyages"])
     assert sorted(v["actions"] for v in report["voyages"]) == [25, 26]
     assert "p1" not in json.dumps(report["voyages"])
+    sittings = report["days"][-1]["ss"]
+    ids = {v["id"] for v in report["voyages"]}
+    assert {s["v"] for s in sittings} == ids | {"live", "trial"}
+    assert "gNow" not in json.dumps(report["days"])
+
+
+def test_each_sitting_has_its_start_length_actions_and_months(monkeypatch, tmp_path):
+    _setup(monkeypatch, tmp_path)
+    noon = _noon()
+    _journal(tmp_path, "gSit", [_event(noon, turn=3), _event(noon + timedelta(seconds=40), turn=4),
+                                _event(noon + timedelta(seconds=400), turn=5)])
+    day = harbor_activity.report(None)["days"][-1]
+    assert sorted((s["b"], s["l"], s["a"], s["m"]) for s in day["ss"]) == [(43200, 40, 2, [3, 4]), (43600, 0, 1, [5, 5])]
+
+
+def _snapshot(when, turn, firms):
+    return {"t": int(when.timestamp() * 1000), "cat": "snapshot", "type": "turn_begin", "turn": turn, "firms": firms}
+
+
+def _years(folder, gid, years):
+    (folder / gid / "meta.json").write_text(json.dumps({"id": gid, "years": years, "players": [{"name": "Anthony"}]}),
+                                            encoding="utf-8")
+
+
+def test_voyage_story_figures_and_month_curves(monkeypatch, tmp_path):
+    _setup(monkeypatch, tmp_path)
+    noon = _noon()
+    mark = lambda seconds, cat, kind: dict(_event(noon + timedelta(seconds=seconds), action=kind, do="", cat=cat))
+    fleet = lambda worth, ships, rank: {"id": "p1", "name": "Anthony", "firm": "Silver Fern", "worth": worth, "rank": rank,
+                                        "ships": [{"name": "Moist Maiden"}] * ships}
+    rival = {"id": "p2", "name": "Rival", "firm": "Black Flag", "worth": 9000, "rank": "Clerk", "ships": [{}, {}, {}]}
+    rows = _voyage(noon, turns=13) + [
+        _snapshot(noon + timedelta(seconds=60), 1, [fleet(500, 1, "Clerk"), rival]),
+        _snapshot(noon + timedelta(seconds=130), 2, [fleet(20000, 2, "Trader"), rival]),
+        {"t": 5, "cat": "snapshot", "type": "turn_begin", "turn": 3, "firms": "damaged"},
+        mark(70, "battle", "battle"), mark(71, "battle", "battle"), mark(72, "battle", "won"),
+        mark(73, "voyage", "ship_lost"), mark(74, "voyage", "storm_damage"), mark(75, "customs", "caught_fine"),
+        mark(76, "players", "promotion"), mark(77, "legend", "told"),
+        mark(78, "rejected", "buy") | {"a": {"type": "buy"}},
+        {"t": int((noon + timedelta(seconds=700)).timestamp() * 1000), "type": "game_over", "turn": 14,
+         "standings": [{"id": "p1", "name": "Anthony", "firm": "Silver Fern", "worth": 31000, "rank": "Tai-Pan"}]},
+        # free play after the close: none of it counts toward the voyage
+        _snapshot(noon + timedelta(seconds=800), 15, [fleet(90000, 5, "Tai-Pan"), rival]),
+        _event(noon + timedelta(seconds=810), turn=15), _event(noon + timedelta(seconds=820), turn=16),
+    ]
+    _journal(tmp_path, "gStory", rows)
+    _years(tmp_path, "gStory", 10)
+    for n in range(5):
+        _journal(tmp_path, "gLater%d" % n, _voyage(noon + timedelta(days=1 + n)))
+        _years(tmp_path, "gLater%d" % n, 10)
+    _journal(tmp_path, "gLong", _voyage(noon))
+    _years(tmp_path, "gLong", 20)
+    _journal(tmp_path, "gUnknown", _voyage(noon))
+    report = harbor_activity.report(None)
+    story = [voyage for voyage in report["voyages"] if voyage["finished"]][0]
+    assert story["years"] == 10 and (story["worth"], story["rank"]) == (31000, "Tai-Pan") and story["months"] == 14
+    assert (story["fights"], story["won"], story["lost"], story["storms"]) == (2, 1, 1, 1)
+    assert (story["caught"], story["promotions"], story["legends"], story["refused"]) == (1, 1, 1, 1)
+    assert story["picks"] == ["best"] and "curve" in story    # the only finished ten-year voyage is the best one
+    assert [voyage["years"] for voyage in report["voyages"]].count(10) == 6
+    tens = [voyage for voyage in report["voyages"] if voyage["years"] == 10]
+    assert tens[0]["picks"] == ["latest"] and sum("curve" in voyage for voyage in tens) == 2
+    assert all(("picks" in voyage) == ("curve" in voyage) for voyage in report["voyages"])
+    assert sum("curve" in voyage for voyage in report["voyages"] if voyage["years"] == 20) == 1
+    assert [voyage for voyage in report["voyages"] if voyage["years"] is None][0].get("curve") is None
+    assert "Anthony" not in json.dumps(report) and "Silver Fern" not in json.dumps(report) and "Maiden" not in json.dumps(report)
+    for n in range(5):
+        (tmp_path / ("gLater%d" % n) / "events.jsonl").unlink()
+    harbor_activity._cached_report.cache_clear()
+    story = [voyage for voyage in harbor_activity.report(None)["voyages"] if voyage["finished"]][0]
+    # the leading house each month: the rival at 9000, then ours at 20000 with two ships; play is the time moved so far
+    assert story["curve"] == {"m": [1, 2], "w": [9000, 20000], "s": [3, 2], "p": [50, 125]}
 
 
 def test_no_journals_gives_empty_voyages(monkeypatch, tmp_path):
@@ -122,7 +202,7 @@ def test_lines_by_speaker_and_unknown_keys(monkeypatch, tmp_path):
 
 def test_host_lines_follow_the_family_switch(monkeypatch, tmp_path):
     _setup(monkeypatch, tmp_path)
-    chapters = {"health", "tide", "clock", "voyages", "used", "catches", "sittings", "voices"}
+    chapters = {"health", "tide", "clock", "voyages", "used", "catches", "sittings", "voices", "gallery"}
     house = harbor_activity.report(None, cfg=engine.CFG)
     family = harbor_activity.report(None, cfg=engine.CFG, family=True)
     assert set(house["say"]) == set(house["hosts"]) == chapters
@@ -134,6 +214,71 @@ def test_host_lines_follow_the_family_switch(monkeypatch, tmp_path):
             assert line == strings.EN[key] and line and not any(c.isdigit() for c in line), key
             assert family["say"][chapter][mood] == strings.FAMILY[key] != line, key
             assert not any(c.isdigit() for c in strings.FAMILY[key]), key
+
+
+def test_most_viewed_pictures_by_day_and_family(monkeypatch, tmp_path):
+    _setup(monkeypatch, tmp_path)
+    today = date.today().isoformat()
+    _journal(tmp_path, "gPlayed", [_event(_noon())])
+    items = [
+        {"id": "m1", "url": "/media/a.webp", "type": "image", "kind": "port", "subject": "macao", "title": "Macao", "nsfw": False},
+        {"id": "m2", "url": "/media/b.webp", "type": "image", "kind": "persona", "subject": "crier", "title": "", "nsfw": True},
+        {"id": "m3", "url": "/media/c.mp4", "type": "video", "kind": "persona", "subject": "crier", "title": "Tilly", "nsfw": False,
+         "from_item": "m1"},
+        {"id": "m5", "url": "/assets/favicon.png", "type": "image", "kind": "brand", "subject": "favicon", "title": "", "nsfw": False},
+        {"id": "m6", "url": "/media/sheet.webp", "type": "image", "kind": "reference", "subject": "", "title": "", "nsfw": False},
+        {"id": "m7", "url": "/media/captain/c_000001/face.webp", "type": "image", "kind": "captain", "subject": "c_000001",
+         "title": "c_000001", "nsfw": False},
+        {"id": "m8", "url": "/media/house/h_000001/crest.webp", "type": "image", "kind": "house", "subject": "h_000001",
+         "title": "", "nsfw": False},
+        {"id": "m4", "url": "/media/never.webp", "type": "image", "kind": "port", "subject": "macao", "title": "", "nsfw": False},
+    ]
+    monkeypatch.setattr(media, "load", lambda cfg=None: {"items": items})
+    monkeypatch.setattr(media, "family", lambda cfg: False)
+    monkeypatch.setattr(picture_use, "daily", lambda: {
+        "since": 1764288000,
+        "files": {"/media/a.webp": 9, "/media/b.webp": 4, "/media/c.mp4": 2, "/assets/not-in-library.webp": 50,
+                  "/assets/favicon.png": 800, "/media/sheet.webp": 30, "/media/captain/c_000001/face.webp": 60,
+                  "/media/house/h_000001/crest.webp": 70},
+        "days": {today: {"/media/a.webp": 3, "/media/b.webp": 1, "/media/c.mp4": 2, "/assets/not-in-library.webp": 7,
+                         "/assets/favicon.png": 90},
+                 "not-a-date": {"/media/a.webp": 5}}})
+    house = harbor_activity.report(None, cfg=engine.CFG)
+    assert house["media"] == {
+        "m1": {"u": "/media/a.webp", "t": "image", "title": "Macao", "kind": "port", "subject": "macao"},
+        "m2": {"u": "/media/b.webp", "t": "image", "title": "", "kind": "persona", "subject": "crier"},
+        "m3": {"u": "/media/c.mp4", "t": "video", "title": "Tilly", "kind": "persona", "subject": "crier", "po": "/media/a.webp"}}
+    assert house["mediaAll"] == {"m1": 9, "m2": 4, "m3": 2}
+    assert house["days"][-1]["mv"] == {"m1": 3, "m2": 1, "m3": 2}
+    assert house["mediaSince"] == date.fromtimestamp(1764288000).isoformat() and house["mediaDailySince"] == today
+    assert "c_000001" not in json.dumps(house) and "h_000001" not in json.dumps(house)
+    family = harbor_activity.report(None, cfg=engine.CFG, family=True)
+    assert set(family["media"]) == set(family["mediaAll"]) == set(family["days"][-1]["mv"]) == {"m1", "m3"}
+    bare = harbor_activity.report(None)
+    assert bare["media"] == {} and bare["mediaAll"] == {} and bare["mediaSince"] is None
+    assert all(day["mv"] == {} for day in bare["days"])
+
+
+def test_pictures_of_a_live_multiplayer_game_stay_out_and_make_no_days(monkeypatch, tmp_path):
+    _setup(monkeypatch, tmp_path)
+    noon = _noon()
+    today, yesterday = date.today(), date.today() - timedelta(days=1)
+    items = [{"id": "m1", "url": "/media/a.webp", "type": "image", "kind": "port", "subject": "macao", "title": "", "nsfw": False}]
+    monkeypatch.setattr(media, "load", lambda cfg=None: {"items": items})
+    monkeypatch.setattr(media, "family", lambda cfg: False)
+    monkeypatch.setattr(picture_use, "daily", lambda: {
+        "since": 1764288000, "files": {"/media/a.webp": 9},
+        "days": {yesterday.isoformat(): {"/media/a.webp": 2}, today.isoformat(): {"/media/a.webp": 3}}})
+    _journal(tmp_path, "gPrivate", [_event(noon), _event(noon + timedelta(seconds=5), pid="p2")])
+    alone = harbor_activity.report("gPrivate", "gPrivate", cfg=engine.CFG)
+    assert alone["days"] == [] and alone["mediaAll"] == {"m1": 6}
+    _journal(tmp_path, "gEarlier", [_event(noon - timedelta(days=2))])
+    harbor_activity._cached_report.cache_clear()
+    masked = harbor_activity.report("gPrivate", "gPrivate", cfg=engine.CFG)
+    assert [day["mv"] for day in masked["days"]] == [{}, {"m1": 2}, {}]
+    assert masked["mediaAll"] == {"m1": 6}
+    public = harbor_activity.report("gPrivate", cfg=engine.CFG)
+    assert public["days"][-1]["mv"] == {"m1": 3} and public["mediaAll"] == {"m1": 9}
 
 
 def test_live_multiplayer_actions_and_voices_are_omitted(monkeypatch, tmp_path):
@@ -153,6 +298,21 @@ def test_live_multiplayer_actions_and_voices_are_omitted(monkeypatch, tmp_path):
     public = harbor_activity.report("gPrivate")
     assert public["days"][0]["a"] == 3
     assert public["days"][0]["heard"] == 1
+
+
+def test_the_page_names_every_chapter_and_keeps_colours_in_the_theme():
+    web = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "web")
+    with open(os.path.join(web, "harbor-activity.html"), encoding="utf-8") as page:
+        html = page.read()
+    for section in ("health", "daily", "harbor-clock", "voyages", "used", "catches", "sessions", "voices-chapter", "gallery"):
+        assert 'id="{}"'.format(section) in html, section
+    for chapter in harbor_activity_text.HOSTS:
+        assert 'data-say="{}"'.format(chapter) in html, chapter
+    assert "/media.js" in html and "snapshot" not in html and "../" not in html
+    with open(os.path.join(web, "harbor-activity.js"), encoding="utf-8") as script:
+        code = script.read()
+    assert not re.search(r"#[0-9a-fA-F]{3,8}", code)
+    assert "/api/harbor-activity" in code and "HARBOR_SNAPSHOT" not in code
 
 
 def test_routes_keep_tally_links_and_feed(monkeypatch):
@@ -184,3 +344,15 @@ def test_routes_keep_tally_links_and_feed(monkeypatch):
     state["phase"] = "ended"
     assert handler._get()[0] == 200
     assert calls[-1] == ("gCurrent", None)
+
+
+def test_compared_voyages_are_latest_best_worst_and_typical():
+    voyages = [{"years": 10, "worth": worth, "finished": finished, "curve": {}} for worth, finished in
+               [(None, False), (50, True), (900, True), (10, False), (300, True), (200, True), (5, True), (250, True), (100, True)]]
+    voyages.append({"years": None, "worth": 1, "finished": True, "curve": {}})
+    harbor_activity._pick_compared(voyages)
+    picks = {voyage["worth"]: voyage.get("picks") for voyage in voyages}
+    assert picks[None] == ["latest"] and picks[900] == ["best"] and picks[5] == ["worst"]
+    assert picks[10] is None                        # stopped early: not ranked beside finished voyages
+    assert sorted(worth for worth, pick in picks.items() if pick == ["typical"]) == [100, 200, 250]
+    assert "curve" not in voyages[-1] and "curve" not in voyages[3]

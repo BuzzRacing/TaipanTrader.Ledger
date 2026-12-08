@@ -54,6 +54,7 @@ const Media = (() => {
                                                          picks by the cargo's tag)
        "pick"       role pick_point / pick_thumbs or tagged
                     pick-button (28 Nov 2026)         -> Powder's pick button in a sea fight only (battle.js)
+       "backstage"  tagged backstage (8 Dec 2026)     -> Harbor Activity's chapter hosts only (harbor-activity.js)
      A slot that wants one asks for it by name with opts.scene; every other request leaves all of them out,
      whatever role it asks for and however far it falls back. */
   function sceneOf(i) {
@@ -65,6 +66,7 @@ const Media = (() => {
     if (marks.some(x => x === "weather" || x.startsWith("weather-"))) return "weather";
     if (marks.some(x => x === "rot" || x.startsWith("rot-"))) return "rot";
     if (marks.some(x => x === "pick_point" || x === "pick_thumbs" || x === "pick-button")) return "pick";
+    if (marks.includes("backstage")) return "backstage";
     return "";
   }
   const sceneOk = (i, scene) => { const k = sceneOf(i); return scene ? k === scene : !k; };

@@ -10,6 +10,7 @@ mock-up, so it opens without a game server. Nothing in the game reads these file
 
 import json
 import os
+import random
 import sys
 import urllib.request
 
@@ -21,6 +22,7 @@ import engine  # noqa: E402
 import fonts  # noqa: E402
 import harbor_activity  # noqa: E402
 import journal  # noqa: E402
+import media  # noqa: E402
 import usage  # noqa: E402
 
 OUT = os.path.join(ROOT, "design", "stats-operator-preview")
@@ -50,6 +52,32 @@ def _look(site):
     return sheets
 
 
+def _sample_views(days):
+    """Made-up counts of pictures and clips shown, in the shape the feed will send once the game records them:
+    media {id: {u, t, title, kind, subject}} and, per day, mv {id: times shown}. Uses this PC's library,
+    family-safe items only. The game keeps no such record yet, so the mock-up says the counts are a sample."""
+    dice = random.Random(1860)
+    items = [it for it in media.load(engine.CFG)["items"]
+             if not it["nsfw"] and it["kind"] in ("persona", "port", "scene", "ship") and it["subject"]
+             and os.path.isfile(os.path.join(ROOT, "web", it["url"].lstrip("/")))]
+    dice.shuffle(items)
+    items = items[:60]
+    library = {}
+    for place, it in enumerate(items):
+        clip = it["type"] == "video" or place % 4 == 0
+        library[it["id"]] = {"u": it["url"], "t": "video" if clip else "image", "title": it["title"] or it["subject"],
+                             "kind": it["kind"], "subject": it["subject"], "pull": dice.random() ** 3}
+    for day in days:
+        day["mv"] = {}
+        for key, entry in library.items():
+            seen = int(day["a"] * entry["pull"] * (.12 if entry["t"] == "video" else .3) * dice.uniform(.6, 1.4))
+            if seen:
+                day["mv"][key] = seen
+    for entry in library.values():
+        del entry["pull"]
+    return library
+
+
 def main():
     args = sys.argv[1:]
     site = args.pop(args.index("--look-from") + 1) if "--look-from" in args else ""
@@ -70,6 +98,8 @@ def main():
     house = harbor_activity.report(None, cfg=engine.CFG)
     family = harbor_activity.report(None, cfg=engine.CFG, family=True)
     snapshot = dict(house, sayFamily=family["say"], source=source.replace("\\", "/"))
+    snapshot["media"] = _sample_views(snapshot["days"])
+    snapshot["mediaSample"] = True
     os.makedirs(OUT, exist_ok=True)
     with open(os.path.join(OUT, "snapshot.js"), "w", encoding="utf-8") as out:
         out.write("window.HARBOR_SNAPSHOT = " + json.dumps(snapshot, ensure_ascii=False, separators=(",", ":")) + ";\n")

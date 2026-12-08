@@ -221,3 +221,22 @@ assert.equal(mood([{a: 0}], [{a: 10}]), "none");
 - [ ] **Step 4:** Start `crimson-ledger-dev2` with the preview tool, open `/stats`, and repeat Task 8 Step 1's checks. Then block `/api/info` once (rename the fetch URL in the console) and confirm the fallback pictures show and the figures still load. Then switch the screen to family-friendly and confirm the lines change.
 - [ ] **Step 5:** Update the README paragraph and the counting notes on the page (casting is today's; sittings are counted on the day they start; what a brief trial is).
 - [ ] **Step 6:** Run `python tools/agent_locks/file_lock.py done`. Report to Anthony with screenshots, and ask whether to deploy to the Pi.
+
+---
+
+## Added 8 Dec 2026 after the mock-up review (Anthony's two requests)
+
+**Every chapter is one screen tall.** `.chapter { min-height: 100svh }` on every width; the masthead, hero and
+health check together make the first screen. A chapter with more content than fits (phones mostly) grows.
+
+**Most viewed pictures and clips** (chapter `#gallery`, host `bookmaker`, lines `ha.say.gallery.*` already in
+`harbor_activity_text.py`). The mock-up shows sample counts because the game keeps no record of what it shows.
+Superseded the same day: the game already counts picture and clip fetches (`picture_use.py`, since 28 Nov
+2026), so no new reporting from the screens was built. What was built instead:
+
+- `picture_use.py`: each fetch is also counted under its day (`"days"` in `journal/picture_use.json`);
+  `daily()` returns totals and day counts; `/stats` and its stylesheet count as looking, not showing.
+- `harbor_activity.py`: `media {id: {u, t, title, kind, subject, po}}`, `mediaAll {id: n}`, per-day `mv {id: n}`,
+  `mediaSince`, `mediaDailySince`. Left out: files not in the library, kinds brand / reference / other / captain,
+  and NSFW items when the table or the asking screen is family-friendly.
+- Page: "All records" shows totals since counting began; 7 and 14 days use the day counts and say when they began.

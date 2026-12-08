@@ -40,6 +40,15 @@
         "127.0.0.1"
       ],
       "port": 8792
+    },
+    {
+      "name": "crimson-ledger-pi-data",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-c",
+        "import sys, journal; journal.GAMES = r'D:/SeaTrader_PiBackup/2026-12-08_0839/journal/games'; sys.argv = ['server.py', '--port', '8798']; import server; server.main()"
+      ],
+      "port": 8798
     }
   ]
 }

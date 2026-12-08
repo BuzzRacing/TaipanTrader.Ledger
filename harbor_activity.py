@@ -1,5 +1,6 @@
 """Aggregate real-world activity from the game journals and dialogue history."""
 
+from bisect import bisect_right
 from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta
 from functools import lru_cache
@@ -10,6 +11,8 @@ import time
 import cast
 import harbor_activity_text
 import journal
+import media
+import picture_use
 import strings
 import usage
 
@@ -37,7 +40,7 @@ _lock = threading.Lock()
 def _day():
     return {"a": 0, "s": 0, "t": 0, "shown": 0, "heard": 0, "r": 0, "h": [0] * 24,
             "c": [0] * len(CATEGORIES), "d": [0] * 4, "gaps": Counter(), "at": Counter(), "rt": Counter(),
-            "sl": [], "sp": {}}
+            "sl": [], "ss": [], "sp": {}, "mv": {}}
 
 
 def _local_time(stamp):
@@ -49,21 +52,29 @@ def _local_time(stamp):
         return None
 
 
-def _session(days, first, last):
+def _session(days, first, last, count, gid):
     day = days[first[1].date()]
     day["s"] += 1
     day["d"][sum(last[0] - first[0] >= bound for bound in SESSION_BANDS_MS)] += 1
-    day["sl"].append(round((last[0] - first[0]) / 1000))
+    length = round((last[0] - first[0]) / 1000)
+    day["sl"].append(length)
+    start = first[1]
+    months = [first[2], last[2]] if first[2] is not None and last[2] is not None else None
+    # One sitting for the day's drill-down: b seconds after local midnight, l length, a actions, m game months.
+    day["ss"].append({"b": start.hour * 3600 + start.minute * 60 + start.second, "l": length, "a": count,
+                      "m": months, "g": gid})
 
 
-def _seat_activity(days, actions):
+def _seat_activity(days, actions, gid):
     actions.sort(key=lambda action: action[0])
     first = last = actions[0]
+    count = 1
     for current in actions[1:]:
         gap = current[0] - last[0]
         if gap >= IDLE_MS:
-            _session(days, first, last)
+            _session(days, first, last, count, gid)
             first = current
+            count = 0
         else:
             previous_day, next_day = last[1].date(), current[1].date()
             days[previous_day]["gaps"][round(gap / 1000)] += 1
@@ -75,24 +86,74 @@ def _seat_activity(days, actions):
                 days[previous_day]["t"] += day_break - last[0]
                 days[next_day]["t"] += current[0] - day_break
         last = current
-    _session(days, first, last)
+        count += 1
+    _session(days, first, last, count, gid)
+
+
+# What a voyage went through, counted from its journal: (cat, type) -> the voyage's figure.
+STORY = {("battle", "battle"): "fights", ("battle", "won"): "won", ("voyage", "ship_lost"): "lost",
+         ("voyage", "storm_damage"): "storms", ("customs", "caught_fine"): "caught",
+         ("players", "promotion"): "promotions", ("legend", "told"): "legends"}
+TYPICAL = 3                 # voyages nearest the median net worth compared beside the latest, best and worst
+
+
+def _leader(firms):
+    """(net worth, ships, rank) of the richest house in a snapshot or final standing, or None. No names."""
+    best = None
+    for firm in firms if isinstance(firms, list) else ():
+        worth = firm.get("worth") if isinstance(firm, dict) else None
+        if isinstance(worth, (int, float)) and not isinstance(worth, bool) and (best is None or worth > best[0]):
+            ships = firm.get("ships")
+            best = (round(worth), len(ships) if isinstance(ships, list) else 0, str(firm.get("rank") or ""))
+    return best
+
+
+def _curve(snapshots, moves):
+    """The leading house month by month: m game month, w net worth, s ships, p seconds of play so far (the
+    table's moves with gaps of five idle minutes or more left out)."""
+    moves.sort()
+    played, total = [], 0
+    for index, stamp in enumerate(moves):
+        gap = stamp - moves[index - 1] if index else 0
+        total += gap if gap < IDLE_MS else 0
+        played.append(total)
+    curve = {"m": [], "w": [], "s": [], "p": []}
+    for month in sorted(snapshots):
+        stamp, (worth, ships, _rank) = snapshots[month]
+        upto = bisect_right(moves, stamp)
+        curve["m"].append(month)
+        curve["w"].append(worth)
+        curve["s"].append(ships)
+        curve["p"].append(round(played[upto - 1] / 1000) if upto else 0)
+    return curve
 
 
 @lru_cache(maxsize=96)
 def _journal_days(gid, _path, _revision):
     days, seats = defaultdict(_day), defaultdict(list)
     months, finished = 0, False
+    story, snapshots, moves, final = Counter(), {}, [], None
     for row in journal._iter(gid):
         turn = row.get("turn")
-        if isinstance(turn, int) and not isinstance(turn, bool):
+        closed = finished
+        if isinstance(turn, int) and not isinstance(turn, bool) and not closed:
             months = max(months, turn)
         finished = finished or row.get("type") == "game_over"
+        stamp = row.get("t")
+        if row.get("type") == "game_over":
+            final = _leader(row.get("standings")) or final
+        elif row.get("type") == "turn_begin" and row.get("cat") == "snapshot" and not closed:
+            leading = _leader(row.get("firms"))
+            if leading and isinstance(turn, int) and not isinstance(turn, bool) and isinstance(stamp, (int, float)):
+                snapshots[turn] = (stamp, leading)
+        figure = STORY.get((row.get("cat"), row.get("type")))
+        if figure:
+            story[figure] += 1
         pid = row.get("pid")
         accepted = row.get("do") == "act"
         refused = row.get("cat") == "rejected" and row.get("a")
         if not pid or not (accepted or refused):
             continue
-        stamp = row.get("t")
         local = _local_time(stamp / 1000) if isinstance(stamp, (int, float)) else None
         if local is None:
             continue
@@ -102,12 +163,15 @@ def _journal_days(gid, _path, _revision):
             day["h"][local.hour] += 1
             day["c"][ACTION_CATEGORY.get(row.get("type"), len(CATEGORIES) - 1)] += 1
             day["at"][str(row.get("type") or "unknown")] += 1
-            seats[pid].append((stamp, local))
+            seats[pid].append((stamp, local, turn if isinstance(turn, int) and not isinstance(turn, bool) else None))
+            if not closed:
+                moves.append(stamp)
         else:
+            story["refused"] += 1
             day["r"] += 1
             day["rt"][str(row.get("type") or "unknown")] += 1
     for actions in seats.values():
-        _seat_activity(days, actions)
+        _seat_activity(days, actions, gid)
     if not seats:
         return dict(days), None
     played = [day for day in sorted(days) if days[day]["a"]]
@@ -115,10 +179,43 @@ def _journal_days(gid, _path, _revision):
               "active": round(sum(day["t"] for day in days.values()) / 1000),
               "actions": sum(day["a"] for day in days.values()), "months": months, "seats": len(seats),
               "finished": finished}
+    last = final or (snapshots[max(snapshots)][1] if snapshots else None)
+    voyage.update(worth=last[0] if last else None, rank=last[2] if last else "", refused=story["refused"],
+                  curve=_curve(snapshots, moves), **{figure: story[figure] for figure in STORY.values()})
     return dict(days), voyage
 
 
-def _merge(total, part):
+def _pick_compared(voyages):
+    """Mark, within each campaign length, the voyages compared month by month: the latest, the best and worst
+    final net worth, and the few nearest the median. Finished voyages are ranked when there are any, so a voyage
+    stopped in its second month is not the worst. Only marked voyages keep their curve. Voyages come newest first."""
+    groups = {}
+    for voyage in voyages:
+        if voyage["years"] is None:
+            voyage.pop("curve", None)
+        else:
+            groups.setdefault(voyage["years"], []).append(voyage)
+    for group in groups.values():
+        picks = {id(group[0]): ["latest"]}
+        valued = [voyage for voyage in group if voyage["worth"] is not None]
+        ranked = sorted([voyage for voyage in valued if voyage["finished"]] or valued, key=lambda voyage: voyage["worth"])
+        if ranked:
+            picks.setdefault(id(ranked[-1]), []).append("best")
+        if len(ranked) > 1:
+            picks.setdefault(id(ranked[0]), []).append("worst")
+        middle = ranked[len(ranked) // 2]["worth"] if ranked else 0
+        rest = sorted((voyage for voyage in ranked if id(voyage) not in picks), key=lambda voyage: abs(voyage["worth"] - middle))
+        for voyage in rest[:TYPICAL]:
+            picks[id(voyage)] = ["typical"]
+        for voyage in group:
+            if id(voyage) in picks:
+                voyage["picks"] = picks[id(voyage)]
+            else:
+                voyage.pop("curve", None)
+
+
+def _merge(total, part, voyage_key):
+    total["ss"].extend(dict({k: v for k, v in sitting.items() if k != "g"}, v=voyage_key) for sitting in part["ss"])
     for key in TOTAL_FIELDS:
         total[key] += part[key]
     for key in ARRAY_FIELDS:
@@ -143,13 +240,74 @@ def _say(family):
             for chapter in harbor_activity_text.HOSTS}
 
 
+# Left out of Most viewed: icons, page backgrounds and working sheets are not the game's pictures, and a captain's
+# own portrait and house crest are filed under their ids, which never leave the server from here.
+NOT_COUNTED = ("brand", "reference", "other", "captain", "house")
+
+
+def _views(cfg, family, hidden_from):
+    """Pictures and clips fetched from the server (picture_use.py), by Media Library item: what each one is,
+    its count on record, its counts by day, and when the counting and the daily counting began. Files outside
+    the library, page furniture and captains' own portraits are left out, and NSFW items too when the table or
+    the asking screen is family-friendly."""
+    if cfg is None:
+        return {}, {}, {}, None, None
+    # hidden_from: the day a multiplayer voyage still in progress began. What its screens fetched would show where
+    # its captains are, so those days come off every count until it closes.
+    counted = picture_use.daily()
+    items = media.load(cfg)["items"]
+    clean = family or media.family(cfg)
+    urls = {it["id"]: it["url"] for it in items}
+    known = {it["url"]: it for it in items
+             if it["kind"] not in NOT_COUNTED and not (clean and it.get("nsfw"))}
+    library, total = {}, {}
+    for url, count in counted["files"].items():
+        it = known.get(url)
+        if it is None or count <= 0:
+            continue
+        entry = {"u": url, "t": it["type"], "title": it.get("title") or "", "kind": it["kind"], "subject": it["subject"]}
+        poster = known.get(urls.get(it.get("from_item")))
+        if it["type"] == "video" and poster is not None:
+            entry["po"] = poster["url"]
+        library[it["id"]] = entry
+        total[it["id"]] = count
+    by_day = {}
+    for stamp, fetched in counted["days"].items():
+        try:
+            day = date.fromisoformat(stamp)
+        except ValueError:
+            continue
+        seen = {known[url]["id"]: count for url, count in fetched.items() if url in known and known[url]["id"] in library}
+        if hidden_from is not None and day >= hidden_from:
+            for item, count in seen.items():
+                total[item] -= count
+        elif seen:
+            by_day[day] = seen
+    for item in [item for item, count in total.items() if count <= 0]:
+        del total[item], library[item]
+    since = date.fromtimestamp(counted["since"]) if counted["since"] else None
+    return library, total, by_day, since, min(by_day, default=None)
+
+
+def _first_day(gid):
+    """The first day a game has a move on record, or today when it has none yet."""
+    try:
+        info = os.stat(journal.events_path(gid))
+    except (FileNotFoundError, TypeError):
+        return date.today()
+    recorded, _ = _journal_days(gid, journal.events_path(gid), (info.st_mtime_ns, info.st_size))
+    return min(recorded, default=date.today())
+
+
 def _collect(current_game, private_game, cfg, family):
     days = defaultdict(_day)
     journals = games = trials = 0
+    hidden_from = None
     voyages = []
     for meta in journal.games():
         gid = meta["id"]
         if gid == private_game:
+            hidden_from = _first_day(gid)
             continue
         path = journal.events_path(gid)
         try:
@@ -159,13 +317,18 @@ def _collect(current_game, private_game, cfg, family):
         recorded, voyage = _journal_days(gid, path, (info.st_mtime_ns, info.st_size))
         journals += 1
         games += voyage is not None
+        # Sittings point at their voyage by a key made here, so no game id leaves the server.
+        voyage_key = "live" if voyage is not None and not voyage["finished"] and gid == current_game else "trial"
         if voyage is not None and (voyage["finished"] or gid != current_game):
             if voyage["actions"] >= VOYAGE_MIN_ACTIONS and voyage["active"] >= VOYAGE_MIN_ACTIVE_S:
-                voyages.append(voyage)
+                years = meta.get("years")
+                voyage_key = "v{}".format(len(voyages) + 1)
+                voyages.append(dict(voyage, id=voyage_key,
+                                    years=years if isinstance(years, int) and not isinstance(years, bool) else None))
             else:
                 trials += 1
         for day, partial in recorded.items():
-            _merge(days[day], partial)
+            _merge(days[day], partial, voyage_key)
 
     voice_since = None
     names = {}
@@ -182,6 +345,11 @@ def _collect(current_game, private_game, cfg, family):
                 names[who] = (cast.character(cfg, who) or {}).get("name") or who
             voice_since = day if voice_since is None else min(day, voice_since)
 
+    library, viewed, by_day, media_since, media_daily = _views(cfg, family, hidden_from)
+
+    voyages.sort(key=lambda voyage: (voyage["end"], voyage["start"]), reverse=True)
+    _pick_compared(voyages)
+
     first = min(days, default=None)
     last = max(date.today(), max(days)) if days else None
     rows = []
@@ -189,13 +357,16 @@ def _collect(current_game, private_game, cfg, family):
         for offset in range((last - first).days + 1):
             day = first + timedelta(days=offset)
             row = days[day]
-            rows.append(dict(row, date=day.isoformat(), t=round(row["t"] / 1000)))
+            rows.append(dict(row, date=day.isoformat(), t=round(row["t"] / 1000), mv=by_day.get(day, {})))
     return {"ok": True, "days": rows, "categories": list(CATEGORIES),
             "actionAreas": {name: list(actions) for name, actions in CATEGORIES.items()},
             "journalCount": journals, "games": games, "castNames": names,
             "say": _say(family), "hosts": dict(harbor_activity_text.HOSTS),
-            "voyages": sorted(voyages, key=lambda voyage: (voyage["end"], voyage["start"]), reverse=True),
+            "voyages": voyages,
             "trials": trials,
+            "media": library, "mediaAll": viewed,
+            "mediaSince": media_since.isoformat() if media_since is not None else None,
+            "mediaDailySince": media_daily.isoformat() if media_daily is not None else None,
             "voiceSince": voice_since.isoformat() if voice_since is not None else None,
             "privateGame": bool(private_game)}
 
