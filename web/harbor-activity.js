@@ -326,7 +326,7 @@ if (typeof document !== "undefined") (() => {
     seconds = Math.round(seconds);
     if (seconds > 0 && seconds < 60) return `${seconds}s`;
     const mins = Math.round(seconds / 60), hours = Math.floor(mins / 60);
-    return hours ? `${hours}h ${mins % 60}m` : `${mins}m`;
+    return hours ? (mins % 60 ? `${hours}h ${mins % 60}m` : `${hours}h`) : `${mins}m`;
   }
 
   function selected() {
