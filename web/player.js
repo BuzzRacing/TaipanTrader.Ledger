@@ -910,8 +910,6 @@ function gameScreen() {
     `${tabFaceUrl("acct") ? tabFace("acct") : Ledger.QUILL}<span>${te("tab.acct")}</span></button>` +
     `<button type="button" class="dk-tally${ui.tally ? " on" : ""}${tabFaceUrl("tally") ? " face" : ""}" data-act="tally" aria-pressed="${ui.tally}" aria-label="${te("st.open_hint")}" title="${te("st.open_hint")}">` +
     `${tabFace("tally")}<span>${te("st.open")}</span></button>` +
-    `<button type="button" class="dk-tally" data-act="harbor_activity" aria-label="${te("ha.open")}" title="${te("ha.open")}">` +
-    `${DECK_ICONS.tally}<span>${te("ha.tab")}</span></button>` +
     `<i class="dk-gap"></i>` + meButton();
   if (ui.tab === "counter" && !me.counter) ui.tab = "port";
   if (deskPending() && ui.tab !== "port") ui.tab = "port";     // the Market and the rest wait for the desk
@@ -3575,7 +3573,6 @@ app.addEventListener("click", async e => {
     case "pulse_pin": Pulse.pin(d.good); return render();
     case "pulse_free": Pulse.free(); return render();
     case "tally": ui.tally = !ui.tally; ui.ledger = false; ui.meOpen = false; return render();
-    case "harbor_activity": return window.open("/stats", "_blank", "noopener");
     case "me": ui.meOpen = !ui.meOpen; return render();
     case "speech": Voice.setMuted(!Voice.muted()); return render();
     case "options": ui.meOpen = false; render(); return typeof Options !== "undefined" ? Options.open() : toast(t("deck.options_soon"));
