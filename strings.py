@@ -2423,6 +2423,10 @@ FAMILY.update(_acct_text.FAMILY)
 import stuck_text as _stuck_text  # noqa: E402
 EN.update(_stuck_text.EN)
 FAMILY.update(_stuck_text.FAMILY)
+
+import harbor_activity_text as _harbor_activity_text  # noqa: E402
+EN.update(_harbor_activity_text.EN)
+FAMILY.update(_harbor_activity_text.FAMILY)
 # The Game Master's wording (gm_text.py, 21 Nov 2026): the Table's questions and action items.
 import gm_text as _gm_text  # noqa: E402
 EN.update(_gm_text.EN)

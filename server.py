@@ -1237,7 +1237,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/tally":
             return self._file("stats.html")
         if path == "/api/harbor-activity":
-            return self._harbor_activity_get()
+            return self._harbor_activity_get(query)
         if path == "/chronicle":
             return self._file("chronicle.html")      # the Voyage Chronicle (chronicle.py)
         if path == "/api/stats":
@@ -1726,7 +1726,8 @@ class Handler(BaseHTTPRequestHandler):
         rec = certificate.recipe_set(gid, pid, body.get("recipe"))
         return self._send(200, {"ok": bool(rec), "recipe": rec})
 
-    def _harbor_activity_get(self):
+    def _harbor_activity_get(self, query):
+        family = query.get("family", [""])[0] == "1"
         def scope():
             state = HUB.game.s
             gid = state.get("game_id")
@@ -1736,7 +1737,7 @@ class Handler(BaseHTTPRequestHandler):
         for _ in range(2):
             with HUB.cond:
                 requested = scope()
-            data = harbor_activity.report(*requested)
+            data = harbor_activity.report(*requested, cfg=engine.CFG, family=family)
             with HUB.cond:
                 unchanged = scope() == requested
             if unchanged:
