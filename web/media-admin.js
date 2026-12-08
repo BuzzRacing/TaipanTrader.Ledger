@@ -1305,7 +1305,7 @@
     }).join("");
     return `<section class="card ml-rules"><h2>Playback rules</h2>
       <p class="help">How screens choose among several pictures. <b>Random</b> picks again each time a picture comes on screen
-        (and for every spoken line). <b>Shuffle</b> and <b>Rotate</b> change on a timer. <b>Fixed</b> always shows the starred item.
+        (and for every spoken line). <b>Shuffle</b> and <b>Rotate</b> change on a timer. <b>Fixed</b> always shows the starred item; give it a video chance and a clip shows wherever there is one.
         <b>Video chance</b> is how often a clip is played instead of a picture when both exist.</p>
       <div class="ml-rules-cols"><div><h3>Every kind</h3><table class="ml-table"><thead><tr><th></th><th>Choose</th><th>Change every</th><th>Video chance</th></tr></thead><tbody>${rows}</tbody></table></div>
       <div><h3>Per ${e(kinds()[kind].one.toLowerCase())} (blank = as above)</h3><table class="ml-table"><tbody>${over}</tbody></table></div></div>

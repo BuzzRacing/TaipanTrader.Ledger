@@ -7,7 +7,7 @@
               of that persona's pictures and clips, not just the ones tagged "speaking")
      shuffle  a new random pick every N seconds, never the same twice in a row
      rotate   the next one in order every N seconds
-     fixed    always the starred (primary) item
+     fixed    always the starred (primary) item; with a video chance, a clip wherever there is one
 
    Screens redraw often, so the current pick for each place is remembered here and survives redraws. */
 "use strict";
@@ -145,7 +145,10 @@ const Media = (() => {
     const curr = s && list.find(i => i.id === s.id);
     let next = null;
     if (mode === "fixed") {
-      next = list.find(i => i.p) || list.find(i => i.t === "image") || list[0];
+      // A Fixed kind has no dice to roll, so any video chance means the clip wherever there is one (8 Dec 2026,
+      // Anthony: only the Captain with a starred clip played on Registration): the starred clip, else the first.
+      const clips = opts.video && r.video_chance > 0 ? list.filter(i => i.t === "video") : [];
+      next = clips.length ? clips.find(i => i.p) || clips[0] : list.find(i => i.p) || list.find(i => i.t === "image") || list[0];
     } else if (mode === "rotate") {
       if (!curr) next = list[0];
       else if (opts.fresh || now - s.at >= r.seconds * 1000) next = list[(list.indexOf(curr) + 1) % list.length];
