@@ -49,14 +49,6 @@
         "import sys, journal; journal.GAMES = r'D:/SeaTrader_PiBackup/2026-12-08_0839/journal/games'; sys.argv = ['server.py', '--port', '8798']; import server; server.main()"
       ],
       "port": 8798
-    },
-    {
-      "name": "harbor-voices-check",
-      "runtimeExecutable": "python",
-      "runtimeArgs": [
-        "C:/Users/madli/AppData/Local/Temp/claude/s/865923127601/scratchpad/voices_server.py"
-      ],
-      "port": 8799
     }
   ]
 }
