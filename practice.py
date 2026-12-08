@@ -112,7 +112,8 @@ SEA = {"id": "sea-sighting", "silver": 200000.0, "trials": 150, "dest": "singapo
        "scenes": ({"ship": "barque", "count": 2, "guns": 4, "fill": 0.15, "good": "silk", "kind": "pirates", "seed": 3},
                   {"ship": "lorcha", "count": 3, "guns": 1, "fill": 0.95, "good": "silk", "kind": "pirates", "seed": 22},
                   {"ship": "junk", "count": 5, "guns": 1, "fill": 0.95, "good": "silk", "kind": "lord", "seed": 14})}
-SEA_CHOICES = ("fight", "run", "retreat", "pay", "accept", "spare")
+SEA_CHOICES = ("fight", "run", "retreat", "pay", "pay_cargo", "pay_wu", "accept", "spare")
+SEA_PLAN = {"pay_cargo": "pay", "pay_wu": "pay"}      # paying with cargo or on Madam Wu's books is still paying
 # Trouble: the plea. Customs in a foreign port fine the house for contraband, a fine big enough for the jail's
 # plea. Each scene makes another answer plainly cheapest once a month in the cell is counted: what the crew drinks,
 # what spoils and what the fleet would have earned. "fine" is a share of the house's worth; silver aboard and rice
@@ -868,7 +869,8 @@ def sea_worth(g, p):
 def sea_choose(g, p, choice):
     """One choice, refused as the table would refuse it (engine._act_sea), without sailing on."""
     b = p["battle"]
-    if ((choice == "pay" and (b["stage"] != "parley" or not g.toll_plan(p, b["price"])["can_pay"]))
+    way = {"pay": "can_pay", "pay_cargo": "can_cargo", "pay_wu": "can_wu"}.get(choice)
+    if ((way and (b["stage"] != "parley" or not g.toll_plan(p, b["price"])[way]))
             or (choice == "fight" and not g.firepower(p))
             or (choice == "spare" and not g.can_spare(b))
             or (choice == "accept" and not g.battle_offer(p, b))):
@@ -913,7 +915,8 @@ def replay_sea(visit, moves, spec, version):
     before = sea_worth(g, p)
     shown = p["battle"]["beat"]["frames"]
     enemy = {"n": p["battle"]["n"], "label": p["battle"]["label"], "kind": p["battle"]["kind"]}
-    if moves and moves[0]["choice"] not in spec["plans"]:
+    opening = SEA_PLAN.get(moves[0]["choice"], moves[0]["choice"]) if moves else None
+    if moves and opening not in spec["plans"]:
         raise Refused("choice", "not an opening: {!r}".format(moves[0]["choice"])[:200])
     for move in moves:
         if not p.get("battle"):
@@ -933,7 +936,7 @@ def replay_sea(visit, moves, spec, version):
     if done:
         fight, table = p["fights"][-1], sea_table(index, spec)
         out.update(table=table, trials=spec["trials"], result={
-            "grade": grade_sea(moves[0]["choice"], table), "opening": moves[0]["choice"],
+            "grade": grade_sea(opening, table), "opening": opening,
             "best": max(table, key=lambda r: r["average"])["plan"], "outcome": fight["outcome"],
             "net": int(sea_worth(g, p) - before), "afloat": sum(not s["lost"] for s in fight["ships"]),
             "ships": len(fight["ships"]), "sunk": fight["sunk"], "n": fight["n"]})

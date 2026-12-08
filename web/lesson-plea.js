@@ -30,6 +30,7 @@ const PleaLesson = (() => {
     L.busy = false;
     if (!r || !r.ok) {
       L.error = LessonKit.errorOf(r);
+      L.why = LessonKit.whyOf(r);
       return false;
     }
     L.error = "";
@@ -126,8 +127,7 @@ const PleaLesson = (() => {
     const tall = above() ? above().offsetHeight : 0;
     let body = "";
     if (L.error) {
-      body = `<section class="card"><p class="note bad" role="alert">${T3(L.error)}</p>
-        <div class="ls-row"><button type="button" class="primary" id="ls-reset">${T3(L.error === "refused" ? "reset" : "retry")}</button></div></section>`;
+      body = LessonKit.trouble((view() ? "warden_" + view().port : "warden_hongkong"), L.error, L.why);
     } else if (v) {
       body = L.reply.done ? resultHtml() : stepHtml(v) + `<div class="ls-lower">${pleaHtml(v)}</div>`;
     }
@@ -174,7 +174,7 @@ const PleaLesson = (() => {
       host.onkeydown = null;
       if (!L.presentation) {
         try { L.presentation = await LessonKit.presentation(); L.error = ""; }
-        catch (error) { console.error("Manual lesson presentation could not load", error); L.error = "unavailable"; render(); return; }
+        catch (error) { console.error("Manual lesson presentation could not load", error); L.error = L.why = "unavailable"; render(); return; }
       }
       if (!L.reply) return reset();
       render();

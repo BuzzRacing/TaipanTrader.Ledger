@@ -415,6 +415,16 @@ try:
           clean["view"]["frames"][0]["say"] != r["view"]["frames"][0]["say"]
           and clean["view"]["battle"]["price"] == r["view"]["battle"]["price"]
           and sea()["view"]["frames"] == r["view"]["frames"], (clean["view"]["frames"], r["view"]["frames"]))
+    for visit in (3, 4, 5):
+        b = sea(visit=visit)["view"]["battle"]
+        for way, can in (("pay_cargo", "can_cargo"), ("pay_wu", "can_wu")):
+            r = sea(way, visit=visit)
+            if b.get(can):
+                check("sighting {}: {} counts as paying".format(visit % 3, way), r.get("ok") and r["done"]
+                      and r["opening"] == "pay" and r["result"]["grade"] == sea("pay", visit=visit)["result"]["grade"], r)
+            else:
+                check("sighting {}: {} is refused when it is not offered".format(visit % 3, way),
+                      r.get("ok") is False and r.get("error") == "choice", r)
     for label, choices, code in (("an unknown button", ["surrender"], "move"), ("an offer nobody made", ["accept"], "choice"),
                                  ("a choice after the fight", ["pay", "run"], "over")):
         r = sea(*choices)
