@@ -453,8 +453,9 @@ button.stack:hover .pile i:last-child { translate: var(--tilt) -4px; }
 .chapter.in-view.settled .ribbon svg { animation: none; }
 
 /* What comes next: each area on the left pours into the areas captains went to next. */
-.flow { display: grid; grid-template-columns: 8rem minmax(0, 1fr) 8rem; gap: 10px; height: 270px; }
-.flow svg { width: 100%; height: 100%; overflow: visible; }
+.flow { display: grid; grid-template-columns: 8rem minmax(0, 1fr) 8rem; grid-template-rows: minmax(0, 1fr); gap: 10px; height: 270px; }
+/* The square viewBox would otherwise size the row to the svg's width. */
+.flow svg { display: block; width: 100%; height: 100%; min-height: 0; overflow: visible; }
 .flow-side { position: relative; }
 .flow-side button, .flow-side span { position: absolute; top: var(--at); right: 0; translate: 0 -50%; white-space: nowrap; font: 1rem/1.1 var(--special); }
 .flow-to span { right: auto; left: 0; color: var(--ha-quiet); }
