@@ -10,6 +10,7 @@ The lines are shown and not read aloud, and carry no figures: the page's own num
 HOSTS = {
     "health": "bookkeeper", "tide": "pirate", "clock": "taxlady", "voyages": "narrator",
     "used": "comprador", "catches": "gamemaster", "sittings": "shipwright", "voices": "crier",
+    "gallery": "bookmaker",
 }
 
 EN = {
@@ -37,6 +38,9 @@ EN = {
     "ha.say.voices.busy": "We have been talking our heads off, Captain, and I can tell you exactly who never shuts up. It is me.",
     "ha.say.voices.quiet": "A quiet stretch for gossip, Captain. Either everyone is behaving or they have learned to whisper, and I know which I would bet on.",
     "ha.say.voices.none": "Not a word on record, Captain. Buy a girl a drink and I will talk till morning to make up for it.",
+    "ha.say.gallery.busy": "They have been looking, Captain, and looking hard. I keep a book on which faces draw the longest stares.",
+    "ha.say.gallery.quiet": "Slim pickings for the eye lately, Captain. Even my best cards go unadmired when nobody sits down to play.",
+    "ha.say.gallery.none": "Nobody has looked at a thing, Captain. I would give long odds on that lasting once they see what they are missing.",
 }
 
 FAMILY = {
@@ -64,4 +68,7 @@ FAMILY = {
     "ha.say.voices.busy": "We have all had plenty to say, Captain, and I can tell you who says the most. It is me.",
     "ha.say.voices.quiet": "A quiet stretch for news, Captain. Hardly a word said.",
     "ha.say.voices.none": "Not a word on record for these dates, Captain.",
+    "ha.say.gallery.busy": "Plenty of pictures seen lately, Captain. I keep a book on which ones turn up most.",
+    "ha.say.gallery.quiet": "Few pictures seen lately, Captain. The favourites are still the favourites.",
+    "ha.say.gallery.none": "No pictures on record yet, Captain. I will open the book the moment one is shown.",
 }

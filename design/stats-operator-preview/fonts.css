@@ -145,7 +145,7 @@
 }
 :root {
   --title: "Uncial Antiqua", "Palatino Linotype", Palatino, Georgia, serif;
-  --serif: "MedievalSharp", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
-  --sans: "Alegreya", "Palatino Linotype", Palatino, Georgia, serif;
-  --special: "Almendra SC", "Palatino Linotype", Palatino, Georgia, serif;
+  --serif: "Alegreya", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --sans: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+  --special: "Alegreya SC", "Palatino Linotype", Palatino, Georgia, serif;
 }
