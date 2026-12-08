@@ -2019,6 +2019,7 @@ class Game:
         p.pop("debt_capped", None)
         p.pop("under_water", None)
         p.pop("stuck", None)
+        p.pop("prize_pass", None)
         p["port"] = home
         p["customs"], p["bond"] = None, None
         p["tab"] = self._new_tab()
@@ -6190,6 +6191,9 @@ class Game:
                     ships=copy.deepcopy(p["ships"]),
                     welcome=tx(p["mayor_greet"]["key"], port=PORTS[dest]["name"]))
                 risky = [g for g in self.at_risk(dest) if not mayor_commission.permitted(p, dest, g)]
+                won = p.pop("prize_pass", None) or {}
+                passed = {g: min(int(won[g]), p["cargo"].get(g, 0)) for g in risky if won.get(g)}
+                passed = {g: q for g, q in passed.items() if q > 0}
                 jail_seized, search = False, None      # search: what the release card reports
                 held =sum(p["cargo"].get(g, 0) for g in risky)
                 if held:
@@ -6198,11 +6202,17 @@ class Game:
                     if self._chance(chance * MULT["seizure"], "seizure", "{}: customs search in {} ({} units of contraband, {}, standing {})".format(
                             who, PORTS[dest]["name"], held, "banned here" if banned else "no ban", int(round(p["rep"][dest]))), p):
                         # The crew gets a share under the ballast first (rules.hide.customs): never found.
-                        hid = self._crew_hide(p, {g: p["cargo"].get(g, 0) for g in risky}, "customs", "voyage")
-                        taken = {g: p["cargo"][g] - hid.get(g, 0) for g in risky
-                                 if p["cargo"].get(g, 0) - hid.get(g, 0) > 0}
+                        # Prize cargo won at sea on this voyage is waved through (rules: one port only).
+                        bought = {g: p["cargo"].get(g, 0) - passed.get(g, 0) for g in risky}
+                        hid = self._crew_hide(p, {g: q for g, q in bought.items() if q > 0}, "customs", "voyage")
+                        taken = {g: bought[g] - hid.get(g, 0) for g in risky if bought[g] - hid.get(g, 0) > 0}
                         found = sum(taken.values())
                         search = {"port": dest, "taken": taken, "hid": hid, "fine": 0, "plea": False}
+                        if passed:
+                            search["passed"] = passed
+                            log.append(tx("l.prize_passed", goods=self._goods_text(passed), port=PORTS[dest]["name"]))
+                            self._ev("voyage", "prize_passed", "{}: customs in {} let {} through as battle prize".format(
+                                who, PORTS[dest]["name"], self._goods_text(passed)), p, port=dest, goods=passed)
                         if found:
                             fine = int(math.ceil(cb["fine_share"] * sum(normal_price(g) * q for g, q in taken.items())))
                             search["fine"] = fine
@@ -6917,7 +6927,11 @@ class Game:
 
     def _stow_plunder(self, p, took):
         basis = p.setdefault("basis", {})
+        # Taken off a beaten enemy, not bought: the first port after the fight lets it through customs.
+        won = p.setdefault("prize_pass", {})
         for g, q in took.items():
+            if q > 0:
+                won[g] = won.get(g, 0) + q
             held = p["cargo"].get(g, 0) + stored(p, g)
             # Plunder costs the house nothing: it lowers the average paid for what is already aboard.
             basis[g] = (float(basis.get(g, 0.0)) * held) / float(held + q)
@@ -7639,6 +7653,7 @@ class Game:
         self._book(p, "wreck_cargo", -self._cost_of(p, p["cargo"]))
         self._book(p, "wreck", -(lost + wk["debt"]))
         p["cargo"] = {}
+        p.pop("prize_pass", None)
         p["cash"] -= lost
         p["debt"] += wk["debt"]
         p["port"] = home_of(p)

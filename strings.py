@@ -249,6 +249,7 @@ EN = {
     "l.plundered": "They ran you down, boarded and plundered {qty} units of cargo.",
     "l.hid_pirates": "Before they came over the rail, your crew stowed {goods} where no pirate would look. It is still aboard.",
     "l.hid_customs": "Your crew had {goods} under the ballast before the officers came aboard. They never found it.",
+    "l.prize_passed": "The harbourmaster of {port} ran a slow eye over the {goods} you won at sea and chose to believe every word of your story. Captains who come home with prizes do get a little leeway.",
     "l.hid_desk": "While the Port Authority counted, your crew slipped {goods} below decks. It stays aboard, untaxed.",
     "l.hid_bankrupt": "Before the moneylender's clerks came aboard, your crew squirrelled away {what}. It is yours still.",
     "w.hid_silver": "{cash} in silver",
@@ -2182,6 +2183,7 @@ EN = {
 
 # Softer wording used when the content rating is family-friendly.
 FAMILY = {
+    "l.prize_passed": "The harbourmaster of {port} looked over the {goods} you won at sea and let it through as a battle prize.",
     "m.customs_nothing": "Nothing to declare, Captain? With a hold riding that low in the water? I will let it pass this once. Do not make a habit of it.",
     "log.battle_verdict.plundered": "they caught us and carried off cargo",
     "log.battle_verdict.long_fight": "we drove some of them off and the rest gave up",
