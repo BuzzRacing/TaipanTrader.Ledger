@@ -150,7 +150,8 @@ KINDS = {
 ADMIN_WALLPAPERS = [["game", "The Quarterdeck"], ["signal", "The Signal Tower"],
                     ["rules", "The Articles"], ["company", "The Company"],
                     ["identity", "The Chart Room"], ["log", "The Log Room"], ["system", "The Shipwright"]]
-SCENES = [["admin_" + key, "Admin wallpaper: " + label] for key, label in ADMIN_WALLPAPERS] + [["holding_nsfw", "Holding NSFW"], ["title", "Title & lobby"], ["loading", "Loading / holding screen"], ["storm", "Storm"],
+SCENES = [["admin_" + key, "Admin wallpaper: " + label] for key, label in ADMIN_WALLPAPERS] + [["holding_nsfw", "Holding NSFW"], ["title", "Title & lobby"], ["waters_easy", "Waters: Calm waters (lobby card)"],
+          ["waters_normal", "Waters: Trade winds (lobby card)"], ["waters_hard", "Waters: Typhoon season (lobby card)"], ["loading", "Loading / holding screen"], ["storm", "Storm"],
           ["typhoon", "Typhoon"], ["battle", "Sea battle"], ["pirates", "Pirates sighted"],
           ["seafight_pirates", "Sea battle: pirate junks"], ["seafight_lord", "Sea battle: war junks"],
           ["seafight_flagship", "Sea battle: the flagship"],
