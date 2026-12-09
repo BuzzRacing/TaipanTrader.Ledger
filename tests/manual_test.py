@@ -35,7 +35,7 @@ check("every spoken line exists", all(k in EN for k in spoken), [k for k in spok
 check("every spoken line has a family version", all(k in FAMILY for k in spoken), [k for k in spoken if k not in FAMILY])
 check("family versions only exist for real lines", all(k in EN for k in FAMILY), [k for k in FAMILY if k not in EN])
 # lesson page text is filled with live numbers; persona lines (spoken, or to be) never are
-lessons = ("man.m2.", "man.m3.", "man.a1.", "man.mo.", "man.st.", "man.sb.", "man.fy.", "man.tp.", "man.lt.", "man.lg.", "man.ty.", "man.vc.", "man.fw.", "man.hw.")
+lessons = ("man.m2.", "man.m3.", "man.a1.", "man.mo.", "man.st.", "man.sb.", "man.fy.", "man.tp.", "man.lt.", "man.lg.", "man.ty.", "man.vc.", "man.fw.", "man.hw.", "man.pl.")
 persona = [k for k in EN if k in manual_text.SPEAKER or k == "man.hw.say" or k.startswith(tuple(p + "say." for p in lessons))]
 check("no placeholders except in lesson page text",
       not [k for k, v in list(EN.items()) + list(FAMILY.items()) if ("{" in v or "}" in v)
@@ -54,7 +54,7 @@ check("ready chapters have their lessons",
 check("each chapter lists its banks", all(c["bank"] and len(c["bank"]["open"]) == manual_text.BANK_SIZE for c in manual_text.chapters()))
 
 # the persona keys must exist in the cast (read as text so this test needs no game imports)
-cast_src = read("cast.py") if os.path.exists(os.path.join(ROOT, "cast.py")) else ""
+cast_src = "".join(read(f) for f in ("cast.py", "jail_cast.py") if os.path.exists(os.path.join(ROOT, f)))
 for c in manual_text.CHAPTERS:
     check("persona %s exists in cast.py" % c["who"],
           re.search(r'^    "%s": (\{|dict\()' % re.escape(c["who"]), cast_src, re.M) is not None)

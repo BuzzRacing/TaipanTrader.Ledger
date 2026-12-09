@@ -136,16 +136,23 @@ def test_the_group_shot_is_painted_from_its_cast():
     cast = group_shot.DEFAULT_CAST
     for clean in (True, False):
         for tall in (False, True):
-            text = group_shot.prompt(cfg, cast, clean, tall=tall)
+            text = group_shot.prompt(cfg, cast, clean, subject=group_shot.TALL if tall else group_shot.SUBJECT)
             assert "exactly four people" in text and "<image 4>" in text and "<image 5>" not in text
             assert "the man from <image 2>" in text and "fully dressed" in text      # Taipan: mixed cast, clean only
             assert text.count(group_shot.pp.ADULT) == 4 and text.count("(age ") == 4 and "gun battle" in text
             assert ("upright poster" in text) == tall
+            for version, scene in group_shot.STATS.items():
+                subject = "stats_{}{}".format(version, "_tall" if tall else "")
+                text = group_shot.prompt(cfg, scene["cast"], clean, subject=subject)
+                assert group_shot.SHAPES[subject] == ("13:28" if tall else "30:17")
+                assert "exactly six people" in text and "<image 6>" in text and text.count("(age ") == 6
+                assert "fully dressed" in text and not media.NSFW_WORDS.search(text)
+                assert scene["place"] in text and "gun battle" not in text and ("upright poster" in text) == tall
     import imagegen
     assert imagegen.ASPECTS["30:17"] == (1920, 1088) and imagegen.ASPECTS["13:28"] == (832, 1792)
     assert set(group_shot.SHAPES) <= {k for k, _name in media.SCENES}
     for n in range(2, 7):
-        group_shot.prompt(cfg, list(cfg["characters"])[:n], True, tall=True)
+        group_shot.prompt(cfg, list(cfg["characters"])[:n], True, subject=group_shot.TALL)
     assert not media.NSFW_WORDS.search(group_shot.prompt(cfg, list(cfg["characters"])[:6], True))
     for bad in (cast[:1], cast + ["lender", "taxlady", "customs"], ["bosun", "bosun"], ["bosun", "nobody"]):
         try:

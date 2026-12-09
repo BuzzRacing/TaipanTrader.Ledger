@@ -518,6 +518,11 @@ BUILD = {"jail": _jail, "legend": _legend, "storm": _storm, "promotion": _promot
 
 def play(spec):
     """A new scene. Returns its session id."""
+    with engine.level_kept():            # the scene's own Game must not change the running game's numbers
+        return _play(spec)
+
+
+def _play(spec):
     if spec.get("kind") in SHOWS:           # the opening and the finale are shown, not played: no game to act on
         view, book = (_opening(), None) if spec["kind"] == "opening" else _finale(spec)
         return _keep({"game": None, "kind": spec["kind"], "view": view, "book": book})

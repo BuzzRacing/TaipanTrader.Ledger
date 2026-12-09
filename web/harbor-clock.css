@@ -1,0 +1,135 @@
+/* The Harbor Clock brought to life (harbor-clock.js). Colours and lettering are the theme's (Admin > Look & Style,
+   /theme.css) and the --ha-* mixes in harbor-activity.css; nothing here names a colour of its own. */
+
+.card:has(> .hc-watch) { position: relative; }
+
+/* ---------- the sky along the top: night, dawn, day, dusk over the hour strip ---------- */
+.heatmap.hc .heat-col::after { height: 6px; inset: auto 0 2px; border-radius: 0; opacity: .85; }
+.heatmap.hc .heat-col[data-sky='night']::after { background: color-mix(in srgb, var(--deck-storm) 70%, var(--deck-night)); }
+.heatmap.hc .heat-col[data-sky='dawn']::after { background: linear-gradient(90deg, color-mix(in srgb, var(--deck-storm) 50%, var(--deck-brass)), var(--ha-brass-hi)); }
+.heatmap.hc .heat-col[data-sky='day']::after { background: color-mix(in srgb, var(--highlight) 55%, var(--deck-ivory)); }
+.heatmap.hc .heat-col[data-sky='dusk']::after { background: linear-gradient(90deg, var(--deck-brass), color-mix(in srgb, var(--deck-oxblood) 55%, var(--deck-storm))); }
+.heatmap.hc .heat-col[aria-pressed='true']::after { height: 9px; opacity: 1; box-shadow: 0 0 0 1px var(--deck-brass); }
+.heatmap.hc .heat-col:hover::after { opacity: 1; }
+
+/* ---------- the tide comes in: squares rise hour by hour, left to right ---------- */
+.chapter.in-view .heatmap.hc-tide .heat-cell { transform-origin: bottom; animation: hc-rise .6s cubic-bezier(.2,.8,.3,1.25) var(--tide, 0ms) both; }
+.heatmap.hc-replaying .heat-cell { transition: background-color .12s linear; }
+@keyframes hc-rise { from { transform: scaleY(.1); opacity: .15; } 70% { opacity: 1; } to { transform: scaleY(1); opacity: 1; } }
+
+/* ---------- now ---------- */
+.hc-now { grid-row: 1 / -1; justify-self: start; align-self: stretch; width: 2px; margin-left: calc(var(--minute, 0) * 100%); z-index: 3; pointer-events: none;
+  background: var(--deck-brass); box-shadow: 0 0 0 1px color-mix(in srgb, var(--deck-ivory) 60%, transparent); border-radius: 1px; }
+.hc-now::before { content: ''; position: absolute; translate: -3px -4px; width: 8px; height: 8px; border-radius: 50%; background: var(--deck-brass); }
+.heatmap.hc .heat-day.hc-today { color: var(--ha-ink); font-weight: 700; }
+.heatmap.hc .heat-day.hc-today::after { content: ' •'; color: var(--deck-brass); }
+.heat-cell.hc-live { animation: hc-live 1.8s ease-in-out infinite !important; z-index: 2; }
+@keyframes hc-live { 0%, 100% { box-shadow: 0 0 0 2px var(--deck-brass); } 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--deck-brass) 25%, transparent); } }
+
+/* ---------- Mrs. Marlowe's watch: a 24-hour dial, midnight at the top ---------- */
+.hc-watch { position: absolute; top: -64px; right: -12px; width: 104px; height: 104px; margin: 0; z-index: 2; pointer-events: none;
+  filter: drop-shadow(0 6px 10px var(--ha-shade)); }
+.hc-dial { position: absolute; inset: 0; border-radius: 50%; border: 5px solid var(--deck-brass);
+  box-shadow: inset 0 0 0 2px var(--ha-brass-hi), inset 0 3px 10px var(--ha-shade);
+  background: conic-gradient(from 0deg,
+    color-mix(in srgb, var(--deck-storm) 55%, var(--deck-ivory)) 0deg 75deg,
+    color-mix(in srgb, var(--deck-brass) 35%, var(--deck-ivory)) 105deg,
+    color-mix(in srgb, var(--highlight) 22%, var(--deck-ivory)) 135deg 225deg,
+    color-mix(in srgb, var(--deck-brass) 40%, var(--deck-ivory)) 270deg,
+    color-mix(in srgb, var(--deck-storm) 55%, var(--deck-ivory)) 330deg 360deg); }
+.hc-watch svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.hc-watch line { stroke: var(--ink); stroke-width: 1; stroke-linecap: round; }
+.hc-watch line.major { stroke-width: 2; }
+.hc-watch text { font: 9px var(--special); fill: var(--ink); text-anchor: middle; dominant-baseline: middle; }
+.hc-watch .hc-hand-now { stroke: var(--muted); stroke-width: 1.4; transform-origin: 50px 50px; transition: transform .8s ease; }
+.hc-watch .hc-hand { stroke: var(--deck-oxblood); stroke-width: 3; transform-origin: 50px 50px; transition: transform .9s cubic-bezier(.3,1.6,.45,1); }
+.hc-watch circle { fill: var(--deck-brass); stroke: var(--ink); stroke-width: .8; }
+
+/* ---------- faces in the readout ---------- */
+.hc-faces { display: inline-flex; align-items: center; gap: 0; margin-left: 14px; vertical-align: middle; }
+.hc-faces .hc-face + .hc-face { margin-left: -10px; }
+.hc-faces em { margin-left: 10px; font: italic .98rem/1.2 var(--serif); color: var(--ha-quiet); }
+.hc-face { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; object-fit: cover; object-position: center 18%;
+  border: 2px solid var(--deck-brass); background: var(--ha-track); box-shadow: 0 2px 6px var(--ha-shade); animation: hc-pop .35s cubic-bezier(.3,1.6,.45,1) both; }
+.hc-initial { font: 700 1.1rem/1 var(--serif); color: var(--ha-ink); }
+.hc-face-big { width: 72px; height: 72px; }
+@keyframes hc-pop { from { scale: .6; opacity: 0; } to { scale: 1; opacity: 1; } }
+
+/* ---------- replay and the record stamps ---------- */
+.hc-tools { display: flex; flex-wrap: wrap; align-items: start; gap: 12px 18px; margin-top: 14px; }
+.hc-tools .hc-replay { margin-top: 0; }
+.hc-replay[aria-pressed='true'] { background: linear-gradient(var(--ha-brass-hi), var(--deck-brass)); color: var(--deck-night); border-color: var(--deck-brass); }
+.hc-records { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.hc-stamp { display: grid; gap: 1px; min-width: 9.5rem; padding: .5rem .8rem .55rem; text-align: left; color: var(--ha-ink);
+  border: 1px dashed color-mix(in srgb, var(--deck-brass) 70%, transparent); border-radius: var(--radius);
+  background: color-mix(in srgb, var(--deck-brass) 9%, transparent); rotate: -1deg; transition: rotate .25s ease, background-color .25s ease; }
+.hc-records li:nth-child(even) .hc-stamp { rotate: 1deg; }
+.hc-stamp:hover, .hc-stamp:focus-visible { rotate: 0deg; background: color-mix(in srgb, var(--deck-brass) 20%, transparent); }
+.hc-stamp small { font: .9rem/1.2 var(--special); color: var(--deck-leather); }
+.hc-stamp strong { font: 700 1.2rem/1.15 var(--serif); font-variant-numeric: lining-nums tabular-nums; }
+.hc-stamp span { font-size: .85rem; color: var(--ha-quiet); }
+
+/* ---------- a strip of the sittings across the hour (or the day) ---------- */
+.hc-strip { position: relative; height: calc(var(--lanes) * 12px + 30px); margin: 4px 0 16px; padding-top: 22px;
+  border-bottom: 1px solid var(--ha-card-edge); }
+.hc-mark { position: absolute; top: 0; left: var(--at); font-size: .8rem; color: var(--ha-quiet); white-space: nowrap; }
+.hc-mark::after { content: ''; position: absolute; left: 0; top: 18px; height: calc(var(--lanes) * 12px + 10px); border-left: 1px dotted var(--ha-card-edge); }
+.hc-strip i { position: absolute; top: calc(22px + var(--lane) * 12px); left: var(--from); right: var(--to); height: 8px; min-width: 4px; border-radius: 4px;
+  background: var(--deck-jade); transform-origin: left; animation: grow .6s cubic-bezier(.2,.85,.3,1) both; }
+.hc-strip i.hc-live { background: var(--deck-brass); }
+.hc-strip i.hc-trial { background: var(--ha-card-edge); }
+
+/* ---------- a voyage opened up ---------- */
+.hc-open { margin-top: 6px; justify-self: start; grid-column: 1 / -1; padding: .4rem .85rem; border: 1px solid var(--deck-brass); border-radius: var(--radius);
+  background: color-mix(in srgb, var(--deck-brass) 12%, transparent); color: var(--ha-ink); font: 600 .98rem/1.1 var(--serif); }
+.hc-open:hover { background: color-mix(in srgb, var(--deck-brass) 26%, transparent); }
+.hc-live-tag, .hc-open-live { font-family: var(--special); }
+.hc-live-tag { display: inline-block; margin-left: 8px; padding: .15rem .55rem; border-radius: 999px; font-size: .9rem; color: var(--deck-night);
+  background: var(--deck-brass); animation: hc-breathe 2.4s ease-in-out infinite; }
+@keyframes hc-breathe { 50% { opacity: .65; } }
+.hc-voyage { animation: appear .45s ease-out both; }
+.hc-voyage-title { font-size: 1.02rem; color: var(--ha-quiet); }
+.hc-voyage-title strong { color: var(--ha-ink); }
+.hc-card-grid { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(14rem, 1fr); gap: 22px; align-items: start; }
+.hc-cert { margin: 0; display: grid; gap: 10px; }
+.hc-cert .hc-houses { margin-bottom: 2px; }
+.hc-cert-open { position: relative; display: block; width: 100%; padding: 0; border: 3px solid var(--deck-brass); border-radius: var(--radius); overflow: hidden;
+  background: var(--deck-night); box-shadow: 0 10px 26px var(--ha-shade); cursor: zoom-in; transition: transform .3s cubic-bezier(.2,.8,.3,1.2); }
+.hc-cert-open:hover, .hc-cert-open:focus-visible { transform: translateY(-3px) rotate(-.4deg); }
+.hc-cert canvas { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; }
+.hc-cert-wait { position: absolute; inset: 0; display: grid; place-items: center; font: italic 1.05rem var(--serif); color: var(--deck-ivory); }
+.hc-cert figcaption { font: 1rem/1.3 var(--special); color: var(--ha-quiet); }
+.hc-woman { display: grid; gap: 8px; }
+.hc-woman-face { aspect-ratio: 3 / 4; max-height: 340px; overflow: hidden; border: 2px solid var(--ha-card-edge); border-radius: var(--radius); background: var(--ha-track); }
+.hc-woman-face img, .hc-woman-face video { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 18%; }
+.hc-woman-role { font: .95rem/1.2 var(--special); color: var(--ha-quiet); }
+.hc-woman .say { margin-top: 0; font-size: 1.12rem; }
+.hc-no-cert { grid-column: 1 / -1; }
+.hc-voices { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--ha-card-edge); }
+.hc-voices h3 { margin: 0 0 12px; font: 1.05rem/1.2 var(--special); color: var(--ha-quiet); }
+.hc-voices ol { display: flex; flex-wrap: wrap; gap: 16px 18px; margin: 0; padding: 0; list-style: none; }
+.hc-voices li { display: grid; justify-items: center; gap: 4px; width: 6.4rem; text-align: center; }
+.hc-voices strong { font: 700 .98rem/1.2 var(--serif); }
+.hc-voices small { font-size: .88rem; color: var(--ha-quiet); }
+.hc-chronicle { display: inline-block; margin-top: 18px; text-decoration: none; }
+
+/* ---------- the certificate full size ---------- */
+.hc-lightbox { width: min(96vw, 1600px); max-height: 96svh; padding: 0; border: 3px solid var(--deck-brass); border-radius: var(--radius); background: var(--deck-night); color: var(--deck-ivory); }
+.hc-lightbox::backdrop { background: color-mix(in srgb, var(--deck-night) 82%, transparent); backdrop-filter: blur(4px); }
+.hc-lightbox img { display: block; width: 100%; height: auto; }
+.hc-lightbox-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 16px; font: 1rem/1.3 var(--special); }
+.hc-lightbox-bar span { margin-right: auto; color: var(--ha-brass-hi); }
+.hc-lightbox-bar .more { margin-top: 0; color: var(--deck-ivory); text-decoration: none; }
+
+@media (max-width: 760px) {
+  .hc-watch { width: 66px; height: 66px; top: -44px; right: -4px; }
+  .hc-watch text { display: none; }
+  .hc-card-grid { grid-template-columns: 1fr; }
+  .hc-woman { grid-template-columns: 96px 1fr; align-items: start; }
+  .hc-woman-face { grid-row: span 2; }
+  .hc-faces em { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hc-watch .hc-hand, .hc-watch .hc-hand-now, .hc-stamp, .hc-cert-open { transition: none; }
+  .heat-cell.hc-live { animation: none !important; box-shadow: 0 0 0 3px var(--deck-brass); }
+}

@@ -39,7 +39,6 @@ EN = {
     "chron.poster.worth": "Worth {worth}",
     "chron.poster.strap": "The China Seas' glossiest gazette",
     "chron.poster.issue": "The farewell issue · {date}",
-    "chron.poster.number": "No. {n} · {price}",
     "chron.poster.worth_sub": "What {firm} came home worth. Inside: every last coin.",
     "chron.poster.won_sub": "Of battles won. {name} tells all.",
     "chron.poster.passages_sub": "Passages sailed. {name} tells all.",

@@ -17,6 +17,7 @@ Nothing is hard-coded here: the tables, numbers and wording all come from
 config.py and strings.py through configure(), which the Admin page calls
 again whenever settings are saved.
 """
+import contextlib
 import copy
 import math
 import random
@@ -45,7 +46,8 @@ import trade_text
 # Filled in by configure(). Kept as module tables so tests and tools can read them.
 GOODS, PORTS, SHIPS, REGIONS = {}, {}, {}, {}
 R = {}        # rules, grouped: R["market"]["impact"] and so on
-MULT = {}     # the current difficulty level's multipliers
+MULT = {}     # the difficulty level's multipliers in force (the running game's frozen numbers: Game.use_level)
+LEVELS = ("easy", "normal", "hard")
 TEXT = {}     # wording, key -> template
 TOKENS = {}   # names available in every template
 CFG = {}
@@ -72,6 +74,26 @@ class GameError(Exception):
 class _Safe(dict):
     def __missing__(self, key):
         return "{" + key + "}"
+
+
+@contextlib.contextmanager
+def level_kept():
+    """For a throwaway Game built in the server process (the Theatre): Game() loads its own level into MULT,
+    so the running game's numbers are put back afterwards."""
+    saved = dict(MULT)
+    try:
+        yield
+    finally:
+        MULT.clear()
+        MULT.update(saved)
+
+
+def mult(key, default=1.0):
+    """One difficulty dial in force (1.0 when the level does not set it)."""
+    try:
+        return float(MULT.get(key, default))
+    except (TypeError, ValueError):
+        return default
 
 
 def tx(key, **kw):
@@ -611,6 +633,7 @@ class Game:
             self.s = self._new_state()
             self.s["seed0"] = seed
             self._reseed()
+        self.use_level()
         if not self.s.get("game_id"):
             self.s["game_id"] = time.strftime("g%Y%m%d-%H%M%S-") + secrets.token_hex(2)
 
@@ -751,7 +774,8 @@ class Game:
     def _new_state(self):
         s = {"phase": "lobby", "turn": 0, "years": R["game"]["default_years"], "players": {}, "order": [],
              "prices": {}, "shocks": [], "windfalls": [], "crackdown": {}, "ban_goods": {}, "weather": {}, "news": [], "news_meta": {},
-             "next_id": 1, "tax_rates": {}}
+             "next_id": 1, "tax_rates": {},
+             "difficulty": {"level": CFG["difficulty"]["level"], "dials": None}}
         self.s = s
         s["tax_rates"] = {k: float(p.get("tax_rate", 0.0) or 0.0) for k, p in PORTS.items()}
         for port in PORTS:
@@ -857,7 +881,7 @@ class Game:
         a lottery win for whoever is standing there with the silver or the cargo. Usually one or
         the other; rarely a crash and a boom land in the same month."""
         ev, rng, s = R["events"], self.rng, self.s
-        if not self._chance(ev.get("windfall_chance", 0.0), "windfall", "A crash or a boom this month"):
+        if not self._chance(min(1.0, ev.get("windfall_chance", 0.0) * mult("shocks")), "windfall", "A crash or a boom this month"):
             return
         kinds = [rng.choice(("crash", "boom"))]
         if self._chance(ev.get("windfall_pair_chance", 0.0), "windfall_pair", "A crash and a boom in the same month"):
@@ -872,19 +896,19 @@ class Game:
             used_ports.add(port)
             lo, hi = (ev["crash_min"], ev["crash_max"]) if kind == "crash" else (ev["boom_min"], ev["boom_max"])
             lo, hi = min(lo, hi), max(lo, hi)
-            mult = math.exp(rng.uniform(math.log(lo), math.log(hi)))      # spread evenly on a log scale
+            factor = math.exp(rng.uniform(math.log(lo), math.log(hi)))      # spread evenly on a log scale
             turns = rng.randint(min(ev["windfall_min_turns"], ev["windfall_max_turns"]),
                                 max(ev["windfall_min_turns"], ev["windfall_max_turns"]))
             s["shocks"] = [sh for sh in s["shocks"] if not (sh["port"] == port and sh["good"] == good)]
             s["windfalls"] = [w for w in s["windfalls"] if not (w["port"] == port and w["good"] == good)]
-            s["windfalls"].append({"port": port, "good": good, "kind": kind, "mult": round(mult, 4), "turns": turns})
+            s["windfalls"].append({"port": port, "good": good, "kind": kind, "mult": round(factor, 4), "turns": turns})
             before = s["prices"][port][good]
             s["prices"][port][good] = self._windfall_price(kind, before, self._target(port, good))
             if not ev.get("stack_booms", False):
                 s["prices"][port][good] = self._clamp(port, good, s["prices"][port][good])
             self._ev("market", "windfall", "{}: {} in {} x{:.3g} of normal for {} month(s) ({:,.0f} -> {:,.0f})".format(
-                "Crash" if kind == "crash" else "Boom", GOODS[good]["name"], PORTS[port]["name"], mult, turns,
-                before, s["prices"][port][good]), port=port, good=good, sort=kind, mult=round(mult, 4), turns=turns,
+                "Crash" if kind == "crash" else "Boom", GOODS[good]["name"], PORTS[port]["name"], factor, turns,
+                before, s["prices"][port][good]), port=port, good=good, sort=kind, mult=round(factor, 4), turns=turns,
                 price=[round(before, 2), round(s["prices"][port][good], 2)])
             news.append(tx("n.crash" if kind == "crash" else "n.boom", good=GOODS[good]["name"],
                            good_lower=GOODS[good]["name"].lower(), port=PORTS[port]["name"]))
@@ -959,6 +983,11 @@ class Game:
         s = self.s
         if s.get("phase") == "sea" and not s.get("sea"):
             s["phase"] = "port"
+        d = s.get("difficulty")
+        if not isinstance(d, dict) or d.get("level") not in CFG["difficulty"]["presets"]:
+            s["difficulty"] = d = {"level": "normal", "dials": None}     # games saved before levels were locked
+        if s.get("phase") != "lobby" and not isinstance(d.get("dials"), dict):
+            d["dials"] = copy.deepcopy(CFG["difficulty"]["presets"][d["level"]])
         s.setdefault("shocks", [])
         s.setdefault("windfalls", [])
         s.setdefault("forecasts", [])
@@ -1111,18 +1140,18 @@ class Game:
         pid = "p{}".format(s["next_id"])
         s["next_id"] += 1
         st = R["start"]
-        cash = float(int(st["cash"] * MULT["start_cash"]))
+        cash, debt = self._opening_purse()
         used = {q["color"] for q in s["players"].values()}
         color = next((c for c in range(8) if c not in used), len(s["order"]) % 8)
         port = self._start_port()
         p = {"id": pid, "name": name, "firm": firm, "token": secrets.token_urlsafe(16),
              "color": color, "port": port,
-             "cash": cash, "bank": 0.0, "debt": float(st["debt"]),
+             "cash": cash, "bank": 0.0, "debt": debt,
              "cargo": {}, "wh": {}, "home_wh": False, "depots": {},
              "ships": [self._new_ship(st["ship"], guns=min(st["guns"], SHIPS[st["ship"]]["slots"]))],
              "rep": {port: float(st["rep"]) for port in PORTS},
              "protect": 0, "ready": False, "dest": None, "orders": "fight",
-             "log": [tx("l.arrive", home=PORTS[port]["name"], ship=SHIPS[st["ship"]]["name"].lower(), cash=money(cash), debt=money(st["debt"]))],
+             "log": [tx("l.arrive", home=PORTS[port]["name"], ship=SHIPS[st["ship"]]["name"].lower(), cash=money(cash), debt=money(debt))],
              "known": {}, "wrecks": 0, "tab": self._new_tab(), "slip": False, "basis": {}, "customs": None,
              "gift_rep": {}, "tier": 0}
         if captain:
@@ -1136,10 +1165,35 @@ class Game:
         self._note_prices(p)
         ship = p["ships"][0]
         self._ev("players", "seat_new", "{} joined as {} in {} with {} silver, {} debt and the {} {}".format(
-            name, firm, PORTS[port]["name"], money(cash), money(st["debt"]), SHIPS[ship["type"]]["name"].lower(),
+            name, firm, PORTS[port]["name"], money(cash), money(debt), SHIPS[ship["type"]]["name"].lower(),
             ship["name"]), p, do="join", start_port=port, name=str(raw_name or "")[:60], firm=str(raw_firm or "")[:60], via=via,
             captain=captain)
         return p["token"]
+
+    def level(self):
+        """The game's difficulty level key (easy, normal or hard)."""
+        return (self.s.get("difficulty") or {}).get("level") or "normal"
+
+    def use_level(self):
+        """Put this game's difficulty numbers in force: frozen at the start, the live preset in the lobby."""
+        d = self.s.get("difficulty") or {}
+        dials = d.get("dials") if isinstance(d.get("dials"), dict) else CFG["difficulty"]["presets"].get(self.level())
+        MULT.clear()
+        MULT.update(dials or CFG["difficulty"]["presets"]["normal"])
+
+    def _opening_purse(self):
+        st = R["start"]
+        return float(int(st["cash"] * mult("start_cash"))), float(st["debt"]) * mult("start_debt")
+
+    def _deal_opening(self, p):
+        """Set a house's opening silver and debt from the level in force (the level may have changed in the lobby)."""
+        p["cash"], p["debt"] = self._opening_purse()
+        st = R["start"]
+        if p.get("log"):
+            p["log"][0] = tx("l.arrive", home=PORTS[p["home"]]["name"], ship=SHIPS[st["ship"]]["name"].lower(),
+                             cash=money(p["cash"]), debt=money(p["debt"]))
+        p["rank_id"] = CFG["ranks"][rank_index(int(self.worth(p)), self.s.get("years"))]["id"]
+        p["books"]["start"]["worth"] = int(self.worth(p))
 
     def _start_port(self):
         """Where a new player sets out from: the home port, or (Game Setup > Where players
@@ -1272,7 +1326,7 @@ class Game:
     def spread(self, p, port):
         """Dealer's margin: wide for a stranger, narrow for a trusted house."""
         m = R["market"]
-        return max(0.0, m["spread_base"] - m["spread_swing"] * (p["rep"][port] - 50.0) / 50.0) \
+        return max(0.0, m["spread_base"] - m["spread_swing"] * (p["rep"][port] - 50.0) / 50.0) * mult("spread") \
             + self.band_effects(p, port)["margin"]               # Hostile and Cool dealers gouge (decision 9)
 
     def quote(self, p, good, qty, side):
@@ -1301,7 +1355,7 @@ class Game:
             return None
         usual = GOODS[good]["base"] * PORTS[port]["mods"].get(good, 1.0)
         return float(m.get("purse_depths", 0.75)) * GOODS[good]["depth"] * usual * float(PORTS[port].get("purse", 1.0) or 1.0) \
-            * self.purse_lift(port, good)
+            * self.purse_lift(port, good) * mult("purse")
 
     def purse_lift(self, port, good):
         """How much bigger than usual this month's purse is, because the price is far above usual (22 Nov 2026).
@@ -1857,8 +1911,11 @@ class Game:
             while not (n > grace and (n - grace - 1) % every == 0):
                 n += 1
                 calls_in += 1
+        st = R["standing"]
+        penalty, away = ((st["collect_home"], st["collect_away"]) if self.standing_on()
+                         else (b["debt_rep_penalty"], 0))
         return {"line": int(line), "over": p["debt"] > line, "months_over": int(p.get("debt_over", 0)),
-                "calls_in": calls_in, "penalty": b["debt_rep_penalty"], "grace": grace, "every": every,
+                "calls_in": calls_in, "penalty": penalty, "penalty_away": away, "grace": grace, "every": every,
                 "to_clear": int(math.ceil(to_clear)) if calls_in else 0}
 
     # ------------------------------------------------- debt cap and bankruptcy (19 Nov 2026) --
@@ -2017,6 +2074,7 @@ class Game:
         p.pop("debt_capped", None)
         p.pop("under_water", None)
         p.pop("stuck", None)
+        p.pop("prize_pass", None)
         p["port"] = home
         p["customs"], p["bond"] = None, None
         p["tab"] = self._new_tab()
@@ -3807,7 +3865,7 @@ class Game:
                 "tiers": [float(g["gracious_at"]), float(g["warm_at"]), float(g["delighted_at"])],
                 "rep": round(p["rep"][port], 2), "earned": round(self.earned_rep(p, port), 2), "home": port == home_of(p),
                 "rules": {"rep_discount": d["rep_discount"], "rep_audit": c["rep_audit"], "rep_buy": c.get("rep_buy", 0.0),
-                          "spread_base": m["spread_base"], "spread_swing": m["spread_swing"]}}
+                          "spread_base": m["spread_base"] * mult("spread"), "spread_swing": m["spread_swing"] * mult("spread")}}
 
     def _act_gift(self, p, a):
         g, port = R["gift"], p["port"]
@@ -4015,6 +4073,16 @@ class Game:
         if kind == "settings":
             if not is_host or s["phase"] != "lobby":
                 raise GameError(tx("e.host_settings"))
+            if "difficulty" in a:
+                level = a.get("difficulty")
+                if s.get("start_at"):
+                    raise GameError(tx("e.host_settings"))
+                if level not in CFG["difficulty"]["presets"]:
+                    raise GameError(tx("e.difficulty"))
+                s["difficulty"] = {"level": level, "dials": None}
+                self.use_level()
+                if "years" not in a:
+                    return tx("m.difficulty", name=MULT.get("name", ""))
             try:
                 years = int(a.get("years", R["game"]["default_years"]))
             except (TypeError, ValueError):
@@ -4072,6 +4140,11 @@ class Game:
     def _start(self):
         s = self.s
         s.pop("start_at", None)
+        d = s["difficulty"]
+        d["dials"] = copy.deepcopy(CFG["difficulty"]["presets"][d["level"]])
+        self.use_level()
+        for q in s["players"].values():                 # every house is dealt by the level it will sail
+            self._deal_opening(q)
         s["phase"] = "port"
         s["price_hist"] = []
         self._note_history()
@@ -5942,25 +6015,25 @@ class Game:
                 self._ev("market", "ban_lifted", "The ban on {} in {} has ended".format(what, PORTS[port]["name"]),
                          port=port, goods=goods)
         before = {port: dict(row) for port, row in s["prices"].items()}
-        if self._chance(ev["shock_chance"], "shock", "Glut or shortage this month"):
+        if self._chance(min(1.0, ev["shock_chance"] * mult("shocks")), "shock", "Glut or shortage this month"):
             port = rng.choice(list(PORTS))
             good = rng.choice(list(GOODS))
             if not sold_here(port, good):
                 good = rng.choice(goods_of(port))
-            mult = rng.choice(ev["shock_mults"])
-            s["shocks"].append({"port": port, "good": good, "mult": mult,
+            factor = rng.choice(ev["shock_mults"])
+            s["shocks"].append({"port": port, "good": good, "mult": factor,
                                 "turns": rng.randint(ev["shock_min_turns"], ev["shock_max_turns"])})
-            s["prices"][port][good] *= mult ** 0.7
+            s["prices"][port][good] *= factor ** 0.7
             if not ev.get("stack_booms", False):
                 s["prices"][port][good] = self._clamp(port, good, s["prices"][port][good])
             self._ev("market", "shock", "{} of {} in {}: target price x{} for {} months".format(
-                "Shortage" if mult > 1 else "Glut", GOODS[good]["name"], PORTS[port]["name"], mult,
-                s["shocks"][-1]["turns"]), port=port, good=good, mult=mult, turns=s["shocks"][-1]["turns"])
-            news.append(tx("n.scarce" if mult > 1 else "n.glut", good=GOODS[good]["name"],
+                "Shortage" if factor > 1 else "Glut", GOODS[good]["name"], PORTS[port]["name"], factor,
+                s["shocks"][-1]["turns"]), port=port, good=good, mult=factor, turns=s["shocks"][-1]["turns"])
+            news.append(tx("n.scarce" if factor > 1 else "n.glut", good=GOODS[good]["name"],
                            good_lower=GOODS[good]["name"].lower(), port=PORTS[port]["name"]))
         self._roll_windfalls(news)
         self._land_forecasts(news)
-        if (contraband() or sometimes_contraband()) and self._chance(ev["ban_chance"], "ban", "A port bans contraband this month"):
+        if (contraband() or sometimes_contraband()) and self._chance(min(1.0, ev["ban_chance"] * mult("shocks")), "ban", "A port bans contraband this month"):
             open_ports = [k for k in PORTS if not PORTS[k].get("no_ban") and k not in s["crackdown"] and self._can_ban(k)]
             if open_ports:
                 port = rng.choice(open_ports)
@@ -5985,7 +6058,7 @@ class Game:
                 drift = runs.get((port, g))
                 if not (drift and m.get("runs_pause_reversion")):     # a run is not pulled back while it lasts
                     price += reversion_of(g) * (self._target(port, g) - price)
-                price *= math.exp(self._dice_for(g, "month", port).gauss(0, vol_of(g) * m["vol_mult"]))
+                price *= math.exp(self._dice_for(g, "month", port).gauss(0, vol_of(g) * m["vol_mult"] * mult("swings")))
                 if drift:
                     price *= math.exp(drift)              # a run on a wild cargo: up or down again this month
                 w = self._windfall(port, g)
@@ -6189,6 +6262,9 @@ class Game:
                     ships=copy.deepcopy(p["ships"]),
                     welcome=tx(p["mayor_greet"]["key"], port=PORTS[dest]["name"]))
                 risky = [g for g in self.at_risk(dest) if not mayor_commission.permitted(p, dest, g)]
+                won = p.pop("prize_pass", None) or {}
+                passed = {g: min(int(won[g]), p["cargo"].get(g, 0)) for g in risky if won.get(g)}
+                passed = {g: q for g, q in passed.items() if q > 0}
                 jail_seized, search = False, None      # search: what the release card reports
                 held =sum(p["cargo"].get(g, 0) for g in risky)
                 if held:
@@ -6197,11 +6273,17 @@ class Game:
                     if self._chance(chance * MULT["seizure"], "seizure", "{}: customs search in {} ({} units of contraband, {}, standing {})".format(
                             who, PORTS[dest]["name"], held, "banned here" if banned else "no ban", int(round(p["rep"][dest]))), p):
                         # The crew gets a share under the ballast first (rules.hide.customs): never found.
-                        hid = self._crew_hide(p, {g: p["cargo"].get(g, 0) for g in risky}, "customs", "voyage")
-                        taken = {g: p["cargo"][g] - hid.get(g, 0) for g in risky
-                                 if p["cargo"].get(g, 0) - hid.get(g, 0) > 0}
+                        # Prize cargo won at sea on this voyage is waved through (rules: one port only).
+                        bought = {g: p["cargo"].get(g, 0) - passed.get(g, 0) for g in risky}
+                        hid = self._crew_hide(p, {g: q for g, q in bought.items() if q > 0}, "customs", "voyage")
+                        taken = {g: bought[g] - hid.get(g, 0) for g in risky if bought[g] - hid.get(g, 0) > 0}
                         found = sum(taken.values())
                         search = {"port": dest, "taken": taken, "hid": hid, "fine": 0, "plea": False}
+                        if passed:
+                            search["passed"] = passed
+                            log.append(tx("l.prize_passed", goods=self._goods_text(passed), port=PORTS[dest]["name"]))
+                            self._ev("voyage", "prize_passed", "{}: customs in {} let {} through as battle prize".format(
+                                who, PORTS[dest]["name"], self._goods_text(passed)), p, port=dest, goods=passed)
                         if found:
                             fine = int(math.ceil(cb["fine_share"] * sum(normal_price(g) * q for g, q in taken.items())))
                             search["fine"] = fine
@@ -6916,7 +6998,11 @@ class Game:
 
     def _stow_plunder(self, p, took):
         basis = p.setdefault("basis", {})
+        # Taken off a beaten enemy, not bought: the first port after the fight lets it through customs.
+        won = p.setdefault("prize_pass", {})
         for g, q in took.items():
+            if q > 0:
+                won[g] = won.get(g, 0) + q
             held = p["cargo"].get(g, 0) + stored(p, g)
             # Plunder costs the house nothing: it lowers the average paid for what is already aboard.
             basis[g] = (float(basis.get(g, 0.0)) * held) / float(held + q)
@@ -7638,6 +7724,7 @@ class Game:
         self._book(p, "wreck_cargo", -self._cost_of(p, p["cargo"]))
         self._book(p, "wreck", -(lost + wk["debt"]))
         p["cargo"] = {}
+        p.pop("prize_pass", None)
         p["cash"] -= lost
         p["debt"] += wk["debt"]
         p["port"] = home_of(p)
@@ -7668,6 +7755,7 @@ class Game:
         out = {
             "phase": s["phase"], "turn": s["turn"], "date": date_label(s["turn"]),
             "years": s["years"], "turns_left": max(0, s["years"] * 12 - s["turn"]),
+            "difficulty": {"key": self.level(), "name": MULT.get("name", ""), "spread": mult("spread")},
             "bank_tiers": [{"to": t, "rate": r} for t, r in self.bank_tiers()],   # this game's length, not the default's
             "free_play": bool(s.get("free_play")),
             "players": standings, "news": s["news"][:14],
@@ -7777,6 +7865,8 @@ class Game:
                             "log": p["log"]})
         return {"phase": s["phase"], "turn": s["turn"], "date": date_label(s["turn"]), "years": s["years"],
                 "turns_left": max(0, s["years"] * 12 - s["turn"]), "players": players,
+                "difficulty": {"key": self.level(), "name": MULT.get("name", ""), "spread": mult("spread"),
+                               "dials": copy.deepcopy(s["difficulty"].get("dials"))},
                 "prices": {port: {g: round(v, 1) for g, v in row.items()} for port, row in s["prices"].items()},
                 "weather": s["weather"], "crackdown": s["crackdown"], "ban_goods": s.get("ban_goods", {}),
                 "bans": {k: self.banned(k) for k in s["crackdown"]}, "shocks": s["shocks"],
@@ -7828,7 +7918,8 @@ def static_data():
             "ranks": CFG["ranks"], "promotion_styles": _config.promotion_styles(),
             "port_people": port_faces.profiles(CFG),
             "rating": CFG["content"]["rating"],
-            "difficulty": MULT.get("name", ""), "yards": [p["name"] for p in PORTS.values() if p["shipyard"]],
+            "levels": [{"key": k, "name": CFG["difficulty"]["presets"][k].get("name", k)} for k in LEVELS],
+            "yards": [p["name"] for p in PORTS.values() if p["shipyard"]],
             "tokens": TOKENS, "text": TEXT, "lang": CFG["language"]["active"]}
 
 

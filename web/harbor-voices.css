@@ -1,0 +1,93 @@
+/* Voices of the harbor (web/harbor-voices.js). Colours and type are the Look & Style theme's, through the
+   --ha-* mixes in harbor-activity.css, so a change of theme carries through. */
+
+.hv-tools { align-items: start; }
+.hv-chips { flex: 1 1 22rem; justify-content: end; }
+.hv-chips .chip { padding: .38rem .7rem; font-size: .95rem; }
+
+/* The line on top: her face, the words big, who said it and how often. */
+.hv-spot { display: grid; grid-template-columns: clamp(7rem, 13vw, 10.5rem) minmax(0, 1fr); grid-template-rows: 1fr auto; gap: 10px 22px;
+  margin: 4px 0 0; padding: 0 0 18px; border-bottom: 1px solid var(--ha-card-edge); }
+.hv-spot-face { grid-row: 1 / 3; align-self: start; aspect-ratio: 3 / 4; overflow: hidden; border: 3px solid var(--deck-brass); border-radius: var(--radius);
+  background: var(--ha-track); box-shadow: 0 8px 22px var(--ha-shade); }
+.hv-spot-face img, .hv-face img, .hv-head-face img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 18%; }
+.hv-spot blockquote { position: relative; margin: 0; align-self: center; }
+.hv-spot blockquote::before { content: '“'; position: absolute; top: -.42em; left: -.06em; font: 400 4.6rem/1 var(--title); color: var(--ha-edge); pointer-events: none; }
+.hv-spot blockquote p { position: relative; padding-top: .55rem; font: italic 400 clamp(1.35rem, 2.15vw, 1.9rem)/1.3 var(--serif); color: var(--ha-ink); text-wrap: pretty; }
+.hv-spot figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+.hv-spot figcaption strong { font: 1.15rem/1.2 var(--special); color: var(--ha-brass-hi); text-transform: uppercase; letter-spacing: .04em; }
+.hv-figures { color: var(--ha-quiet); font-size: .98rem; }
+.hv-figures b, .hv-by b { font: 700 1.15rem/1 var(--serif); color: var(--ha-ink); font-variant-numeric: lining-nums tabular-nums; }
+.hv-figures small, .hv-by small { font-size: .9rem; color: var(--ha-quiet); }
+
+.hv-play { display: inline-flex; align-items: center; gap: 7px; margin-left: auto; padding: .42rem .85rem; border: 1px solid var(--deck-brass); border-radius: var(--radius);
+  background: color-mix(in srgb, var(--deck-brass) 16%, transparent); color: var(--ha-ink); font: 600 .95rem/1.1 var(--serif); white-space: nowrap; }
+.hv-play span { font-size: .8rem; color: var(--ha-brass-hi); }
+.hv-play:hover { background: color-mix(in srgb, var(--deck-brass) 30%, transparent); }
+.hv-play[aria-pressed='true'] { background: linear-gradient(var(--ha-brass-hi), var(--deck-brass)); color: var(--deck-night); }
+.hv-play[aria-pressed='true'] span { color: var(--deck-night); }
+
+/* The runners-up. */
+.hv-lines { list-style: none; counter-reset: line 1; margin: 0; padding: 0; }
+.hv-lines li { counter-increment: line; display: grid; grid-template-columns: 2.2rem minmax(0, 1fr) auto; grid-template-areas: "n q play" "n by play"; align-items: center;
+  gap: 2px 14px; padding: 12px 0; border-bottom: 1px solid var(--ha-edge-soft); }
+.hv-lines li::before { content: counter(line); grid-area: n; align-self: start; font: 700 1.3rem/1.3 var(--serif); color: var(--ha-brass-hi); font-variant-numeric: lining-nums; }
+.hv-lines q { grid-area: q; font: italic 1.08rem/1.4 var(--serif); color: var(--ha-ink); quotes: '“' '”'; }
+.hv-by { grid-area: by; color: var(--ha-quiet); font-size: .95rem; }
+.hv-by b { font-size: 1rem; }
+.hv-lines .hv-play { grid-area: play; }
+
+/* Tilly's notebook. */
+.hv-notebook { margin-top: 20px; padding: 14px 18px; border-left: 2px solid var(--deck-brass); border-radius: 0 var(--radius) var(--radius) 0;
+  background: color-mix(in srgb, var(--deck-brass) 8%, transparent); }
+.hv-notebook h3, .hv-subhead { margin: 0 0 8px; font: 1.05rem/1.2 var(--special); color: var(--ha-brass-hi); }
+.hv-notebook ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.hv-notebook li { font: italic 1.08rem/1.4 var(--serif); color: var(--ha-ink); }
+.hv-subhead { margin-top: 26px; }
+
+/* The cast as cards: her picture full-bleed, her name bold on it, her figures underneath. A card opens her lines. */
+.hv-cast { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 11.5rem), 1fr)); gap: 18px 16px; margin: 0; padding: 0; }
+.hv-card { display: flex; flex-direction: column; gap: 8px; width: 100%; height: 100%; padding: 0 0 10px; text-align: left; border: 0; background: transparent; color: var(--ha-ink); }
+.hv-face { position: relative; display: block; aspect-ratio: 3 / 4; overflow: hidden; border: 3px solid var(--deck-lacquer); border-radius: var(--radius);
+  background: var(--ha-track); box-shadow: 0 0 0 1px var(--ha-card-edge), 0 6px 16px var(--ha-shade); transition: border-color .2s ease, transform .2s ease; }
+.hv-face strong { position: absolute; inset: auto 0 0; padding: 34px 10px 9px; text-align: right; text-transform: uppercase; letter-spacing: .03em;
+  font: 700 1.1rem/1.1 var(--serif); color: var(--deck-ivory); background: linear-gradient(transparent, color-mix(in srgb, var(--deck-night) 90%, transparent)); }
+.hv-card:hover .hv-face, .hv-card:focus-visible .hv-face { border-color: var(--deck-brass); transform: translateY(-3px); }
+.hv-card:focus-visible { outline: none; }
+.hv-card:focus-visible .hv-face { outline: 2px solid var(--deck-brass); outline-offset: 3px; }
+.hv-card-figures { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; padding-inline: 2px; color: var(--ha-quiet); font-size: .95rem; }
+.hv-card-figures b { font: 700 1.5rem/1 var(--serif); color: var(--ha-ink); font-variant-numeric: lining-nums tabular-nums; }
+.hv-card-figures .change { margin-left: auto; font-size: .88rem; }
+.hv-heard { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; padding-inline: 2px; }
+.hv-heard .bar-track { height: 8px; }
+.hv-heard small { font-size: .88rem; color: var(--ha-quiet); font-variant-numeric: lining-nums tabular-nums; }
+.hv-signature { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; padding-inline: 2px;
+  font: italic .95rem/1.35 var(--serif); color: var(--ha-quiet); quotes: '“' '”'; }
+.hv-monogram { display: grid; place-items: center; width: 100%; height: 100%; font: 400 3rem/1 var(--title); color: var(--ha-brass-hi);
+  background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--deck-leather) 60%, var(--deck-night)), var(--deck-night)); }
+
+/* One speaker opened up: the cast steps aside and her lines take the card. */
+.hv-head { margin-bottom: 16px; }
+.hv-head-face { width: 3.2rem; aspect-ratio: 1; overflow: hidden; border: 2px solid var(--deck-brass); border-radius: 50%; background: var(--ha-track); }
+.hv-head-face .hv-monogram { font-size: 1.4rem; }
+.hv-head strong { font: 700 1.5rem/1.2 var(--serif); }
+
+.chapter.in-view .hv-spot, .chapter.in-view .hv-cast li { animation: appear .6s ease-out both; }
+.chapter.in-view .hv-cast li:nth-child(2) { animation-delay: .06s; }
+.chapter.in-view .hv-cast li:nth-child(3) { animation-delay: .12s; }
+.chapter.in-view .hv-cast li:nth-child(n+4) { animation-delay: .18s; }
+.chapter.in-view.settled .hv-spot, .chapter.in-view.settled .hv-cast li { animation: none; }
+
+@media (max-width: 760px) {
+  .hv-chips { justify-content: start; }
+  .hv-spot { grid-template-columns: 5.5rem minmax(0, 1fr); }
+  .hv-spot-face { grid-row: 1; }
+  .hv-spot figcaption { grid-column: 1 / -1; }
+  .hv-lines li { grid-template-columns: 1.8rem minmax(0, 1fr); grid-template-areas: "n q" "n by" "n play"; }
+  .hv-lines .hv-play { justify-self: start; margin: 6px 0 0; }
+  .hv-cast { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hv-face { transition: none; }
+  .hv-card:hover .hv-face, .hv-card:focus-visible .hv-face { transform: none; }
+}

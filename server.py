@@ -8,7 +8,8 @@ Run:  python server.py [--port 8775] [--new] [--admin-password WORD]
   /table       harbor view: the game from above, on a table (big shared screen)
   /dashboard   the pit box: timing tower, ledger book, dials, chalkboard, telegraph tape (big shared screen)
   /admin       command center: every setting, the look, the wording, the live game
-  /stats       the player's statistics: this voyage and career, charts and heat maps (see stats.py)
+  /stats       Harbor Activity: real-world play, actions and dialogue usage (harbor_activity.py)
+  /tally       the player's statistics: this voyage and career, charts and heat maps (stats.py)
   /voice/...   lines read aloud by the cast (Inworld voices; see voice.py)
   /api/table        the Table's spectator feed: Captains, home ports, ship classes (harbor_view.py)
   /api/dashboard    the Dashboard's feed: worth history, voyages, markets, booms, the ghost (dashboard_feed.py)
@@ -37,7 +38,7 @@ import threading
 import time
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, urlencode, urlparse
 
 import artbible
 import attention
@@ -57,6 +58,8 @@ import fonts
 import dashboard_feed
 import dashboard_brief
 import dialogue_report
+import harbor_activity
+import harbor_clock
 import harbor_view
 import imagegen
 import journal
@@ -824,6 +827,7 @@ class Hub:
         apply_settings()
         journal.settings_changed(old, *settings_now(), langs_saved=langs_saved)
         self.game.reconcile()
+        self.game.use_level()           # configure() loaded the next-game level; the game keeps its own numbers
         self.cfg_version += 1
         self.changed()
 
@@ -1230,14 +1234,25 @@ class Handler(BaseHTTPRequestHandler):
             return self._file("admin.html")
         if path == "/pictures":
             return self._file("picture-use.html")        # most-used pictures, friendly page (admin sign-in)
-        if path == "/stats":
+        if path in ("/stats", "/stats/"):
+            tally_query = {key: query[key] for key in ("embed", "scope", "game") if key in query}
+            if tally_query:
+                return self._send(302, "", headers={"Location": "/tally?" + urlencode(tally_query, doseq=True)})
+            return self._file("harbor-activity.html")
+        if path == "/tally":
             return self._file("stats.html")
+        if path == "/api/harbor-activity":
+            return self._harbor_activity_get(query)
+        if path == "/api/harbor-activity/voyage":
+            return self._harbor_voyage_get(query)
         if path == "/chronicle":
             return self._file("chronicle.html")      # the Voyage Chronicle (chronicle.py)
         if path == "/api/stats":
             return self._stats_get(query)
         if path == "/api/finale":
             return self._finale_get()
+        if path == "/api/chronicle" and query.get("voyage"):
+            return self._harbor_voyage_get(query, chronicle_only=True)
         if path == "/api/chronicle":
             return self._finale_get(chronicle.book, "Voyage Chronicle")
         if path == "/api/certificate":
@@ -1720,6 +1735,42 @@ class Handler(BaseHTTPRequestHandler):
         rec = certificate.recipe_set(gid, pid, body.get("recipe"))
         return self._send(200, {"ok": bool(rec), "recipe": rec})
 
+    def _harbor_activity_get(self, query):
+        family = True                         # Taipan Trader: always the family-friendly wording
+        def scope():
+            state = HUB.game.s
+            gid = state.get("game_id")
+            competing = state["phase"] != "ended" and len(state["order"]) > 1
+            return gid, gid if competing else None
+
+        for _ in range(2):
+            with HUB.cond:
+                requested = scope()
+            data = harbor_activity.report(*requested, cfg=engine.CFG, family=family)
+            with HUB.cond:
+                unchanged = scope() == requested
+            if unchanged:
+                return self._send(200, dict(data, clockSay=harbor_clock.say(family or media.family(engine.CFG))))
+        return self._send(503, {"ok": False, "error": "The voyage changed while loading Harbor Activity."})
+
+    def _harbor_voyage_get(self, query, chronicle_only=False):
+        """A voyage opened from the Harbor Clock (harbor_clock.py), named by its Harbor Activity key: its
+        certificates and voices, or (chronicle_only) its Voyage Chronicle. The game being played never opens."""
+        key = query.get("voyage" if chronicle_only else "key", [""])[0]
+        family = True                         # Taipan Trader: always the family-friendly wording
+        with HUB.cond:
+            state = HUB.game.s
+            current = state.get("game_id")
+            private = current if state["phase"] != "ended" and len(state["order"]) > 1 else None
+        try:
+            if chronicle_only:
+                data = harbor_clock.chronicle_book(key, current, private)
+                return self._send(200, data or {"ok": False})
+            return self._send(200, harbor_clock.card(key, current, private, cfg=engine.CFG, family=family))
+        except Exception:
+            crash("Opening a voyage from the Harbor Clock failed", voyage=key)
+            return self._send(200, {"ok": False, "error": "That voyage's books could not be opened."})
+
     def _stats_get(self, query):
         """A player's statistics (stats.py). The seat token says who is asking. Without a
         seat in the game in progress, a name gives that player's past games only, so
@@ -1741,8 +1792,10 @@ class Handler(BaseHTTPRequestHandler):
                                         "players": stats.players_seen()})
             if scope == "career":
                 cap = captains.get(me["captain"]) if me and me.get("captain") else None
+                want_years = int(one("years")) if one("years").isdigit() else None
+                want_level = one("level") if one("level") in engine.LEVELS else None
                 data = stats.career(name, running_gid=cur if running else None, running_pid=pid,
-                                    links=captains.links(cap) if cap else None)
+                                    links=captains.links(cap) if cap else None, years=want_years, level=want_level)
                 return self._send(200, {"ok": True, "scope": "career", "name": name, "current": cur,
                                         "seated": bool(me), "career": data})
             gid = one("game") or cur or ""
@@ -1826,8 +1879,9 @@ class Handler(BaseHTTPRequestHandler):
         res = dict(st, ok=True)
         result = balance_lab.RUNNER.result()
         if result is not None:
-            res["report"] = {"saved": balance_lab.aggregate(result["saved"]),
-                              "proposed": balance_lab.aggregate(result["proposed"])}
+            res["report"] = {level: {"saved": balance_lab.aggregate(sides["saved"]),
+                                     "proposed": balance_lab.aggregate(sides["proposed"])}
+                             for level, sides in result.items()}
         return res
 
     def _balance_run(self, body):
@@ -1844,15 +1898,19 @@ class Handler(BaseHTTPRequestHandler):
             return {"ok": False, "error": "Choose between 1 and {} players.".format(engine.R["game"]["max_players"])}
         if not 50 <= games <= 500:
             return {"ok": False, "error": "Choose between 50 and 500 games."}
+        level = body.get("level") or "normal"
+        if level not in engine.LEVELS + ("all",):
+            return {"ok": False, "error": "Choose Calm waters, Trade winds, Typhoon season or all three."}
+        levels = list(engine.LEVELS) if level == "all" else [level]
         cfg, errors = config.validate(body.get("config"))
         if errors:
             return {"ok": False, "errors": errors[:40], "error": "The proposed settings need fixing first."}
         try:
-            balance_lab.RUNNER.start(copy.deepcopy(engine.CFG), cfg, years, n_players, games)
+            balance_lab.RUNNER.start(copy.deepcopy(engine.CFG), cfg, years, n_players, games, levels)
         except RuntimeError as e:
             return {"ok": False, "error": str(e)}
-        journal.log("INFO", "admin", "Balance Lab: started a run of {} games ({} years, {} players)".format(
-            games, years, n_players), **self._via())
+        journal.log("INFO", "admin", "Balance Lab: started a run of {} games ({} years, {} players, {})".format(
+            games, years, n_players, level), **self._via())
         return {"ok": True}
 
     def _admin_get(self, what, query):
@@ -2471,7 +2529,7 @@ class Handler(BaseHTTPRequestHandler):
                 aspect = group_shot.SHAPES[subject]
                 nsfw = "no" if nsfw == "no" else "yes"
                 try:
-                    prompt = group_shot.prompt(cfg, cast, nsfw == "no", prompt, tall=subject == group_shot.TALL)
+                    prompt = group_shot.prompt(cfg, cast, nsfw == "no", prompt, subject)
                     group_shot.reference_urls(cfg, media.load(cfg)["items"], cast)
                 except group_shot.CastError as e:
                     return self._send(200, {"ok": False, "error": str(e)})
@@ -2504,7 +2562,8 @@ class Handler(BaseHTTPRequestHandler):
                 tags.append(port_faces.TAG)
             job = media.JOBS.add(kind, subject, roles, prompt[:6000], w, h, count, nsfw,
                                  tags=tags, aspect=aspect,
-                                 replaces=str(body.get("replaces") or ""), reference_id=reference_id, cast=cast)
+                                 replaces=str(body.get("replaces") or ""), reference_id=reference_id, cast=cast,
+                                 seed=body.get("seed") if type(body.get("seed")) is int else None)
             if job["status"] == "failed":
                 return self._send(200, {"ok": False, "error": job["error"]})
             journal.log("INFO", "admin", "Media library: queued {} picture(s) for {}/{}".format(
@@ -2608,9 +2667,16 @@ class Handler(BaseHTTPRequestHandler):
                 count = max(1, min(4, int(body.get("count") or 1)))
             except (TypeError, ValueError):
                 count = 1
+            try:
+                length = float(body.get("seconds") or 0)
+            except (TypeError, ValueError):
+                length = -1
+            if length and not 2 <= length <= 15:
+                return self._send(200, {"ok": False, "error": "Clip length must be 2 to 15 seconds."})
             seeds = [secrets.randbits(48) for _ in range(count)]
             job = media.JOBS.add_video(it, motion, seeds, "no", media._tags(body.get("tags") or ""),
-                                       seconds=10, loop=True, width=it.get("width") or 0, height=it.get("height") or 0)
+                                       seconds=10, loop=True, width=it.get("width") or 0, height=it.get("height") or 0,
+                                       length=length)
             if job["status"] == "failed":
                 return self._send(200, {"ok": False, "error": job["error"]})
             journal.log("INFO", "admin", "Media library: queued {} clip(s) from {}".format(count, it["url"]),

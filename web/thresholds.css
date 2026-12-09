@@ -283,3 +283,17 @@ body.threshold-screen #ambient{display:none}
 .threshold .support-title{padding-top:10px;margin-bottom:6px}
 .threshold .footer{padding:8px 2px}
 }
+/* The waters (9 Dec 2026): three level cards, the persona in the right third, the words over the dark left side. */
+.threshold .waters-picks{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:4px}
+.threshold .waters-pick{position:relative;overflow:hidden;min-height:200px;display:flex;flex-direction:column;justify-content:flex-end;gap:8px;padding:18px 20px;text-align:left;border:2px solid var(--line);background:color-mix(in srgb,var(--deck-night) 78%,#000)}
+.threshold .waters-pick .waters-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:82% 30%}
+.threshold .waters-pick::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(100deg,rgba(14,10,7,.94) 0%,rgba(14,10,7,.82) 42%,rgba(14,10,7,.15) 75%,rgba(14,10,7,0) 100%)}
+.threshold .waters-pick>:not(.waters-art){position:relative;z-index:2}
+.threshold .waters-pick:has(.waters-art)>:not(.waters-art){max-width:64%}
+.threshold .waters-pick .waters-mark{font-size:22px}
+.threshold .waters-pick small{display:block;color:#e2d4b6;font-size:15px;line-height:1.4;white-space:normal}
+.threshold .waters-pick.on{border-color:var(--waters);background:color-mix(in srgb,var(--waters) 10%,color-mix(in srgb,var(--deck-night) 78%,#000));color:var(--ivory)}
+.threshold .waters-pick .waters-mark{white-space:normal}
+.threshold .waters-title{font:24px var(--serif);margin:22px 0 12px}
+.threshold .waters-pick:disabled:not(.on){opacity:.55}
+@media(max-width:760px){.threshold .waters-picks{grid-template-columns:1fr}.threshold .waters-pick{min-height:150px}}

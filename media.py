@@ -152,7 +152,8 @@ KINDS = {
 ADMIN_WALLPAPERS = [["game", "The Quarterdeck"], ["signal", "The Signal Tower"],
                     ["rules", "The Articles"], ["company", "The Company"],
                     ["identity", "The Chart Room"], ["log", "The Log Room"], ["system", "The Shipwright"]]
-SCENES = [["admin_" + key, "Admin wallpaper: " + label] for key, label in ADMIN_WALLPAPERS] + [["holding_nsfw", "Holding NSFW"], ["title", "Title & lobby"], ["loading", "Loading / holding screen"], ["storm", "Storm"],
+SCENES = [["admin_" + key, "Admin wallpaper: " + label] for key, label in ADMIN_WALLPAPERS] + [["holding_nsfw", "Holding NSFW"], ["title", "Title & lobby"], ["waters_easy", "Waters: Calm waters (lobby card)"],
+          ["waters_normal", "Waters: Trade winds (lobby card)"], ["waters_hard", "Waters: Typhoon season (lobby card)"], ["loading", "Loading / holding screen"], ["storm", "Storm"],
           ["typhoon", "Typhoon"], ["battle", "Sea battle"], ["pirates", "Pirates sighted"],
           ["seafight_pirates", "Sea battle: pirate junks"], ["seafight_lord", "Sea battle: war junks"],
           ["seafight_flagship", "Sea battle: the flagship"],
@@ -161,6 +162,13 @@ SCENES = [["admin_" + key, "Admin wallpaper: " + label] for key, label in ADMIN_
           # The Voyage Chronicle's last picture (group_shot.py).
           ["finale", "Chronicle finale: wide poster (screens)"],
           ["finale_tall", "Chronicle finale: tall poster (phones)"],
+          # Harbor Activity's closing picture (group_shot.STATS): the company in several versions.
+          ["stats_backstage", "Harbor Activity: backstage group, wide"],
+          ["stats_backstage_tall", "Harbor Activity: backstage group, tall"],
+          ["stats_dock", "Harbor Activity: crew on the dock, wide"],
+          ["stats_dock_tall", "Harbor Activity: crew on the dock, tall"],
+          ["stats_lunch", "Harbor Activity: lunch break, wide"],
+          ["stats_lunch_tall", "Harbor Activity: lunch break, tall"],
           # Legends (legend.py, 20 Nov 2026): the picture behind a chapter. "legend" is the fallback for any
           # chapter with none of its own; a chapter with no picture at all shows the port by night or the sea.
           ["legend", "Legend: any chapter (fallback)"],
@@ -1209,6 +1217,9 @@ def public(cfg):
                  "p": it["primary"], "g": it["tags"]}
         if it["nsfw"]:
             entry["nsfw"] = True
+        # Harbor Activity pairs a clean backstage picture with its NSFW twin by the seed they share.
+        if "backstage" in it["tags"] and isinstance(it.get("seed"), int):
+            entry["sd"] = it["seed"]
         if it["type"] == "video" and it.get("from_item"):
             entry["from"] = it["from_item"]
         if it.get("cast"):                       # who is in a group shot, for the Chronicle's billing line
@@ -1323,7 +1334,7 @@ def admin_view(cfg):
     return {"look_prompts": look_prompts, "role_moods": persona_sheet.ROLE_MOODS, "port_prompts": port_prompts,
             "persona_looks": {key: ["clean"] for key, sheet in cast.sheets(cfg).items() if sheet.get("home")},
             "portrait_look": "clean",
-            "group_max": group_shot.MAX, "scene_prompts": scene_prompts, "virtual_roles": virtual_roles, "scene_notes": scene_notes, "items": items, "rules": lib["rules"], "options": lib["options"], "kinds": KINDS, "modes": MODES,
+            "group_max": group_shot.MAX, "group_scenes": group_shot.scenes(), "scene_prompts": scene_prompts, "virtual_roles": virtual_roles, "scene_notes": scene_notes, "items": items, "rules": lib["rules"], "options": lib["options"], "kinds": KINDS, "modes": MODES,
             "prompts": prompts, "promotion_styles": config.promotion_styles(),
             "subjects": subjects(cfg), "in_use": sorted(in_use), "counts": counts, "family": family(cfg),
             "rule_defaults": RULE_DEFAULTS, "slots": slot_status(cfg), "stand_ins": sorted(STAND_INS),
@@ -1470,9 +1481,11 @@ class Jobs:
             job["cast"] = list(cast)
         return self._push(job)
 
-    def add_video(self, source, motion, seeds, nsfw, tags=(), pair="", seconds=10, loop=True, width=0, height=0):
+    def add_video(self, source, motion, seeds, nsfw, tags=(), pair="", seconds=10, loop=True, width=0, height=0,
+                  length=0):
         """Queue clips made from one library picture: one clip per seed. nsfw is "yes" or "no" (the pair button
-        decides it) or "auto" (a single clip copies its picture's flag)."""
+        decides it) or "auto" (a single clip copies its picture's flag). length is the clip's asked-for seconds
+        (0 = the game's video default decides)."""
         if source.get("nsfw") or source.get("enabled") is False:
             nsfw = "yes"
         seeds = [int(x) for x in seeds if isinstance(x, int) and 0 <= x < 2 ** 63][:8] or [secrets.randbits(48)]
@@ -1483,6 +1496,7 @@ class Jobs:
                "status": "waiting", "error": "", "started": time.time(), "finished": None, "replaces": "",
                "seed": None, "source_id": source["id"], "source_url": source["url"],
                "pair": pair if PAIR_RE.match(pair or "") else "", "seconds": int(seconds), "loop": bool(loop),
+               "length": float(length or 0),
                "progress": ""}
         return self._push(job)
 
@@ -1651,7 +1665,8 @@ class Jobs:
                 source = {"id": j["source_id"], "url": j["source_url"], "kind": j["kind"], "subject": j["subject"],
                           "roles": j["roles"]}
                 self.add_video(source, j["prompt"], j["seeds"][j["done"]:], j["nsfw"], j["tags"], pair=j["pair"],
-                               seconds=j["seconds"], loop=j["loop"], width=j["width"], height=j["height"])
+                               seconds=j["seconds"], loop=j["loop"], width=j["width"], height=j["height"],
+                               length=j.get("length") or 0)
             else:
                 self.add(j["kind"], j["subject"], j["roles"], j["prompt"], j["width"], j["height"], n, j["nsfw"],
                          negative=j.get("negative"), tags=j["tags"], aspect=j.get("aspect", ""),
@@ -1720,7 +1735,8 @@ class Jobs:
                     self._save()
                 data, info = self.render_video(src, job["prompt"], job["width"], job["height"], job["seconds"], seed,
                                                "seatrader/video-{}-{}".format(job["kind"], job["subject"] or "item"),
-                                               progress, resume=farm, submitted=submitted)
+                                               progress, resume=farm, submitted=submitted,
+                                               length=job.get("length") or 0)
                 if job.get("farm"):        # the render's own start and seed, also right if it had to be sent again
                     t0, seed = job["farm"]["at"], job["farm"]["seed"]
                 self._note("video", time.time() - t0)

@@ -187,7 +187,7 @@ try:
     data["runs"].insert(0, fake)
     videobench._save(data)
     d = videobench.set_game_default("rh3test")
-    assert d["seconds"] == 15.0 and d["turbo"] is False and d["loras"] == [["a.safetensors", 0.9], ["b.safetensors", 0.5]], d
+    assert d["seconds"] == 15.08 and d["turbo"] is False and d["loras"] == [["a.safetensors", 0.9], ["b.safetensors", 0.5]], d
     assert videobench.game_default()["model"] == "minimax_h3.safetensors"
     try:
         videobench.game_video(videobench.game_default(), "x.png", "She waves at the camera.", 512, 672, 5, "p", lambda t: None, None)

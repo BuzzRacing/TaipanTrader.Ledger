@@ -118,6 +118,8 @@ EN = {
 
     # --- confirmations -----------------------------------------------------
     "m.years": "Game length set to {years} years.",
+    "m.difficulty": "Waters set to {name}.",
+    "e.difficulty": "Choose Calm waters, Trade winds or Typhoon season.",
     "m.house_renamed": "Your House is now {firm} (was {old}).",
     "m.house_same": "Your House is already called {firm}.",
     "e.house_name": "Give your House a name.",
@@ -249,6 +251,7 @@ EN = {
     "l.plundered": "They ran you down, boarded and plundered {qty} units of cargo.",
     "l.hid_pirates": "Before they came over the rail, your crew stowed {goods} where no pirate would look. It is still aboard.",
     "l.hid_customs": "Your crew had {goods} under the ballast before the officers came aboard. They never found it.",
+    "l.prize_passed": "The harbourmaster of {port} ran a slow eye over the {goods} you won at sea and chose to believe every word of your story. Captains who come home with prizes do get a little leeway.",
     "l.hid_desk": "While the Port Authority counted, your crew slipped {goods} below decks. It stays aboard, untaxed.",
     "l.hid_bankrupt": "Before the moneylender's clerks came aboard, your crew squirrelled away {what}. It is yours still.",
     "w.hid_silver": "{cash} in silver",
@@ -733,6 +736,7 @@ EN = {
     "port.owe.line_note_1": "{months} months of grace, then a call every month",
     "port.owe.call": "Collectors' next call", "port.owe.call_in": "in {n} months", "port.owe.call_in_1": "end of this month",
     "port.owe.call_note": "Costs {rep} standing in {home}. Repay {amount} now to stop it",
+    "port.owe.call_note_all": "Costs {rep} standing in {home} and {away} in every other port. Repay {amount} now to stop it",
     "port.owe.bankrupt": "Bankruptcy", "port.owe.bankrupt_in": "in {n} months", "port.owe.bankrupt_in_1": "end of this month",
     "port.owe.bankrupt_note": "Worth below zero {m} of {need} months. Climb {amount} to stop it; she takes everything and starts you again in {home}",
     "port.owe.call_none": "Not due", "port.owe.call_none_note": "Your debt is under their line",
@@ -2192,6 +2196,7 @@ EN = {
 
 # Softer wording used when the content rating is family-friendly.
 FAMILY = {
+    "l.prize_passed": "The harbourmaster of {port} looked over the {goods} you won at sea and let it through as a battle prize.",
     "m.customs_nothing": "Nothing to declare, Captain? With a hold riding that low in the water? I will let it pass this once. Do not make a habit of it.",
     "log.battle_verdict.plundered": "they caught us and carried off cargo",
     "log.battle_verdict.long_fight": "we drove some of them off and the rest gave up",
@@ -2433,6 +2438,13 @@ FAMILY.update(_acct_text.FAMILY)
 import stuck_text as _stuck_text  # noqa: E402
 EN.update(_stuck_text.EN)
 FAMILY.update(_stuck_text.FAMILY)
+
+import harbor_activity_text as _harbor_activity_text  # noqa: E402
+EN.update(_harbor_activity_text.EN)
+FAMILY.update(_harbor_activity_text.FAMILY)
+import harbor_clock_text as _harbor_clock_text  # noqa: E402
+EN.update(_harbor_clock_text.EN)
+FAMILY.update(_harbor_clock_text.FAMILY)
 # The Game Master's wording (gm_text.py, 21 Nov 2026): the Table's questions and action items.
 import gm_text as _gm_text  # noqa: E402
 EN.update(_gm_text.EN)
@@ -2519,7 +2531,22 @@ EN.update({
     "threshold.anahit_line": "Choose how long you intend to tempt fortune. I shall keep the clock.",
     "threshold.celeste_line": "The books are closed, Captain. Let us see what your charm was worth.",
     "threshold.new_voyage": "A new voyage", "threshold.terms": "Set the terms",
-    "threshold.prepare": "Choose the voyage length. Begin when everyone is aboard.",
+    "threshold.prepare": "Choose the voyage length and the waters. Begin when everyone is aboard.",
+    # Difficulty levels (9 Dec 2026): the level's mark on every screen, the lobby cards and the Tally Book filters.
+    "waters.label": "Waters", "waters.locked": "Set when the voyage began",
+    "waters.short.easy": "Calm", "waters.short.normal": "Trade", "waters.short.hard": "Typhoon",
+    "waters.pop.title": "{name}: this table's waters, set when the voyage began.",
+    "waters.pop.easy": "Fewer pirates, gentler storms, kinder customs|A light debt, cheap loans and a fat purse to start|Narrow trading gaps and deep-pocketed dealers|Steadier prices, fewer gluts and crashes",
+    "waters.pop.normal": "The China Seas as they were meant to be sailed|Pirates, storms and customs at their usual bite|The usual debt, loans and opening purse|The market moves as it always has",
+    "waters.pop.hard": "More pirates, worse storms, stricter customs|Heavier debt, dearer loans, less silver to start|Wider trading gaps, thinner dealers' purses|Wilder prices, more booms and crashes",
+    "lobby.waters": "Waters",
+    "lobby.blurb.easy": "Gentle seas, a light debt and a forgiving market. For learning the trade or an easy evening.",
+    "lobby.blurb.normal": "The China Seas as they were meant to be sailed.",
+    "lobby.blurb.hard": "Pirates, storms, heavy debt, thin margins and a market that bites. Fortunes are rarer, and worth more for it.",
+    "st.f.length": "Length", "st.f.waters": "Waters", "st.f.all": "All", "st.f.years": "{n}y",
+    "st.f.none": "No voyages match these filters.",
+    "st.f.in_view": "{n} campaigns in view", "st.f.in_view_one": "1 campaign in view",
+    "st.f.best": "best fortune", "st.f.place": "best place", "st.f.rank": "highest rank",
     "threshold.months": "{n} monthly turns", "threshold.duration": "Voyage length",
     "threshold.difficulty": "Difficulty", "threshold.victory": "Victory",
     "threshold.net_worth": "Highest net worth", "threshold.month_help": "What happens each month?",

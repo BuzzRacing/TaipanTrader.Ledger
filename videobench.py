@@ -1168,11 +1168,12 @@ def clear_game_default():
         pass
 
 
-def game_video(dflt, image_path, motion, width, height, seed, prefix, say, submitted):
+def game_video(dflt, image_path, motion, width, height, seed, prefix, say, submitted, length=0):
     """Render one game clip with the saved H3 default. Returns (video_bytes, info) like imagegen.generate_video.
-    Raises BenchError before anything is sent if the default cannot be used (model or LoRA gone, bad settings)."""
+    Raises BenchError before anything is sent if the default cannot be used (model or LoRA gone, bad settings).
+    length (seconds), when given, replaces the default's own length."""
     body = {"workflow": "h3", "method": "fl2va", "quality": dflt.get("quality") or "final", "model": dflt["model"],
-            "prompt": motion, "seed": seed, "seconds": dflt.get("seconds") or 0, "turbo": bool(dflt.get("turbo", True)),
+            "prompt": motion, "seed": seed, "seconds": length or dflt.get("seconds") or 0, "turbo": bool(dflt.get("turbo", True)),
             "steps": dflt.get("steps") or 0, "short": dflt.get("short") or 0}
     loras = dflt.get("loras") or []
     if loras:

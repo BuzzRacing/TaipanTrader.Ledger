@@ -39,11 +39,12 @@ def _name_for(cls, i, n):
     return cls.name if i < len(balance_bots.BOTS) else "{}{}".format(cls.name, i // len(balance_bots.BOTS) + 1)
 
 
-def play(cfg, seed, years=10, n_players=4):
+def play(cfg, seed, years=10, n_players=4, level="normal"):
     """One full game. Never raises for an in-game rule problem: a crash or a stall is reported in the
     record (crashed / stalled / error), not thrown, so a sweep of many games and settings can run
     unattended. cfg is the whole settings dict (config.defaults()-shaped); it is deep-copied and
-    engine.configure() is called with the copy, so the caller's cfg is never mutated.
+    engine.configure() is called with the copy, so the caller's cfg is never mutated. level is the
+    difficulty level the table is set to in the lobby, as a host would.
     """
     engine.configure(copy.deepcopy(cfg))
     game = Game(seed=seed)
@@ -61,7 +62,7 @@ def play(cfg, seed, years=10, n_players=4):
         bots[pid] = cls(game, pid, random.Random(seed * 7919 + i))
 
     host = game.s["order"][0]
-    game.act(host, {"type": "settings", "years": years}, present=game.s["order"])
+    game.act(host, {"type": "settings", "years": years, "difficulty": level}, present=game.s["order"])
     game.act(host, {"type": "start"}, present=game.s["order"])
 
     history = collections.defaultdict(list)
@@ -176,7 +177,7 @@ def play(cfg, seed, years=10, n_players=4):
     players.sort(key=lambda r: -r["worth"])
 
     return {
-        "seed": seed, "years": years, "n_players": n_players,
+        "seed": seed, "years": years, "n_players": n_players, "level": level,
         "stalled": stalled, "error": error, "months_run": months_run,
         "turn": game.s["turn"], "phase": game.s["phase"],
         "winner": players[0]["name"] if players else None,
@@ -290,8 +291,8 @@ def aggregate(records):
 def _play_one(args):
     """Picklable top-level target for a process pool (play() itself is a fine target too, but a single
     positional tuple keeps Pool.imap_unordered's bookkeeping simple)."""
-    cfg, seed, years, n_players = args
-    return play(cfg, seed, years=years, n_players=n_players)
+    cfg, seed, years, n_players, level = args
+    return play(cfg, seed, years=years, n_players=n_players, level=level)
 
 
 class Runner:
@@ -314,7 +315,8 @@ class Runner:
         return out
 
     def result(self):
-        """The finished run's two record lists, or None while it is running or if nothing has run yet."""
+        """The finished run's records, {level: {"saved": [...], "proposed": [...]}}, or None while it is
+        running or if nothing has run yet."""
         with self._lock:
             if self._status.get("state") not in ("done", "cancelled", "error"):
                 return None
@@ -324,36 +326,41 @@ class Runner:
         with self._lock:
             return self._status.get("state") == "running"
 
-    def start(self, cfg_saved, cfg_proposed, years, n_players, games):
+    def start(self, cfg_saved, cfg_proposed, years, n_players, games, levels=("normal",)):
+        """levels: the difficulty levels to sail at; each runs both sides on the same seeds, so the only
+        difference between two levels' columns is the level."""
+        levels = list(levels)
         with self._lock:
             if self._status.get("state") == "running":
                 raise RuntimeError("A Balance Lab run is already going. Wait for it to finish, or cancel it.")
-            self._status = {"state": "running", "phase": "saved", "done": 0, "total": games * 2,
-                             "started": time.time(), "finished": None, "years": years, "n_players": n_players,
-                             "games": games, "records": {"saved": [], "proposed": []}, "error": None}
+            self._status = {"state": "running", "phase": "saved", "level": levels[0], "levels": levels, "done": 0,
+                             "total": games * 2 * len(levels), "started": time.time(), "finished": None,
+                             "years": years, "n_players": n_players, "games": games, "error": None,
+                             "records": {lv: {"saved": [], "proposed": []} for lv in levels}}
         self._thread = threading.Thread(
-            target=self._run, args=(cfg_saved, cfg_proposed, years, n_players, games), daemon=True,
+            target=self._run, args=(cfg_saved, cfg_proposed, years, n_players, games, levels), daemon=True,
             name="balance-lab")
         self._thread.start()
 
-    def _run(self, cfg_saved, cfg_proposed, years, n_players, games):
+    def _run(self, cfg_saved, cfg_proposed, years, n_players, games, levels):
         try:
             workers = max(1, (os.cpu_count() or 2) - 1)
             with multiprocessing.Pool(workers) as pool:
                 with self._lock:
                     self._pool = pool
-                for label, cfg in (("saved", cfg_saved), ("proposed", cfg_proposed)):
-                    with self._lock:
-                        if self._status["state"] != "running":
-                            return
-                        self._status["phase"] = label
-                    args = [(cfg, seed, years, n_players) for seed in range(1, games + 1)]
-                    for rec in pool.imap_unordered(_play_one, args):
+                for level in levels:
+                    for label, cfg in (("saved", cfg_saved), ("proposed", cfg_proposed)):
                         with self._lock:
                             if self._status["state"] != "running":
                                 return
-                            self._status["records"][label].append(rec)
-                            self._status["done"] += 1
+                            self._status["phase"], self._status["level"] = label, level
+                        args = [(cfg, seed, years, n_players, level) for seed in range(1, games + 1)]
+                        for rec in pool.imap_unordered(_play_one, args):
+                            with self._lock:
+                                if self._status["state"] != "running":
+                                    return
+                                self._status["records"][level][label].append(rec)
+                                self._status["done"] += 1
             with self._lock:
                 if self._status["state"] == "running":
                     self._status["state"], self._status["finished"] = "done", time.time()

@@ -43,3 +43,29 @@ const spoke = mood => new Set(Array.from({ length: 300 }, () => /data-mid="(\w+)
 assert.deepEqual([...spoke('')].sort(), ['m1', 'm2', 'm3'], 'a plain line: all her pictures take turns');
 assert.deepEqual([...spoke('angry')], ['m3'], 'a mood line: her clip for it');
 console.log('Port women: plain lines rotate, moods keep their clips');
+
+// A Fixed kind with a video chance (Captains on Registration, 8 Dec 2026): a clip shows wherever there is one,
+// starred or not; a subject with no clip keeps its starred still, and no video chance keeps the starred item.
+const caps = { ann: [Object.assign(item('a1', 'image', ['portrait']), { p: true }), item('a2', 'video', ['portrait']), item('a3', 'video', ['portrait'])],
+  bea: [item('b1', 'image', ['portrait']), Object.assign(item('b2', 'video', ['portrait']), { p: true })],
+  cat: [item('c1', 'image', ['portrait']), Object.assign(item('c2', 'image', ['portrait']), { p: true })] };
+const fixedRule = chance => ({ defaults: { captain: { mode: 'fixed', seconds: 16, video_chance: chance } }, subjects: {} });
+const shown = who => /data-mid="(\w+)"/.exec(M.html('captain', who, '', '', ''))[1];
+M.setup({ items: { captain: caps }, rules: fixedRule(100) });
+assert.equal(shown('ann'), 'a2', 'a starred still gives way to her clip');
+assert.equal(shown('ann'), 'a2', 'and the same clip every time');
+assert.equal(shown('bea'), 'b2', 'a starred clip stays');
+assert.equal(shown('cat'), 'c2', 'no clip: the starred still');
+M.setup({ items: { captain: caps }, rules: fixedRule(0) });
+assert.equal(shown('ann'), 'a1', 'no video chance: the starred still');
+assert.equal(M.choose('captain', 'bea', '', { video: true }).id, 'b2', 'a slot asking for clips itself keeps the starred item');
+console.log('Fixed kinds: a video chance puts the clip first');
+
+// Backstage pictures (8 Dec 2026) are Harbor Activity's alone: no other request finds them, whatever it asks for.
+M.setup({ items: { persona: { tilly: [item('p1', 'image', []), Object.assign(item('k1', 'image', []), { g: ['backstage', 'stats', 'backstage-off'] }),
+  Object.assign(item('k2', 'video', []), { g: ['Backstage'] })] } }, rules: { defaults: { persona: { mode: 'random', seconds: 7 } }, subjects: {} } });
+assert.equal(M.items('persona', 'tilly', '', true).map(i => i.id).join(), 'p1', 'an ordinary request leaves them out');
+assert.equal(M.items('persona', 'tilly', 'idle', true).map(i => i.id).join(), 'p1', 'so does a request for a role');
+assert.equal(M.items('persona', 'tilly', '', true, 'backstage').map(i => i.id).join(), 'k1,k2', 'the backstage slot gets only them');
+assert.equal(new Set(Array.from({ length: 200 }, () => /data-mid="(\w+)"/.exec(M.speaker('tilly', '', ''))[1])).size, 1, 'a speaker never shows one');
+console.log('Backstage: kept to its own slot');

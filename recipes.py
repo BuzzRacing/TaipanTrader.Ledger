@@ -14,6 +14,9 @@ import os
 import re
 import threading
 
+import group_shot
+import recipe_scenes
+
 ROOT = os.path.dirname(os.path.abspath(__file__))
 PATH = os.path.join(ROOT, "config", "media_recipes.json")
 LOCK = threading.Lock()
@@ -42,11 +45,19 @@ STARTERS = [
     {"id": "starter_persona", "name": "Cast top-up: 3 each", "kind": "persona", "subjects": [],
      "roles": [], "by": "subject", "mode": "plain", "clean": 1, "nsfw": 0, "count": 3, "mood": "", "pose": True,
      "tag": "cast-topup"},
+    # Harbor Activity's closing company pictures (8 Dec 2026, group_shot.STATS): the page picks a version at random,
+    # then one of its pictures. Exact count, like the poster.
+] + [
+    {"id": "stats_group_" + version, "name": "Harbor Activity: " + group_shot.SAYS[version] + " (wide + phone)",
+     "kind": "scene", "subjects": ["stats_" + version, "stats_{}_tall".format(version)], "roles": ["event"],
+     "by": "subject", "mode": "plain", "exact": True, "clean": 1, "nsfw": 0, "count": 1, "mood": "", "pose": False,
+     "tag": "stats-" + version, "cast": list(scene["cast"])}
+    for version, scene in group_shot.STATS.items()
 ]
 
 # Starters added after a game's recipes were first saved. load() appends each one once; a recipe the user deletes later
 # stays deleted (the file keeps a "seeded" list of the ones already offered).
-ADDED = ["exact_count", "finale_group_shot"]
+ADDED = ["exact_count", "finale_group_shot", "stats_group_backstage", "stats_group_dock", "stats_group_lunch"]
 
 
 # Starter names that changed when these recipes learned to paint anyone. A name the user typed is left alone.

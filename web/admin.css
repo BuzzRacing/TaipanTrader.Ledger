@@ -724,3 +724,27 @@ button.cv-generate:hover:not(:disabled) { border-color: #f0c971; background: lin
 #art-bible .ab-ex.poster { grid-template-columns: minmax(260px, 520px) minmax(0, 1fr); }
 #art-bible .ab-ex.poster .ab-ex-art { max-height: 820px; }
 @media (max-width: 900px) { #art-bible .ab-ex.poster { grid-template-columns: 1fr; } }
+
+/* Difficulty levels (9 Dec 2026): a card per level, the running game's level, and the Waters gauge. */
+.lv-game { display: grid; grid-template-columns: 1fr auto; gap: .5rem 1.5rem; align-items: center; padding: 1rem 1.1rem;
+  margin: 0 0 1.2rem; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; }
+.lv-game b { display: block; font-size: 1.05rem; }
+.lv-game small { color: var(--muted); font-size: .9rem; }
+.lv-locked { display: flex; align-items: center; gap: .6rem; font-size: 1.2rem; }
+.lv-lock { font-size: .9em; opacity: .8; }
+.lv-frozen { grid-column: 1 / -1; }
+.lv-frozen summary { cursor: pointer; color: var(--muted); }
+.lv-frozen dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: .3rem 1.5rem; margin: .7rem 0 0; }
+.lv-frozen dt { color: var(--muted); }
+.lv-frozen dd { margin: -1.45em 0 0; text-align: right; font-variant-numeric: tabular-nums; }
+.lv-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr)); gap: 1rem; }
+.lv-card { background: var(--panel-2); border: 2px solid color-mix(in srgb, var(--waters) 55%, #0b0806); border-radius: 8px; padding: 1.1rem 1.2rem 1rem; }
+.lv-card header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: .6rem; font-size: 1.15rem; }
+.lv-card header .link { font-size: .85rem; }
+.lv-card h3 { margin: 1rem 0 .4rem; font-size: .8rem; font-weight: 700; text-transform: uppercase; color: var(--muted); }
+.lv-dial { display: grid; grid-template-columns: 1fr 9rem; align-items: center; gap: .8rem; padding: .22rem .4rem; border-radius: 5px;
+  border-left: 3px solid transparent; }
+.lv-dial span { font-size: .95rem; }
+.lv-dial.lv-name { grid-template-columns: 1fr 11rem; }
+.lv-dial.changed { border-left-color: var(--waters); background: color-mix(in srgb, var(--waters) 9%, transparent); }
+.lv-card footer { margin-top: .9rem; padding-top: .6rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .88rem; }

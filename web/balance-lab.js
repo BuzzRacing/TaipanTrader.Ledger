@@ -7,7 +7,10 @@
   "use strict";
   const e = s => esc(s);
   const here = () => section === "balance";
-  const st = { status: null, err: "", busy: false, poll: null };
+  const st = { status: null, err: "", busy: false, poll: null, level: "normal", view: null };
+  const LEVELS = ["easy", "normal", "hard"];
+  const levelName = k => ((CFG.difficulty || {}).presets || {})[k]?.name || k;
+  const levelMark = k => (typeof Waters !== "undefined" ? Waters.chip(k, levelName(k)) : e(levelName(k)));
 
   function startPoll() {
     if (st.poll) return;
@@ -31,10 +34,13 @@
     const years = +document.getElementById("bl-years").value;
     const n_players = +document.getElementById("bl-players").value;
     const games = +document.getElementById("bl-games").value;
+    const level = document.getElementById("bl-level").value;
+    st.level = level;
+    st.view = null;
     st.busy = true;
     st.err = "";
     draw();
-    const res = await api("balance/run", { years, n_players, games, config: CFG });
+    const res = await api("balance/run", { years, n_players, games, level, config: CFG });
     st.busy = false;
     if (!res.ok) {
       st.err = res.error || "Could not start the run.";
@@ -149,8 +155,31 @@
       </section>`;
   }
 
+  /* Several levels ran (All three): the proposed settings at each level, side by side, on the same seeds. */
+  function levelsCard(rep, levels) {
+    const median = vals => { const v = vals.filter(x => x != null).sort((a, b) => a - b); return v.length ? v[Math.floor(v.length / 2)] : null; };
+    const row = (label, help, f, fmt) => `<tr><td title="${e(help)}">${e(label)}</td>${levels.map(k => `<td class="n">${fmt(f(rep[k].proposed))}</td>`).join("")}</tr>`;
+    return `<section class="card"><h2>The levels side by side</h2>
+      <p class="help">The proposed settings at each level, on the same seeds, so the only difference between the columns is the level.</p>
+      <div class="scroll"><table><thead><tr><th></th>${levels.map(k => `<th class="n">${levelMark(k)}</th>`).join("")}</tr></thead><tbody>
+      ${row("Median final worth", "The middle captain's median finishing wealth.", a => median(Object.values(a.worth || {}).map(w => w.median)), x => (x == null ? "–" : money(x)))}
+      ${row("Bankruptcy rate", "Share of player-games that went bankrupt.", a => a.bankruptcy_rate, pct)}
+      ${row("Ship-loss rate", "Share of player-games that lost at least one ship outright.", a => a.ship_loss_rate, pct)}
+      ${row("Ended the game in debt", "Share of player-games still owing the moneylender at the end.", a => a.debt_rate, pct)}
+      ${row("Stalled or errored games", "Games the captains could not finish.", a => a.stalled_games, num)}
+      </tbody></table></div></section>`;
+  }
+
   function report() {
-    const { saved, proposed } = st.status.report;
+    const rep = st.status.report;
+    const levels = LEVELS.filter(k => rep[k]);
+    const view = rep[st.view] ? st.view : levels[0];
+    const tabs = levels.length > 1 ? levelsCard(rep, levels) + `<div class="seg bl-levels" role="tablist">${levels.map(k =>
+      `<button type="button" data-bl-level="${k}" aria-selected="${k === view}" class="${k === view ? "on" : ""}">${levelMark(k)}</button>`).join("")}</div>` : "";
+    return tabs + levelReport(rep[view]);
+  }
+
+  function levelReport({ saved, proposed }) {
     if (!proposed.good_games) {
       return `<section class="card bl-err"><h2>Every game on the proposed settings stalled or errored</h2>
         <p>Something in these settings keeps a captain from finishing a game at all. A few examples:</p>
@@ -174,6 +203,8 @@
           `<option value="${y}"${y === 10 ? " selected" : ""}>${y}</option>`).join("")}</select></label>
         <label>Players <input id="bl-players" type="number" min="1" max="${maxP}" value="4"${busy ? " disabled" : ""}></label>
         <label>Games <input id="bl-games" type="number" min="50" max="500" step="50" value="100"${busy ? " disabled" : ""}></label>
+        <label>Waters <select id="bl-level"${busy ? " disabled" : ""}>${LEVELS.concat("all").map(k =>
+          `<option value="${k}"${k === st.level ? " selected" : ""}>${e(k === "all" ? "All three" : levelName(k))}</option>`).join("")}</select></label>
         <button type="button" class="primary" id="bl-run"${busy ? " disabled" : ""}>${st.busy ? "Starting…" : "Run"}</button>
       </div>
       ${st.err ? `<p class="bl-err">${e(st.err)}</p>` : ""}</section>`;
@@ -182,7 +213,7 @@
   function progressCard() {
     const s = st.status;
     const p = s.total ? Math.round((100 * s.done) / s.total) : 0;
-    return `<section class="card"><h2>Running the ${e(s.phase)} settings: game ${s.done} of ${s.total}</h2>
+    return `<section class="card"><h2>Running the ${e(s.phase)} settings${s.levels && s.levels.length > 1 ? " at " + e(levelName(s.level)) : ""}: game ${s.done} of ${s.total}</h2>
       <div class="bl-bar"><div class="bl-bar-fill" style="width:${p}%"></div></div>
       <button type="button" class="danger" id="bl-cancel">Cancel</button></section>`;
   }
@@ -210,6 +241,8 @@
     if (!here()) return;
     if (ev.target.closest("#bl-run")) return run();
     if (ev.target.closest("#bl-cancel")) return cancel();
+    const lv = ev.target.closest("[data-bl-level]");
+    if (lv) { st.view = lv.dataset.blLevel; return draw(); }
   });
 
   window.SeaTraderBalanceLab = {

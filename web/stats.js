@@ -1,5 +1,5 @@
 /* SeaTrader — the Tally Book: a player's statistics, charts and heat maps.
-   Opens in its own window from the player screen (/stats). The numbers come from /api/stats,
+   Opens from the player screen or directly at /tally. The numbers come from /api/stats,
    which works them out from the game journal (stats.py). All wording comes from the server
    through t("key"), so Admin > Language & Text can change any of it.
 
@@ -15,7 +15,7 @@ let token = store("seatrader_token");
 const app = document.getElementById("app");
 const tip = document.getElementById("tip");
 const ui = { scope: store("tally_scope") || "voyage", tab: store("tally_tab") || "fortune", game: null, name: null,
-             good: null, tables: {}, raceAt: null, raceTimer: null, mapTimer: null, lastJson: {} };
+             good: null, tables: {}, raceAt: null, raceTimer: null, mapTimer: null, lastJson: {}, f: TallyFilters.load() };
 let V = null;                         // voyage answer
 Faces.onChange = () => { if (V || C) render(false); };   // House crests arrived or changed
 let C = null;                         // career answer
@@ -185,7 +185,7 @@ function q(scope, extra) {
 
 async function load(quiet) {
   const vs = ui.scope === "voyage";
-  const [a, b] = await Promise.all([getJSON(q("voyage", { game: ui.game })), getJSON(q("career"))]);
+  const [a, b] = await Promise.all([getJSON(q("voyage", { game: ui.game })), getJSON(q("career", TallyFilters.params(ui.f)))]);
   if (!a.ok && !b.ok) {
     if (a.who || b.who) return pickWho(a.players || b.players || []);
     return message(esc(a.error || b.error));
@@ -194,9 +194,9 @@ async function load(quiet) {
   ui.lastJson.both = JSON.stringify([a, b]);
   V = a.ok ? a : null;
   C = b.ok ? b : null;
-  if (!V && vs && C && C.career.games.length) {
-    // No seat in the game in progress (or nothing recorded yet): show the latest past game.
-    const past = C.career.games.find(g => !g.running);
+  if (!V && vs && C && (C.career.all || C.career.games).length) {
+    // No seat in the game in progress (or nothing recorded yet): show the latest past game, whatever the filter.
+    const past = (C.career.all || C.career.games).find(g => !g.running);
     if (past && ui.game !== past.id) { ui.game = past.id; return load(quiet); }
   }
   if (quiet && !changed) return;
@@ -241,14 +241,15 @@ function render(animate) {
       ${vs && games ? `<label class="tl-game"><select data-act="game" aria-label="${te("st.game")}" title="${te("st.game")}">${games}</select></label>` : ""}
       ${btn(icon("close"), "back", `aria-label="${te("st.back")}" title="${te("st.back")}"`, "ghost tl-x")}
     </header>
-    <section class="tl-kpis">${vs ? voyageKpis() : careerKpis()}</section>
+    ${!vs && C ? `<section class="tl-filters">${TallyFilters.bar({ lengths: D.lengths, all: C.career.all, f: ui.f, t })}<p class="tf-sum">${esc(TallyFilters.summary(C.career.games.length, t))}</p></section>` : ""}
+    <section class="tl-kpis">${vs ? voyageKpis() : C && TallyFilters.active(ui.f) && !C.career.games.length ? "" : careerKpis()}</section>
     <nav class="tl-tabs" role="tablist">${TABS.map(k =>
       btn(icon(k) + `<span>${te("st.tab." + k)}</span>`, "tab", `data-tab="${k}" role="tab" aria-selected="${ui.tab === k}"`,
           ui.tab === k ? "on" : "")).join("")}</nav>
     <main class="tl-main" id="main"></main>
   </div>`;
   const main = document.getElementById("main");
-  main.innerHTML = (vs ? VOYAGE : CAREER)[ui.tab]();
+  main.innerHTML = tabBody(vs);
   main.scrollTop = 0;
   drawAll(animate);
   countUp(animate);
@@ -267,9 +268,10 @@ function lockNote() {
 }
 
 function gameOptions() {
-  if (!C || !C.career.games.length) return "";
+  const all = C ? C.career.all || C.career.games : [];   // every game, whatever the career filter
+  if (!all.length) return "";
   const cur = V ? V.voyage.game.id : null;
-  return C.career.games.map(g => `<option value="${esc(g.id)}" ${g.id === cur ? "selected" : ""}>` +
+  return all.map(g => `<option value="${esc(g.id)}" ${g.id === cur ? "selected" : ""}>` +
     esc(g.running ? t("st.game_now", { first: g.first }) : t("st.game_past", { first: g.first, last: g.last, place: g.place, players: g.players })) +
     "</option>").join("");
 }
@@ -1203,7 +1205,7 @@ const CAREER = {
 function gameCards(c) {
   return `<ul class="gcards">${c.games.map(g => `<li><button type="button" data-act="open" data-g="${esc(g.id)}">
       <span class="gp p${Math.min(g.place, 4)}">${g.running ? "⋯" : ordinal(g.place)}</span><i class="gn">${te("st.game_n", { n: c.games.length - c.games.indexOf(g) })}</i>
-      <div class="gt"><b>${esc(g.firm || "")}</b><small>${g.running ? th("st.game_now", { first: esc(g.first) }) : th("st.game_span", { first: esc(g.first), last: esc(g.last), n: g.players })}</small></div>
+      <div class="gt"><b>${esc(g.firm || "")}</b>${g.difficulty ? Waters.chip(g.difficulty, t("waters.short." + g.difficulty)) : ""}<small>${g.running ? th("st.game_now", { first: esc(g.first) }) : th("st.game_span", { first: esc(g.first), last: esc(g.last), n: g.players })}</small></div>
       <span class="gs">${spark(g.curve, g.worth >= 0 ? SINGLE : `rgb(${NEG})`, 110, 30)}</span>
       <em class="${g.worth < 0 ? "down" : ""}">${short(g.worth)}<small>${Ranks.label(g)}</small></em></button></li>`).join("")}</ul>`;
 }
@@ -1245,6 +1247,8 @@ app.addEventListener("click", e => {
   const d = b.dataset;
   switch (d.act) {
     case "scope": ui.scope = d.s; store("tally_scope", d.s); return render(true);
+    case "f_years": TallyFilters.set(ui.f, "years", d.v); ui.lastJson = {}; return load(false);
+    case "f_level": TallyFilters.set(ui.f, "level", d.v); ui.lastJson = {}; return load(false);
     case "tab": ui.tab = d.tab; store("tally_tab", d.tab); ui.raceAt = null; return render(true);
     case "good": ui.good = d.g; return redraw();
     case "heat": ui.heat = d.h; return redraw();
@@ -1291,6 +1295,10 @@ document.addEventListener("click", e => {
 app.addEventListener("change", e => {
   if (e.target.dataset.act === "game") { ui.game = e.target.value; ui.lastJson = {}; load(false); }
 });
+/* A career filter that leaves no games says so instead of drawing empty charts. */
+function tabBody(vs) {
+  return !vs && C && TallyFilters.active(ui.f) && !C.career.games.length ? TallyFilters.empty(t) : (vs ? VOYAGE : CAREER)[ui.tab]();
+}
 function redraw() {
   // Charts are sized to their panels, so draw again after a resize (no animation the second time).
   const main = document.getElementById("main");
@@ -1298,7 +1306,7 @@ function redraw() {
   const vs = ui.scope === "voyage" && V;
   const keep = main.scrollTop;
   ui.tables = {};
-  main.innerHTML = (vs ? VOYAGE : CAREER)[ui.tab]();
+  main.innerHTML = tabBody(vs);
   drawAll(false);
   main.scrollTop = keep;
 }

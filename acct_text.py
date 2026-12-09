@@ -60,7 +60,7 @@ EN = {
     "acct.proj.ashore": "Silver aboard ashore", "acct.proj.safe": "too little to tempt a thief",
     "acct.proj.risk": "worth robbing ({lo}–{hi}% if they strike)",
     "acct.away.bank": "The bank counter is in {home} and in ports with a bank. Your balance earns {rate}% a month wherever you are.",
-    "acct.away.loan": "{lender} lends and is repaid only in {home}.",
+    "acct.away.loan": "{lender} lends only in {home}. Ports with her office take repayments, carried home by a merchant for a fee.",
 
     # Spread 2, right: the fleet's accounts.
     "acct.fleet.title": "The fleet's accounts",

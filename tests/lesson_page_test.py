@@ -158,7 +158,7 @@ check("the sums live in one place only",
 check("the lobby and join screens link to the lesson", 'href="/manual/purse"' in read("web", "thresholds.js"))
 book = read("web", "manual.js")
 check("the lessons are drawn on the book's right-hand page",
-      'id="mn-lesson"' in book and all(n in book for n in ("OrdersLesson", "PurseLesson", "DeskLesson", "MoneyLesson", "StormLesson", "SeaLesson", "FleetLesson", "TipsLesson", "LateLesson", "LedgerLesson", "TallyLesson", ".mount(host, M.info)")))
+      'id="mn-lesson"' in book and all(n in book for n in ("OrdersLesson", "PurseLesson", "DeskLesson", "MoneyLesson", "StormLesson", "SeaLesson", "FleetLesson", "TipsLesson", "LateLesson", "LedgerLesson", "TallyLesson", "PleaLesson", ".mount(host, M.info)")))
 check("the practice panel never repeats the left page's picture",
       "used.has(i.u)" in book and ".mn-keeper img, .mn-keeper video" in book
       and book.find('app.querySelector(".mn-right").innerHTML = rightPage(c)') > book.find('class="mn-page mn-left"'))

@@ -227,6 +227,7 @@ def _work(gid):
     first, last = (min(turns), max(turns)) if turns else (0, 0)
     return {"ok": True, "game": gid, "first": stats._date(first), "last": stats._date(last),
             "months": last - first, "years": (stats._meta(gid) or {}).get("years"),
+            "difficulty": (stats._meta(gid) or {}).get("difficulty") or "normal",
             "houses": rows, "honours": _honours(rows)}
 
 

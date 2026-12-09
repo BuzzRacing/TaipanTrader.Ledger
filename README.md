@@ -128,7 +128,7 @@ The **Set Sail > Port intelligence** chart also brings your current game's port 
 
 Map implementation: `web/sail-intel.js`, `web/sail-intel.css`, shared SVG renderer `web/chart.js`, invoked by `chartTab()` in `web/player.js`. Run `node tools/check_sail_intel.cjs` for behavior checks, or `python tools/preview_sail_intel.py` for a local sample-data preview on port 18879. The preview never opens a saved game. Session continuity (2026-11-19): behavior and syntax checks pass; browser visual QA remains outstanding because browser connections to the preview timed out.
 
-Every player has a Tally Book: their numbers as charts, heat maps and records. Open it with **Tally** at the foot of the tab rail (also in the Ledger tab, the lobby and the end-of-game screen), or go to `http://<server>:8765/stats`. It opens in its own window, so the deck never loses its place, and like the deck it never scrolls: only the panel area scrolls on a small screen.
+Every player has a Tally Book: their numbers as charts, heat maps and records. Open it with **Tally** at the foot of the tab rail (also in the Ledger tab, the lobby and the end-of-game screen), or go to `http://<server>:8765/tally`. It opens over the deck, so the deck never loses its place, and like the deck it never scrolls: only the panel area scrolls on a small screen.
 
 - **This voyage / Career.** One game month by month, or every recorded game you sat in (matched by player name). Pick an earlier game from the Game list, or tap one in Career.
 - **Fortune & Trade.** Net worth with each new rank starred and shipwrecks marked; silver, bank and debt; profit by cargo; where the silver went (cargo, guns, repairs, ships, protection, interest, booty, losses); best and worst sales.
@@ -137,6 +137,12 @@ Every player has a Tally Book: their numbers as charts, heat maps and records. O
 - **Perils & Rivals.** The race between every house, a bar race you can play, storms, battles, gunnery, booty, seizures, robberies and wrecks with what each cost, the battle log, and head to head.
 - **Fair play.** While a game is running you see your own numbers, only the prices you actually saw, and rivals' net worth (already public on the standings). When the game ends every book opens: every price in every port and every rival's full breakdown. Without a seat in the game in progress, a name shows only that player's past games.
 - **Nothing new is recorded.** It is all worked out from the Captain's Report journal (`stats.py`), so every game recorded since records began has stats. Every chart has a hover read-out and a table view.
+
+## Harbor Activity
+
+Visit `/stats`. This is the page for whoever runs the game: whether it is being played, where voyages stop, and what goes unused. Nothing in the game links to it. The first screen is a health check (active play, sittings, actions and median sitting for the last 7 days, 14 days or all records, each against the period before). Eight full-screen chapters follow, each hosted by a cast member with a line in the house voice: activity over time, the harbor clock, voyages, what gets used, where it catches (refused moves), time at the table, voices, and the most viewed pictures and clips. Figures are totals for the whole harbor; nothing is counted by captain.
+
+The read-only `/api/harbor-activity` feed (`harbor_activity.py`) uses retained journals, the dialogue history and the picture counter (`picture_use.py`). `?family=1` gives the clean host lines and leaves NSFW pictures out. Dates follow the server’s local clock. A gap of five minutes or more separates sittings and contributes zero active time; a sitting belongs to the day it began. A voyage is listed once it has 20 moves and 5 minutes of play (less is a brief trial); the voyage in progress is never listed, and a multiplayer voyage enters the daily figures after it closes. Lines are credited to today's cast. Picture counts are fetches from the server, so read them as a ranking; counts by day began on 8 December 2026, and the page's own pictures are not counted. Host lines are in `harbor_activity_text.py`. Checks: `tests/harbor_activity_test.py`, `tests/picture_use_test.py`. The Tally Book keeps its existing `/api/stats` feed.
 
 ## Cinematic Table / Harbor View
 

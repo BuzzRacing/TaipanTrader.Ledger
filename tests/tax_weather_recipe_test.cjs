@@ -34,6 +34,8 @@ M.lib = {
   kinds: { persona: { label: "Personas", one: "Persona", roles: [] } },
   subjects: { persona: [["officer_a", "A"], ["officer_b", "B"], ["crier", "Tommy"]] },
   scene_prompts: { officer_a: TAX, crier: WET },
+  group_scenes: { finale: { aspect: "30:17", tags: ["chronicle", "chronicle-finale"], say: "Wide picture: Chronicle poster, battle on the quay" },
+                  finale_tall: { aspect: "13:28", tags: ["chronicle", "chronicle-finale"], say: "Tall phone picture: Chronicle poster, battle on the quay" } },
   virtual_roles: { tax_entry_sly: "Sly", tax_entry_hungry: "Hungry", weather_clean_calm: "Calm" },
   items: [
     pic("officer_a", "sly", ["sly"]),
@@ -98,7 +100,7 @@ group.cast = ["crier", "officer_a"];
 const [poster] = media.recPlan(group);
 assert.equal(poster.short, 1);
 const gp = media.recPrompts(group, poster.t);
-eq([gp.aspect, gp.fixed, gp.prompt], ["30:17", true, "Wide poster, battle on the quay: Tommy, A."]);
+eq([gp.aspect, gp.fixed, gp.prompt], ["30:17", true, "Wide picture: Chronicle poster, battle on the quay: Tommy, A."]);
 eq(gp.tags, ["chronicle", "chronicle-finale"]);
 console.log("recipes: the group-shot poster");
 

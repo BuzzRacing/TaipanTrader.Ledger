@@ -44,7 +44,7 @@ function render() {
     : ended ? te("board.final") : te("board.months_left", { months: S.turns_left });
   update("board-head", `
     <div class="br-brand"><h1>${brandHtml(D)}</h1><span>${te("board.title")}</span></div>
-    <div class="br-date"><b>${esc(S.date)}</b><span>${sub}</span></div>
+    <div class="br-date"><b>${esc(S.date)}</b><span>${sub}</span>${S.difficulty?.key ? `<span class="br-waters">${Waters.mark(S.difficulty.key, S.difficulty.name)}</span>` : ""}</div>
     <div class="br-join"><span>${te("board.join_phone")}</span><b>${esc(S.join_url)}</b></div>`);
 
   document.getElementById("board-turn").classList.toggle("br-battle", encounters.length > 0);

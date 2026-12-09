@@ -54,7 +54,7 @@ def check_runner():
         time.sleep(0.2)
     assert not r.busy(), "the run never finished"
     res = r.result()
-    assert len(res["saved"]) == 4 and len(res["proposed"]) == 4
+    assert len(res["normal"]["saved"]) == 4 and len(res["normal"]["proposed"]) == 4
 
     r.start(CFG, CFG, years=20, n_players=8, games=60)
     time.sleep(0.5)
@@ -67,7 +67,34 @@ def check_runner():
     assert r.status()["state"] == "done"
 
 
+def test_play_at_a_level():
+    """The bots sail on the level asked for, and the record says which (9 Dec 2026)."""
+    import engine
+    rec = balance_lab.play(CFG, 1, years=5, n_players=2, level="hard")
+    assert rec["level"] == "hard"
+    assert engine.MULT["name"] == "Typhoon season"
+    assert balance_lab.play(CFG, 1, years=5, n_players=2)["level"] == "normal"
+
+
+def test_runner_runs_each_level_on_the_same_seeds():
+    r = balance_lab.Runner()
+    r.start(CFG, CFG, years=5, n_players=2, games=3, levels=["easy", "hard"])
+    t0 = time.time()
+    while r.busy() and time.time() - t0 < 120:
+        time.sleep(0.2)
+    assert r.status()["state"] == "done", r.status()
+    res = r.result()
+    assert sorted(res) == ["easy", "hard"]
+    for level in ("easy", "hard"):
+        for side in ("saved", "proposed"):
+            assert sorted(x["seed"] for x in res[level][side]) == [1, 2, 3]
+            assert {x["level"] for x in res[level][side]} == {level}
+
+
 if __name__ == "__main__":
+    test_play_at_a_level()
+    test_runner_runs_each_level_on_the_same_seeds()
+    print("OK: the bots sail at a chosen level, and a run covers each level on the same seeds")
     games = 0
     for years in (5, 10, 20):
         for n_players in (2, 4, 6, 8):

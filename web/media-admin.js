@@ -6,7 +6,7 @@
   "use strict";
 
   const M = {
-    lib: null, loading: false, kind: "persona", subject: "", role: "", type: "", nsfw: "", review: false, q: "",
+    lib: null, loading: false, kind: "", subject: "", role: "", type: "", nsfw: "", review: false, q: "",
     sort: (() => { try { return localStorage.getItem("ml.sort") || "new"; } catch (_) { return "new"; } })(),
     sel: new Set(), last: null, genOpen: false, rulesOpen: false, jobs: [], jobsOpen: (() => { try { return localStorage.getItem("ml.jobsOpen") === "1"; } catch (_) { return false; } })(), poll: null, uploads: [],
     gen: { kind: "", subject: "", roles: [], aspect: "3:4", count: 2, nsfw: "no", prompt: "", tags: "", forKey: "", pose: false },
@@ -417,6 +417,33 @@
       `<${tag}${attr} class="ml-quickredo" data-mlquickredo="${e(i.id)}" data-mode="new" title="Reroll this: same prompt, new seed" aria-label="Reroll this picture">🎲</${tag}>`;
   }
 
+  // Clips: ✎ opens the Make video panel on the clip's own picture with its movement text filled in; 🎲 queues one more
+  // take of the same picture and movement on a new seed.
+  function quickClip(i) {
+    if (!i || i.type !== "video" || i.missing || !i.from_item || !i.motion) return "";
+    return `<button type="button" class="ml-quickvid ml-quickedit" data-mlvidedit="${e(i.id)}" title="Edit the movement and make this clip again" aria-label="Edit and re-make this clip">✎</button>` +
+      `<button type="button" class="ml-quickredo" data-mlvidredo="${e(i.id)}" title="Re-roll: same picture and movement, new seed" aria-label="Re-roll this clip">🎲</button>`;
+  }
+  function editClip(id) {
+    const c = byId(id), src = c && c.from_item ? byId(c.from_item) : null;
+    if (!c || !src || src.missing) return toast("The picture this clip was made from is gone.", true);
+    openVideo(src.id);
+    const k = motionKeyOf(c);
+    M.vid.pair = false; M.vid.partner = ""; M.vid.clean = ""; M.vid.count = 1;
+    M.vid.preset = MOTIONS[k] ? k : "own";
+    M.vid.motion = c.motion;
+    M.vid.tags = (c.tags || []).filter(t => !String(t).startsWith("motion-") && t !== "clean").join(", ");
+    redraw(); window.scrollTo(0, 0);
+  }
+  async function rerollClip(id, el) {
+    const c = byId(id);
+    if (!c || !c.from_item || !c.motion) return toast("This clip has no saved movement to repeat.", true);
+    const res = await api("media/video", { id: c.from_item, motion: c.motion, count: 1,
+      tags: (c.tags || []).filter(t => t !== "clean").join(", ") });
+    toast(res.ok ? res.msg : res.error, !res.ok);
+    return load(true);
+  }
+
   /* ---- Gallery 2: filter rail, view toggle, chips ---- */
   const scopeItems = () => items().filter(i => inFind(i) && !parked(i) && (!M.kind || i.kind === M.kind) && (!M.subject || i.subject === M.subject));
 
@@ -688,9 +715,10 @@
   const slug = t => String(t || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30);
   const newRecipe = () => ({ id: "r" + Math.random().toString(36).slice(2, 9), name: "New recipe", kind: M.kind || "persona", subjects: [], roles: [], matchTags: "", by: "subject",
     count: 3, mood: "", pose: true, tag: "", exact: false, cast: [], last_run: "", last_made: 0 });
-  // The Chronicle's poster paintings (group_shot.py): a chosen cast, left to right, wide for screens and tall for phones.
-  const GROUP_SHAPES = { finale: "30:17", finale_tall: "13:28" };
-  const isGroup = r => r.kind === "scene" && r.subjects.length > 0 && r.subjects.every(s => GROUP_SHAPES[s]);
+  // Group shots (group_shot.py): a chosen cast, left to right, wide for screens and tall for phones. The game lists
+  // which Scenes they are: the Chronicle's poster paintings and Harbor Activity's company pictures.
+  const groupScenes = () => (M.lib || {}).group_scenes || {};
+  const isGroup = r => r.kind === "scene" && r.subjects.length > 0 && r.subjects.every(s => groupScenes()[s]);
   const GROUP_MAX = 6;
   function castPicker(d) {
     const people = subjectsFor("persona"), picked = d.cast || [];
@@ -753,8 +781,8 @@
   function recPrompts(r, t) {
     if (isGroup(r)) {       // the game writes this prompt when it queues, from the cast (the mood goes along as extra wording)
       const who = (r.cast || []).map(k => subjectName("persona", k)).join(", ");
-      const say = (t.s === "finale_tall" ? "Tall phone poster" : "Wide poster") + ", battle on the quay: " + (who || "nobody yet") + ".";
-      return { prompt: say, aspect: GROUP_SHAPES[t.s], person: false, fixed: true, tags: ["chronicle", "chronicle-finale"], variants: null };
+      const g = groupScenes()[t.s], say = g.say + ": " + (who || "nobody yet") + ".";
+      return { prompt: say, aspect: g.aspect, person: false, fixed: true, tags: g.tags, variants: null };
     }
     // Port Authority result art has its own wide framing.
     const sp = scenePrompt(r.kind, t.s, t.role);
@@ -1071,7 +1099,7 @@
     }).join("");
     return `<section class="card ml-rules"><h2>Playback rules</h2>
       <p class="help">How screens choose among several pictures. <b>Random</b> picks again each time a picture comes on screen
-        (and for every spoken line). <b>Shuffle</b> and <b>Rotate</b> change on a timer. <b>Fixed</b> always shows the starred item.
+        (and for every spoken line). <b>Shuffle</b> and <b>Rotate</b> change on a timer. <b>Fixed</b> always shows the starred item; give it a video chance and a clip shows wherever there is one.
         <b>Video chance</b> is how often a clip is played instead of a picture when both exist.</p>
       <div class="ml-rules-cols"><div><h3>Every kind</h3><table class="ml-table"><thead><tr><th></th><th>Choose</th><th>Change every</th><th>Video chance</th></tr></thead><tbody>${rows}</tbody></table></div>
       <div><h3>Per ${e(kinds()[kind].one.toLowerCase())} (blank = as above)</h3><table class="ml-table"><tbody>${over}</tbody></table></div></div>
@@ -1391,7 +1419,7 @@
       ev.preventDefault(); ev.stopPropagation();
       if (el.dataset.busy) return;
       el.dataset.busy = "1"; el.disabled = true; el.classList.add("busy");
-      return rerollClip(d.mlvidredo);
+      return rerollClip(d.mlvidredo, el);
     }
     if (d.mlpick) { M.sel.clear(); M.sel.add(d.mlpick); M.last = d.mlpick; return redraw(); }
     if (d.mlvidclose) { M.vid.open = false; M.drawer.open = false; return redraw(); }

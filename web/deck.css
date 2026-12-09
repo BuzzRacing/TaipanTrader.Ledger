@@ -2365,3 +2365,12 @@ body.player .rot-body footer button.primary { color: #eafff6; border-color: var(
   .plq { min-width: 0; }
   .dk-house { flex: 0 0 auto; max-width: 62%; }
 }
+/* The table's waters chip under the port, and its pop-up (9 Dec 2026). */
+.dk-port { position: relative; }
+body.player .dk-waters, .dk-waters { margin-top: .3rem; padding: 0; border: 0; background: none; box-shadow: none; cursor: pointer; font-size: 1rem; min-height: 0; }
+.dk-waters:focus-visible { outline: 2px solid var(--brass-hi); outline-offset: 3px; border-radius: 999px; }
+.dk-waters-pop { position: absolute; top: calc(100% + .5rem); left: 50%; translate: -50% 0; z-index: 30; width: min(22rem, 90vw);
+  padding: .9rem 1.1rem; text-align: left; line-height: 1.4; background: var(--deck-lacquer); color: var(--deck-ivory);
+  border: 1px solid color-mix(in srgb, var(--deck-brass) 45%, transparent); border-radius: 8px; box-shadow: 0 12px 30px rgba(0,0,0,.45); }
+.dk-waters-pop p { margin: 0 0 .5rem; font: 1rem/1.35 var(--serif); }
+.dk-waters-pop ul { margin: 0; padding-left: 1.1rem; font: .92rem/1.45 var(--sans); }

@@ -23,6 +23,7 @@ const SeaLesson = (() => {
   const find = id => L.host && L.host.querySelector("#" + id);
   const signed = n => (n > 0 ? "+" : n < 0 ? "−" : "") + shortMoney(Math.abs(n));
   const percent = x => Math.round(x * 100) + "%";
+  const CHOICES = ["fight", "run", "retreat", "pay", "pay_cargo", "pay_wu", "accept", "spare"];   // practice.SEA_CHOICES
 
   async function ask(moves) {
     if (L.busy) return false;
@@ -31,6 +32,7 @@ const SeaLesson = (() => {
     L.busy = false;
     if (!r || !r.ok) {
       L.error = LessonKit.errorOf(r);
+      L.why = LessonKit.whyOf(r);
       return false;
     }
     L.error = "";
@@ -93,7 +95,8 @@ const SeaLesson = (() => {
 
   function deskHtml(v) {
     const b = v.battle;
-    const acts = b ? Battle.parts.acts(Object.assign({}, b, { auto: !L.answered }), shortMoney)
+    // No round clock here, so no standing orders to hand the fight to: the game's "skip" link is left out.
+    const acts = b ? Battle.parts.acts(Object.assign({}, b, { auto: !L.answered }), shortMoney).replace(/<p class="sf-skip">[\s\S]*?<\/p>/, "")
       : `<button type="button" class="primary ls-set-sail" id="ls-reckon">${T("reckon")}</button>`;
     return `<div class="ls-sea sf-scope">${windowHtml(v)}
       <div class="ls-sea-foot"><div class="sf-fleet">${Battle.parts.fleet()}</div><div class="sf-acts${b ? "" : " over"}">${acts}</div></div>
@@ -144,8 +147,7 @@ const SeaLesson = (() => {
     const at = scroller ? scroller.scrollTop : 0;
     let body = "";
     if (L.error) {
-      body = `<section class="card"><p class="note bad" role="alert">${T3(L.error)}</p>
-        <div class="ls-row"><button type="button" class="primary" id="ls-reset">${T3(L.error === "refused" ? "reset" : "retry")}</button></div></section>`;
+      body = LessonKit.trouble("bosun", L.error, L.why);
     } else if (v) {
       feed(v);
       body = L.reckoned ? resultHtml() : stepHtml(v) + `<div class="ls-lower">${deskHtml(v)}</div>`;
@@ -182,7 +184,7 @@ const SeaLesson = (() => {
       L.reckoned = true;
       return render("ls-grade");
     }
-    if (b.dataset.sf) {
+    if (CHOICES.includes(b.dataset.sf)) {
       await ask(L.moves.concat([{ do: "sea", choice: b.dataset.sf }]));
       return render(L.reply && L.reply.done ? "ls-reckon" : b.dataset.sf);
     }
@@ -201,7 +203,7 @@ const SeaLesson = (() => {
       host.onkeydown = null;
       if (!L.presentation) {
         try { L.presentation = await LessonKit.presentation(); L.error = ""; }
-        catch (error) { console.error("Manual lesson presentation could not load", error); L.error = "unavailable"; render(); return; }
+        catch (error) { console.error("Manual lesson presentation could not load", error); L.error = L.why = "unavailable"; render(); return; }
       }
       if (!L.reply) return reset();
       render();

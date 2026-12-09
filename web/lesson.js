@@ -45,6 +45,21 @@ const LessonKit = (() => {
       if (r && !r.unavailable) console.warn("Practice refused the move", r.error);
       return !r || r.unavailable || r.error === "failed" ? "unavailable" : "refused";
     },
+    /* Why the practice room said no, in the reader's terms: the refusal codes of practice.py's Refused. */
+    whyOf(r) {
+      if (!r || r.unavailable || r.error === "failed") return "unavailable";
+      if (["choice", "over"].includes(r.error)) return r.error;
+      if (["quantity", "money", "repair", "yard", "shares", "wait"].includes(r.error)) return "limits";
+      return "move";
+    },
+    /* The card for a refused or unanswered move: the lesson's own teacher says what went wrong and why. */
+    trouble(cid, error, why) {
+      const mood = error === "refused" ? ["sly", "speaking", "portrait"] : ["portrait", "idle"];
+      return Tutor.panel(cid, "trouble:" + why, mood, `<h2>${T3("err_title." + error)}</h2>
+        <p class="note bad" role="alert">${T3("why." + why)}</p>
+        <p class="tu-say">${T3("say.err." + error)}</p>
+        <div class="ls-row"><button type="button" class="primary" id="ls-reset">${T3(error === "refused" ? "reset" : "retry")}</button></div>`);
+    },
     /* The lesson's verdict across the top of a result: a pass is celebrated. title and learned are markup-safe. */
     verdict({ title, grade, complete, learned }) {
       const confetti = complete ? `<span class="ls-confetti" aria-hidden="true">${Array.from({ length: 24 }, (_, i) =>
@@ -125,6 +140,7 @@ const PurseLesson = (() => {
     L.busy = false;
     if (!r || !r.ok) {
       L.error = LessonKit.errorOf(r);
+      L.why = LessonKit.whyOf(r);
       return false;
     }
     L.error = "";
@@ -335,8 +351,7 @@ const PurseLesson = (() => {
     const at = scroller ? scroller.scrollTop : 0;
     let body = "";
     if (L.error) {
-      body = `<section class="card"><p class="note bad" role="alert">${T3(L.error)}</p>
-        <div class="ls-row"><button type="button" class="primary" id="ls-reset">${T3(L.error === "refused" ? "reset" : "retry")}</button></div></section>`;
+      body = LessonKit.trouble("comprador", L.error, L.why);
     } else if (v) {
       body = L.reply.done ? resultHtml()
         : stepHtml(v) + `<div class="ls-lower">${L.voyage ? voyageHtml() : tradeHtml(v) + salesHtml()}</div>`;
@@ -473,7 +488,7 @@ const PurseLesson = (() => {
       host.onkeydown=e=>{if(e.key==='Escape' && L.asking){L.asking=0;render('ls-bar');}};
       if (!L.presentation) {
         try { L.presentation = await LessonKit.presentation(); L.error = ""; }
-        catch (error) { console.error("Manual lesson presentation could not load", error); L.error = "unavailable"; render(); return; }
+        catch (error) { console.error("Manual lesson presentation could not load", error); L.error = L.why = "unavailable"; render(); return; }
       }
       if (!L.reply) return reset();
       render();

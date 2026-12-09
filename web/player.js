@@ -276,7 +276,7 @@ function bestPrice(k) {
   const mods = (D.ports[k] && D.ports[k].mods) || {};
   const mk = D.market || { reversion: .3, spread_base: .04, spread_swing: .03 };
   const rep = me.rep?.[k] ?? 50;
-  const margin = Math.max(0, mk.spread_base - mk.spread_swing * (rep - 50) / 50);
+  const margin = Math.max(0, mk.spread_base - mk.spread_swing * (rep - 50) / 50) * (S.difficulty?.spread ?? 1);
   const arrive = S.turn + 1;
   const hot = (me.hot_tips || []).find(tp => tp.port === k && D.goods[tp.good] && !bans.includes(tp.good)
     && tp.over == null && tp.lands <= arrive && arrive <= tp.ends);
@@ -307,7 +307,7 @@ function tradeRun(k) {
   const bansThere = S.bans?.[k] || [], bansHere = S.bans?.[me.port] || [];
   const mods = (D.ports[k] && D.ports[k].mods) || {};
   const mk = D.market || { reversion: .3, spread_base: .04, spread_swing: .03 };
-  const margin = Math.max(0, mk.spread_base - mk.spread_swing * ((me.rep?.[k] ?? 50) - 50) / 50);
+  const margin = Math.max(0, mk.spread_base - mk.spread_swing * ((me.rep?.[k] ?? 50) - 50) / 50) * (S.difficulty?.spread ?? 1);
   let best = null;
   Object.keys(D.goods).forEach(g => {
     if (bansHere.includes(g) || bansThere.includes(g) || !Number.isFinite(me.prices?.[g])) return;
@@ -912,7 +912,16 @@ function standingPlaque(rep) {
 /* The port the fleet lies in, between the house name and the plaques: "Welcome to" over the port's
    name. (The "in from {port}" line under it was dropped 19 Nov 2026.) */
 function portPlate() {
-  return `<div class="dk-port"><span>${te("bar.welcome")}</span><b>${esc(portName(S.me.port))}</b></div>`;
+  return `<div class="dk-port"><span>${te("bar.welcome")}</span><b>${esc(portName(S.me.port))}</b>${watersChip()}</div>`;
+}
+
+/* The table's waters (9 Dec 2026): a chip under the port; tap it for what the level means, in words, not numbers. */
+function watersChip() {
+  const lv = S.difficulty;
+  if (!lv || !lv.key || typeof Waters === "undefined") return "";
+  const pop = ui.watersOpen ? `<div class="dk-waters-pop" role="dialog" aria-label="${esc(lv.name)}"><p>${te("waters.pop.title", { name: esc(lv.name) })}</p><ul>${
+    t("waters.pop." + lv.key).split("|").map(l => `<li>${esc(l)}</li>`).join("")}</ul></div>` : "";
+  return `<button type="button" class="dk-waters" data-act="waters_info" aria-expanded="${!!ui.watersOpen}" title="${esc(lv.name)}">${Waters.chip(lv.key, t("waters.short." + lv.key))}</button>${pop}`;
 }
 
 /* Short money for the masthead plaques: exact below $10,000, then $12.5K / $112K, $1.25M / $12.5M / $125M,
@@ -1140,7 +1149,7 @@ function bestSaleElsewhere(g) {
     const normal = (D.goods[g].base || 0) * (mods[g] == null ? 1 : mods[g]);
     if (!(normal > 0)) return;
     const rep = me.rep?.[k] ?? 50;
-    const margin = Math.max(0, mk.spread_base - mk.spread_swing * (rep - 50) / 50);
+    const margin = Math.max(0, mk.spread_base - mk.spread_swing * (rep - 50) / 50) * (S.difficulty?.spread ?? 1);
     let price = null;
     const hot = (me.hot_tips || []).find(tp => tp.port === k && tp.good === g && tp.over == null
       && tp.lands <= arrive && arrive <= tp.ends);
@@ -2480,7 +2489,7 @@ function portOwe() {
   if (c) {
     collect += row(te("port.owe.line"), amt(c.line, c.over ? "down" : ""), ten("port.owe.line_note", c.every, { months: c.grace }));
     collect += c.calls_in
-      ? row(`<b>${te("port.owe.call")}</b>`, count(ten("port.owe.call_in", c.calls_in), "down"), te("port.owe.call_note", { rep: c.penalty, amount: money(c.to_clear) }), "warn")
+      ? row(`<b>${te("port.owe.call")}</b>`, count(ten("port.owe.call_in", c.calls_in), "down"), te(c.penalty_away ? "port.owe.call_note_all" : "port.owe.call_note", { rep: c.penalty, away: c.penalty_away, amount: money(c.to_clear) }), "warn")
       : row(te("port.owe.call"), state(te("port.owe.call_none"), "up"), te("port.owe.call_none_note"));
   }
   const bk = me.bankrupt;
@@ -3611,6 +3620,7 @@ app.addEventListener("click", async e => {
     case "pulse_free": Pulse.free(); return render();
     case "tally": ui.tally = !ui.tally; ui.ledger = false; ui.meOpen = false; return render();
     case "me": ui.meOpen = !ui.meOpen; return render();
+    case "waters_info": ui.watersOpen = !ui.watersOpen; return render();
     case "speech": Voice.setMuted(!Voice.muted()); return render();
     case "options": ui.meOpen = false; render(); return typeof Options !== "undefined" ? Options.open() : toast(t("deck.options_soon"));
     // Closing the log opens the Port Authority desk: her greeting starts with it, not at the next update.
@@ -3630,6 +3640,7 @@ app.addEventListener("click", async e => {
       return act("gift", { amount: mayorAmount(gv) });
     }
     case "years": return act("settings", { years: +d.y });
+    case "waters": return act("settings", { difficulty: d.key });
     case "start": return act("start");
     case "buy_lot": return act("buy_lot", { qty: +d.qty || 0 });
     case "trade": {
@@ -3757,12 +3768,12 @@ app.addEventListener("click", async e => {
 });
 
 /* ------------------------------------------------------------ the Tally Book -- */
-/* The Tally Book (stats.js at /stats?embed=1) opens inside this same window, never a new one,
+/* The Tally Book (stats.js at /tally?embed=1) opens inside this same window, never a new one,
    and always takes over the whole screen (.tally-solo) — in a game, in the lobby and at the end.
    The frame is kept while it is hidden so it reopens at once and where it was left; the deck tells
    it when it is shown or hidden and when a month has passed. Its close button (or Escape) brings
    back the screen the player was on. */
-const TALLY_SRC = "/stats?embed=1";
+const TALLY_SRC = "/tally?embed=1";
 function tallyPost(f, msg) {
   if (f && f.contentWindow) f.contentWindow.postMessage({ tally: msg }, location.origin);
 }

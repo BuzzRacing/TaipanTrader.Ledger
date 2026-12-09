@@ -1,0 +1,11 @@
+/* The difficulty level's mark (waters.js). No level is red: Typhoon is a challenge chosen, not a warning. */
+.waters-easy { --waters: #6fbf9b; }
+.waters-normal { --waters: #e2b24a; }
+.waters-hard { --waters: #8fb0d6; }
+.waters-icon { width: 1.2em; height: 1.2em; flex: none; }
+.waters-mark { display: inline-flex; align-items: center; gap: .45em; color: var(--waters); font-family: var(--special, inherit);
+  white-space: nowrap; }
+.waters-chip { display: inline-flex; align-items: center; gap: .35em; color: var(--waters); font-family: var(--special, inherit);
+  font-size: .85em; white-space: nowrap; border: 1px solid currentColor; border-radius: 999px; padding: .1em .75em .1em .5em;
+  background: color-mix(in srgb, var(--waters) 13%, transparent); }
+.waters-chip .waters-icon { width: 1em; height: 1em; }

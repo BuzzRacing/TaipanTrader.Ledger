@@ -127,11 +127,11 @@ def unclassified():
 
 
 def _slot_only(it):
-    """True for a picture made for one named slot (masthead, wallpaper, weather, ruling, certificate, rot),
+    """True for a picture made for one named slot (masthead, wallpaper, weather, ruling, certificate, rot, backstage),
     which web/media.js sceneOf() keeps out of every ordinary request and every fallback."""
     marks = [str(x).lower() for x in list(it.get("tags") or []) + list(it.get("roles") or [])]
     return any(m in ("certificate", "tax_good", "tax_bad", "tax-result", "reclining", "wallpaper", "master-shot",
-                     "weather", "rot") or m.startswith(("masthead", "weather-", "rot-")) for m in marks)
+                     "weather", "rot", "backstage") or m.startswith(("masthead", "weather-", "rot-")) for m in marks)
 
 
 def _pool(items, role):

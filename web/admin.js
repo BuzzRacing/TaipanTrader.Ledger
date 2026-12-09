@@ -321,6 +321,8 @@ function goodsByPrice(keys) {
 }
 
 function tableHtml(tb) {
+  if (tb.path === "difficulty.presets" && typeof AdminLevels !== "undefined")
+    return AdminLevels.html({ tb, rows: get(CFG, tb.path), defaults: get(A.defaults, tb.path), control, game: LIVE?.difficulty });
   const rows = get(CFG, tb.path);
   const dict = tb.kind === "dict";
   const keys = dict ? (tb.path === "goods" ? goodsByPrice(Object.keys(rows)) : Object.keys(rows)) : rows.map((r, i) => i);
@@ -737,6 +739,7 @@ async function pollLive() {
     const total = Math.max(1, res.years * 12), gone = Math.max(0, Math.min(100, (1 - res.turns_left / total) * 100));
     $("#status").innerHTML = gauge("The game", `<i class="lamp${res.phase === "ended" ? " off" : ""}"></i><span class="st-phase">${esc(phase === "In progress" ? "Under way" : phase)}</span>`) +
       (res.phase === "lobby" ? "" : gauge("Date", esc(res.date)) + gauge("Months left", `${esc(res.turns_left)} <small>of ${total}</small><span class="glass"><i style="width:${gone}%"></i></span>`, "hide-s")) +
+      (res.difficulty?.key && typeof Waters !== "undefined" ? gauge("Waters", Waters.mark(res.difficulty.key, res.difficulty.name) + (res.phase === "lobby" ? "" : ' <span class="lv-lock" title="Set when the voyage began">&#128274;</span>'), "hide-s") : "") +
       gauge("Houses aboard", `${res.players.slice(0, 8).map(p => `<i class="lamp${p.present ? "" : " off"}"></i>`).join("")} ${on} of ${res.players.length}`, "hide-s");
     if (section === "screens") SeaTraderTower.update();
     const focused = document.activeElement;

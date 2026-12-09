@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <title>Harbor Activity · Taipan Trader</title>
+  <link rel="icon" href="/assets/branding/taipan-trader-mark.svg">
+  <link rel="stylesheet" href="/fonts.css">
+  <link rel="stylesheet" href="/harbor-activity.css?v=20261209curtain">
+  <link rel="stylesheet" href="/harbor-clock.css?v=20261208clock2">
+  <link rel="stylesheet" href="/harbor-tide.css?v=20261208tide">
+  <link rel="stylesheet" href="/harbor-voices.css?v=20261208voices">
+  <link rel="stylesheet" href="/table-time.css?v=20261208glassimg">
+  <link rel="stylesheet" href="/theme.css">
+  <script defer src="/media.js?v=20261129mayors"></script>
+  <script defer src="/harbor-voices.js?v=20261208voices"></script>
+  <script defer src="/table-time.js?v=20261208glassimg"></script>
+  <script defer src="/harbor-tide.js?v=20261208tide"></script>
+  <script defer src="/harbor-clock.js?v=20261208clock2"></script>
+  <script defer src="/harbor-activity.js?v=taipan-20261209curtain"></script>
+</head>
+<body>
+  <header class="mast">
+    <div class="mast-inner">
+      <a class="brand" href="/"><img src="/assets/branding/taipan-trader-mark.svg" alt="">Taipan Trader</a>
+      <nav class="mast-links" aria-label="Elsewhere">
+        <div class="segmented" id="rating" role="group" aria-label="Pictures and wording" hidden>
+          <button type="button" aria-pressed="false" data-family="1">Clean</button>
+          <button type="button" aria-pressed="false" data-family="0">NSFW</button>
+        </div>
+        <a href="/tally">Tally Book</a>
+      </nav>
+    </div>
+  </header>
+  <main id="top">
+    <div class="opening">
+    <section class="hero" aria-labelledby="page-title">
+      <div class="hero-inner">
+        <div class="hero-copy">
+          <h1 id="page-title">Harbor <span>Activity</span></h1>
+          <p class="dek">Whether the game is being played, where voyages stop, and what captains leave untouched.</p>
+          <blockquote class="say hero-say" data-ready hidden><p data-say="health"></p><footer>Céleste</footer></blockquote>
+        </div>
+      </div>
+      <figure class="host" data-host-name="health">
+        <video class="host-art" id="film" src="/assets/harbor-activity/celeste-motion-preview.mp4" poster="/assets/harbor-activity/celeste.webp" data-src="/assets/harbor-activity/celeste-motion-preview.mp4" data-poster="/assets/harbor-activity/celeste.webp" muted autoplay loop playsinline preload="auto" disablepictureinpicture aria-hidden="true"></video>
+        <figcaption><strong>Céleste Vautrin</strong><span>Bookkeeper of the House</span></figcaption>
+      </figure>
+    </section>
+
+    <section class="health" id="health" aria-label="Health check">
+      <div class="loading" id="loading">
+        <p id="status" role="status">Reading the harbor journals…</p>
+        <button class="more" type="button" id="retry" hidden>Try again</button>
+      </div>
+      <div data-ready hidden>
+        <div class="toolbar">
+          <div><p class="range-title" id="range-label"></p><p class="range-note" id="range-note"></p></div>
+          <div class="segmented" id="range" role="group" aria-label="Dates">
+            <button type="button" aria-pressed="true" data-range="7">7 days</button>
+            <button type="button" aria-pressed="false" data-range="14">14 days</button>
+            <button type="button" aria-pressed="false" data-range="all">All records</button>
+          </div>
+        </div>
+        <dl class="figures" id="figures" aria-live="polite"></dl>
+      </div>
+    </section>
+    </div>
+
+    <div class="filter-bar" id="filter-bar" role="region" aria-label="Filters" hidden>
+      <div class="filter-inner">
+        <span class="filter-label">Showing only</span>
+        <div class="chips" id="filter-chips" aria-live="polite"></div>
+        <span class="filter-hint">Change these from the Harbor Clock, the timeline or What gets used</span>
+        <button type="button" class="chip-clear" id="filter-clear">Clear all</button>
+      </div>
+    </div>
+
+    <section class="chapter tide" id="daily" aria-labelledby="daily-title" data-ready hidden>
+      <figure class="chapter-persona" data-host="tide">
+        <img src="/assets/harbor-activity/activity-li-yue.webp" alt="Admiral Li Yue marks harbor activity with tiny ship tallies" loading="lazy">
+        <figcaption><strong>Admiral Li Yue</strong><span>Pirate Queen of the South China Sea</span></figcaption>
+      </figure>
+      <div class="chapter-inner"><div class="chapter-copy">
+        <h2 id="daily-title">Activity over time</h2>
+        <blockquote class="say"><p data-say="tide"></p></blockquote>
+        <div class="card">
+          <div class="card-tools" id="daily-tools">
+            <div class="readout" id="daily-readout" aria-live="polite"></div>
+            <div class="segmented" id="metric" role="group" aria-label="Measure">
+              <button type="button" aria-pressed="true" data-metric="t">Time</button>
+              <button type="button" aria-pressed="false" data-metric="a">Actions</button>
+              <button type="button" aria-pressed="false" data-metric="s">Sittings</button>
+              <button type="button" aria-pressed="false" data-metric="c">By area</button>
+            </div>
+            <div class="tide-tools">
+              <button type="button" class="more tide-replay" id="tide-replay" aria-pressed="false">Replay</button>
+              <div class="segmented" id="tide-view" role="group" aria-label="Lay the days out">
+                <button type="button" aria-pressed="true" data-view="days">Days</button>
+                <button type="button" aria-pressed="false" data-view="week">Week</button>
+              </div>
+            </div>
+          </div>
+          <div id="timeline"></div>
+          <div class="drill" id="daily-drill" hidden></div>
+          <p class="chart-note" id="daily-hint">Choose a day, or drag across several, to show only those dates across the page. Shift-click extends the dates.</p>
+        </div>
+      </div></div>
+    </section>
+
+    <section class="chapter chapter-left chapter-cream" id="harbor-clock" aria-labelledby="clock-title" data-ready hidden>
+      <figure class="chapter-persona" data-host="clock">
+        <img src="/assets/harbor-activity/clock-marlowe.webp" alt="Evelyn Marlowe points to an hour on her brass watch" loading="lazy">
+        <figcaption><strong>Mrs. Evelyn Marlowe</strong><span>Registrar of the Merchant Houses</span></figcaption>
+      </figure>
+      <div class="chapter-inner"><div class="chapter-copy">
+        <h2 id="clock-title">Harbor clock</h2>
+        <blockquote class="say"><p data-say="clock"></p></blockquote>
+        <div class="card">
+          <div class="readout" id="heat-readout" aria-live="polite"></div>
+          <div class="heatmap" id="heatmap" aria-label="Actions by weekday and hour"></div>
+          <div class="heat-legend" id="heat-legend"><span>Quiet</span><span class="heat-ramp" aria-hidden="true"></span><span>Busy</span></div>
+          <p class="chart-note" id="clock-hint">Choose a square, a day or an hour to show only those hours across the page.</p>
+          <div class="drill" id="clock-drill" hidden></div>
+        </div>
+      </div></div>
+    </section>
+
+    <section class="chapter log" id="voyages" aria-labelledby="voyage-title" data-ready hidden>
+      <figure class="chapter-persona" data-host="voyages">
+        <img src="/assets/harbor-activity/voyages-roxana.webp" alt="Roxana moves jade pegs across a tally board" loading="lazy">
+        <figcaption><strong>Roxana Cama</strong><span>First Mate</span></figcaption>
+      </figure>
+      <div class="chapter-inner"><div class="chapter-copy">
+        <h2 id="voyage-title">Voyages</h2>
+        <blockquote class="say"><p data-say="voyages"></p></blockquote>
+        <div class="card" id="voyage-body"></div>
+      </div></div>
+    </section>
+
+    <section class="chapter chapter-left chapter-cream" id="used" aria-labelledby="used-title" data-ready hidden>
+      <figure class="chapter-persona" data-host="used">
+        <img src="/assets/harbor-activity/actions-lau.webp" alt="Lau Siu-wah sorts trade counters into stacks" loading="lazy">
+        <figcaption><strong>Lau Siu-wah</strong><span>Comprador</span></figcaption>
+      </figure>
+      <div class="chapter-inner"><div class="chapter-copy">
+        <h2 id="used-title">What gets used</h2>
+        <blockquote class="say"><p data-say="used"></p></blockquote>
+        <div class="card" id="used-body" aria-live="polite"></div>
+      </div></div>
+    </section>
+
+    <section class="chapter rules" id="catches" aria-labelledby="catch-title" data-ready hidden>
+      <figure class="chapter-persona" data-host="catches">
+        <img src="/assets/harbor-activity/catches-anahit.webp" alt="Anahit sorts coloured counters at her table" loading="lazy">
+        <figcaption><strong>Madame Anahit Sarkissian</strong><span>Mistress of the Table</span></figcaption>
+      </figure>
+      <div class="chapter-inner"><div class="chapter-copy">
+        <h2 id="catch-title">Where it catches</h2>
+        <blockquote class="say"><p data-say="catches"></p></blockquote>
+        <p class="chapter-dek" id="catch-dek"></p>
+        <div class="card" id="catch-body"></div>
+      </div></div>
+    </section>
+
+    <section class="chapter chapter-left chapter-cream" id="sessions" aria-labelledby="session-title" data-ready hidden>
+      <figure class="chapter-persona" data-host="sittings">
+        <img src="/assets/harbor-activity/sessions-tang.webp" alt="Tang Wai-lin watches the sand run out in her shipyard" loading="lazy">
+        <figcaption><strong>Tang Wai-lin</strong><span>Master Shipwright</span></figcaption>
+      </figure>
+      <div class="chapter-inner"><div class="chapter-copy">
+        <h2 id="session-title">Time at the table</h2>
+        <blockquote class="say"><p data-say="sittings"></p></blockquote>
+        <div class="card" id="sitting-body"></div>
+      </div></div>
+    </section>
+
+    <section class="chapter gazette" id="voices-chapter" aria-labelledby="voices-title" data-ready hidden>
+      <figure class="chapter-persona" data-host="voices">
+        <img src="/assets/harbor-activity/voices-tilly.webp" alt="Tilly rings her bell as she reads the Gazette" loading="lazy">
+        <figcaption><strong>Tilly Marsh</strong><span>Gazette Crier</span></figcaption>
+      </figure>
+      <div class="chapter-inner"><div class="chapter-copy">
+        <h2 id="voices-title">Voices of the harbor</h2>
+        <blockquote class="say"><p data-say="voices"></p></blockquote>
+        <p class="chapter-dek" id="voice-dek"></p>
+        <div class="card" id="voice-body"></div>
+      </div></div>
+    </section>
+
+    <section class="chapter chapter-left chapter-cream" id="gallery" aria-labelledby="gallery-title" data-ready hidden>
+      <figure class="chapter-persona" data-host="gallery">
+        <img src="/assets/harbor-activity/gallery-bella.webp" alt="Fan-Tan Bella keeps her book at the gaming table" loading="lazy">
+        <figcaption><strong>Isabel “Fan-Tan Bella” da Rocha</strong><span>Bookmaker</span></figcaption>
+      </figure>
+      <div class="chapter-inner"><div class="chapter-copy">
+        <h2 id="gallery-title">Most viewed</h2>
+        <blockquote class="say"><p data-say="gallery"></p></blockquote>
+        <p class="chapter-dek" id="gallery-dek"></p>
+        <div class="card" id="gallery-body"></div>
+      </div></div>
+    </section>
+
+    <section class="curtain" id="curtain" aria-labelledby="curtain-title" hidden>
+      <figure role="img" aria-label="Six of the cast in costume in the wings of a gaslit playhouse, waiting for the curtain to rise">
+        <figcaption>
+          <h2 id="curtain-title">Places, please</h2>
+          <p>The company in the wings, waiting on the next captain.</p>
+        </figcaption>
+      </figure>
+    </section>
+
+    <footer class="notes" data-ready hidden>
+      <details>
+        <summary>How these numbers are counted</summary>
+        <ul>
+          <li id="journal-note"></li>
+          <li>A sitting is one captain’s run of moves in one game. Five idle minutes end it. Active play adds the gaps inside sittings, so a single move counts as no time. A sitting belongs to the day it began.</li>
+          <li>A voyage is listed once it has 20 moves and 5 minutes of play. It reached its result when the journal records the game ending; otherwise it stopped at the last game month on record. The voyage in progress is never listed.</li>
+          <li>Actions are moves the game accepted. Refusals are moves by a seated captain that the rules turned down.</li>
+          <li>Lines and audio starts come from the dialogue history, each with its own counting rules. A line is credited to whoever speaks it today, even if someone else spoke it then.</li>
+          <li>A picture or clip is counted each time a screen asks the server for it; a browser reusing its own copy is not counted, so read the list as a ranking. Admin pages and this page are left out. Counts by day began on 8 December 2026.</li>
+          <li>File sizes are read from disk as the page loads.</li>
+          <li>A brief trial is a game with fewer than 20 moves or 5 minutes of play. It counts toward the daily figures and is not listed as a voyage.</li>
+          <li>Figures are totals for the whole harbor. Nothing here is counted by captain.</li>
+        </ul>
+      </details>
+    </footer>
+  </main>
+</body>
+</html>

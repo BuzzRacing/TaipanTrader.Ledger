@@ -239,3 +239,6 @@ body.board::before {
 .br-house.has-crest { display: flex; align-items: center; gap: .6em; }
 .br-house.has-crest > div { min-width: 0; }
 .br-house .crest.br-crest { width: 2.7em; height: 2.7em; margin: 0; border-radius: 6px; }
+/* The table's waters under the months left (9 Dec 2026). */
+.br-date .br-waters { display: block; margin-top: .35em; font-size: 1em; }
+.br-date .br-waters .waters-mark, .br-date .br-waters .waters-mark span { color: var(--waters); font-size: 1em; }

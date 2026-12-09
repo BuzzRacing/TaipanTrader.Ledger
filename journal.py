@@ -203,7 +203,8 @@ def _touch_meta(e=None, write=False):
     m, game = _cur["meta"], _cur["game"]
     s = game.s
     m.update({"events": _cur["n"], "updated": int(time.time()), "turn": s["turn"], "phase": s["phase"],
-              "years": s["years"], "players": [{"id": p["id"], "name": p["name"], "firm": p["firm"]}
+              "years": s["years"], "difficulty": game.level(),
+              "players": [{"id": p["id"], "name": p["name"], "firm": p["firm"]}
                                                for p in (s["players"][i] for i in s["order"])]})
     if e is not None:
         if e.get("date"):
