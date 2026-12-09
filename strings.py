@@ -118,6 +118,8 @@ EN = {
 
     # --- confirmations -----------------------------------------------------
     "m.years": "Game length set to {years} years.",
+    "m.difficulty": "Waters set to {name}.",
+    "e.difficulty": "Choose Calm waters, Trade winds or Typhoon season.",
     "m.house_renamed": "Your House is now {firm} (was {old}).",
     "m.house_same": "Your House is already called {firm}.",
     "e.house_name": "Give your House a name.",

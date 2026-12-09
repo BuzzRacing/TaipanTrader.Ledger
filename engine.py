@@ -44,7 +44,8 @@ import trade_text
 # Filled in by configure(). Kept as module tables so tests and tools can read them.
 GOODS, PORTS, SHIPS, REGIONS = {}, {}, {}, {}
 R = {}        # rules, grouped: R["market"]["impact"] and so on
-MULT = {}     # the current difficulty level's multipliers
+MULT = {}     # the difficulty level's multipliers in force (the running game's frozen numbers: Game.use_level)
+LEVELS = ("easy", "normal", "hard")
 TEXT = {}     # wording, key -> template
 TOKENS = {}   # names available in every template
 CFG = {}
@@ -71,6 +72,14 @@ class GameError(Exception):
 class _Safe(dict):
     def __missing__(self, key):
         return "{" + key + "}"
+
+
+def mult(key, default=1.0):
+    """One difficulty dial in force (1.0 when the level does not set it)."""
+    try:
+        return float(MULT.get(key, default))
+    except (TypeError, ValueError):
+        return default
 
 
 def tx(key, **kw):
@@ -610,6 +619,7 @@ class Game:
             self.s = self._new_state()
             self.s["seed0"] = seed
             self._reseed()
+        self.use_level()
         if not self.s.get("game_id"):
             self.s["game_id"] = time.strftime("g%Y%m%d-%H%M%S-") + secrets.token_hex(2)
 
@@ -750,7 +760,8 @@ class Game:
     def _new_state(self):
         s = {"phase": "lobby", "turn": 0, "years": R["game"]["default_years"], "players": {}, "order": [],
              "prices": {}, "shocks": [], "windfalls": [], "crackdown": {}, "ban_goods": {}, "weather": {}, "news": [], "news_meta": {},
-             "next_id": 1, "tax_rates": {}}
+             "next_id": 1, "tax_rates": {},
+             "difficulty": {"level": CFG["difficulty"]["level"], "dials": None}}
         self.s = s
         s["tax_rates"] = {k: float(p.get("tax_rate", 0.0) or 0.0) for k, p in PORTS.items()}
         for port in PORTS:
@@ -958,6 +969,11 @@ class Game:
         s = self.s
         if s.get("phase") == "sea" and not s.get("sea"):
             s["phase"] = "port"
+        d = s.get("difficulty")
+        if not isinstance(d, dict) or d.get("level") not in CFG["difficulty"]["presets"]:
+            s["difficulty"] = d = {"level": "normal", "dials": None}     # games saved before levels were locked
+        if s.get("phase") != "lobby" and not isinstance(d.get("dials"), dict):
+            d["dials"] = copy.deepcopy(CFG["difficulty"]["presets"][d["level"]])
         s.setdefault("shocks", [])
         s.setdefault("windfalls", [])
         s.setdefault("forecasts", [])
@@ -1110,18 +1126,18 @@ class Game:
         pid = "p{}".format(s["next_id"])
         s["next_id"] += 1
         st = R["start"]
-        cash = float(int(st["cash"] * MULT["start_cash"]))
+        cash, debt = self._opening_purse()
         used = {q["color"] for q in s["players"].values()}
         color = next((c for c in range(8) if c not in used), len(s["order"]) % 8)
         port = self._start_port()
         p = {"id": pid, "name": name, "firm": firm, "token": secrets.token_urlsafe(16),
              "color": color, "port": port,
-             "cash": cash, "bank": 0.0, "debt": float(st["debt"]),
+             "cash": cash, "bank": 0.0, "debt": debt,
              "cargo": {}, "wh": {}, "home_wh": False, "depots": {},
              "ships": [self._new_ship(st["ship"], guns=min(st["guns"], SHIPS[st["ship"]]["slots"]))],
              "rep": {port: float(st["rep"]) for port in PORTS},
              "protect": 0, "ready": False, "dest": None, "orders": "fight",
-             "log": [tx("l.arrive", home=PORTS[port]["name"], ship=SHIPS[st["ship"]]["name"].lower(), cash=money(cash), debt=money(st["debt"]))],
+             "log": [tx("l.arrive", home=PORTS[port]["name"], ship=SHIPS[st["ship"]]["name"].lower(), cash=money(cash), debt=money(debt))],
              "known": {}, "wrecks": 0, "tab": self._new_tab(), "slip": False, "basis": {}, "customs": None,
              "gift_rep": {}, "tier": 0}
         if captain:
@@ -1135,10 +1151,35 @@ class Game:
         self._note_prices(p)
         ship = p["ships"][0]
         self._ev("players", "seat_new", "{} joined as {} in {} with {} silver, {} debt and the {} {}".format(
-            name, firm, PORTS[port]["name"], money(cash), money(st["debt"]), SHIPS[ship["type"]]["name"].lower(),
+            name, firm, PORTS[port]["name"], money(cash), money(debt), SHIPS[ship["type"]]["name"].lower(),
             ship["name"]), p, do="join", start_port=port, name=str(raw_name or "")[:60], firm=str(raw_firm or "")[:60], via=via,
             captain=captain)
         return p["token"]
+
+    def level(self):
+        """The game's difficulty level key (easy, normal or hard)."""
+        return (self.s.get("difficulty") or {}).get("level") or "normal"
+
+    def use_level(self):
+        """Put this game's difficulty numbers in force: frozen at the start, the live preset in the lobby."""
+        d = self.s.get("difficulty") or {}
+        dials = d.get("dials") if isinstance(d.get("dials"), dict) else CFG["difficulty"]["presets"].get(self.level())
+        MULT.clear()
+        MULT.update(dials or CFG["difficulty"]["presets"]["normal"])
+
+    def _opening_purse(self):
+        st = R["start"]
+        return float(int(st["cash"] * mult("start_cash"))), float(st["debt"]) * mult("start_debt")
+
+    def _deal_opening(self, p):
+        """Set a house's opening silver and debt from the level in force (the level may have changed in the lobby)."""
+        p["cash"], p["debt"] = self._opening_purse()
+        st = R["start"]
+        if p.get("log"):
+            p["log"][0] = tx("l.arrive", home=PORTS[p["home"]]["name"], ship=SHIPS[st["ship"]]["name"].lower(),
+                             cash=money(p["cash"]), debt=money(p["debt"]))
+        p["rank_id"] = CFG["ranks"][rank_index(int(self.worth(p)), self.s.get("years"))]["id"]
+        p["books"]["start"]["worth"] = int(self.worth(p))
 
     def _start_port(self):
         """Where a new player sets out from: the home port, or (Game Setup > Where players
@@ -4017,6 +4058,16 @@ class Game:
         if kind == "settings":
             if not is_host or s["phase"] != "lobby":
                 raise GameError(tx("e.host_settings"))
+            if "difficulty" in a:
+                level = a.get("difficulty")
+                if s.get("start_at"):
+                    raise GameError(tx("e.host_settings"))
+                if level not in CFG["difficulty"]["presets"]:
+                    raise GameError(tx("e.difficulty"))
+                s["difficulty"] = {"level": level, "dials": None}
+                self.use_level()
+                if "years" not in a:
+                    return tx("m.difficulty", name=MULT.get("name", ""))
             try:
                 years = int(a.get("years", R["game"]["default_years"]))
             except (TypeError, ValueError):
@@ -4074,6 +4125,11 @@ class Game:
     def _start(self):
         s = self.s
         s.pop("start_at", None)
+        d = s["difficulty"]
+        d["dials"] = copy.deepcopy(CFG["difficulty"]["presets"][d["level"]])
+        self.use_level()
+        for q in s["players"].values():                 # every house is dealt by the level it will sail
+            self._deal_opening(q)
         s["phase"] = "port"
         s["price_hist"] = []
         self._note_history()
@@ -7684,6 +7740,7 @@ class Game:
         out = {
             "phase": s["phase"], "turn": s["turn"], "date": date_label(s["turn"]),
             "years": s["years"], "turns_left": max(0, s["years"] * 12 - s["turn"]),
+            "difficulty": {"key": self.level(), "name": MULT.get("name", "")},
             "bank_tiers": [{"to": t, "rate": r} for t, r in self.bank_tiers()],   # this game's length, not the default's
             "free_play": bool(s.get("free_play")),
             "players": standings, "news": s["news"][:14],
@@ -7793,6 +7850,7 @@ class Game:
                             "log": p["log"]})
         return {"phase": s["phase"], "turn": s["turn"], "date": date_label(s["turn"]), "years": s["years"],
                 "turns_left": max(0, s["years"] * 12 - s["turn"]), "players": players,
+                "difficulty": {"key": self.level(), "name": MULT.get("name", "")},
                 "prices": {port: {g: round(v, 1) for g, v in row.items()} for port, row in s["prices"].items()},
                 "weather": s["weather"], "crackdown": s["crackdown"], "ban_goods": s.get("ban_goods", {}),
                 "bans": {k: self.banned(k) for k in s["crackdown"]}, "shocks": s["shocks"],
@@ -7843,7 +7901,7 @@ def static_data():
             "brand": b, "graphics": CFG["graphics"], "colors": CFG["theme"]["player_colors"],
             "ranks": CFG["ranks"], "promotion_styles": _config.promotion_styles(),
             "rating": CFG["content"]["rating"],
-            "difficulty": MULT.get("name", ""), "yards": [p["name"] for p in PORTS.values() if p["shipyard"]],
+            "yards": [p["name"] for p in PORTS.values() if p["shipyard"]],
             "tokens": TOKENS, "text": TEXT, "lang": CFG["language"]["active"]}
 
 

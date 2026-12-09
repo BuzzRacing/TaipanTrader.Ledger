@@ -824,6 +824,7 @@ class Hub:
         apply_settings()
         journal.settings_changed(old, *settings_now(), langs_saved=langs_saved)
         self.game.reconcile()
+        self.game.use_level()           # configure() loaded the next-game level; the game keeps its own numbers
         self.cfg_version += 1
         self.changed()
 
