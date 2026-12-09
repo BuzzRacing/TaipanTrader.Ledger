@@ -7850,7 +7850,8 @@ class Game:
                             "log": p["log"]})
         return {"phase": s["phase"], "turn": s["turn"], "date": date_label(s["turn"]), "years": s["years"],
                 "turns_left": max(0, s["years"] * 12 - s["turn"]), "players": players,
-                "difficulty": {"key": self.level(), "name": MULT.get("name", ""), "spread": mult("spread")},
+                "difficulty": {"key": self.level(), "name": MULT.get("name", ""), "spread": mult("spread"),
+                               "dials": copy.deepcopy(s["difficulty"].get("dials"))},
                 "prices": {port: {g: round(v, 1) for g, v in row.items()} for port, row in s["prices"].items()},
                 "weather": s["weather"], "crackdown": s["crackdown"], "ban_goods": s.get("ban_goods", {}),
                 "bans": {k: self.banned(k) for k in s["crackdown"]}, "shocks": s["shocks"],
