@@ -194,9 +194,9 @@ async function load(quiet) {
   ui.lastJson.both = JSON.stringify([a, b]);
   V = a.ok ? a : null;
   C = b.ok ? b : null;
-  if (!V && vs && C && C.career.games.length) {
-    // No seat in the game in progress (or nothing recorded yet): show the latest past game.
-    const past = C.career.games.find(g => !g.running);
+  if (!V && vs && C && (C.career.all || C.career.games).length) {
+    // No seat in the game in progress (or nothing recorded yet): show the latest past game, whatever the filter.
+    const past = (C.career.all || C.career.games).find(g => !g.running);
     if (past && ui.game !== past.id) { ui.game = past.id; return load(quiet); }
   }
   if (quiet && !changed) return;
@@ -268,9 +268,10 @@ function lockNote() {
 }
 
 function gameOptions() {
-  if (!C || !C.career.games.length) return "";
+  const all = C ? C.career.all || C.career.games : [];   // every game, whatever the career filter
+  if (!all.length) return "";
   const cur = V ? V.voyage.game.id : null;
-  return C.career.games.map(g => `<option value="${esc(g.id)}" ${g.id === cur ? "selected" : ""}>` +
+  return all.map(g => `<option value="${esc(g.id)}" ${g.id === cur ? "selected" : ""}>` +
     esc(g.running ? t("st.game_now", { first: g.first }) : t("st.game_past", { first: g.first, last: g.last, place: g.place, players: g.players })) +
     "</option>").join("");
 }

@@ -17,6 +17,7 @@ Nothing is hard-coded here: the tables, numbers and wording all come from
 config.py and strings.py through configure(), which the Admin page calls
 again whenever settings are saved.
 """
+import contextlib
 import copy
 import math
 import random
@@ -72,6 +73,18 @@ class GameError(Exception):
 class _Safe(dict):
     def __missing__(self, key):
         return "{" + key + "}"
+
+
+@contextlib.contextmanager
+def level_kept():
+    """For a throwaway Game built in the server process (the Theatre): Game() loads its own level into MULT,
+    so the running game's numbers are put back afterwards."""
+    saved = dict(MULT)
+    try:
+        yield
+    finally:
+        MULT.clear()
+        MULT.update(saved)
 
 
 def mult(key, default=1.0):

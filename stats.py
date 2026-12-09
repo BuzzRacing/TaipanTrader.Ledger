@@ -1186,7 +1186,9 @@ def career(name, running_gid=None, running_pid=None, links=None, years=None, lev
         me, k = v["me"], v["me"]["kpis"]
         if k["months"] < 1:
             continue
-        seen.append({"years": v["game"]["years"], "difficulty": v["game"]["difficulty"]})
+        seen.append({"id": gid, "years": v["game"]["years"], "difficulty": v["game"]["difficulty"],
+                     "first": v["game"]["first"], "last": v["game"]["last"], "place": v["place"],
+                     "players": v["game"]["players"], "running": v["game"]["running"], "started": v["game"]["started"]})
         if (years is not None and v["game"]["years"] != years) or (level is not None and v["game"]["difficulty"] != level):
             continue
         g = {"id": gid, "first": v["game"]["first"], "last": v["game"]["last"], "years": v["game"]["years"],
@@ -1286,6 +1288,7 @@ def career(name, running_gid=None, running_pid=None, links=None, years=None, lev
             if r is None or months_in < r["value"]:
                 records["rank_" + ru["rank"]] = {"value": months_in, "game": gid, "firm": me["firm"],
                                                  "date": ru["date"], "rank": ru["rank"]}
+    seen.sort(key=lambda g: g.get("started") or 0, reverse=True)
     if not games:
         return {"name": name, "games": [], "totals": totals, "cargo": [], "ports": [], "records": {}, "heat": {},
                 "promotions": [], "takers": [], "all": seen}

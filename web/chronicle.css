@@ -313,3 +313,4 @@ body.player .vc-map .chart .port .label-leader { stroke: color-mix(in srgb, var(
   .p4 .vc-rule { width: 60%; height: 2px; align-self: center; background: linear-gradient(90deg, transparent, var(--deck-brass), transparent); } #vc .p4 .vc-go { text-align: center; } .p4 .vc-band > div:last-child { text-align: center; } .p4 .vc-go b { font-size: 7cqw; } .p4 .vc-go small { font-size: 2.8cqw; } #vc .p4 .vc-home { font-size: 2.8cqw; }
 }
 @media (prefers-reduced-motion: reduce) { .vc-poster .in { opacity: 1; } .vc-poster.seen .in, .vc-poster.seen .vc-mark span, .p3.seen .vc-gloss { animation: none; } #vc .vc-poster .vc-art { scale: 1; transition: none; } }
+.vc-who .vc-waters { display: block; margin-top: .5rem; text-shadow: none; }

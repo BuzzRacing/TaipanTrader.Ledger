@@ -80,6 +80,9 @@ def test_meta_and_career_filter():
         assert only["totals"]["games"] == 1
         assert len(only["all"]) == 2                   # the filter's counts still see every game
 
+        # The Voyage picker lists every game whatever the career filter: "all" carries what it needs.
+        assert {a["id"] for a in only["all"]} == {trade, typhoon}
+        assert all(a["first"] and "place" in a and "players" in a and "running" in a for a in only["all"])
         none = stats.career(NAME, years=50, level="hard")
         assert none["games"] == [] and none["totals"]["games"] == 0
 

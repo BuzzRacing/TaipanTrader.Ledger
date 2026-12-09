@@ -200,6 +200,39 @@ def test_captain_screen_gets_spread_dial():
     assert v["difficulty"] == {"key": "hard", "name": "Typhoon season", "spread": 1.3}
 
 
+def test_theatre_scene_keeps_the_running_games_numbers():
+    """A Theatre scene builds a throwaway Game in the server process; the running game's numbers must survive it."""
+    import theatre
+    g = lobby("normal")                      # the next game would start on Trade winds...
+    g.act("p1", {"type": "settings", "difficulty": "hard"}, present=g.s["order"])
+    start(g)                                 # ...but this one sails on Typhoon
+    before = dict(engine.MULT)
+    assert before["name"] == "Typhoon season"
+    kind = next(k for k in theatre.BUILD)
+    try:
+        theatre.play({"kind": kind})
+    except theatre.TheatreError:
+        pass
+    assert engine.MULT == before, (engine.MULT.get("name"), before.get("name"))
+    try:
+        theatre.play({"kind": "opening"})
+    except theatre.TheatreError:
+        pass
+    assert engine.MULT == before
+    assert g.view("p1")["difficulty"]["name"] == "Typhoon season"
+
+
+def test_perishables_preview_scales_with_purse():
+    """The Market tab's 'units a month the dealers take' (rot.dealers) uses the same purse as the dealers do."""
+    import rot
+    g = started("normal")
+    good = next(k for k, v in engine.GOODS.items() if any(k in engine.goods_of(p) for p in engine.PORTS))
+    base = rot.dealers(g, good)
+    engine.MULT["purse"] = 0.75
+    scaled = rot.dealers(g, good)
+    assert base and all(abs(scaled[k] - int(base[k] * 0.75)) <= 1 for k in base), (base, scaled)
+
+
 def test_mult_default():
     setup()
     assert engine.mult("nonexistent") == 1.0

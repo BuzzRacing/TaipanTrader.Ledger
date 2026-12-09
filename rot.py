@@ -174,7 +174,7 @@ def dealers(g, good):
     m = e.R["market"]
     depths = float(m.get("purse_depths", 0.75) or 0.75)
     return {k: int(depths * e.GOODS[good]["depth"] * e.GOODS[good]["base"] * v["mods"].get(good, 1.0)
-                   * float(v.get("purse", 1.0) or 1.0))
+                   * float(v.get("purse", 1.0) or 1.0) * e.mult("purse"))
             for k, v in e.PORTS.items() if good in e.goods_of(k)}
 
 

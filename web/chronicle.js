@@ -323,6 +323,11 @@
   const ORDER = ["breath", "fortune", "race", "passages", "golden", "purse", "night", "climb", "guns", "trade", "crown", "honours"];
 
   /* ------------------------------------------------------------- cover, fortune, close -- */
+  /* The waters the voyage was sailed in (9 Dec 2026), on the cover and the closing poster. */
+  function watersChip() {
+    const k = book.difficulty;
+    return k && typeof Waters !== "undefined" ? Waters.chip(k, ((D.levels || []).find(l => l.key === k) || {}).name || t("waters.short." + k)) : "";
+  }
   function cover() {
     const face = Faces.of(H), place = book.compare.length;
     const home = H.home || ports[0];
@@ -332,7 +337,7 @@
       ${face.portrait ? `<figure class="vc-persona"><div><img src="${esc(face.portrait)}" alt="${esc(H.name)}"></div></figure>` : ""}
       <div class="vc-wrap"><p class="vc-eyebrow vc-enter">${te("chron.title")}</p>
         <h1 class="vc-enter" style="--i:1">${te("chron.cover_name", { name: H.name, epithet: t("fin.epithet." + H.epithet) })}</h1>
-        <div class="vc-who vc-enter" style="--i:3">${face.crest ? `<img src="${esc(face.crest)}" alt="">` : ""}<div><b>${te("chron.cover_house", { firm: H.firm })}</b>${span}</div></div></div>
+        <div class="vc-who vc-enter" style="--i:3">${face.crest ? `<img src="${esc(face.crest)}" alt="">` : ""}<div><b>${te("chron.cover_house", { firm: H.firm })}</b>${span}${watersChip() ? `<span class="vc-waters">${watersChip()}</span>` : ""}</div></div></div>
       <div class="vc-cue">${te("chron.scroll")} ⌄</div></section>`;
   }
   function beatWords(b) {
@@ -453,7 +458,7 @@
       return `<div class="vc-top in">${names.join("")}</div>
         <div class="vc-low in" style="--i:2">${mark()}<h2>${te("chron.closed")}</h2>
           <p class="vc-credits"><b>${te("chron.poster.house", { firm: H.firm })}</b> ${te("chron.poster.presents")} <b>${facts.join("</b> · <b>")}</b>${credits.length ? "<br>" + credits.join(" · ") : ""}</p>
-          <p class="vc-when">${esc(book.first)} – ${esc(book.last)}${book.difficulty ? ` <i aria-hidden="true">◆</i> ${Waters.chip(book.difficulty, ((D.levels || []).find(l => l.key === book.difficulty) || {}).name || t("waters.short." + book.difficulty))}` : ""}</p></div>
+          <p class="vc-when">${esc(book.first)} – ${esc(book.last)}${watersChip() ? ` <i aria-hidden="true">◆</i> ${watersChip()}` : ""}</p></div>
         <div class="vc-acts in" style="--i:4">${buttons()}</div>`;
     },
     /* 2: names in lights */
