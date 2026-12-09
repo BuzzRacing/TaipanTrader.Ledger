@@ -280,7 +280,7 @@ def _work(gid):
     compare = [{"id": h["id"], "firm": h["firm"], "color": h["color"], "place": h["place"], "voyages": h["voyages"],
                 "won": h["won"], "storms": h["storms"] + h["typhoons"], "worth": h["final_worth"]}
                for h in book["houses"]]
-    return {"ok": True, "game": gid, "years": years, "first": stats._date(first), "last": stats._date(closing),
+    return {"ok": True, "game": gid, "years": years, "difficulty": book.get("difficulty") or "normal", "first": stats._date(first), "last": stats._date(closing),
             "periods": {"by": periods.by, "labels": periods.labels},
             "race": {"turns": turns, "dates": [stats._date(t) for t in turns], "houses": race} if len(race) > 1 else None,
             "houses": out, "honours": book["honours"], "compare": compare}

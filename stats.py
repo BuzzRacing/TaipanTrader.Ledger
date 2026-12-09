@@ -1137,7 +1137,8 @@ def _voyage(gid, pid, running, meta, game):
     standing = sorted([me] + rivals, key=lambda r: -r["kpis"]["worth"])
     meta = meta or _meta(gid)
     turns = [e.get("turn", 0) for e in events if e.get("cat") == "snapshot"]
-    return {"game": {"id": gid, "years": meta.get("years"), "started": meta.get("started"),
+    return {"game": {"id": gid, "years": meta.get("years"), "difficulty": meta.get("difficulty") or "normal",
+                     "started": meta.get("started"),
                      "first": _date(min(turns)) if turns else "", "last": _date(max(turns)) if turns else "",
                      "turn": max(turns) if turns else 0, "ended": ended, "running": bool(running and not ended),
                      "reveal": reveal, "players": len(ps)},
@@ -1153,10 +1154,12 @@ def _final_place(events, pid):
 
 
 # --------------------------------------------------------------- career --
-def career(name, running_gid=None, running_pid=None, links=None):
+def career(name, running_gid=None, running_pid=None, links=None, years=None, level=None):
     """Every recorded game in which a player of this name sat. The running game
     counts with fair-play rules and only for the player holding that seat.
-    links ({game id: seat id}, from a saved Captain) picks the games by Captain instead of by name."""
+    links ({game id: seat id}, from a saved Captain) picks the games by Captain instead of by name.
+    years and level (Tally Book filters) keep only the games of that length and difficulty level; "all" still
+    lists the length and level of every game, for the filters' counts."""
     want = (name or "").strip().lower()
     if not want and links is None:
         return None
@@ -1168,6 +1171,7 @@ def career(name, running_gid=None, running_pid=None, links=None):
               "enemy_sunk": 0, "dues": 0, "pa_paid": 0, "desk_visits": 0, "caught": 0, "tips": 0, "tips_cashed": 0,
               "tip_profit": 0, "promotions": 0}
     score_sum = score_n = 0
+    seen = []
     for m in journal.games():
         gid = m.get("id")
         pid = links.get(gid) if links is not None else find_pid(gid, name)
@@ -1182,7 +1186,11 @@ def career(name, running_gid=None, running_pid=None, links=None):
         me, k = v["me"], v["me"]["kpis"]
         if k["months"] < 1:
             continue
+        seen.append({"years": v["game"]["years"], "difficulty": v["game"]["difficulty"]})
+        if (years is not None and v["game"]["years"] != years) or (level is not None and v["game"]["difficulty"] != level):
+            continue
         g = {"id": gid, "first": v["game"]["first"], "last": v["game"]["last"], "years": v["game"]["years"],
+             "difficulty": v["game"]["difficulty"],
              "ended": v["game"]["ended"], "running": v["game"]["running"], "players": v["game"]["players"],
              "place": v["place"], "worth": k["worth"], "peak": k["peak"], "realised": k["realised"],
              "months": k["months"], "rank": k["rank"], "trades": k["trades"], "battles": k["battles"],
@@ -1280,7 +1288,7 @@ def career(name, running_gid=None, running_pid=None, links=None):
                                                  "date": ru["date"], "rank": ru["rank"]}
     if not games:
         return {"name": name, "games": [], "totals": totals, "cargo": [], "ports": [], "records": {}, "heat": {},
-                "promotions": [], "takers": []}
+                "promotions": [], "takers": [], "all": seen}
     games.sort(key=lambda g: g.get("started") or 0, reverse=True)
     totals["score"] = int(round(score_sum / score_n)) if score_n else None
     totals["win_rate"] = round(totals["wins"] / totals["finished"], 3) if totals["finished"] else None
@@ -1296,7 +1304,7 @@ def career(name, running_gid=None, running_pid=None, links=None):
             "cargo": sorted(cargo.values(), key=lambda c: -c["profit"]),
             "ports": sorted(ports.values(), key=lambda p: -p["profit"]),
             "records": records, "heat": heat, "promotions": promos,
-            "takers": sorted(takers.values(), key=lambda r: -abs(r["amount"]))}
+            "takers": sorted(takers.values(), key=lambda r: -abs(r["amount"])), "all": seen}
 
 
 def players_seen():

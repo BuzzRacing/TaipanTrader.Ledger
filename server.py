@@ -1789,8 +1789,10 @@ class Handler(BaseHTTPRequestHandler):
                                         "players": stats.players_seen()})
             if scope == "career":
                 cap = captains.get(me["captain"]) if me and me.get("captain") else None
+                want_years = int(one("years")) if one("years").isdigit() else None
+                want_level = one("level") if one("level") in engine.LEVELS else None
                 data = stats.career(name, running_gid=cur if running else None, running_pid=pid,
-                                    links=captains.links(cap) if cap else None)
+                                    links=captains.links(cap) if cap else None, years=want_years, level=want_level)
                 return self._send(200, {"ok": True, "scope": "career", "name": name, "current": cur,
                                         "seated": bool(me), "career": data})
             gid = one("game") or cur or ""
