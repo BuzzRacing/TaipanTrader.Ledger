@@ -279,9 +279,9 @@ def test_most_viewed_pictures_by_day_and_family(monkeypatch, tmp_path):
         "hours": {}})
     house = harbor_activity.report(None, cfg=engine.CFG)
     assert house["media"] == {
-        "m1": {"u": "/media/a.webp", "t": "image", "title": "Macao", "kind": "port", "subject": "macao"},
-        "m2": {"u": "/media/b.webp", "t": "image", "title": "", "kind": "persona", "subject": "crier"},
-        "m3": {"u": "/media/c.mp4", "t": "video", "title": "Tilly", "kind": "persona", "subject": "crier", "po": "/media/a.webp"}}
+        "m1": {"u": "/media/a.webp", "t": "image", "title": "Macao", "kind": "port", "subject": "macao", "b": 0},
+        "m2": {"u": "/media/b.webp", "t": "image", "title": "", "kind": "persona", "subject": "crier", "b": 0},
+        "m3": {"u": "/media/c.mp4", "t": "video", "title": "Tilly", "kind": "persona", "subject": "crier", "b": 0, "po": "/media/a.webp"}}
     assert house["mediaAll"] == {"m1": 9, "m2": 4, "m3": 2}
     # Macao is not a port of the game, so it keeps its key; the crier is named.
     assert house["mediaNames"] == {"persona": {"crier": harbor_activity.cast.character(engine.CFG, "crier")["name"]}, "port": {}}
@@ -296,6 +296,36 @@ def test_most_viewed_pictures_by_day_and_family(monkeypatch, tmp_path):
     bare = harbor_activity.report(None)
     assert bare["media"] == {} and bare["mediaAll"] == {} and bare["mediaSince"] is None
     assert all(day["mv"] == {} for day in bare["days"])
+
+
+def test_most_viewed_carries_file_sizes_and_library_disk(monkeypatch, tmp_path):
+    _setup(monkeypatch, tmp_path)
+    _journal(tmp_path, "gPlayed", [_event(_noon())])
+    (tmp_path / "a.webp").write_bytes(b"x" * 1500)
+    (tmp_path / "c.mp4").write_bytes(b"x" * 40000)
+    (tmp_path / "unseen.webp").write_bytes(b"x" * 700)
+    files = {"/media/a.webp": "a.webp", "/media/c.mp4": "c.mp4", "/media/unseen.webp": "unseen.webp",
+             "/media/nsfw.webp": "unseen.webp"}
+    monkeypatch.setattr(media, "path_for", lambda url: str(tmp_path / files[url]) if url in files else None)
+    items = [
+        {"id": "m1", "url": "/media/a.webp", "type": "image", "kind": "port", "subject": "macao", "title": "", "nsfw": False},
+        {"id": "m3", "url": "/media/c.mp4", "type": "video", "kind": "persona", "subject": "crier", "title": "", "nsfw": False},
+        {"id": "m4", "url": "/media/unseen.webp", "type": "image", "kind": "port", "subject": "macao", "title": "", "nsfw": False},
+        {"id": "m5", "url": "/media/gone.webp", "type": "image", "kind": "port", "subject": "macao", "title": "", "nsfw": False},
+        {"id": "m6", "url": "/media/nsfw.webp", "type": "image", "kind": "port", "subject": "macao", "title": "", "nsfw": True},
+        {"id": "m7", "url": "/assets/favicon.png", "type": "image", "kind": "brand", "subject": "favicon", "title": "", "nsfw": False},
+    ]
+    monkeypatch.setattr(media, "load", lambda cfg=None: {"items": items})
+    monkeypatch.setattr(media, "family", lambda cfg: False)
+    monkeypatch.setattr(picture_use, "daily", lambda: {
+        "since": 1764288000, "files": {"/media/a.webp": 9, "/media/c.mp4": 2}, "days": {}, "hours": {}})
+    house = harbor_activity.report(None, cfg=engine.CFG)
+    assert house["media"]["m1"]["b"] == 1500 and house["media"]["m3"]["b"] == 40000
+    # Shown or not, every game picture counts on disk; a missing file counts as nothing, page furniture not at all.
+    assert house["mediaDisk"] == {"image": {"n": 4, "b": 1500 + 700 + 700}, "video": {"n": 1, "b": 40000}}
+    family = harbor_activity.report(None, cfg=engine.CFG, family=True)
+    assert family["mediaDisk"]["image"] == {"n": 3, "b": 1500 + 700}
+    assert harbor_activity.report(None)["mediaDisk"] == {}
 
 
 def test_pictures_of_a_live_multiplayer_game_stay_out_and_make_no_days(monkeypatch, tmp_path):

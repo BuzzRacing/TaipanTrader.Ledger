@@ -316,13 +316,22 @@ NOT_COUNTED = ("brand", "reference", "other", "captain", "house")
 HOURS = {str(hour) for hour in range(24)}
 
 
+def _file_bytes(url):
+    """The size on disk of a library file, or 0 when it is missing."""
+    path = media.path_for(url)
+    try:
+        return os.path.getsize(path) if path else 0
+    except OSError:
+        return 0
+
+
 def _views(cfg, family, hidden_from):
     """Pictures and clips fetched from the server (picture_use.py), by Media Library item: what each one is,
     its count on record, its counts by day and by hour, and when the counting, the daily and the hourly counting
     began. Files outside the library, page furniture and captains' own portraits are left out, and NSFW items too
     when the table or the asking screen is family-friendly."""
     if cfg is None:
-        return {}, {}, {}, None, None, {}, None
+        return {}, {}, {}, None, None, {}, None, {}
     # hidden_from: the day a multiplayer voyage still in progress began. What its screens fetched would show where
     # its captains are, so those days come off every count until it closes.
     counted = picture_use.daily()
@@ -336,7 +345,8 @@ def _views(cfg, family, hidden_from):
         it = known.get(url)
         if it is None or count <= 0:
             continue
-        entry = {"u": url, "t": it["type"], "title": it.get("title") or "", "kind": it["kind"], "subject": it["subject"]}
+        entry = {"u": url, "t": it["type"], "title": it.get("title") or "", "kind": it["kind"], "subject": it["subject"],
+                 "b": _file_bytes(url)}
         poster = known.get(urls.get(it.get("from_item")))
         if it["type"] == "video" and poster is not None:
             entry["po"] = poster["url"]
@@ -371,7 +381,13 @@ def _views(cfg, family, hidden_from):
     for item in [item for item, count in total.items() if count <= 0]:
         del total[item], library[item]
     since = date.fromtimestamp(counted["since"]) if counted["since"] else None
-    return library, total, by_day, since, min(by_day, default=None), by_hour, min(by_hour, default=None)
+    # Every game picture and clip in the library, shown or not: how many and how much disk they take, by type.
+    disk = {}
+    for url, it in known.items():
+        files, size = disk.get(it["type"], (0, 0))
+        disk[it["type"]] = (files + 1, size + (library[it["id"]]["b"] if it["id"] in library else _file_bytes(url)))
+    disk = {kind: {"n": files, "b": size} for kind, (files, size) in disk.items()}
+    return library, total, by_day, since, min(by_day, default=None), by_hour, min(by_hour, default=None), disk
 
 
 def _media_names(cfg, library):
@@ -454,7 +470,7 @@ def _collect(current_game, private_game, cfg, family):
                 names[who] = (cast.character(cfg, who) or {}).get("name") or who
             voice_since = day if voice_since is None else min(day, voice_since)
 
-    library, viewed, by_day, media_since, media_daily, by_hour, media_hourly = _views(cfg, family, hidden_from)
+    library, viewed, by_day, media_since, media_daily, by_hour, media_hourly, disk = _views(cfg, family, hidden_from)
 
     voyages.sort(key=lambda voyage: (voyage["end"], voyage["start"]), reverse=True)
     _pick_compared(voyages)
@@ -477,6 +493,7 @@ def _collect(current_game, private_game, cfg, family):
             "voyages": voyages,
             "trials": trials,
             "media": library, "mediaAll": viewed, "mediaNames": _media_names(cfg, library),
+            "mediaDisk": disk,
             "mediaSince": media_since.isoformat() if media_since is not None else None,
             "mediaDailySince": media_daily.isoformat() if media_daily is not None else None,
             "mediaHourlySince": media_hourly.isoformat() if media_hourly is not None else None,

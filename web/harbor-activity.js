@@ -279,6 +279,15 @@ function rankMedia(seen, library, {kind = null, subject = null, type = null} = {
     .sort((a, b) => b.count - a.count || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
 
+/* A file size in the units a person reads: 840 KB, 1.4 MB, 2.1 GB. */
+function fileSize(bytes) {
+  if (!bytes) return "0 KB";
+  const units = ["KB", "MB", "GB", "TB"];
+  let value = bytes / 1024, unit = 0;
+  while (value >= 1024 && unit < units.length - 1) { value /= 1024; unit += 1; }
+  return `${value < 10 && unit > 0 ? value.toFixed(1) : Math.max(1, Math.round(value))} ${units[unit]}`;
+}
+
 /* Places each item climbed since the period before (negative: fell), or "new" when it was not seen then. */
 function mediaMoves(now, before) {
   const was = new Map(before.map((item, index) => [item.id, index]));
@@ -1150,7 +1159,8 @@ if (typeof document !== "undefined") (() => {
       : `<em class="move ${shift > 0 ? "move-up" : "move-down"}"><span aria-hidden="true">${shift > 0 ? "▲" : "▼"}</span> ${Math.abs(shift)}<span class="visually-hidden"> ${Math.abs(shift) === 1 ? "place" : "places"} ${shift > 0 ? "up" : "down"}</span></em>`;
     const label = item => {
       const name = subjectName(item.kind, item.subject), heading = item.title ? caps(item.title) : name;
-      return `<strong>${escape(heading)}</strong><small>${escape(kindWords(item.kind)[0])}${heading.toLowerCase() === name.toLowerCase() ? "" : ` · ${escape(name)}`}</small>`;
+      return `<strong>${escape(heading)}</strong><small>${escape(kindWords(item.kind)[0])}${heading.toLowerCase() === name.toLowerCase() ? "" : ` · ${escape(name)}`}</small>`
+        + (item.b ? `<small class="size">${fileSize(item.b)}</small>` : "");
     };
     const who = pick.subject !== null ? ` of ${subjectName(pick.kind, pick.subject)}` : pick.kind !== null ? ` among the ${kindWords(pick.kind)[0].toLowerCase()}` : "";
     const list = (items, word, shape, moves) => {
@@ -1168,6 +1178,29 @@ if (typeof document !== "undefined") (() => {
     const face = (subject, entry) => entry.face ? `<img src="${escape(entry.face)}" alt="" loading="lazy">`
       : `<span class="face-blank" aria-hidden="true">${escape(subjectName(pick.kind, subject).charAt(0))}</span>`;
     const showPictures = pick.type !== "video", showClips = pick.type !== "image";
+
+    /* File sizes: what the items counted above cost to send (size × times sent), the heaviest of them, and the
+       whole library on disk. */
+    const sent = item => item.b * item.count;
+    const sentOf = list => list.reduce((all, item) => all + sent(item), 0);
+    const onScreen = [...(showPictures ? pictures : []), ...(showClips ? clips : [])];
+    const heaviest = onScreen.filter(item => item.b).sort((a, b) => sent(b) - sent(a)).slice(0, 5);
+    const average = list => { const sized = list.filter(item => item.b); return sized.length ? fileSize(sized.reduce((all, item) => all + item.b, 0) / sized.length) : "—"; };
+    const disk = activity.mediaDisk || {}, diskOf = type => disk[type] || {n: 0, b: 0};
+    const diskParts = [["image", "picture"], ["video", "clip"]].filter(([type]) => diskOf(type).n)
+      .map(([type, word]) => `${number.format(diskOf(type).n)} ${word}${diskOf(type).n === 1 ? "" : "s"}, ${fileSize(diskOf(type).b)}`);
+    const sizes = `<section class="sizes" aria-labelledby="sizes-title">
+        <h3 id="sizes-title">File sizes</h3>
+        <dl class="trio">
+          <div><dt>Sent to screens</dt><dd>${fileSize(sentOf(onScreen))}</dd></div>
+          ${showPictures ? `<div><dt>Average picture</dt><dd>${average(pictures)}</dd></div>` : ""}
+          ${showClips && clips.length ? `<div><dt>Average clip</dt><dd>${average(clips)}</dd></div>` : ""}
+        </dl>
+        ${heaviest.length ? `<h4>Heaviest to send</h4><ol class="heavy">${heaviest.map(item => `<li>
+          <span class="heavy-name">${escape(item.title ? caps(item.title) : subjectName(item.kind, item.subject))} <small>${item.t === "video" ? "Clip" : "Picture"} · ${fileSize(item.b)} × ${number.format(item.count)}</small></span>
+          <b>${fileSize(sent(item))}</b></li>`).join("")}</ol>` : ""}
+        ${diskParts.length ? `<p class="disk">The whole library on disk: ${diskParts.join(" and ")}${diskParts.length > 1 ? `, ${fileSize(diskOf("image").b + diskOf("video").b)} in all` : ""}.</p>` : ""}
+      </section>`;
 
     get("gallery-body").innerHTML = `<div class="card-tools media-tools">
         <div class="segmented" id="media-kind" role="group" aria-label="Kind of picture">${kindButtons.map(([kind, name, count]) =>
@@ -1189,7 +1222,8 @@ if (typeof document !== "undefined") (() => {
         ${showPictures ? `<section><h3>Pictures</h3>${list(pictures, "pictures", "portrait", movesOf(pictures, "image"))}</section>` : ""}
         ${showClips ? `<section><h3>Clips</h3>${list(clips, "clips", "square", movesOf(clips, "video"))}</section>` : ""}
       </div>
-      ${Math.max(showPictures ? pictures.length : 0, showClips ? clips.length : 0) > 5 ? `<button type="button" class="more" id="media-more">${state.allMedia ? "Show the top five" : "Show the top twelve"}</button>` : ""}`;
+      ${Math.max(showPictures ? pictures.length : 0, showClips ? clips.length : 0) > 5 ? `<button type="button" class="more" id="media-more">${state.allMedia ? "Show the top five" : "Show the top twelve"}</button>` : ""}
+      ${onScreen.length ? sizes : ""}`;
 
     const box = get("gallery-body");
     hoverPlay(box);

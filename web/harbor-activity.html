@@ -7,7 +7,7 @@
   <title>Harbor Activity · Crimson Ledger</title>
   <link rel="icon" href="/assets/branding/crimson-ledger-icon-v01.png">
   <link rel="stylesheet" href="/fonts.css">
-  <link rel="stylesheet" href="/harbor-activity.css?v=20261208flowrow">
+  <link rel="stylesheet" href="/harbor-activity.css?v=20261209sizes">
   <link rel="stylesheet" href="/harbor-clock.css?v=20261208clock2">
   <link rel="stylesheet" href="/harbor-tide.css?v=20261208tide">
   <link rel="stylesheet" href="/harbor-voices.css?v=20261208voices">
@@ -18,7 +18,7 @@
   <script defer src="/table-time.js?v=20261208glassimg"></script>
   <script defer src="/harbor-tide.js?v=20261208tide"></script>
   <script defer src="/harbor-clock.js?v=20261208clock2"></script>
-  <script defer src="/harbor-activity.js?v=20261208hours"></script>
+  <script defer src="/harbor-activity.js?v=20261209sizes"></script>
 </head>
 <body>
   <header class="mast">
@@ -221,6 +221,7 @@
           <li>Actions are moves the game accepted. Refusals are moves by a seated captain that the rules turned down.</li>
           <li>Lines and audio starts come from the dialogue history, each with its own counting rules. A line is credited to whoever speaks it today, even if someone else spoke it then.</li>
           <li>A picture or clip is counted each time a screen asks the server for it; a browser reusing its own copy is not counted, so read the list as a ranking. Admin pages and this page are left out. Counts by day began on 8 December 2026.</li>
+          <li>File sizes are read from disk as the page loads. “Sent to screens” multiplies each file’s size by the times it was asked for, so it is an estimate: it misses copies a browser kept and clips played only in part.</li>
           <li>A brief trial is a game with fewer than 20 moves or 5 minutes of play. It counts toward the daily figures and is not listed as a voyage.</li>
           <li>Figures are totals for the whole harbor. Nothing here is counted by captain.</li>
         </ul>
