@@ -111,11 +111,14 @@ DEFAULTS = {
         "level": "normal",
         "presets": {
             "easy":   {"name": "Calm waters", "pirates": 0.6, "storms": 0.6, "interest": 0.75,
-                       "start_cash": 1.5, "seizure": 0.6, "jail": 0.5, "customs_view": "exact", "battle_view": "exact"},
+                       "start_cash": 1.5, "seizure": 0.6, "jail": 0.5, "customs_view": "exact", "battle_view": "exact",
+                       "start_debt": 0.5, "spread": 0.75, "purse": 1.3, "swings": 0.8, "shocks": 0.75},
             "normal": {"name": "Trade winds", "pirates": 1.0, "storms": 1.0, "interest": 1.0,
-                       "start_cash": 1.0, "seizure": 1.0, "jail": 1.0, "customs_view": "bar", "battle_view": "bar"},
+                       "start_cash": 1.0, "seizure": 1.0, "jail": 1.0, "customs_view": "bar", "battle_view": "bar",
+                       "start_debt": 1.0, "spread": 1.0, "purse": 1.0, "swings": 1.0, "shocks": 1.0},
             "hard":   {"name": "Typhoon season", "pirates": 1.4, "storms": 1.3, "interest": 1.25,
-                       "start_cash": 0.7, "seizure": 1.5, "jail": 1.5, "customs_view": "tell", "battle_view": "tell"},
+                       "start_cash": 0.7, "seizure": 1.5, "jail": 1.5, "customs_view": "tell", "battle_view": "tell",
+                       "start_debt": 1.5, "spread": 1.3, "purse": 0.75, "swings": 1.25, "shocks": 1.3},
         },
     },
     "ranks": [
@@ -813,7 +816,8 @@ SECTIONS = [
                "It does not replace artwork already uploaded under Graphics.",
                options=[["historical", "Historical (private adult)"], ["family", "Family-friendly (sharing)"]])]},
          {"title": "Difficulty", "fields": [
-             F("difficulty.level", "Current level", "select", "Applies to the game in progress as well as new ones.",
+             F("difficulty.level", "Next game starts on", "select", "The level the lobby offers first. A game in "
+               "progress keeps the level and numbers it started with.",
                options_from="difficulty.presets")]},
      ],
      "tables": [
@@ -835,7 +839,18 @@ SECTIONS = [
                       C("battle_view", "Sea battle odds shown", "select",
                         "What a captain sees on the battle buttons: the exact chances, a coloured bar without numbers, "
                         "or only the bosun's manner.", default="bar",
-                        options=[["exact", "Exact chances"], ["bar", "Bar and her manner"], ["tell", "Her manner only"]])]},
+                        options=[["exact", "Exact chances"], ["bar", "Bar and her manner"], ["tell", "Her manner only"]]),
+                      C("start_debt", "Starting debt", "num", "Multiplies what every house owes the moneylender on day one.",
+                        min=0, max=5, step=0.05, default=1.0),
+                      C("spread", "Trading gap", "num", "Multiplies the gap between the buying and selling price in every port.",
+                        min=0, max=5, step=0.05, default=1.0),
+                      C("purse", "Dealers' purse", "num", "Multiplies how much silver each port's dealers have to buy a cargo "
+                        "before the price caves in.", min=0, max=5, step=0.05, default=1.0),
+                      C("swings", "Price swings", "num", "Multiplies how far prices move from month to month.",
+                        min=0, max=5, step=0.05, default=1.0),
+                      C("shocks", "Market shocks", "num", "Multiplies the monthly chance of gluts and shortages, contraband "
+                        "bans, booms and crashes.", min=0, max=5, step=0.05, default=1.0)],
+          "fixed_keys": ["easy", "normal", "hard"]},
          {"path": "ranks", "title": "Player ranks", "kind": "list",
           "help": "Captains receive their highest qualifying promotion at Home Port. Keep each badge ID the same when renaming its title.",
           "columns": [C("worth", "Net worth from", "int", min=-10**12, max=10**12),
@@ -2213,6 +2228,10 @@ def validate(raw):
             if tb["kind"] == "dict":
                 if not isinstance(rows, dict) or not rows:
                     errors.append("{}: needs at least one row".format(title))
+                    set_path(cfg, tb["path"], copy.deepcopy(get_path(DEFAULTS, tb["path"])))
+                    continue
+                if tb.get("fixed_keys") and sorted(rows) != sorted(tb["fixed_keys"]):
+                    errors.append("{}: must be exactly {}".format(title, ", ".join(tb["fixed_keys"])))
                     set_path(cfg, tb["path"], copy.deepcopy(get_path(DEFAULTS, tb["path"])))
                     continue
                 clean = {}
