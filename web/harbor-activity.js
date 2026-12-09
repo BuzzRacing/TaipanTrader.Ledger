@@ -1179,12 +1179,8 @@ if (typeof document !== "undefined") (() => {
       : `<span class="face-blank" aria-hidden="true">${escape(subjectName(pick.kind, subject).charAt(0))}</span>`;
     const showPictures = pick.type !== "video", showClips = pick.type !== "image";
 
-    /* File sizes: what the items counted above cost to send (size × times sent), the heaviest of them, and the
-       whole library on disk. */
-    const sent = item => item.b * item.count;
-    const sentOf = list => list.reduce((all, item) => all + sent(item), 0);
+    /* File sizes: the average size of the items counted above, and the whole library on disk. */
     const onScreen = [...(showPictures ? pictures : []), ...(showClips ? clips : [])];
-    const heaviest = onScreen.filter(item => item.b).sort((a, b) => sent(b) - sent(a)).slice(0, 5);
     const average = list => { const sized = list.filter(item => item.b); return sized.length ? fileSize(sized.reduce((all, item) => all + item.b, 0) / sized.length) : "—"; };
     const disk = activity.mediaDisk || {}, diskOf = type => disk[type] || {n: 0, b: 0};
     const diskParts = [["image", "picture"], ["video", "clip"]].filter(([type]) => diskOf(type).n)
@@ -1192,14 +1188,11 @@ if (typeof document !== "undefined") (() => {
     const sizes = `<section class="sizes" aria-labelledby="sizes-title">
         <h3 id="sizes-title">File sizes</h3>
         <dl class="trio">
-          <div><dt>Sent to screens</dt><dd>${fileSize(sentOf(onScreen))}</dd></div>
+          <div><dt>Library on disk</dt><dd>${fileSize(diskOf("image").b + diskOf("video").b)}</dd></div>
           ${showPictures ? `<div><dt>Average picture</dt><dd>${average(pictures)}</dd></div>` : ""}
           ${showClips && clips.length ? `<div><dt>Average clip</dt><dd>${average(clips)}</dd></div>` : ""}
         </dl>
-        ${heaviest.length ? `<h4>Heaviest to send</h4><ol class="heavy">${heaviest.map(item => `<li>
-          <span class="heavy-name">${escape(item.title ? caps(item.title) : subjectName(item.kind, item.subject))} <small>${item.t === "video" ? "Clip" : "Picture"} · ${fileSize(item.b)} × ${number.format(item.count)}</small></span>
-          <b>${fileSize(sent(item))}</b></li>`).join("")}</ol>` : ""}
-        ${diskParts.length ? `<p class="disk">The whole library on disk: ${diskParts.join(" and ")}${diskParts.length > 1 ? `, ${fileSize(diskOf("image").b + diskOf("video").b)} in all` : ""}.</p>` : ""}
+        ${diskParts.length ? `<p class="disk">The whole library on disk: ${diskParts.join(" and ")}.</p>` : ""}
       </section>`;
 
     get("gallery-body").innerHTML = `<div class="card-tools media-tools">
