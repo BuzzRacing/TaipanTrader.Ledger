@@ -328,7 +328,7 @@ button.bar-row .bar-name::after { content: ' ›'; color: var(--ha-quiet); }
 .chapter-cream .bar-row.unused small { color: var(--deck-oxblood); }
 
 /* ---------- counting notes ---------- */
-.curtain figure { position: relative; margin: 0; }
+.curtain figure { position: relative; margin: 0; cursor: pointer; }
 .curtain figure::after { content: ""; position: absolute; inset: 0 0 auto; height: 42%; pointer-events: none; background: linear-gradient(color-mix(in srgb, var(--deck-night) 72%, transparent), transparent); }
 .curtain img, .curtain video { display: block; width: 100%; height: auto; max-height: 100svh; object-fit: cover; object-position: center 70%; mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent); }
 .curtain figcaption { position: absolute; z-index: 1; inset: 7% var(--gutter) auto; text-align: center; text-shadow: 0 1px 4px var(--deck-night), 0 2px 22px var(--deck-night); }

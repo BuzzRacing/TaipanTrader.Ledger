@@ -1365,6 +1365,36 @@ if (typeof document !== "undefined") (() => {
       alt: "Six of the cast eating lunch together at a trestle table on the quay, chatting"},
   };
 
+  /* The closing company picture (Media Library, Scenes > "Harbor Activity: ..."; group_shot.STATS): one version
+     at random among those with pictures, then a random still or clip of it in the shape that suits the screen.
+     A click on it deals another, never the one already showing while there is a choice. */
+  function curtainPick() {
+    const upright = window.matchMedia("(max-aspect-ratio: 4/5)").matches;
+    const versions = Object.keys(COMPANY).map(key => {
+      const wide = Media.items("scene", ["stats_" + key], "", true), tall = Media.items("scene", [`stats_${key}_tall`], "", true);
+      const mine = upright ? tall : wide;
+      return {key, pool: mine.length ? mine : wide.concat(tall)};
+    }).filter(version => version.pool.length);
+    const curtain = get("curtain"), figure = curtain.querySelector("figure");
+    const showing = figure.dataset.showing;
+    const fresh = versions.map(version => ({key: version.key, pool: version.pool.filter(item => item.u !== showing)}))
+      .filter(version => version.pool.length);
+    const choices = fresh.length ? fresh : versions;
+    const version = choices[Math.floor(Math.random() * choices.length)];
+    const company = version && Media.pickFace(version.pool, "", {profile: true});
+    curtain.hidden = !company;
+    if (!company) return;
+    const words = COMPANY[version.key];
+    get("curtain-title").textContent = words.title;
+    curtain.querySelector("figcaption p").textContent = words.line;
+    figure.setAttribute("aria-label", words.alt);
+    figure.dataset.showing = company.u;
+    figure.title = "Click for another picture";
+    curtain.querySelector("#curtain-art")?.remove();
+    figure.insertAdjacentHTML("afterbegin", Media.faceMarkup(company, "", 'id="curtain-art"'));
+  }
+  get("curtain").querySelector("figure").addEventListener("click", curtainPick);
+
   /* Each chapter's host as the cast and the Media Library have her today. The fixed picture in the page stays
      when the library has none for her, or when /api/info cannot be read. */
   async function cast() {
@@ -1407,26 +1437,7 @@ if (typeof document !== "undefined") (() => {
         const face = backstage ? backstage.item : Media.pickFace(Media.items("persona", [who], "", true), who);
         if (face) figure.querySelector("img, video").outerHTML = Media.faceMarkup(face, "");
       }
-      /* The closing company picture (Media Library, Scenes > "Harbor Activity: ..."; group_shot.STATS): one version
-         at random among those with pictures, then a random still or clip of it in the shape that suits the screen. */
-      const upright = window.matchMedia("(max-aspect-ratio: 4/5)").matches;
-      const versions = Object.keys(COMPANY).map(key => {
-        const wide = Media.items("scene", ["stats_" + key], "", true), tall = Media.items("scene", [`stats_${key}_tall`], "", true);
-        const mine = upright ? tall : wide;
-        return {key, pool: mine.length ? mine : wide.concat(tall)};
-      }).filter(version => version.pool.length);
-      const version = versions[Math.floor(Math.random() * versions.length)];
-      const company = version && Media.pickFace(version.pool, "", {profile: true});
-      const curtain = get("curtain");
-      curtain.hidden = !company;
-      if (company) {
-        const words = COMPANY[version.key];
-        get("curtain-title").textContent = words.title;
-        curtain.querySelector("figcaption p").textContent = words.line;
-        curtain.querySelector("figure").setAttribute("aria-label", words.alt);
-        curtain.querySelector("#curtain-art")?.remove();
-        curtain.querySelector("figure").insertAdjacentHTML("afterbegin", Media.faceMarkup(company, "", 'id="curtain-art"'));
-      }
+      curtainPick();
     } catch (error) {
       console.error("Harbor Activity: the cast and their pictures could not be read, so the page's own stay.", error);
     }
