@@ -519,3 +519,19 @@ img.pz, img.bl-img, img.rc-img, img.sh-img, img.pm-img { cursor: zoom-in; }
 .pg-cpurse .promos { grid-template-columns: repeat(auto-fill, minmax(21rem, 1fr)); }
 .pg-purse .pm-list ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0 1rem; }
 .pg-purse .pm-list li:last-child { border-bottom: 1px solid color-mix(in srgb, var(--deck-brass) 12%, transparent); }
+
+/* ------------------------------------------- career filters: length and waters (9 Dec 2026) -- */
+.tl-filters { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 2rem; }
+.tf-bar { display: flex; flex-wrap: wrap; gap: .6rem 2rem; }
+.tf-row { display: flex; align-items: center; gap: .7rem; }
+.tf-label { font: .8rem var(--special); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.tf-picks { display: flex; flex-wrap: wrap; gap: .35rem; }
+.tl .tf-pick { display: inline-flex; align-items: center; gap: .45rem; min-height: 36px; padding: .25rem .8rem; font: .9rem var(--sans);
+  color: var(--deck-ivory); background: transparent; border: 1px solid var(--pn-edge); border-radius: 999px; box-shadow: none; }
+.tl .tf-pick small { color: var(--muted); font-size: .8rem; font-variant-numeric: tabular-nums; }
+.tl .tf-pick.on { border-color: var(--brass-hi); color: var(--deck-ivory); background: color-mix(in srgb, var(--deck-brass) 18%, transparent); }
+.tf-pick .waters-chip { border: 0; padding: 0; background: none; font-size: .9rem; }
+.tf-sum { margin: 0 0 0 auto; color: var(--muted); font-style: italic; }
+.tf-none { padding: 3rem 1rem; text-align: center; color: var(--muted); font-size: 1.1rem; }
+.gcards .gt .waters-chip { margin-left: .5rem; font-size: .72rem; vertical-align: middle; }
+.tl[data-scope="career"] { grid-template-rows: auto auto auto auto minmax(0, 1fr); }
