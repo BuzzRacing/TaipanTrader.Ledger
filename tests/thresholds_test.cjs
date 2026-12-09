@@ -13,7 +13,8 @@ const ADULT = {family:false,rules:{defaults:{},subjects:{}},options:{},fallback:
            gamemaster:[{id:'gm1',t:'image',u:'/gm.webp',r:['portrait'],g:[],w:1}]},
   captain:{c1:[{id:'c1',t:'image',u:'/captain.webp',r:[],g:[],w:1}]},
   house:{h1:[{id:'h1',t:'image',u:'/crest.webp',r:[],g:[],w:1}]},
-  brand:{page_bg:[{id:'bg',t:'image',u:'/bg.webp',r:[],g:[],w:1}]}}};
+  brand:{page_bg:[{id:'bg',t:'image',u:'/bg.webp',r:[],g:[],w:1}]},
+  scene:{waters_hard:[{id:'wh',t:'image',u:'/waters-hard.webp',r:['background'],g:[],w:1}]}}};
 const FAMILY = {...ADULT,family:true,items:{...ADULT.items,
   persona:{taxlady:[{id:'tl1',t:'image',u:'/tl-plain.webp',r:['portrait'],g:[],w:1}]}}};
 async function fixture({fail=false,bookOk=true,imagesOnly=false}={}) {
@@ -29,7 +30,7 @@ async function fixture({fail=false,bookOk=true,imagesOnly=false}={}) {
     const data=url==='/api/captains'?{ok:true,captains:[{cid:'c1',name:'Anne',portrait:'/captain.webp',houses:[{hid:'h1',name:'House',image:'/crest.webp'}]}]}:{ok:bookOk,game:'g1',houses:[{id:'p1',voyages:3,won:0,trades:2,best_sale:null}],honours:[]};
     return {ok:true,json:async()=>data};
   }};
-  vm.createContext(ctx);vm.runInContext(mediaSource+'\n'+source+'\nglobalThis.api=Thresholds;globalThis.M=Media;',ctx);
+  vm.createContext(ctx);vm.runInContext(mediaSource+'\n'+fs.readFileSync('web/waters.js','utf8')+'\n'+source+'\nglobalThis.api=Thresholds;globalThis.M=Media;',ctx);
   ctx.M.setup(ADULT);
   const settle=()=>new Promise(r=>setImmediate(r));
   return {ctx,requests,settle};
@@ -56,7 +57,20 @@ async function fixture({fail=false,bookOk=true,imagesOnly=false}={}) {
   f.ctx.S.me=f.ctx.S.players[0];f.ctx.S.years=5;
   assert(!f.ctx.api.lobby().includes('data-act="start" disabled'));
   assert(f.ctx.api.lobby().includes('/gm.webp'));
+  // The waters (9 Dec 2026): three level cards beside the length, the current one pressed, its picture behind it.
+  f.ctx.S.difficulty={key:'hard',name:'Typhoon season'};
+  const lob=f.ctx.api.lobby();
+  assert.equal((lob.match(/data-act="waters"/g)||[]).length,3,'three level cards');
+  assert(/data-act="waters" data-key="hard" aria-pressed="true"/.test(lob),'the current level is pressed');
+  assert(/data-act="waters" data-key="easy" aria-pressed="false"/.test(lob));
+  assert(!/data-act="waters"[^>]*disabled/.test(lob),'the host can choose before the start');
+  assert(lob.includes('/waters-hard.webp'),'the level card shows its picture');
+  assert(lob.includes('waters-mark waters-hard'),'the summary shows the level mark');
+  f.ctx.S.start_at=1;
+  assert.equal((f.ctx.api.lobby().match(/data-act="waters"[^>]*disabled/g)||[]).length,3,'locked once the start is called');
+  f.ctx.S.start_at=null;
   f.ctx.S.me={...f.ctx.S.me,host:false};
+  assert.equal((f.ctx.api.lobby().match(/data-act="waters"[^>]*disabled/g)||[]).length,3,'a guest only sees the level');
   assert(!f.ctx.api.lobby().includes('data-act="start"'));
   assert(f.ctx.api.lobby().includes('disabled'));
   f.ctx.S.phase='ended';f.ctx.S.players.push({...f.ctx.S.players[0],id:'p2',name:'Mary',firm:'Other'});

@@ -453,7 +453,7 @@
       return `<div class="vc-top in">${names.join("")}</div>
         <div class="vc-low in" style="--i:2">${mark()}<h2>${te("chron.closed")}</h2>
           <p class="vc-credits"><b>${te("chron.poster.house", { firm: H.firm })}</b> ${te("chron.poster.presents")} <b>${facts.join("</b> · <b>")}</b>${credits.length ? "<br>" + credits.join(" · ") : ""}</p>
-          <p class="vc-when">${esc(book.first)} – ${esc(book.last)}</p></div>
+          <p class="vc-when">${esc(book.first)} – ${esc(book.last)}${book.difficulty ? ` <i aria-hidden="true">◆</i> ${Waters.chip(book.difficulty, ((D.levels || []).find(l => l.key === book.difficulty) || {}).name || t("waters.short." + book.difficulty))}` : ""}</p></div>
         <div class="vc-acts in" style="--i:4">${buttons()}</div>`;
     },
     /* 2: names in lights */

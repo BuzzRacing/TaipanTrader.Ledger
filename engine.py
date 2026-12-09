@@ -7901,6 +7901,7 @@ def static_data():
             "brand": b, "graphics": CFG["graphics"], "colors": CFG["theme"]["player_colors"],
             "ranks": CFG["ranks"], "promotion_styles": _config.promotion_styles(),
             "rating": CFG["content"]["rating"],
+            "levels": [{"key": k, "name": CFG["difficulty"]["presets"][k].get("name", k)} for k in LEVELS],
             "yards": [p["name"] for p in PORTS.values() if p["shipyard"]],
             "tokens": TOKENS, "text": TEXT, "lang": CFG["language"]["active"]}
 

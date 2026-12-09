@@ -866,7 +866,16 @@ function standingPlaque(rep) {
 /* The port the fleet lies in, between the house name and the plaques: "Welcome to" over the port's
    name. (The "in from {port}" line under it was dropped 19 Nov 2026.) */
 function portPlate() {
-  return `<div class="dk-port"><span>${te("bar.welcome")}</span><b>${esc(portName(S.me.port))}</b></div>`;
+  return `<div class="dk-port"><span>${te("bar.welcome")}</span><b>${esc(portName(S.me.port))}</b>${watersChip()}</div>`;
+}
+
+/* The table's waters (9 Dec 2026): a chip under the port; tap it for what the level means, in words, not numbers. */
+function watersChip() {
+  const lv = S.difficulty;
+  if (!lv || !lv.key || typeof Waters === "undefined") return "";
+  const pop = ui.watersOpen ? `<div class="dk-waters-pop" role="dialog" aria-label="${esc(lv.name)}"><p>${te("waters.pop.title", { name: esc(lv.name) })}</p><ul>${
+    t("waters.pop." + lv.key).split("|").map(l => `<li>${esc(l)}</li>`).join("")}</ul></div>` : "";
+  return `<button type="button" class="dk-waters" data-act="waters_info" aria-expanded="${!!ui.watersOpen}" title="${esc(lv.name)}">${Waters.chip(lv.key, t("waters.short." + lv.key))}</button>${pop}`;
 }
 
 /* Short money for the masthead plaques: exact below $10,000, then $12.5K / $112K, $1.25M / $12.5M / $125M,
@@ -3574,6 +3583,7 @@ app.addEventListener("click", async e => {
     case "pulse_free": Pulse.free(); return render();
     case "tally": ui.tally = !ui.tally; ui.ledger = false; ui.meOpen = false; return render();
     case "me": ui.meOpen = !ui.meOpen; return render();
+    case "waters_info": ui.watersOpen = !ui.watersOpen; return render();
     case "speech": Voice.setMuted(!Voice.muted()); return render();
     case "options": ui.meOpen = false; render(); return typeof Options !== "undefined" ? Options.open() : toast(t("deck.options_soon"));
     // Closing the log opens the Port Authority desk: her greeting starts with it, not at the next update.
@@ -3593,6 +3603,7 @@ app.addEventListener("click", async e => {
       return act("gift", { amount: mayorAmount(gv) });
     }
     case "years": return act("settings", { years: +d.y });
+    case "waters": return act("settings", { difficulty: d.key });
     case "start": return act("start");
     case "buy_lot": return act("buy_lot", { qty: +d.qty || 0 });
     case "trade": {

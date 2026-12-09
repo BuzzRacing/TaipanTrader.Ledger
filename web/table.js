@@ -1538,7 +1538,7 @@ function render(force = false) {
   app.classList.toggle('has-details', Boolean(view.cargo));
   const routeLocation = scene?.kind === 'voyage' && scene.from && scene.port ?
     `${portName(scene.from)} → ${portName(scene.port)}` : view.location;
-  update('hv-date', esc(shown.date)); update('hv-location', esc(routeLocation));
+  update('hv-date', esc(shown.date) + (S.difficulty?.key ? ' ' + Waters.chip(S.difficulty.key, S.difficulty.name) : '')); update('hv-location', esc(routeLocation));
   document.getElementById('hv-board').textContent = explicitChart && shown.phase === 'port' && focus?.port ? 'Port landing' : 'Sea chart';
   const phaseLabel=({voyage:'Under sail',departure:'Departure',landfall:'Making port',arrival:'Arrival','port-visit':'Port business',storm:'Storm at sea',legend:'Legend story',battle:'Sea battle','pirate-approach':'Pirate encounter','battle-aftermath':'Battle aftermath','battle-homeward':'Making port',robbery:'Robbery ashore',promotion:'Promotion',milestone:scene?.phase?.startsWith('estate')?'Estate upgrade':'Promotion',customs:'Port Authority',jail:'Detained',reckoning:'The reckoning'})[scene?.kind];
   update('hv-phase', esc(scene?.kind === 'storm-aftermath' ? 'Storm aftermath' : phaseLabel || (shown.phase === 'ended' ? 'Voyage complete' : shown.phase === 'sea' ? 'At sea' : shown.phase === 'lobby' ? 'The table is gathering' : 'In port')));
