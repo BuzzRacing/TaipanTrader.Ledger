@@ -276,7 +276,7 @@ function bestPrice(k) {
   const mods = (D.ports[k] && D.ports[k].mods) || {};
   const mk = D.market || { reversion: .3, spread_base: .04, spread_swing: .03 };
   const rep = me.rep?.[k] ?? 50;
-  const margin = Math.max(0, mk.spread_base - mk.spread_swing * (rep - 50) / 50);
+  const margin = Math.max(0, mk.spread_base - mk.spread_swing * (rep - 50) / 50) * (S.difficulty?.spread ?? 1);
   const arrive = S.turn + 1;
   const hot = (me.hot_tips || []).find(tp => tp.port === k && D.goods[tp.good] && !bans.includes(tp.good)
     && tp.over == null && tp.lands <= arrive && arrive <= tp.ends);
@@ -307,7 +307,7 @@ function tradeRun(k) {
   const bansThere = S.bans?.[k] || [], bansHere = S.bans?.[me.port] || [];
   const mods = (D.ports[k] && D.ports[k].mods) || {};
   const mk = D.market || { reversion: .3, spread_base: .04, spread_swing: .03 };
-  const margin = Math.max(0, mk.spread_base - mk.spread_swing * ((me.rep?.[k] ?? 50) - 50) / 50);
+  const margin = Math.max(0, mk.spread_base - mk.spread_swing * ((me.rep?.[k] ?? 50) - 50) / 50) * (S.difficulty?.spread ?? 1);
   let best = null;
   Object.keys(D.goods).forEach(g => {
     if (bansHere.includes(g) || bansThere.includes(g) || !Number.isFinite(me.prices?.[g])) return;
@@ -1094,7 +1094,7 @@ function bestSaleElsewhere(g) {
     const normal = (D.goods[g].base || 0) * (mods[g] == null ? 1 : mods[g]);
     if (!(normal > 0)) return;
     const rep = me.rep?.[k] ?? 50;
-    const margin = Math.max(0, mk.spread_base - mk.spread_swing * (rep - 50) / 50);
+    const margin = Math.max(0, mk.spread_base - mk.spread_swing * (rep - 50) / 50) * (S.difficulty?.spread ?? 1);
     let price = null;
     const hot = (me.hot_tips || []).find(tp => tp.port === k && tp.good === g && tp.over == null
       && tp.lands <= arrive && arrive <= tp.ends);

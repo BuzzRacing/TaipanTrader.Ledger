@@ -131,6 +131,75 @@ def test_old_save_reads_normal():
     assert engine.MULT["name"] == "Trade winds"
 
 
+def started(level="normal", **dials):
+    setup(level, **dials)
+    g = Game(seed=5)
+    g.join("Ann", "")
+    start(g)
+    return g
+
+
+def test_spread_scales():
+    g = started("normal")
+    p = g.s["players"]["p1"]
+    base = g.spread(p, p["port"])
+    engine.MULT["spread"] = 1.3
+    assert abs(g.spread(p, p["port"]) - (base - g.band_effects(p, p["port"])["margin"]) * 1.3
+               - g.band_effects(p, p["port"])["margin"]) < 1e-9
+
+
+def test_purse_scales():
+    g = started("normal")
+    port, good = "hongkong", next(iter(engine.goods_of("hongkong")))
+    base = g.purse_size(port, good)
+    engine.MULT["purse"] = 0.75
+    assert abs(g.purse_size(port, good) - base * 0.75) < 1e-6
+
+
+def month_odds(level, seed=11):
+    """The logged odds of the monthly market events in one month at this level's shock dial."""
+    g = started(level)
+    g.s["seed0"] = seed
+    events = []
+    g.on_event = events.append
+    g.resolve("admin", g.s["order"])
+    return {e["type"]: e["odds"] for e in events if e.get("cat") == "dice" and e["type"] in ("shock", "ban", "windfall")}
+
+
+def test_event_chances_scale():
+    calm, typhoon = month_odds("easy"), month_odds("hard")
+    ev = engine.R["events"]
+    assert calm and typhoon
+    for kind, rule in (("shock", ev["shock_chance"]), ("ban", ev["ban_chance"]), ("windfall", ev["windfall_chance"])):
+        if kind in typhoon:
+            assert abs(typhoon[kind] - min(1.0, rule * 1.3)) < 1e-4, (kind, typhoon[kind])
+        if kind in calm:
+            assert abs(calm[kind] - rule * 0.75) < 1e-4, (kind, calm[kind])
+
+
+def first_month_prices(level, **dials):
+    g = started(level, **dials)
+    before = copy.deepcopy(g.s["prices"])
+    g.s["shocks"], g.s["windfalls"] = [], []
+    g.resolve("admin", g.s["order"])
+    return before, g.s["prices"]
+
+
+def test_swings_scale():
+    import math
+    b1, a1 = first_month_prices("normal", normal__shocks=0.0, normal__swings=1.0)
+    b2, a2 = first_month_prices("normal", normal__shocks=0.0, normal__swings=2.0)
+    port, good = "hongkong", next(iter(a1["hongkong"]))
+    assert b1 == b2
+    assert a1[port][good] != a2[port][good]
+
+
+def test_captain_screen_gets_spread_dial():
+    g = started("hard")
+    v = g.view("p1")
+    assert v["difficulty"] == {"key": "hard", "name": "Typhoon season", "spread": 1.3}
+
+
 def test_mult_default():
     setup()
     assert engine.mult("nonexistent") == 1.0

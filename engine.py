@@ -867,7 +867,7 @@ class Game:
         a lottery win for whoever is standing there with the silver or the cargo. Usually one or
         the other; rarely a crash and a boom land in the same month."""
         ev, rng, s = R["events"], self.rng, self.s
-        if not self._chance(ev.get("windfall_chance", 0.0), "windfall", "A crash or a boom this month"):
+        if not self._chance(min(1.0, ev.get("windfall_chance", 0.0) * mult("shocks")), "windfall", "A crash or a boom this month"):
             return
         kinds = [rng.choice(("crash", "boom"))]
         if self._chance(ev.get("windfall_pair_chance", 0.0), "windfall_pair", "A crash and a boom in the same month"):
@@ -882,19 +882,19 @@ class Game:
             used_ports.add(port)
             lo, hi = (ev["crash_min"], ev["crash_max"]) if kind == "crash" else (ev["boom_min"], ev["boom_max"])
             lo, hi = min(lo, hi), max(lo, hi)
-            mult = math.exp(rng.uniform(math.log(lo), math.log(hi)))      # spread evenly on a log scale
+            factor = math.exp(rng.uniform(math.log(lo), math.log(hi)))      # spread evenly on a log scale
             turns = rng.randint(min(ev["windfall_min_turns"], ev["windfall_max_turns"]),
                                 max(ev["windfall_min_turns"], ev["windfall_max_turns"]))
             s["shocks"] = [sh for sh in s["shocks"] if not (sh["port"] == port and sh["good"] == good)]
             s["windfalls"] = [w for w in s["windfalls"] if not (w["port"] == port and w["good"] == good)]
-            s["windfalls"].append({"port": port, "good": good, "kind": kind, "mult": round(mult, 4), "turns": turns})
+            s["windfalls"].append({"port": port, "good": good, "kind": kind, "mult": round(factor, 4), "turns": turns})
             before = s["prices"][port][good]
             s["prices"][port][good] = self._windfall_price(kind, before, self._target(port, good))
             if not ev.get("stack_booms", False):
                 s["prices"][port][good] = self._clamp(port, good, s["prices"][port][good])
             self._ev("market", "windfall", "{}: {} in {} x{:.3g} of normal for {} month(s) ({:,.0f} -> {:,.0f})".format(
-                "Crash" if kind == "crash" else "Boom", GOODS[good]["name"], PORTS[port]["name"], mult, turns,
-                before, s["prices"][port][good]), port=port, good=good, sort=kind, mult=round(mult, 4), turns=turns,
+                "Crash" if kind == "crash" else "Boom", GOODS[good]["name"], PORTS[port]["name"], factor, turns,
+                before, s["prices"][port][good]), port=port, good=good, sort=kind, mult=round(factor, 4), turns=turns,
                 price=[round(before, 2), round(s["prices"][port][good], 2)])
             news.append(tx("n.crash" if kind == "crash" else "n.boom", good=GOODS[good]["name"],
                            good_lower=GOODS[good]["name"].lower(), port=PORTS[port]["name"]))
@@ -1312,7 +1312,7 @@ class Game:
     def spread(self, p, port):
         """Dealer's margin: wide for a stranger, narrow for a trusted house."""
         m = R["market"]
-        return max(0.0, m["spread_base"] - m["spread_swing"] * (p["rep"][port] - 50.0) / 50.0) \
+        return max(0.0, m["spread_base"] - m["spread_swing"] * (p["rep"][port] - 50.0) / 50.0) * mult("spread") \
             + self.band_effects(p, port)["margin"]               # Hostile and Cool dealers gouge (decision 9)
 
     def quote(self, p, good, qty, side):
@@ -1341,7 +1341,7 @@ class Game:
             return None
         usual = GOODS[good]["base"] * PORTS[port]["mods"].get(good, 1.0)
         return float(m.get("purse_depths", 0.75)) * GOODS[good]["depth"] * usual * float(PORTS[port].get("purse", 1.0) or 1.0) \
-            * self.purse_lift(port, good)
+            * self.purse_lift(port, good) * mult("purse")
 
     def purse_lift(self, port, good):
         """How much bigger than usual this month's purse is, because the price is far above usual (22 Nov 2026).
@@ -3850,7 +3850,7 @@ class Game:
                 "tiers": [float(g["gracious_at"]), float(g["warm_at"]), float(g["delighted_at"])],
                 "rep": round(p["rep"][port], 2), "earned": round(self.earned_rep(p, port), 2), "home": port == home_of(p),
                 "rules": {"rep_discount": d["rep_discount"], "rep_audit": c["rep_audit"], "rep_buy": c.get("rep_buy", 0.0),
-                          "spread_base": m["spread_base"], "spread_swing": m["spread_swing"]}}
+                          "spread_base": m["spread_base"] * mult("spread"), "spread_swing": m["spread_swing"] * mult("spread")}}
 
     def _act_gift(self, p, a):
         g, port = R["gift"], p["port"]
@@ -6000,25 +6000,25 @@ class Game:
                 self._ev("market", "ban_lifted", "The ban on {} in {} has ended".format(what, PORTS[port]["name"]),
                          port=port, goods=goods)
         before = {port: dict(row) for port, row in s["prices"].items()}
-        if self._chance(ev["shock_chance"], "shock", "Glut or shortage this month"):
+        if self._chance(min(1.0, ev["shock_chance"] * mult("shocks")), "shock", "Glut or shortage this month"):
             port = rng.choice(list(PORTS))
             good = rng.choice(list(GOODS))
             if not sold_here(port, good):
                 good = rng.choice(goods_of(port))
-            mult = rng.choice(ev["shock_mults"])
-            s["shocks"].append({"port": port, "good": good, "mult": mult,
+            factor = rng.choice(ev["shock_mults"])
+            s["shocks"].append({"port": port, "good": good, "mult": factor,
                                 "turns": rng.randint(ev["shock_min_turns"], ev["shock_max_turns"])})
-            s["prices"][port][good] *= mult ** 0.7
+            s["prices"][port][good] *= factor ** 0.7
             if not ev.get("stack_booms", False):
                 s["prices"][port][good] = self._clamp(port, good, s["prices"][port][good])
             self._ev("market", "shock", "{} of {} in {}: target price x{} for {} months".format(
-                "Shortage" if mult > 1 else "Glut", GOODS[good]["name"], PORTS[port]["name"], mult,
-                s["shocks"][-1]["turns"]), port=port, good=good, mult=mult, turns=s["shocks"][-1]["turns"])
-            news.append(tx("n.scarce" if mult > 1 else "n.glut", good=GOODS[good]["name"],
+                "Shortage" if factor > 1 else "Glut", GOODS[good]["name"], PORTS[port]["name"], factor,
+                s["shocks"][-1]["turns"]), port=port, good=good, mult=factor, turns=s["shocks"][-1]["turns"])
+            news.append(tx("n.scarce" if factor > 1 else "n.glut", good=GOODS[good]["name"],
                            good_lower=GOODS[good]["name"].lower(), port=PORTS[port]["name"]))
         self._roll_windfalls(news)
         self._land_forecasts(news)
-        if (contraband() or sometimes_contraband()) and self._chance(ev["ban_chance"], "ban", "A port bans contraband this month"):
+        if (contraband() or sometimes_contraband()) and self._chance(min(1.0, ev["ban_chance"] * mult("shocks")), "ban", "A port bans contraband this month"):
             open_ports = [k for k in PORTS if not PORTS[k].get("no_ban") and k not in s["crackdown"] and self._can_ban(k)]
             if open_ports:
                 port = rng.choice(open_ports)
@@ -6043,7 +6043,7 @@ class Game:
                 drift = runs.get((port, g))
                 if not (drift and m.get("runs_pause_reversion")):     # a run is not pulled back while it lasts
                     price += reversion_of(g) * (self._target(port, g) - price)
-                price *= math.exp(self._dice_for(g, "month", port).gauss(0, vol_of(g) * m["vol_mult"]))
+                price *= math.exp(self._dice_for(g, "month", port).gauss(0, vol_of(g) * m["vol_mult"] * mult("swings")))
                 if drift:
                     price *= math.exp(drift)              # a run on a wild cargo: up or down again this month
                 w = self._windfall(port, g)
@@ -7740,7 +7740,7 @@ class Game:
         out = {
             "phase": s["phase"], "turn": s["turn"], "date": date_label(s["turn"]),
             "years": s["years"], "turns_left": max(0, s["years"] * 12 - s["turn"]),
-            "difficulty": {"key": self.level(), "name": MULT.get("name", "")},
+            "difficulty": {"key": self.level(), "name": MULT.get("name", ""), "spread": mult("spread")},
             "bank_tiers": [{"to": t, "rate": r} for t, r in self.bank_tiers()],   # this game's length, not the default's
             "free_play": bool(s.get("free_play")),
             "players": standings, "news": s["news"][:14],
@@ -7850,7 +7850,7 @@ class Game:
                             "log": p["log"]})
         return {"phase": s["phase"], "turn": s["turn"], "date": date_label(s["turn"]), "years": s["years"],
                 "turns_left": max(0, s["years"] * 12 - s["turn"]), "players": players,
-                "difficulty": {"key": self.level(), "name": MULT.get("name", "")},
+                "difficulty": {"key": self.level(), "name": MULT.get("name", ""), "spread": mult("spread")},
                 "prices": {port: {g: round(v, 1) for g, v in row.items()} for port, row in s["prices"].items()},
                 "weather": s["weather"], "crackdown": s["crackdown"], "ban_goods": s.get("ban_goods", {}),
                 "bans": {k: self.banned(k) for k in s["crackdown"]}, "shocks": s["shocks"],
