@@ -1,0 +1,449 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockups: difficulty levels</title>
+<link rel="stylesheet" href="/fonts.css">
+<style>
+/* Mockup only. Nothing here is wired; every class is prefixed x- and lives only on this page. */
+:root {
+  --bg: #15100c; --panel: #221812; --panel-2: #2c2018; --line: #46331f; --ink: #f1e6cc; --muted: #b39f7c;
+  --brass: #e2b24a; --green: #6fbf9b; --field: #17110c;
+  --calm: #6fbf9b; --trade: #e2b24a; --typhoon: #8fb0d6;
+  --title: "Uncial Antiqua", "Palatino Linotype", Palatino, Georgia, serif;
+  --sans: "Alegreya", "Palatino Linotype", Palatino, Georgia, serif;
+  --special: "Almendra SC", "Alegreya SC", "Palatino Linotype", Palatino, Georgia, serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); font-size: 18px; line-height: 1.45; }
+main { max-width: 1280px; margin: 0 auto; padding: 40px 32px 80px; }
+h1 { font-family: var(--title); font-weight: 400; color: var(--brass); font-size: 2.4rem; margin: 0 0 6px; }
+.x-lede { color: var(--muted); font-style: italic; margin: 0 0 40px; max-width: 70ch; }
+.x-section { margin: 0 0 64px; }
+.x-section > h2 { font-family: var(--special); font-weight: 400; color: var(--brass); font-size: 1.6rem; margin: 0 0 4px;
+  border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+.x-why { color: var(--muted); font-style: italic; margin: 10px 0 22px; max-width: 80ch; }
+.x-tag { display: inline-block; font-family: var(--special); font-size: .8rem; letter-spacing: .08em; color: var(--bg);
+  background: var(--brass); border-radius: 3px; padding: 1px 8px; margin-left: 10px; vertical-align: middle; }
+
+/* ---------- level marks ---------- */
+.x-lv { display: inline-flex; align-items: center; gap: 8px; font-family: var(--special); white-space: nowrap; }
+.x-lv svg { width: 22px; height: 22px; flex: none; }
+.x-lv.calm { color: var(--calm); } .x-lv.trade { color: var(--trade); } .x-lv.typhoon { color: var(--typhoon); }
+.x-chip { display: inline-flex; align-items: center; gap: 6px; font-family: var(--special); font-size: .85rem;
+  border: 1px solid currentColor; border-radius: 999px; padding: 2px 12px 2px 8px; white-space: nowrap; }
+.x-chip svg { width: 16px; height: 16px; }
+.x-chip.calm { color: var(--calm); background: color-mix(in srgb, var(--calm) 12%, transparent); }
+.x-chip.trade { color: var(--trade); background: color-mix(in srgb, var(--trade) 12%, transparent); }
+.x-chip.typhoon { color: var(--typhoon); background: color-mix(in srgb, var(--typhoon) 14%, transparent); }
+
+/* ---------- top strip (admin + table) ---------- */
+.x-strip { display: flex; align-items: stretch; background: linear-gradient(#2a1d14, #1b130e); border: 2px solid #0b0806;
+  border-radius: 6px; overflow: hidden; }
+.x-brand { padding: 14px 22px; border-right: 1px solid var(--line); }
+.x-brand b { display: block; font-family: var(--title); font-weight: 400; color: var(--brass); font-size: 1.35rem; }
+.x-brand small { font-family: var(--special); color: var(--brass); opacity: .8; font-size: .75rem; letter-spacing: .04em; }
+.x-cell { padding: 12px 22px; border-right: 1px solid var(--line); display: flex; flex-direction: column; justify-content: center; }
+.x-cell small { font-family: var(--special); color: var(--muted); font-size: .72rem; letter-spacing: .1em; text-transform: uppercase; }
+.x-cell b { font-weight: 700; font-size: 1.1rem; white-space: nowrap; display: inline-flex; align-items: center; }
+.x-brand b { white-space: nowrap; }
+.x-strip { overflow-x: auto; }
+.x-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--green); margin-right: 6px; }
+.x-bar { display: inline-block; width: 90px; height: 6px; border-radius: 3px; background: #3a2a1c; margin-left: 8px; vertical-align: middle; }
+.x-bar i { display: block; width: 22%; height: 100%; border-radius: 3px; background: #d98a3a; }
+.x-cell.x-new { background: color-mix(in srgb, var(--typhoon) 10%, transparent); outline: 2px dashed color-mix(in srgb, var(--typhoon) 55%, transparent);
+  outline-offset: -4px; }
+.x-cell .x-lv { font-size: 1.1rem; }
+.x-lock { width: 14px; height: 14px; color: var(--muted); margin-left: 2px; }
+.x-note { font-size: .85rem; color: var(--muted); font-style: italic; margin-top: 10px; }
+.x-note b { color: var(--ink); font-style: normal; }
+
+/* ---------- panels ---------- */
+.x-panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 26px 30px; }
+.x-panel h3 { font-family: var(--special); font-weight: 400; color: var(--brass); font-size: 1.35rem; margin: 0 0 4px; }
+.x-panel .x-sub { color: var(--muted); font-style: italic; font-size: .95rem; margin: 0 0 20px; }
+.x-row { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 16px 0; border-top: 1px solid var(--line); }
+.x-row:first-of-type { border-top: 0; }
+.x-row .x-label b { display: block; font-size: 1.1rem; }
+.x-row .x-label small { color: var(--muted); font-style: italic; }
+.x-seg { display: inline-flex; background: var(--field); border: 1px solid var(--line); border-radius: 6px; padding: 4px; gap: 4px; }
+.x-seg button { font: inherit; font-family: var(--sans); font-weight: 700; color: var(--ink); background: transparent; border: 0;
+  border-radius: 4px; padding: 9px 20px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+.x-seg button svg { width: 18px; height: 18px; }
+.x-seg button.on { background: linear-gradient(#f0c766, #c9962f); color: #21160c; }
+.x-seg button:disabled { opacity: .45; cursor: not-allowed; }
+.x-locked { display: inline-flex; align-items: center; gap: 12px; background: var(--field); border: 1px solid var(--line);
+  border-radius: 6px; padding: 10px 18px; }
+.x-locked .x-lock { width: 18px; height: 18px; }
+
+/* ---------- level cards (admin preset table) ---------- */
+.x-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+.x-card { background: var(--panel-2); border: 2px solid color-mix(in srgb, var(--c) 55%, #0b0806); border-radius: 8px; padding: 20px 22px 18px; }
+.x-card.calm { --c: var(--calm); } .x-card.trade { --c: var(--trade); } .x-card.typhoon { --c: var(--typhoon); }
+.x-card header { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.x-card header .x-lv { font-size: 1.25rem; color: var(--c); }
+.x-card header a { color: var(--brass); font-size: .85rem; }
+.x-card h3 { font-family: var(--special); font-weight: 400; color: var(--muted); font-size: .8rem; letter-spacing: .12em;
+  text-transform: uppercase; margin: 16px 0 6px; }
+.x-dial { display: grid; grid-template-columns: 1fr 84px; align-items: center; gap: 12px; padding: 5px 0; }
+.x-dial span { font-size: .98rem; }
+.x-dial input, .x-dial select { font: inherit; font-size: 1rem; color: var(--ink); background: var(--field); border: 1px solid var(--line);
+  border-radius: 4px; padding: 5px 8px; width: 100%; text-align: right; }
+.x-dial.x-changed input { border-color: var(--brass); box-shadow: 0 0 0 1px var(--brass); }
+.x-dial.x-newdial span::after { content: "new"; font-family: var(--special); font-size: .65rem; color: var(--bg); background: var(--c);
+  border-radius: 3px; padding: 0 5px; margin-left: 8px; vertical-align: 2px; }
+.x-card footer { margin-top: 14px; font-size: .82rem; color: var(--muted); font-style: italic; }
+
+/* ---------- player / captain header ---------- */
+.x-two { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; align-items: start; }
+.x-phone { width: 390px; background: #120d09; border: 10px solid #050403; border-radius: 34px; overflow: hidden; margin: 0 auto; }
+.x-phone header { padding: 18px 18px 14px; background: linear-gradient(#2a1d14, #1b130e); border-bottom: 1px solid var(--line); }
+.x-phone .x-firm { font-family: var(--title); color: var(--brass); font-size: 1.2rem; }
+.x-phone .x-meta { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; align-items: center; font-size: .9rem; color: var(--muted); }
+.x-phone .x-body { padding: 18px; color: var(--muted); font-style: italic; min-height: 170px; }
+.x-pop { margin-top: 14px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; font-style: normal; color: var(--ink); font-size: .92rem; }
+.x-pop b { color: var(--typhoon); font-family: var(--special); font-weight: 400; }
+.x-pop ul { margin: 8px 0 0; padding-left: 18px; color: var(--muted); }
+
+/* ---------- lobby ---------- */
+.x-picks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 8px; }
+.x-pick { background: var(--field); border: 2px solid var(--line); border-radius: 8px; padding: 18px 20px; cursor: pointer; }
+.x-pick .x-lv { font-size: 1.2rem; }
+.x-pick p { margin: 8px 0 0; color: var(--muted); font-size: .95rem; }
+.x-pick.on { border-color: var(--c); box-shadow: 0 0 0 1px var(--c); background-color: color-mix(in srgb, var(--c) 8%, var(--field)); }
+.x-pick.calm { --c: var(--calm); } .x-pick.trade { --c: var(--trade); } .x-pick.typhoon { --c: var(--typhoon); }
+.x-lens { display: flex; gap: 10px; margin-bottom: 18px; }
+.x-lens span { border: 1px solid var(--line); border-radius: 6px; padding: 8px 18px; font-weight: 700; }
+.x-lens span.on { background: linear-gradient(#f0c766, #c9962f); color: #21160c; border-color: transparent; }
+
+/* ---------- tally ---------- */
+.x-filters { display: flex; flex-wrap: wrap; gap: 26px; align-items: center; margin-bottom: 18px; }
+.x-filters > div { display: flex; align-items: center; gap: 10px; }
+.x-filters label { font-family: var(--special); color: var(--muted); font-size: .85rem; letter-spacing: .08em; text-transform: uppercase; }
+.x-fl { display: inline-flex; gap: 6px; }
+.x-fl span { border: 1px solid var(--line); border-radius: 999px; padding: 4px 14px; font-size: .92rem; cursor: pointer; }
+.x-fl span.on { background: var(--brass); color: #21160c; border-color: var(--brass); font-weight: 700; }
+.x-fl span small { opacity: .7; margin-left: 4px; }
+.x-sum { display: flex; gap: 28px; padding: 14px 18px; background: var(--panel-2); border-radius: 6px; margin-bottom: 14px; font-size: .95rem; }
+.x-sum b { font-size: 1.4rem; display: block; color: var(--brass); }
+table.x-t { width: 100%; border-collapse: collapse; }
+.x-t th { font-family: var(--special); font-weight: 400; color: var(--muted); font-size: .8rem; letter-spacing: .08em; text-transform: uppercase;
+  text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+.x-t td { padding: 12px; border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
+.x-t td.num, .x-t th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.x-t tr.x-dim td { opacity: .35; }
+/* lobby card art: the persona stands in the right third, the text sits over the open left side */
+.x-pick { position: relative; overflow: hidden; min-height: 210px; display: flex; flex-direction: column; justify-content: flex-end;
+  background-size: cover; background-position: 82% 30%; }
+.x-pick::before { content: ""; position: absolute; inset: 0;
+  background: linear-gradient(100deg, rgba(14,10,7,.94) 0%, rgba(14,10,7,.82) 42%, rgba(14,10,7,.15) 75%, rgba(14,10,7,0) 100%); }
+.x-pick > * { position: relative; max-width: 62%; }
+.x-pick p { color: #e2d4b6; }
+.x-pick.on { background-color: var(--field); }
+body[data-rating="clean"] .x-pick.calm { background-image: url(difficulty-art/calm-clean.webp); }
+body[data-rating="clean"] .x-pick.trade { background-image: url(difficulty-art/trade-clean.webp); }
+body[data-rating="clean"] .x-pick.typhoon { background-image: url(difficulty-art/typhoon-clean.webp); }
+body[data-rating="adult"] .x-pick.calm { background-image: url(difficulty-art/calm-adult.webp); }
+body[data-rating="adult"] .x-pick.trade { background-image: url(difficulty-art/trade-adult.webp); }
+body[data-rating="adult"] .x-pick.typhoon { background-image: url(difficulty-art/typhoon-adult.webp); }
+.x-rating { float: right; }
+.x-rating button { padding: 6px 14px; font-size: .9rem; }
+.x-firmname { font-weight: 700; }
+.x-firmname small { display: block; color: var(--muted); font-weight: 400; font-style: italic; font-size: .85rem; }
+
+/* ---------- chronicle plate ---------- */
+.x-plate { text-align: center; padding: 40px 30px 34px; background: radial-gradient(ellipse at top, #3a2716, #1a120c 70%);
+  border: 3px double var(--brass); border-radius: 6px; }
+.x-plate small { font-family: var(--special); color: var(--muted); letter-spacing: .14em; text-transform: uppercase; }
+.x-plate h3 { font-family: var(--title); font-weight: 400; color: var(--brass); font-size: 2.3rem; margin: 6px 0 14px; }
+.x-plate .x-facts { display: inline-flex; gap: 14px; align-items: center; font-size: 1.05rem; color: var(--ink); }
+.x-plate .x-facts i { color: var(--line); font-style: normal; }
+.x-plate .x-chip { font-size: 1rem; padding: 4px 16px 4px 10px; }
+.x-plate .x-chip svg { width: 20px; height: 20px; }
+
+/* ---------- balance lab ---------- */
+.x-lab-res { margin-top: 22px; }
+.x-lab-res td.calm { color: var(--calm); } .x-lab-res td.trade { color: var(--trade); } .x-lab-res td.typhoon { color: var(--typhoon); }
+.x-lab-res th .x-chip { font-size: .8rem; }
+
+.x-change { margin-top: 26px; }
+.x-change table td:first-child { font-weight: 700; }
+</style>
+</head>
+<body data-rating="adult">
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-calm" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+    <path d="M3 10c2.5-1.6 4.5-1.6 7 0s4.5 1.6 7 0 3-1 4-1"/><path d="M3 15c2.5-1.6 4.5-1.6 7 0s4.5 1.6 7 0 3-1 4-1"/></g></symbol>
+  <symbol id="i-trade" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M11 3v15"/><path d="M11 4c4 2 7 6 7 11h-7"/><path d="M11 7c-2.5 2-4 4.5-4 8h4"/><path d="M4 20c2.5 1.2 5 1.2 8 0s5.5-1.2 8 0"/></g></symbol>
+  <symbol id="i-typhoon" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+    <path d="M12 12m-2.2 0a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0-4.4 0"/><path d="M14 4.5c-6.5-1-10 3-9.5 7.5"/><path d="M10 19.5c6.5 1 10-3 9.5-7.5"/>
+    <path d="M5 12c.3 3 2.4 5 5 5.4"/><path d="M19 12c-.3-3-2.4-5-5-5.4"/></g></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+    <rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></g></symbol>
+</svg>
+
+<main>
+<h1>Difficulty levels</h1>
+<p class="x-lede">Mockups for review before anything is wired. One level per table, chosen in the lobby and locked once the first month begins.
+Typhoon is Typhoon: tweaks to its numbers don't create versions. Scores and ranks are labelled with the level, never adjusted.</p>
+
+<!-- 1 ------------------------------------------------------------------ -->
+<section class="x-section">
+  <h2>1 · The level mark</h2>
+  <p class="x-why">Each level gets its own colour and sign, used everywhere: calm swells, a sail in the wind, the eye of a storm.
+  None of them is red, because Typhoon is a challenge you chose, not a warning.</p>
+  <div style="display:flex;gap:40px;align-items:center;flex-wrap:wrap">
+    <span class="x-lv calm" style="font-size:1.3rem"><svg><use href="#i-calm"/></svg>Calm waters</span>
+    <span class="x-lv trade" style="font-size:1.3rem"><svg><use href="#i-trade"/></svg>Trade winds</span>
+    <span class="x-lv typhoon" style="font-size:1.3rem"><svg><use href="#i-typhoon"/></svg>Typhoon season</span>
+    <span style="color:var(--line)">|</span>
+    <span class="x-chip calm"><svg><use href="#i-calm"/></svg>Calm</span>
+    <span class="x-chip trade"><svg><use href="#i-trade"/></svg>Trade</span>
+    <span class="x-chip typhoon"><svg><use href="#i-typhoon"/></svg>Typhoon</span>
+  </div>
+  <p class="x-note">Full name where there's room (top strips, lobby, chronicle); the short chip in lists and filters.</p>
+</section>
+
+<!-- 2 ------------------------------------------------------------------ -->
+<section class="x-section">
+  <h2>2 · Live game: the table and admin top strip</h2>
+  <p class="x-why">A new cell after "Months left", shown on the Table screen and in the Harbour Master's Office. The padlock says it can't change mid-game.</p>
+  <div class="x-strip">
+    <div class="x-brand"><b>Crimson Ledger</b><small>Harbour Master's Office</small></div>
+    <div class="x-cell"><small>The game</small><b><span class="x-dot"></span>Under way</b></div>
+    <div class="x-cell"><small>Date</small><b>Apr 1862</b></div>
+    <div class="x-cell"><small>Months left</small><b>93 <span style="font-weight:400;color:var(--muted)">of 120</span><span class="x-bar"><i></i></span></b></div>
+    <div class="x-cell x-new"><small>Waters</small><b><span class="x-lv typhoon"><svg><use href="#i-typhoon"/></svg>Typhoon season</span>
+      <svg class="x-lock"><use href="#i-lock"/></svg></b></div>
+    <div class="x-cell"><small>Houses aboard</small><b>3 of 3</b></div>
+  </div>
+  <p class="x-note">Dashed outline marks what's new on this page only.</p>
+</section>
+
+<!-- 3 ------------------------------------------------------------------ -->
+<section class="x-section">
+  <h2>3 · Live game: the Captain screen</h2>
+  <p class="x-why">The player screen already receives the level name and does nothing with it. A small chip in the house header; tap it for what the level means.</p>
+  <div class="x-two">
+    <div class="x-phone">
+      <header>
+        <div class="x-firm">Silver Fern &amp; Co.</div>
+        <div class="x-meta">Apr 1862 · Canton · <span class="x-chip typhoon"><svg><use href="#i-typhoon"/></svg>Typhoon</span></div>
+      </header>
+      <div class="x-body">(the rest of the Captain screen, unchanged)
+        <div class="x-pop"><b>Typhoon season</b> — this table's waters, set when the voyage began.
+          <ul><li>More pirates, worse storms, stricter customs</li><li>Heavier debt, dearer loans, less cash</li>
+          <li>Wider trading gaps, thinner dealers' purses</li><li>Wilder prices, more booms and crashes</li></ul></div>
+      </div>
+    </div>
+    <div>
+      <p class="x-note" style="font-size:1rem;margin-top:0">The chip sits with the date and port so it's visible without stealing room from trading.
+      The pop-up uses plain words, not multipliers: players see what it <b>feels</b> like, the admin sees the numbers.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 4 ------------------------------------------------------------------ -->
+<section class="x-section">
+  <h2>4 · Lobby: choosing the waters</h2>
+  <p class="x-why">The host picks the level next to the game length. It can change freely until the first month begins.</p>
+  <div class="x-panel">
+    <div class="x-seg x-rating" role="group" aria-label="Preview rating">
+      <button data-r="clean">Family-friendly</button><button data-r="adult" class="on">Historical (adult)</button></div>
+    <h3>New voyage</h3>
+    <p class="x-sub">Set before the houses sail. Both are fixed once the game starts.</p>
+    <div class="x-lens"><span>5 years</span><span class="on">10 years</span><span>20 years</span><span>50 years</span></div>
+    <div class="x-picks">
+      <div class="x-pick calm"><span class="x-lv calm"><svg><use href="#i-calm"/></svg>Calm waters</span>
+        <p>Gentle seas, a light debt and a forgiving market. For learning the trade or an easy evening.</p></div>
+      <div class="x-pick trade on"><span class="x-lv trade"><svg><use href="#i-trade"/></svg>Trade winds</span>
+        <p>The China Seas as they were meant to be sailed. Every game recorded so far was played here.</p></div>
+      <div class="x-pick typhoon"><span class="x-lv typhoon"><svg><use href="#i-typhoon"/></svg>Typhoon season</span>
+        <p>Pirates, storms, heavy debt, thin margins and a market that bites. Fortunes are rarer, and worth more for it.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 5 ------------------------------------------------------------------ -->
+<section class="x-section">
+  <h2>5 · Web Admin: The Articles › The Voyage › Difficulty</h2>
+  <p class="x-why">Replaces the card in your screenshot. "Current level" splits in two: what this game is locked to, and what the next game starts on.</p>
+  <div class="x-panel">
+    <h3>Difficulty</h3>
+    <p class="x-sub">One level per table. The lobby can override the next-game default.</p>
+    <div class="x-row">
+      <div class="x-label"><b>This game</b><small>Set when the first month began. Can't be changed while the game runs.</small></div>
+      <div class="x-locked"><span class="x-lv trade" style="font-size:1.1rem"><svg><use href="#i-trade"/></svg>Trade winds</span><svg class="x-lock"><use href="#i-lock"/></svg></div>
+    </div>
+    <div class="x-row">
+      <div class="x-label"><b>Next game starts on</b><small>The lobby's default. Applies at the next New voyage.</small></div>
+      <div class="x-seg"><button><svg><use href="#i-calm"/></svg>Calm waters</button><button class="on"><svg><use href="#i-trade"/></svg>Trade winds</button><button><svg><use href="#i-typhoon"/></svg>Typhoon season</button></div>
+    </div>
+  </div>
+</section>
+
+<!-- 6 ------------------------------------------------------------------ -->
+<section class="x-section">
+  <h2>6 · Web Admin: the levels themselves</h2>
+  <p class="x-why">Replaces the one wide "Difficulty levels" table with a card per level. Each card has its own <b>restore</b> link, which puts back
+  only that level's shipped numbers. A gold border marks any dial that differs from its default, so you can always see what you've tweaked.
+  The five economy dials are new. Edits apply to the next game, never the one that's running.</p>
+  <div class="x-cards">
+    <div class="x-card calm">
+      <header><span class="x-lv"><svg><use href="#i-calm"/></svg>Calm waters</span><a href="#">restore Calm waters</a></header>
+      <h3>At sea</h3>
+      <div class="x-dial"><span>Pirates</span><input value="0.6"></div>
+      <div class="x-dial"><span>Storms</span><input value="0.6"></div>
+      <div class="x-dial"><span>Customs seizure</span><input value="0.6"></div>
+      <div class="x-dial"><span>Jail</span><input value="0.5"></div>
+      <div class="x-dial"><span>Customs odds shown</span><select><option>exact</option></select></div>
+      <div class="x-dial"><span>Battle odds shown</span><select><option>exact</option></select></div>
+      <h3>Money &amp; markets</h3>
+      <div class="x-dial"><span>Starting cash</span><input value="1.5"></div>
+      <div class="x-dial x-newdial"><span>Starting debt</span><input value="0.5"></div>
+      <div class="x-dial"><span>Loan interest</span><input value="0.75"></div>
+      <div class="x-dial x-newdial"><span>Trading gap</span><input value="0.75"></div>
+      <div class="x-dial x-newdial"><span>Dealers' purse</span><input value="1.3"></div>
+      <div class="x-dial x-newdial"><span>Price swings</span><input value="0.8"></div>
+      <div class="x-dial x-newdial"><span>Market shocks</span><input value="0.75"></div>
+      <footer>All at shipped defaults.</footer>
+    </div>
+    <div class="x-card trade">
+      <header><span class="x-lv"><svg><use href="#i-trade"/></svg>Trade winds</span><a href="#">restore Trade winds</a></header>
+      <h3>At sea</h3>
+      <div class="x-dial"><span>Pirates</span><input value="1.0"></div>
+      <div class="x-dial"><span>Storms</span><input value="1.0"></div>
+      <div class="x-dial"><span>Customs seizure</span><input value="1.0"></div>
+      <div class="x-dial"><span>Jail</span><input value="1.0"></div>
+      <div class="x-dial"><span>Customs odds shown</span><select><option>bar</option></select></div>
+      <div class="x-dial"><span>Battle odds shown</span><select><option>bar</option></select></div>
+      <h3>Money &amp; markets</h3>
+      <div class="x-dial"><span>Starting cash</span><input value="1.0"></div>
+      <div class="x-dial x-newdial"><span>Starting debt</span><input value="1.0"></div>
+      <div class="x-dial"><span>Loan interest</span><input value="1.0"></div>
+      <div class="x-dial x-newdial"><span>Trading gap</span><input value="1.0"></div>
+      <div class="x-dial x-newdial"><span>Dealers' purse</span><input value="1.0"></div>
+      <div class="x-dial x-newdial"><span>Price swings</span><input value="1.0"></div>
+      <div class="x-dial x-newdial"><span>Market shocks</span><input value="1.0"></div>
+      <footer>All at shipped defaults. 1 leaves the normal rules alone.</footer>
+    </div>
+    <div class="x-card typhoon">
+      <header><span class="x-lv"><svg><use href="#i-typhoon"/></svg>Typhoon season</span><a href="#">restore Typhoon season</a></header>
+      <h3>At sea</h3>
+      <div class="x-dial x-changed"><span>Pirates</span><input value="1.5"></div>
+      <div class="x-dial"><span>Storms</span><input value="1.3"></div>
+      <div class="x-dial"><span>Customs seizure</span><input value="1.5"></div>
+      <div class="x-dial"><span>Jail</span><input value="1.5"></div>
+      <div class="x-dial"><span>Customs odds shown</span><select><option>tell</option></select></div>
+      <div class="x-dial"><span>Battle odds shown</span><select><option>tell</option></select></div>
+      <h3>Money &amp; markets</h3>
+      <div class="x-dial"><span>Starting cash</span><input value="0.7"></div>
+      <div class="x-dial x-newdial"><span>Starting debt</span><input value="1.5"></div>
+      <div class="x-dial"><span>Loan interest</span><input value="1.25"></div>
+      <div class="x-dial x-newdial"><span>Trading gap</span><input value="1.3"></div>
+      <div class="x-dial x-newdial"><span>Dealers' purse</span><input value="0.75"></div>
+      <div class="x-dial x-newdial"><span>Price swings</span><input value="1.25"></div>
+      <div class="x-dial x-newdial"><span>Market shocks</span><input value="1.3"></div>
+      <footer>1 dial differs from shipped: Pirates (shipped 1.4).</footer>
+    </div>
+  </div>
+</section>
+
+<!-- 7 ------------------------------------------------------------------ -->
+<section class="x-section">
+  <h2>7 · The Tally and Stats: level on every game, two filters</h2>
+  <p class="x-why">Length and level filter together. The summary line counts what's in view, and the same two filters sit at the top of Stats,
+  so "10 years · Typhoon" narrows the charts and records too. Here: four 10-year campaigns, filtered to Typhoon, which leaves one.</p>
+  <div class="x-panel">
+    <div class="x-filters">
+      <div><label>Length</label><span class="x-fl"><span>All</span><span>5y</span><span class="on">10y <small>4</small></span><span>20y</span><span>50y</span></span></div>
+      <div><label>Waters</label><span class="x-fl"><span>All</span><span>Calm <small>0</small></span><span>Trade <small>3</small></span><span class="on">Typhoon <small>1</small></span></span></div>
+    </div>
+    <div class="x-sum"><div><b>1</b>campaign in view</div><div><b>$41.2M</b>best fortune</div><div><b>1st</b>best place</div><div><b>Merchant Prince</b>highest rank</div></div>
+    <table class="x-t">
+      <thead><tr><th>Voyage</th><th>Waters</th><th>Length</th><th class="num">Place</th><th class="num">Fortune</th><th>Rank</th></tr></thead>
+      <tbody>
+        <tr><td class="x-firmname">Silver Fern &amp; Co.<small>Jan 1860 – Dec 1869</small></td><td><span class="x-chip typhoon"><svg><use href="#i-typhoon"/></svg>Typhoon</span></td><td>10 years</td><td class="num">1st</td><td class="num">$41.2M</td><td>Merchant Prince</td></tr>
+        <tr class="x-dim"><td class="x-firmname">Jade Lantern Trading<small>Jan 1860 – Dec 1869</small></td><td><span class="x-chip trade"><svg><use href="#i-trade"/></svg>Trade</span></td><td>10 years</td><td class="num">1st</td><td class="num">$212.7M</td><td>Taipan</td></tr>
+        <tr class="x-dim"><td class="x-firmname">Red Kite House<small>Jan 1860 – Dec 1869</small></td><td><span class="x-chip trade"><svg><use href="#i-trade"/></svg>Trade</span></td><td>10 years</td><td class="num">2nd</td><td class="num">$96.0M</td><td>Merchant Prince</td></tr>
+        <tr class="x-dim"><td class="x-firmname">Silver Fern &amp; Co.<small>Jan 1860 – Jun 1868</small></td><td><span class="x-chip trade"><svg><use href="#i-trade"/></svg>Trade</span></td><td>10 years</td><td class="num">1st</td><td class="num">$58.4M</td><td>Merchant Prince</td></tr>
+      </tbody>
+    </table>
+    <p class="x-note">Faded rows show what the Typhoon filter hides; in the real page they disappear. Every game already on the Pi gets <b>Trade</b> automatically:
+    each one's saved settings say Trade winds.</p>
+  </div>
+</section>
+
+<!-- 8 ------------------------------------------------------------------ -->
+<section class="x-section">
+  <h2>8 · Replay and the Voyage Chronicle</h2>
+  <p class="x-why">The level joins the facts on the title plate, beside the length and the dates, so a replay or a shared chronicle always says what waters it was sailed in.</p>
+  <div class="x-plate">
+    <small>The Voyage Chronicle of</small>
+    <h3>Silver Fern &amp; Co.</h3>
+    <div class="x-facts"><span>10 years</span><i>◆</i><span>Jan 1860 – Dec 1869</span><i>◆</i>
+      <span class="x-chip typhoon"><svg><use href="#i-typhoon"/></svg>Typhoon season</span><i>◆</i><span>3 houses</span></div>
+  </div>
+</section>
+
+<!-- 9 ------------------------------------------------------------------ -->
+<section class="x-section">
+  <h2>9 · Balance Lab: run the bots on a level</h2>
+  <p class="x-why">A Waters picker next to length and players. "All three" runs the same seeds at each level, so the only difference between columns is the level.
+  This is how we'll check that Typhoon is hard but survivable, and what the new economy dials actually do.</p>
+  <div class="x-panel">
+    <div class="x-row">
+      <div class="x-label"><b>Waters</b><small>Which level's numbers the bots sail on. Uses the proposed numbers from the cards above.</small></div>
+      <div class="x-seg"><button><svg><use href="#i-calm"/></svg>Calm</button><button><svg><use href="#i-trade"/></svg>Trade</button><button><svg><use href="#i-typhoon"/></svg>Typhoon</button><button class="on">All three</button></div>
+    </div>
+    <table class="x-t x-lab-res">
+      <thead><tr><th>200 games · 10 years · 4 bots</th>
+        <th class="num"><span class="x-chip calm"><svg><use href="#i-calm"/></svg>Calm</span></th>
+        <th class="num"><span class="x-chip trade"><svg><use href="#i-trade"/></svg>Trade</span></th>
+        <th class="num"><span class="x-chip typhoon"><svg><use href="#i-typhoon"/></svg>Typhoon</span></th></tr></thead>
+      <tbody>
+        <tr><td>Median final fortune</td><td class="num calm">$88M</td><td class="num trade">$52M</td><td class="num typhoon">$19M</td></tr>
+        <tr><td>Houses bankrupt</td><td class="num calm">2%</td><td class="num trade">7%</td><td class="num typhoon">21%</td></tr>
+        <tr><td>Ships lost per game</td><td class="num calm">0.4</td><td class="num trade">1.1</td><td class="num typhoon">2.6</td></tr>
+        <tr><td>Reached Merchant Prince</td><td class="num calm">71%</td><td class="num trade">48%</td><td class="num typhoon">17%</td></tr>
+      </tbody>
+    </table>
+    <p class="x-note">Numbers are placeholders to show the layout. The real report keeps its current rows; each just gains a column per level.</p>
+  </div>
+</section>
+
+<!-- 10 ----------------------------------------------------------------- -->
+<section class="x-section x-change">
+  <h2>10 · What each level changes</h2>
+  <p class="x-why">Everything else (cargoes, ports, events' kinds, mayors, contracts, the promotion ladder and the score) is the same at every level.</p>
+  <div class="x-panel">
+    <table class="x-t">
+      <thead><tr><th>Dial</th><th class="num">Calm</th><th class="num">Trade</th><th class="num">Typhoon</th><th></th></tr></thead>
+      <tbody>
+        <tr><td>Pirates &amp; pirate lords</td><td class="num">×0.6</td><td class="num">×1</td><td class="num">×1.4</td><td></td></tr>
+        <tr><td>Storms</td><td class="num">×0.6</td><td class="num">×1</td><td class="num">×1.3</td><td></td></tr>
+        <tr><td>Customs seizure</td><td class="num">×0.6</td><td class="num">×1</td><td class="num">×1.5</td><td></td></tr>
+        <tr><td>Jail</td><td class="num">×0.5</td><td class="num">×1</td><td class="num">×1.5</td><td></td></tr>
+        <tr><td>Odds shown (customs, battle)</td><td class="num">exact</td><td class="num">bar</td><td class="num">tell</td><td></td></tr>
+        <tr><td>Starting cash</td><td class="num">×1.5</td><td class="num">×1</td><td class="num">×0.7</td><td></td></tr>
+        <tr><td>Loan interest</td><td class="num">×0.75</td><td class="num">×1</td><td class="num">×1.25</td><td></td></tr>
+        <tr><td>Starting debt</td><td class="num">×0.5</td><td class="num">×1</td><td class="num">×1.5</td><td><span class="x-tag">new</span></td></tr>
+        <tr><td>Trading gap</td><td class="num">×0.75</td><td class="num">×1</td><td class="num">×1.3</td><td><span class="x-tag">new</span></td></tr>
+        <tr><td>Dealers' purse</td><td class="num">×1.3</td><td class="num">×1</td><td class="num">×0.75</td><td><span class="x-tag">new</span></td></tr>
+        <tr><td>Price swings</td><td class="num">×0.8</td><td class="num">×1</td><td class="num">×1.25</td><td><span class="x-tag">new</span></td></tr>
+        <tr><td>Market shocks (booms, crashes, bans)</td><td class="num">×0.75</td><td class="num">×1</td><td class="num">×1.3</td><td><span class="x-tag">new</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+</main>
+<script>
+document.querySelectorAll(".x-rating button").forEach(b => b.addEventListener("click", () => {
+  document.body.dataset.rating = b.dataset.r;
+  document.querySelectorAll(".x-rating button").forEach(o => o.classList.toggle("on", o === b));
+}));
+</script>
+</body>
+</html>
