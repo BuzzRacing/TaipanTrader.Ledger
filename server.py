@@ -1876,8 +1876,9 @@ class Handler(BaseHTTPRequestHandler):
         res = dict(st, ok=True)
         result = balance_lab.RUNNER.result()
         if result is not None:
-            res["report"] = {"saved": balance_lab.aggregate(result["saved"]),
-                              "proposed": balance_lab.aggregate(result["proposed"])}
+            res["report"] = {level: {"saved": balance_lab.aggregate(sides["saved"]),
+                                     "proposed": balance_lab.aggregate(sides["proposed"])}
+                             for level, sides in result.items()}
         return res
 
     def _balance_run(self, body):
@@ -1894,15 +1895,19 @@ class Handler(BaseHTTPRequestHandler):
             return {"ok": False, "error": "Choose between 1 and {} players.".format(engine.R["game"]["max_players"])}
         if not 50 <= games <= 500:
             return {"ok": False, "error": "Choose between 50 and 500 games."}
+        level = body.get("level") or "normal"
+        if level not in engine.LEVELS + ("all",):
+            return {"ok": False, "error": "Choose Calm waters, Trade winds, Typhoon season or all three."}
+        levels = list(engine.LEVELS) if level == "all" else [level]
         cfg, errors = config.validate(body.get("config"))
         if errors:
             return {"ok": False, "errors": errors[:40], "error": "The proposed settings need fixing first."}
         try:
-            balance_lab.RUNNER.start(copy.deepcopy(engine.CFG), cfg, years, n_players, games)
+            balance_lab.RUNNER.start(copy.deepcopy(engine.CFG), cfg, years, n_players, games, levels)
         except RuntimeError as e:
             return {"ok": False, "error": str(e)}
-        journal.log("INFO", "admin", "Balance Lab: started a run of {} games ({} years, {} players)".format(
-            games, years, n_players), **self._via())
+        journal.log("INFO", "admin", "Balance Lab: started a run of {} games ({} years, {} players, {})".format(
+            games, years, n_players, level), **self._via())
         return {"ok": True}
 
     def _admin_get(self, what, query):
